@@ -14,7 +14,8 @@ them. It shows at a glance what's connected, what's central, and what's on its o
 - Turn on **Tags** to add each `#tag` as a dot linked to its docs.
 - Narrow the graph to docs with certain tags.
 - Hover a dot to light up its neighbours and see their names. Click to open it.
-- Scroll to zoom, drag to move around.
+- Scroll to zoom, drag to move around. Titles show once you zoom in, and never over another doc or title: where docs are
+  crowded, some wait until you zoom in further or point at them.
 
 ## Searching
 

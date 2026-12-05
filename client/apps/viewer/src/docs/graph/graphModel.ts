@@ -182,6 +182,80 @@ export function labelVisible(
   return state.zoom > LABELS_FROM_ZOOM || state.highlight?.has(n.id) === true;
 }
 
+/** A label that could be drawn, under its node: its size in world units. */
+export interface LabelCandidate {
+  id: string;
+  x: number;
+  y: number;
+  /** The node's radius: the label starts just below it. */
+  r: number;
+  width: number;
+  height: number;
+  /** Drawn whatever it covers (the hovered node's): others keep clear of it instead. */
+  always?: boolean;
+}
+
+/** A label's box, in world units. */
+export interface LabelBox {
+  id: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Which labels to draw so none covers another label or any node: candidates in order of importance, each placed if
+ * its box (padded by `gap`, the gap below its node too) is clear of every node but its own and of the labels placed
+ * before it. The rest wait for the pointer or for zooming in, when there's room.
+ */
+export function placeLabels(
+  candidates: readonly LabelCandidate[],
+  nodes: readonly { id: string; x: number; y: number; r: number }[],
+  gap: number,
+): LabelBox[] {
+  const placed: LabelBox[] = [];
+  for (const c of candidates) {
+    const box = { id: c.id, left: c.x - c.width / 2, top: c.y + c.r + gap, width: c.width, height: c.height };
+    const clear =
+      c.always ||
+      (placed.every((p) => !boxesOverlap(box, p, gap)) &&
+        nodes.every((n) => n.id === c.id || !boxHitsCircle(box, n, gap)));
+    if (clear) placed.push(box);
+  }
+  return placed;
+}
+
+function boxesOverlap(a: LabelBox, b: LabelBox, gap: number): boolean {
+  return (
+    a.left < b.left + b.width + gap &&
+    b.left < a.left + a.width + gap &&
+    a.top < b.top + b.height + gap &&
+    b.top < a.top + a.height + gap
+  );
+}
+
+function boxHitsCircle(box: LabelBox, c: { x: number; y: number; r: number }, gap: number): boolean {
+  const nearestX = Math.max(box.left, Math.min(c.x, box.left + box.width));
+  const nearestY = Math.max(box.top, Math.min(c.y, box.top + box.height));
+  return (c.x - nearestX) ** 2 + (c.y - nearestY) ** 2 < (c.r + gap) ** 2;
+}
+
+/**
+ * Room each node needs in the layout so its label (at the normal zoom) has space: its title's half-width, roughly,
+ * within limits, and never less than the node itself.
+ */
+export function layoutRadius(n: Pick<Node, "kind" | "label" | "degree">): number {
+  const r = radius(n);
+  if (n.kind === "comment") return r + 4;
+  const halfLabel = (shortLabel(n.label).length * LABEL_CHAR_PX) / 2;
+  return Math.max(r + 4, Math.min(halfLabel, MAX_LAYOUT_RADIUS));
+}
+
+/** About how wide one character of a label is at 12px, for spacing the layout. */
+const LABEL_CHAR_PX = 6.2;
+const MAX_LAYOUT_RADIUS = 70;
+
 /** How far in the view zooms to show a node chosen from the search. */
 export const FOCUS_ZOOM = 1.4;
 

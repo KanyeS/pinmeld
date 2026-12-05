@@ -7,10 +7,10 @@ import {
   centreOn,
   type Edge,
   type Highlight,
+  layoutRadius,
   type Node,
   neighboursOf,
   nodeAt,
-  radius,
   toWorld,
   type View,
   zoomView,
@@ -125,10 +125,7 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
       )
       .force("charge", forceManyBody().strength(-140))
       .force("center", forceCenter(0, 0))
-      .force(
-        "collide",
-        forceCollide<Node>().radius((n) => radius(n) + 4),
-      )
+      .force("collide", forceCollide<Node>().radius(layoutRadius))
       .on("tick", schedule);
 
     const worldAt = (e: { clientX: number; clientY: number }) => {

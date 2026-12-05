@@ -5,12 +5,14 @@ import {
   centreOn,
   FOCUS_ZOOM,
   labelVisible,
+  layoutRadius,
   MAX_ZOOM,
   MIN_ZOOM,
   matches,
   type Node,
   neighboursOf,
   nodeAt,
+  placeLabels,
   radius,
   shortLabel,
   toWorld,
@@ -156,5 +158,55 @@ describe("pointer and zoom", () => {
     expect(near.x + 10 * near.k).toBeCloseTo(400);
     expect(near.y + 20 * near.k).toBeCloseTo(300);
     expect(centreOn({ x: 0, y: 0, k: 3 }, { x: 0, y: 0 }, size).k).toBe(3);
+  });
+});
+
+describe("placeLabels", () => {
+  const label = (id: string, x: number, y: number, extra: object = {}) => ({
+    id,
+    x,
+    y,
+    r: 10,
+    width: 60,
+    height: 14,
+    ...extra,
+  });
+  const node = (id: string, x: number, y: number) => ({ id, x, y, r: 10 });
+
+  it("places labels that have room, below their nodes", () => {
+    const placed = placeLabels([label("a", 0, 0), label("b", 200, 0)], [node("a", 0, 0), node("b", 200, 0)], 3);
+    expect(placed.map((p) => p.id)).toEqual(["a", "b"]);
+    expect(placed[0]).toMatchObject({ left: -30, top: 13, width: 60, height: 14 });
+  });
+
+  it("skips a label that would cover one placed before it", () => {
+    const placed = placeLabels([label("a", 0, 0), label("b", 40, 0)], [node("a", 0, 0), node("b", 40, 0)], 3);
+    expect(placed.map((p) => p.id)).toEqual(["a"]);
+  });
+
+  it("skips a label that would cover another node", () => {
+    const placed = placeLabels([label("a", 0, 0)], [node("a", 0, 0), node("c", 20, 22)], 3);
+    expect(placed).toEqual([]);
+  });
+
+  it("always draws the hovered node's label, and others keep clear of it", () => {
+    const placed = placeLabels(
+      [label("a", 0, 0, { always: true }), label("b", 40, 0)],
+      [node("a", 0, 0), node("b", 40, 0), node("c", 20, 22)],
+      3,
+    );
+    expect(placed.map((p) => p.id)).toEqual(["a"]);
+  });
+});
+
+describe("layoutRadius", () => {
+  it("leaves room for a doc's title, within limits", () => {
+    const doc = { kind: "doc" as const, degree: 0 };
+    expect(layoutRadius({ ...doc, label: "A" })).toBe(radius(doc) + 4);
+    expect(layoutRadius({ ...doc, label: "A doc with a longish title" })).toBeGreaterThan(radius(doc) + 4);
+    expect(layoutRadius({ ...doc, label: "x".repeat(200) })).toBe(70);
+    expect(layoutRadius({ kind: "comment", degree: 0, label: "A long comment title here" })).toBe(
+      radius({ kind: "comment", degree: 0 }) + 4,
+    );
   });
 });
