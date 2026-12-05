@@ -6,7 +6,15 @@ import { useProductFilter } from "@/lib/orgs";
 import { useAction } from "@/lib/query";
 import { Link, navigate } from "@/lib/router";
 import { DocIcon } from "../docIcons";
-import { type DocSpace, type DocTagInfo, type DocTree, docPath, docsApi, type SharedDoc } from "../docsApi";
+import {
+  type DocSpace,
+  type DocSummary,
+  type DocTagInfo,
+  type DocTree,
+  docPath,
+  docsApi,
+  type SharedDoc,
+} from "../docsApi";
 import { ImportDialog } from "../importer/ImportDialog";
 import { rewriteLinks } from "../links";
 import { deletedDocsPath } from "../paths";
@@ -119,7 +127,11 @@ export function Sidebar({
     [tree],
   );
   const spaces = allSpaces.filter((x) => products.shows(x.projectId ?? null));
-  const shownDocs = useMemo(() => tree.docs.filter((d) => products.shows(d.projectId ?? null)), [tree, products.shows]);
+  // Templates aren't listed: they're offered in the + menus (and found by search) instead.
+  const shownDocs = useMemo(
+    () => tree.docs.filter((d) => !d.isTemplate && products.shows(d.projectId ?? null)),
+    [tree, products.shows],
+  );
   // The server lists tags with counts and their icons and colours; count them here if it didn't, or if filtered.
   const tags = useMemo<DocTagInfo[]>(
     () => (products.ids.length === 0 && tree.tags ? tree.tags : countTags(shownDocs)),
@@ -127,6 +139,8 @@ export function Sidebar({
   );
   /** With only General to show (no products, or none picked), the tree looks as it did before spaces: no headings. */
   const single = spaces.length === 1 ? spaces[0] : null;
+  // Templates from every space: a new doc can start from any of them, wherever it goes.
+  const templates = useMemo(() => tree.docs.filter((d) => d.isTemplate), [tree]);
 
   /**
    * Moves a folder (with everything in it) within its space, or to `target`'s space, and rewrites links to the docs
@@ -164,6 +178,12 @@ export function Sidebar({
     navigate(docPath(orgId, doc.id));
   };
 
+  /** A new doc (or board) in `parent` of `space`, starting as a copy of a template. */
+  const createFromTemplate = async (space: string | null, parent: string, title: string, template: DocSummary) => {
+    const doc = await docsApi.copy(template.id, { title, folder: parent, projectId: space });
+    navigate(docPath(orgId, doc.id));
+  };
+
   const createFolder = async (space: string | null, parent: string, name: string) => {
     await docsApi.createFolder(orgId, joinPath(parent, name), space);
     if (parent) openFolder(space, parent);
@@ -178,7 +198,8 @@ export function Sidebar({
     if (current.kind === "rename") {
       return run(() => moveFolder(space, current.path, joinPath(parentOf(current.path), name)));
     }
-    const { kind, parent } = current;
+    const { kind, parent, template } = current;
+    if (template) return run(() => createFromTemplate(space, parent, name, template));
     if (kind !== "folder") return run(() => createDoc(space, parent, name, kind));
     return run(() => createFolder(space, parent, name));
   };
@@ -202,7 +223,7 @@ export function Sidebar({
     const space = x.projectId ?? null;
     const draft = editing.space === space ? editing.draft : null;
     const setDraft = (next: Draft) => setEditing({ space, draft: next });
-    const docs = tree.docs.filter((d) => (d.projectId ?? null) === space);
+    const docs = tree.docs.filter((d) => !d.isTemplate && (d.projectId ?? null) === space);
     return (
       <>
         {draft && draft.kind !== "rename" && draft.parent === "" && (
@@ -223,6 +244,7 @@ export function Sidebar({
           onDrop={onDrop(space)}
           onDeleteFolder={(path) => run(() => docsApi.deleteFolder(orgId, path, space))}
           onImport={(path) => setImportInto({ space, folder: path })}
+          templates={templates}
         />
         {docs.length === 0 && x.folders.length === 0 && (
           <p className="px-2 py-2 text-sm text-muted-foreground">
@@ -258,7 +280,10 @@ export function Sidebar({
             </IconButton>
             {single?.canEdit && (
               <AddMenu
-                onCreate={(kind) => setEditing({ space: single.projectId ?? null, draft: { kind, parent: "" } })}
+                templates={templates}
+                onCreate={(kind, template) =>
+                  setEditing({ space: single.projectId ?? null, draft: { kind, parent: "", template } })
+                }
                 onImport={() => setImportInto({ space: single.projectId ?? null, folder: "" })}
               />
             )}
@@ -333,7 +358,8 @@ export function Sidebar({
                     <AddMenu
                       small
                       where={`in ${x.name}`}
-                      onCreate={(kind) => setEditing({ space, draft: { kind, parent: "" } })}
+                      templates={templates}
+                      onCreate={(kind, template) => setEditing({ space, draft: { kind, parent: "", template } })}
                       onImport={() => setImportInto({ space, folder: "" })}
                     />
                   )}

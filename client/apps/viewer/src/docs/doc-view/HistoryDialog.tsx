@@ -95,6 +95,11 @@ export function RevisionButton({
     >
       <span className="block font-medium">
         <span title={personTitle(r.actor)}>{r.actor.displayName}</span> {r.action}
+        {r.copiedFromTitle && (
+          <span className="font-normal text-muted-foreground">
+            {r.fromTemplate ? " from template " : " as a copy of "}"{r.copiedFromTitle}"
+          </span>
+        )}
       </span>
       <span className="block text-xs text-muted-foreground" title={dateTime(r.occurredAt)}>
         {timeAgo(r.occurredAt)}

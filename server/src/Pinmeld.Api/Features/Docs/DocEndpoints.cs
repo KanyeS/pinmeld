@@ -5,6 +5,7 @@ using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Docs;
@@ -18,9 +19,12 @@ public sealed record DocActor(Guid Id, string DisplayName, string? FullName = nu
 /// <param name="Kind">A markdown doc, a board of cards, or a kanban of tasks.</param>
 /// <param name="ProjectId">The product whose space it's in, or null for General.</param>
 /// <param name="FeatureId">The feature of that product it's about, or null.</param>
+/// <param name="IsLocked">Whether it's locked: only Managers and above in its space can change it.</param>
+/// <param name="IsTemplate">Whether it's a template, offered when adding a doc.</param>
 public sealed record DocSummaryResponse(
     Guid Id, string Folder, string Title, DateTime UpdatedAt, IReadOnlyList<string> Tags, string? Icon = null, string? Color = null,
-    [property: AllowedValues("doc", "board", "kanban", "site")] string Kind = DocKinds.Doc, Guid? ProjectId = null, Guid? FeatureId = null);
+    [property: AllowedValues("doc", "board", "kanban", "site")] string Kind = DocKinds.Doc, Guid? ProjectId = null, Guid? FeatureId = null,
+    bool IsLocked = false, bool IsTemplate = false);
 
 /// <summary>A product's feature, as a doc space lists it.</summary>
 public sealed record DocSpaceFeatureResponse(Guid Id, string Name);
@@ -59,13 +63,16 @@ public sealed record DocCommentLinkResponse(Guid AnnotationId, Guid ProjectId, s
 /// <param name="ProjectName">That product's name; null for General.</param>
 /// <param name="FeatureId">The feature of that product it's about, or null.</param>
 /// <param name="FeatureName">That feature's name.</param>
+/// <param name="IsLocked">Whether it's locked: only Managers and above in its own space can edit, rename, move, delete or share it.</param>
+/// <param name="CanLock">Whether the caller can lock and unlock it (and edit it while it's locked).</param>
+/// <param name="IsTemplate">Whether it's a template: offered when adding a doc, and copied into each new one.</param>
 public sealed record DocResponse(
     Guid Id, Guid OrganizationId, string Folder, string Title, int Version, DateTime CreatedAt, DateTime UpdatedAt, DocActor? UpdatedBy,
     bool CanEdit, IReadOnlyList<string> Tags, IReadOnlyList<DocSummaryResponse> Backlinks, IReadOnlyList<DocCommentLinkResponse> CommentBacklinks,
     IReadOnlyList<DocLinkResponse> Links, IReadOnlyList<Guid> CommentLinks, IReadOnlyList<Notifications.PersonResponse>? People = null,
     string? Icon = null, string? Color = null, bool CanManage = false, DocOrganizationResponse? SharedFrom = null, IReadOnlyList<DocOrgShareResponse>? SharedWith = null,
     [property: AllowedValues("doc", "board", "kanban", "site")] string Kind = DocKinds.Doc, Guid? ProjectId = null, string? ProjectName = null,
-    Guid? FeatureId = null, string? FeatureName = null);
+    Guid? FeatureId = null, string? FeatureName = null, bool IsLocked = false, bool CanLock = false, bool IsTemplate = false);
 
 /// <param name="Id">The organisation.</param>
 public sealed record DocOrganizationResponse(Guid Id, string Name);
@@ -99,6 +106,9 @@ public sealed record UpdateDocRequest(int Version, string? Title, string? Folder
 /// <summary>A doc's icon and colour. Both are replaced: null or empty sets the default.</summary>
 public sealed record DocAppearanceRequest(string? Icon, string? Color);
 
+/// <summary>Locks or unlocks a doc.</summary>
+public sealed record DocLockRequest(bool Locked);
+
 /// <param name="ProjectId">The product whose space the folder is in; null for General.</param>
 public sealed record FolderRequest(string Path, Guid? ProjectId = null);
 
@@ -112,7 +122,12 @@ public sealed record DocFolderMovedResponse(IReadOnlyCollection<Guid> RelinkDocs
 /// <param name="ToProjectId">With <paramref name="AcrossSpaces"/>: the product to move it to, or null for General.</param>
 public sealed record MoveFolderRequest(string From, string To, Guid? ProjectId = null, bool AcrossSpaces = false, Guid? ToProjectId = null);
 
-public sealed record DocRevisionResponse(Guid Id, int Version, string Action, DocActor Actor, DateTime OccurredAt, string Folder, string Title);
+/// <param name="CopiedFromDocId">For a doc created as a copy: the doc it was copied from (it may since have been deleted).</param>
+/// <param name="CopiedFromTitle">That doc's title when it was copied.</param>
+/// <param name="FromTemplate">Whether it was made from a template, rather than duplicated.</param>
+public sealed record DocRevisionResponse(
+    Guid Id, int Version, string Action, DocActor Actor, DateTime OccurredAt, string Folder, string Title,
+    Guid? CopiedFromDocId = null, string? CopiedFromTitle = null, bool FromTemplate = false);
 
 /// <param name="State">For a board: its Yjs document at this point, to show and restore the cards as they were.</param>
 public sealed record DocRevisionContentResponse(
@@ -168,12 +183,14 @@ internal static class DocEndpoints
         docs.MapGet("/{docId:guid}", GetAsync).WithChangeStamp(ChangeAreas.Docs).Produces<DocResponse>().WithSummary("A doc's details, links and backlinks (the text comes from the docs hub)");
         docs.MapPatch("/{docId:guid}", UpdateAsync).Produces<DocChangedResponse>().WithSummary("Rename or move a doc");
         docs.MapPut("/{docId:guid}/space", MoveSpaceAsync).Produces<DocChangedResponse>().WithSummary("Move a doc to another space: a product, or General (Commenter and above in both)");
+        docs.MapPut("/{docId:guid}/lock", SetLockAsync).Produces<DocResponse>().WithSummary("Lock or unlock a doc (Managers and above in its own space): locked, everyone else only reads it");
         docs.MapPut("/{docId:guid}/appearance", SetAppearanceAsync).Produces<DocResponse>().WithSummary("Set the doc's icon and colour (Commenter and above)");
         docs.MapDelete("/{docId:guid}", DeleteAsync).Produces(StatusCodes.Status204NoContent).WithSummary("Delete a doc: ?version=");
         docs.MapPost("/{docId:guid}/restore", RestoreAsync).Produces<DocSummaryResponse>().WithSummary("Bring back a deleted doc where it was (Commenter and above)");
         docs.MapGet("/{docId:guid}/history", HistoryAsync).Produces<List<DocRevisionResponse>>();
         docs.MapGet("/{docId:guid}/history/{revisionId:guid}", RevisionAsync).Produces<DocRevisionContentResponse>();
         DocOrgShareEndpoints.Map(docs);
+        DocCopyEndpoints.Map(docs);
         return app;
     }
 
@@ -189,14 +206,14 @@ internal static class DocEndpoints
 
         var scope = await access.GetDocScopeAsync(orgId, ct);
         var docs = await scope.Filter(db.Docs.AsNoTracking()).Where(d => d.DeletedAt == null)
-            .Select(d => new { d.Id, d.ProjectId, d.FeatureId, d.Folder, d.Title, d.UpdatedAt, d.Icon, d.Color, d.Kind }).ToListAsync(ct);
+            .Select(d => new { d.Id, d.ProjectId, d.FeatureId, d.Folder, d.Title, d.UpdatedAt, d.Icon, d.Color, d.Kind, d.IsLocked, d.IsTemplate }).ToListAsync(ct);
         var ids = docs.Select(d => d.Id).ToHashSet();
         var tags = await TagsByDocAsync(db, orgId, ct);
         var spaces = await SpacesAsync(db, scope, ct);
         return TypedResults.Ok(new DocTreeResponse(
             spaces[0].Folders,
             [.. docs.OrderBy(d => d.Folder, StringComparer.OrdinalIgnoreCase).ThenBy(d => d.Title, StringComparer.OrdinalIgnoreCase)
-                .Select(d => new DocSummaryResponse(d.Id, d.Folder, d.Title, d.UpdatedAt, tags.GetValueOrDefault(d.Id, []), d.Icon, d.Color, d.Kind, d.ProjectId, d.FeatureId))],
+                .Select(d => new DocSummaryResponse(d.Id, d.Folder, d.Title, d.UpdatedAt, tags.GetValueOrDefault(d.Id, []), d.Icon, d.Color, d.Kind, d.ProjectId, d.FeatureId, d.IsLocked, d.IsTemplate))],
             check.Role.Grants(Permission.Comment),
             await TagCountsAsync(db, orgId, ids, ct),
             await DocOrgShareEndpoints.SharedWithAsync(db, orgId, check.Role, ct),
@@ -541,6 +558,55 @@ internal static class DocEndpoints
         return TypedResults.Ok(await ResponseAsync(doc, check.Access!, currentUser, db, ct));
     }
 
+    internal static async Task<IResult> SetLockAsync(
+        Guid docId, DocLockRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocsRegistry registry, IHubContext<DocsHub> hub,
+        CancellationToken ct)
+    {
+        var doc = await db.Docs.SingleOrDefaultAsync(d => d.Id == docId && d.DeletedAt == null, ct);
+        if (doc is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var check = await access.CheckDocHomeAsync(doc.Id, Permission.View, ct);
+        if (!check.IsAllowed)
+        {
+            return check.Denied!;
+        }
+
+        if (!check.Access!.CanLock)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Only Managers, Admins and Owners can lock and unlock docs.");
+        }
+
+        // Only this column: the doc's text and version are left alone.
+        await db.Docs.Where(d => d.Id == doc.Id).ExecuteUpdateAsync(u => u.SetProperty(d => d.IsLocked, request.Locked), ct);
+        doc.IsLocked = request.Locked;
+        await RefreshEditRightsAsync(doc.Id, db, registry, hub, ct);
+        var after = await DocAccess.RoleAsync(db, currentUser.Id!.Value, doc.Id, includeDeleted: false, ct);
+        return TypedResults.Ok(await ResponseAsync(doc, after!, currentUser, db, ct));
+    }
+
+    /// <summary>Tells everyone with the doc open whether they can still edit it, straight away (rather than at the next revalidation).</summary>
+    private static async Task RefreshEditRightsAsync(Guid docId, PinmeldDbContext db, DocsRegistry registry, IHubContext<DocsHub> hub, CancellationToken ct)
+    {
+        foreach (var connection in registry.All())
+        {
+            if (!connection.Docs.TryGetValue(docId, out var open))
+            {
+                continue;
+            }
+
+            var role = await DocAccess.RoleAsync(db, connection.Peer.UserId, docId, includeDeleted: false, ct);
+            var canEdit = role is not null && role.Role.Grants(Permission.Comment);
+            if (canEdit != open.CanEdit)
+            {
+                open.CanEdit = canEdit;
+                await hub.Clients.Client(connection.ConnectionId).SendAsync("access", docId, canEdit, ct);
+            }
+        }
+    }
+
     internal static async Task<IResult> DeleteAsync(
         Guid docId, int version, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, DocEditBuffer edits, TimeProvider clock,
         CancellationToken ct)
@@ -611,7 +677,8 @@ internal static class DocEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckSpaceAsync(doc.OrganizationId, doc.ProjectId, Permission.Comment, ct);
+        // A locked doc comes back only for those who can edit it locked.
+        var check = await access.CheckSpaceAsync(doc.OrganizationId, doc.ProjectId, doc.IsLocked ? Permission.ManageAccess : Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -651,9 +718,11 @@ internal static class DocEndpoints
 
         // Without the text and board state: only the list.
         var rows = await db.DocRevisions.AsNoTracking().Where(r => r.DocId == docId).OrderByDescending(r => r.OccurredAt).Take(200)
-            .Select(r => new { r.Id, r.Version, r.Action, r.ActorUserId, r.OccurredAt, r.Folder, r.Title }).ToListAsync(ct);
+            .Select(r => new { r.Id, r.Version, r.Action, r.ActorUserId, r.OccurredAt, r.Folder, r.Title, r.CopiedFromDocId, r.CopiedFromTitle, r.FromTemplate })
+            .ToListAsync(ct);
         var actors = await ActorsAsync(db, rows.Select(r => r.ActorUserId), ct);
-        return TypedResults.Ok(rows.Select(r => new DocRevisionResponse(r.Id, r.Version, r.Action, actors[r.ActorUserId], r.OccurredAt, r.Folder, r.Title)).ToList());
+        return TypedResults.Ok(rows.Select(r => new DocRevisionResponse(
+            r.Id, r.Version, r.Action, actors[r.ActorUserId], r.OccurredAt, r.Folder, r.Title, r.CopiedFromDocId, r.CopiedFromTitle, r.FromTemplate)).ToList());
     }
 
     private static async Task<IResult> RevisionAsync(Guid docId, Guid revisionId, AccessService access, PinmeldDbContext db, CancellationToken ct)
@@ -736,12 +805,18 @@ internal static class DocEndpoints
         // Only where each doc in the space is: its text and editing state (up to a few MB a doc) are loaded just for the
         // docs that move, a batch at a time, so a big organisation can't run the server out of memory.
         var all = await db.Docs.AsNoTracking().Where(d => d.OrganizationId == orgId && d.ProjectId == space && d.DeletedAt == null)
-            .Select(d => new { d.Id, d.Folder, d.Title, d.PathKey }).ToListAsync(ct);
+            .Select(d => new { d.Id, d.Folder, d.Title, d.PathKey, d.IsLocked }).ToListAsync(ct);
         var moving = all.Where(d => DocPaths.IsWithin(d.Folder, from)).ToList();
+        if (moving.Any(d => d.IsLocked) && !check.Role.Grants(Permission.ManageAccess))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden,
+                title: "This folder has a locked doc in it. Only Managers, Admins and Owners can move it.");
+        }
+
         var renamedFolder = (string f) => to + f[from.Length..];
         var movingIds = moving.Select(d => d.Id).ToHashSet();
         var there = across
-            ? await db.Docs.AsNoTracking().Where(d => d.OrganizationId == orgId && d.ProjectId == target && d.DeletedAt == null).Select(d => new { d.Id, d.Folder, d.Title, d.PathKey }).ToListAsync(ct)
+            ? await db.Docs.AsNoTracking().Where(d => d.OrganizationId == orgId && d.ProjectId == target && d.DeletedAt == null).Select(d => new { d.Id, d.Folder, d.Title, d.PathKey, d.IsLocked }).ToListAsync(ct)
             : all;
         foreach (var doc in moving)
         {
@@ -1141,7 +1216,8 @@ internal static class DocEndpoints
             doc.Kind, doc.ProjectId,
             doc.ProjectId is { } projectId ? await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => p.Name).SingleOrDefaultAsync(ct) : null,
             doc.FeatureId,
-            doc.FeatureId is { } featureId ? await db.ProductFeatures.AsNoTracking().Where(f => f.Id == featureId).Select(f => f.Name).SingleOrDefaultAsync(ct) : null);
+            doc.FeatureId is { } featureId ? await db.ProductFeatures.AsNoTracking().Where(f => f.Id == featureId).Select(f => f.Name).SingleOrDefaultAsync(ct) : null,
+            doc.IsLocked, access.CanLock, doc.IsTemplate);
     }
 
     /// <summary>Why a doc can't be put in <paramref name="featureId"/>: it must be a feature of the doc's product. Null when it can.</summary>
@@ -1168,11 +1244,13 @@ internal static class DocEndpoints
             a.Id, a.ProjectId, visible[a.ProjectId], a.PageUrl, Preview(a.Body, 280), a.Status.ToString(), authors[a.AuthorUserId]))];
     }
 
-    internal static DocRevision Revision(Doc doc, string action, Guid actorUserId, DateTime now) => new()
+    /// <param name="copiedFrom">For a doc created as a copy: the doc it was copied from (duplicated, or a template).</param>
+    internal static DocRevision Revision(Doc doc, string action, Guid actorUserId, DateTime now, Doc? copiedFrom = null) => new()
     {
         DocId = doc.Id, OrganizationId = doc.OrganizationId, Version = doc.Version, Action = action, ActorUserId = actorUserId,
         OccurredAt = now, Folder = doc.Folder, Title = doc.Title, Content = doc.Content,
         State = DocKinds.HasCards(doc.Kind) ? doc.State : null,
+        CopiedFromDocId = copiedFrom?.Id, CopiedFromTitle = copiedFrom?.Title, FromTemplate = copiedFrom?.IsTemplate ?? false,
     };
 
     internal static async Task<Dictionary<Guid, DocActor>> ActorsAsync(PinmeldDbContext db, IEnumerable<Guid> ids, CancellationToken ct)

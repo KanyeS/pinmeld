@@ -38,7 +38,10 @@ export interface DocBodyProps {
   onGuide: () => void;
 }
 
-/** The doc's text: the live editor (with the formatting toolbar) while editing, or the reading view. */
+/**
+ * The doc's text: the live editor (with the formatting toolbar) while editing, the same editor read-only while reviewing
+ * a locked doc (its Markdown as written), or the reading view.
+ */
 export function DocBody(props: DocBodyProps) {
   const { orgId, session, tree, mode, canEdit, commentLinks, editorRef } = props;
   const host = useRef<HTMLDivElement>(null);
@@ -93,7 +96,7 @@ export function DocBody(props: DocBodyProps) {
 
   // The editor, with others' carets and pointers.
   useEffect(() => {
-    if (mode !== "edit" || !host.current) return;
+    if (mode === "read" || !host.current) return;
     const editor = createEditor(host.current, session, {
       titles: () => treeRef.current.docs,
       openLink: (link, newTab) =>

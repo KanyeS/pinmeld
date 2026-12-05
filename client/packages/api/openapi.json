@@ -2102,6 +2102,36 @@
         }
       }
     },
+    "/api/admin/performance": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Where the server\u0027s time goes, per feature and endpoint, over the last few minutes (up to a day)",
+        "parameters": [
+          {
+            "name": "minutes",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/appearance": {
       "put": {
         "tags": [
@@ -3464,6 +3494,159 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/announcements": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "The announcements you can change: the whole organisation\u0027s (Admins) and your products\u0027 (their Managers); scheduled, live and recently ended",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AnnouncementResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Announce something, now or later",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAnnouncementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/announcements/{id}": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Change, reschedule or end an announcement",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAnnouncementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -4850,6 +5033,47 @@
         }
       }
     },
+    "/api/docs/{docId}/lock": {
+      "put": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "Lock or unlock a doc (Managers and above in its own space): locked, everyone else only reads it",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocLockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/docs/{docId}/appearance": {
       "put": {
         "tags": [
@@ -5064,6 +5288,88 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/copy": {
+      "post": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "Copy a doc or board into a new one in a space you can add to: to duplicate it, or to start a doc from a template",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyDocRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocSummaryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/template": {
+      "put": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "Make a doc or board a template, or an ordinary one again (Commenter and above in its own organisation)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -6988,6 +7294,103 @@
           "Resolved"
         ]
       },
+      "AnnouncementResponse": {
+        "required": [
+          "id",
+          "organizationId",
+          "organizationName",
+          "projectId",
+          "projectName",
+          "title",
+          "body",
+          "link",
+          "tone",
+          "startsAt",
+          "endsAt",
+          "status",
+          "author",
+          "read"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "projectName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tone": {
+            "enum": [
+              "info",
+              "warning",
+              "success"
+            ],
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "live",
+              "ended"
+            ],
+            "type": "string"
+          },
+          "author": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationActor"
+              }
+            ]
+          },
+          "read": {
+            "type": "boolean"
+          }
+        }
+      },
       "AppearanceResponse": {
         "required": [
           "accent",
@@ -7298,6 +7701,30 @@
           }
         }
       },
+      "CopyDocRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "CreateAccessRequest": {
         "type": "object",
         "properties": {
@@ -7318,6 +7745,56 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateAnnouncementRequest": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -8054,6 +8531,17 @@
           }
         }
       },
+      "DocLockRequest": {
+        "required": [
+          "locked"
+        ],
+        "type": "object",
+        "properties": {
+          "locked": {
+            "type": "boolean"
+          }
+        }
+      },
       "DocOrgShareResponse": {
         "required": [
           "organizationId",
@@ -8267,6 +8755,18 @@
               "null",
               "string"
             ]
+          },
+          "isLocked": {
+            "type": "boolean",
+            "default": false
+          },
+          "canLock": {
+            "type": "boolean",
+            "default": false
+          },
+          "isTemplate": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -8354,6 +8854,23 @@
           },
           "title": {
             "type": "string"
+          },
+          "copiedFromDocId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "copiedFromTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromTemplate": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -8508,6 +9025,14 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "isLocked": {
+            "type": "boolean",
+            "default": false
+          },
+          "isTemplate": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -8536,6 +9061,17 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DocTemplateRequest": {
+        "required": [
+          "isTemplate"
+        ],
+        "type": "object",
+        "properties": {
+          "isTemplate": {
+            "type": "boolean"
           }
         }
       },
@@ -9042,7 +9578,8 @@
       "InboxResponse": {
         "required": [
           "unread",
-          "items"
+          "items",
+          "announcements"
         ],
         "type": "object",
         "properties": {
@@ -9054,6 +9591,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/NotificationResponse"
+            }
+          },
+          "announcements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementResponse"
             }
           }
         }
@@ -10160,6 +10703,129 @@
           },
           "myRole": {
             "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "PerformanceFeatureResponse": {
+        "required": [
+          "stats",
+          "share",
+          "operations"
+        ],
+        "type": "object",
+        "properties": {
+          "stats": {
+            "$ref": "#/components/schemas/PerformanceStatsResponse"
+          },
+          "share": {
+            "type": "number",
+            "format": "double"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PerformanceStatsResponse"
+            }
+          }
+        }
+      },
+      "PerformanceResponse": {
+        "required": [
+          "from",
+          "to",
+          "serverStartedAt",
+          "minutes",
+          "calls",
+          "totalMs",
+          "dbMs",
+          "features"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "serverStartedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "dbMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PerformanceFeatureResponse"
+            }
+          }
+        }
+      },
+      "PerformanceStatsResponse": {
+        "required": [
+          "name",
+          "calls",
+          "failed",
+          "totalMs",
+          "averageMs",
+          "p95Ms",
+          "maxMs",
+          "dbMs",
+          "dbQueries"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "p95Ms": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "dbMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "dbQueries": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -12249,6 +12915,57 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "UpdateAnnouncementRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "clearEndsAt": {
+            "type": "boolean",
+            "default": false
+          },
+          "endNow": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

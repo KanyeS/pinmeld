@@ -63,8 +63,10 @@ internal static class ShareEndpoints
                 return TypedResults.NotFound();
             }
 
-            var doc = await db.Docs.AsNoTracking().Where(d => d.Id == request.DocId && d.DeletedAt == null).Select(d => new { d.Id, d.OrganizationId, d.ProjectId }).SingleOrDefaultAsync(ct);
-            var check = doc is null ? AccessResult.NotFound() : await access.CheckSpaceAsync(doc.OrganizationId, doc.ProjectId, Permission.Comment, ct);
+            var doc = await db.Docs.AsNoTracking().Where(d => d.Id == request.DocId && d.DeletedAt == null).Select(d => new { d.Id, d.OrganizationId, d.ProjectId, d.IsLocked }).SingleOrDefaultAsync(ct);
+            // A locked doc is made public only by those who can edit it locked.
+            var check = doc is null ? AccessResult.NotFound()
+                : await access.CheckSpaceAsync(doc.OrganizationId, doc.ProjectId, doc.IsLocked ? Permission.ManageAccess : Permission.Comment, ct);
             if (!check.IsAllowed)
             {
                 return check.Denied!;
@@ -161,14 +163,14 @@ internal static class ShareEndpoints
 
         if (docId is { } d)
         {
-            var doc = await db.Docs.Where(x => x.Id == d && x.DeletedAt == null).Select(x => new { x.OrganizationId, x.ProjectId }).SingleOrDefaultAsync(ct);
+            var doc = await db.Docs.Where(x => x.Id == d && x.DeletedAt == null).Select(x => new { x.OrganizationId, x.ProjectId, x.IsLocked }).SingleOrDefaultAsync(ct);
             var check = doc is null ? AccessResult.NotFound() : await access.CheckSpaceAsync(doc.OrganizationId, doc.ProjectId, Permission.View, ct);
             if (!check.IsAllowed)
             {
                 return check.Denied!;
             }
 
-            var canRevoke = check.Role.Grants(Permission.Comment);
+            var canRevoke = check.Role.Grants(doc!.IsLocked ? Permission.ManageAccess : Permission.Comment);
             var rows = await db.ShareLinks.AsNoTracking().Where(s => s.DocId == d && s.RevokedAt == null).OrderByDescending(s => s.CreatedAt).ToListAsync(ct);
             return TypedResults.Ok(await ToResponsesAsync(db, secrets, http, rows, _ => canRevoke, now, ct));
         }
@@ -186,9 +188,9 @@ internal static class ShareEndpoints
 
         var me = currentUser.Id!.Value;
         // Doc links: anyone who could make the doc public. Page and project links: who made them, or a project Admin.
-        var docSpace = share.DocId is { } sharedDoc ? await db.Docs.Where(x => x.Id == sharedDoc).Select(x => x.ProjectId).SingleOrDefaultAsync(ct) : null;
+        var docSpace = share.DocId is { } sharedDoc ? await db.Docs.Where(x => x.Id == sharedDoc).Select(x => new { x.ProjectId, x.IsLocked }).SingleOrDefaultAsync(ct) : null;
         var check = share.DocId is { }
-            ? await access.CheckSpaceAsync(share.OrganizationId, docSpace, Permission.Comment, ct)
+            ? await access.CheckSpaceAsync(share.OrganizationId, docSpace?.ProjectId, docSpace?.IsLocked == true ? Permission.ManageAccess : Permission.Comment, ct)
             : await access.CheckProjectAsync(share.ProjectId!.Value, share.CreatedByUserId == me ? Permission.View : Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {

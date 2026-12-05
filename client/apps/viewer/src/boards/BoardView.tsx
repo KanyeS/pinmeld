@@ -8,16 +8,29 @@ import {
   DropdownMenuTrigger,
 } from "@pinmeld/ui/components/dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
-import { Braces, Building2, Download, FileCode, FileDown, History, Image, Printer, Shapes, Trash2 } from "lucide-react";
+import {
+  Braces,
+  Building2,
+  Download,
+  FileCode,
+  FileDown,
+  History,
+  Image,
+  MoreHorizontal,
+  Printer,
+  Shapes,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
 import { DocSession } from "@/docs/collab";
+import { CopyMenuItems, canCopy, TemplateBadge, useTemplateToggle } from "@/docs/doc-view/CopyActions";
 import { PeopleHere, SaveStatus, TitleRow } from "@/docs/doc-view/DocHeader";
 import { OrgShareButton } from "@/docs/doc-view/OrgShareDialog";
 import { useSessionState } from "@/docs/doc-view/useSessionState";
-import { type DocTree, docsApi } from "@/docs/docsApi";
+import { type DocInfo, type DocTree, docsApi } from "@/docs/docsApi";
 import { spaceOf, summaryDocs } from "@/docs/links";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
@@ -151,6 +164,10 @@ export function BoardView({ orgId, docId, tree }: { orgId: string; docId: string
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {info.data.isTemplate && <TemplateBadge />}
+        {canCopy(info.data.kind) && info.data.canManage && (
+          <BoardMore info={info.data} tree={tree} onError={setError} />
+        )}
         <OrgShareButton info={info.data} />
         {info.data.canManage && (
           <ConfirmButton
@@ -198,5 +215,25 @@ export function BoardView({ orgId, docId, tree }: { orgId: string; docId: string
         onOpenChange={setHistoryOpen}
       />
     </main>
+  );
+}
+
+/** The board's More menu: Duplicate, and using it as a template (with its warning). */
+function BoardMore({ info, tree, onError }: { info: DocInfo; tree: DocTree; onError: (e: Error | null) => void }) {
+  const template = useTemplateToggle(info, onError);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon" className="size-8" title="More" aria-label="More" />}
+        >
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="min-w-56">
+          <CopyMenuItems info={info} tree={tree} onError={onError} onToggleTemplate={template.toggle} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {template.dialog}
+    </>
   );
 }

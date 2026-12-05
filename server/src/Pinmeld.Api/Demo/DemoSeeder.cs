@@ -550,7 +550,11 @@ internal sealed partial class DemoSeeder(
         return after.StateDiffV1(empty);
     }
 
-    /// <summary>Adds a sample doc. Each has its own icon and colour (from the picker's swatches), so the demo shows them off.</summary>
+    /// <summary>
+    /// Adds a sample doc. Each has its own icon and colour (from the picker's swatches), so the demo shows them off.
+    /// Markdown docs are locked, so visitors read and review them but the team's text stays as written; boards and
+    /// kanbans stay open for visitors to try.
+    /// </summary>
     private Doc AddDoc(
         Guid? projectId, string folder, string title, DateTime now, string content, string kind = DocKinds.Doc, string? icon = null, string? color = null,
         Guid? id = null)
@@ -559,6 +563,7 @@ internal sealed partial class DemoSeeder(
         {
             Id = id ?? (SampleDocIds.TryGetValue(title, out var sample) ? sample : Guid.CreateVersion7()), OrganizationId = DemoPolicy.OrganizationId, ProjectId = projectId, Kind = kind, CreatedByUserId = Team, CreatedAt = now,
             UpdatedByUserId = Team, UpdatedAt = now, Content = content, Icon = icon, Color = color,
+            IsLocked = kind == DocKinds.Doc,
         };
         if (kind == DocKinds.Kanban)
         {

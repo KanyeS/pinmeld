@@ -8,6 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Pinmeld.Tests.Demo;
 
+public sealed record LockedKindsDocDto(Guid Id, string Title, string Kind, bool IsLocked);
+
+public sealed record LockedKindsTreeDto(List<LockedKindsDocDto> Docs);
+
 /// <summary>A server with <c>Pinmeld:Demo</c> on, small daily limits, and a practice page of its own.</summary>
 public sealed class DemoApiFactory : PinmeldApiFactory
 {
@@ -280,8 +284,25 @@ public sealed class DemoTests(DemoApiFactory factory)
             var doc = Assert.Single(tree.Docs, d => d.Title == title);
             using var ydoc = new YDotNet.Document.Doc();
             var text = ydoc.Text("content");
-            Apply(ydoc, await probe.OpenAsync(doc.Id));
+            var open = await probe.OpenAsync(doc.Id);
+            Apply(ydoc, open);
             Assert.True(Read(ydoc, text).Length > 100, $"{title} opened with: {Read(ydoc, text)}");
+            // Locked: visitors read and review it, but the team's text stays as written.
+            Assert.False(open.CanEdit, $"{title} can be edited");
+        }
+
+        // Every Markdown doc is locked; the board and the kanban stay open for visitors to try.
+        using (var locked = await visitor.GetAsync(new Uri($"/api/orgs/{DemoPolicy.OrganizationId}/docs", UriKind.Relative)))
+        {
+            var guide = DemoSeeder.GuideDocs.Select(g => g.Id).ToHashSet();
+            var seeded = (await locked.ReadAsync<LockedKindsTreeDto>()).Docs
+                .Where(d => guide.Contains(d.Id) || d.Title is "Welcome to the Pinmeld demo" or "Run your own Pinmeld" or "Checkout bugs"
+                    or "Everything a doc can do" or "Demo map" or "Demo roadmap")
+                .ToList();
+            Assert.Equal(6 + guide.Count, seeded.Count);
+            Assert.All(seeded, d => Assert.Equal(d.Kind == "doc", d.IsLocked));
+            Assert.Contains(seeded, d => d.Kind == "board");
+            Assert.Contains(seeded, d => d.Kind == "kanban");
         }
 
         // The board: its cards and arrow, with the docs on it among them.

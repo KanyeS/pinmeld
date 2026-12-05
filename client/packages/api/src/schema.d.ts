@@ -2121,6 +2121,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the server's time goes, per feature and endpoint, over the last few minutes (up to a day) */
+        get: {
+            parameters: {
+                query?: {
+                    minutes?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PerformanceResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/appearance": {
         parameters: {
             query?: never;
@@ -3592,6 +3630,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{orgId}/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The announcements you can change: the whole organisation's (Admins) and your products' (their Managers); scheduled, live and recently ended */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnnouncementResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Announce something, now or later */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateAnnouncementRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnnouncementResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change, reschedule or end an announcement */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateAnnouncementRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnnouncementResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/projects/{projectId}/issue-trackers": {
         parameters: {
             query?: never;
@@ -5028,6 +5193,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/docs/{docId}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Lock or unlock a doc (Managers and above in its own space): locked, everyone else only reads it */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DocLockRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/docs/{docId}/appearance": {
         parameters: {
             query?: never;
@@ -5240,6 +5447,90 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy a doc or board into a new one in a space you can add to: to duplicate it, or to start a doc from a template */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CopyDocRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocSummaryResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make a doc or board a template, or an ordinary one again (Commenter and above in its own organisation) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DocTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6308,6 +6599,29 @@ export interface components {
         };
         /** @enum {unknown} */
         AnnotationStatus: "Open" | "Resolved";
+        AnnouncementResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** Format: uuid */
+            projectId: null | string;
+            projectName: null | string;
+            title: string;
+            body: string;
+            link: null | string;
+            /** @enum {string} */
+            tone: "info" | "warning" | "success";
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: null | string;
+            /** @enum {string} */
+            status: "scheduled" | "live" | "ended";
+            author: null | components["schemas"]["NotificationActor"];
+            read: boolean;
+        };
         AppearanceResponse: {
             accent: null | string;
             docs: null | components["schemas"]["DocTheme"];
@@ -6386,9 +6700,27 @@ export interface components {
             /** Format: date-time */
             at: null | string;
         };
+        CopyDocRequest: {
+            title?: null | string;
+            folder?: null | string;
+            /** Format: uuid */
+            projectId?: null | string;
+        };
         CreateAccessRequest: {
             role?: null | components["schemas"]["Role"];
             message?: null | string;
+        };
+        CreateAnnouncementRequest: {
+            title: string;
+            body?: null | string;
+            link?: null | string;
+            tone?: null | string;
+            /** Format: uuid */
+            projectId?: null | string;
+            /** Format: date-time */
+            startsAt?: null | string;
+            /** Format: date-time */
+            endsAt?: null | string;
         };
         CreateDocRequest: {
             folder?: null | string;
@@ -6566,6 +6898,9 @@ export interface components {
             title: null | string;
             folder: null | string;
         };
+        DocLockRequest: {
+            locked: boolean;
+        };
         DocOrgShareResponse: {
             /** Format: uuid */
             organizationId: string;
@@ -6618,6 +6953,12 @@ export interface components {
             /** Format: uuid */
             featureId?: null | string;
             featureName?: null | string;
+            /** @default false */
+            isLocked?: boolean;
+            /** @default false */
+            canLock?: boolean;
+            /** @default false */
+            isTemplate?: boolean;
         };
         DocRevisionContentResponse: {
             /** Format: uuid */
@@ -6645,6 +6986,11 @@ export interface components {
             occurredAt: string;
             folder: string;
             title: string;
+            /** Format: uuid */
+            copiedFromDocId?: null | string;
+            copiedFromTitle?: null | string;
+            /** @default false */
+            fromTemplate?: boolean;
         };
         DocSearchResultResponse: {
             /** Format: uuid */
@@ -6687,6 +7033,10 @@ export interface components {
             projectId?: null | string;
             /** Format: uuid */
             featureId?: null | string;
+            /** @default false */
+            isLocked?: boolean;
+            /** @default false */
+            isTemplate?: boolean;
         };
         DocTagCountResponse: {
             tag: string;
@@ -6694,6 +7044,9 @@ export interface components {
             count: number;
             icon?: null | string;
             color?: null | string;
+        };
+        DocTemplateRequest: {
+            isTemplate: boolean;
         };
         DocTheme: {
             palette?: null | string[];
@@ -6833,6 +7186,7 @@ export interface components {
             /** Format: int32 */
             unread: number;
             items: components["schemas"]["NotificationResponse"][];
+            announcements: components["schemas"]["AnnouncementResponse"][];
         };
         IntegrationCreatedResponse: {
             integration: components["schemas"]["IntegrationResponse"];
@@ -7126,6 +7480,48 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             myRole: components["schemas"]["Role"];
+        };
+        PerformanceFeatureResponse: {
+            stats: components["schemas"]["PerformanceStatsResponse"];
+            /** Format: double */
+            share: number;
+            operations: components["schemas"]["PerformanceStatsResponse"][];
+        };
+        PerformanceResponse: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: date-time */
+            serverStartedAt: string;
+            /** Format: int32 */
+            minutes: number;
+            /** Format: int64 */
+            calls: number;
+            /** Format: double */
+            totalMs: number;
+            /** Format: double */
+            dbMs: number;
+            features: components["schemas"]["PerformanceFeatureResponse"][];
+        };
+        PerformanceStatsResponse: {
+            name: string;
+            /** Format: int64 */
+            calls: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: double */
+            totalMs: number;
+            /** Format: double */
+            averageMs: number;
+            /** Format: double */
+            p95Ms: number;
+            /** Format: double */
+            maxMs: number;
+            /** Format: double */
+            dbMs: number;
+            /** Format: int64 */
+            dbQueries: number;
         };
         PersonResponse: {
             /** Format: uuid */
@@ -7656,6 +8052,20 @@ export interface components {
             /** Format: int32 */
             viewportWidth?: null | number;
         };
+        UpdateAnnouncementRequest: {
+            title?: null | string;
+            body?: null | string;
+            link?: null | string;
+            tone?: null | string;
+            /** Format: date-time */
+            startsAt?: null | string;
+            /** Format: date-time */
+            endsAt?: null | string;
+            /** @default false */
+            clearEndsAt?: boolean;
+            /** @default false */
+            endNow?: boolean;
+        };
         UpdateAppearanceRequest: {
             accent?: null | string;
             docs?: null | components["schemas"]["DocTheme"];
@@ -7777,6 +8187,7 @@ export type AnnotationMention = components['schemas']['AnnotationMention'];
 export type AnnotationResponse = components['schemas']['AnnotationResponse'];
 export type AnnotationRevisionResponse = components['schemas']['AnnotationRevisionResponse'];
 export type AnnotationStatus = components['schemas']['AnnotationStatus'];
+export type AnnouncementResponse = components['schemas']['AnnouncementResponse'];
 export type AppearanceResponse = components['schemas']['AppearanceResponse'];
 export type ApproveAccessRequest = components['schemas']['ApproveAccessRequest'];
 export type AuditEventResponse = components['schemas']['AuditEventResponse'];
@@ -7787,7 +8198,9 @@ export type BoardMediaResponse = components['schemas']['BoardMediaResponse'];
 export type ConnectKanbanTrackerRequest = components['schemas']['ConnectKanbanTrackerRequest'];
 export type ConnectedAppResponse = components['schemas']['ConnectedAppResponse'];
 export type ConsoleEntry = components['schemas']['ConsoleEntry'];
+export type CopyDocRequest = components['schemas']['CopyDocRequest'];
 export type CreateAccessRequest = components['schemas']['CreateAccessRequest'];
+export type CreateAnnouncementRequest = components['schemas']['CreateAnnouncementRequest'];
 export type CreateDocRequest = components['schemas']['CreateDocRequest'];
 export type CreateFeatureRequest = components['schemas']['CreateFeatureRequest'];
 export type CreateIntegrationRequest = components['schemas']['CreateIntegrationRequest'];
@@ -7811,6 +8224,7 @@ export type DocGraphEdge = components['schemas']['DocGraphEdge'];
 export type DocGraphNode = components['schemas']['DocGraphNode'];
 export type DocGraphResponse = components['schemas']['DocGraphResponse'];
 export type DocLinkResponse = components['schemas']['DocLinkResponse'];
+export type DocLockRequest = components['schemas']['DocLockRequest'];
 export type DocOrgShareResponse = components['schemas']['DocOrgShareResponse'];
 export type DocOrganizationResponse = components['schemas']['DocOrganizationResponse'];
 export type DocResponse = components['schemas']['DocResponse'];
@@ -7821,6 +8235,7 @@ export type DocSpaceFeatureResponse = components['schemas']['DocSpaceFeatureResp
 export type DocSpaceResponse = components['schemas']['DocSpaceResponse'];
 export type DocSummaryResponse = components['schemas']['DocSummaryResponse'];
 export type DocTagCountResponse = components['schemas']['DocTagCountResponse'];
+export type DocTemplateRequest = components['schemas']['DocTemplateRequest'];
 export type DocTheme = components['schemas']['DocTheme'];
 export type DocThemeResponse = components['schemas']['DocThemeResponse'];
 export type DocTreeResponse = components['schemas']['DocTreeResponse'];
@@ -7867,6 +8282,9 @@ export type NetworkListSource = components['schemas']['NetworkListSource'];
 export type NotificationActor = components['schemas']['NotificationActor'];
 export type NotificationResponse = components['schemas']['NotificationResponse'];
 export type OrganizationResponse = components['schemas']['OrganizationResponse'];
+export type PerformanceFeatureResponse = components['schemas']['PerformanceFeatureResponse'];
+export type PerformanceResponse = components['schemas']['PerformanceResponse'];
+export type PerformanceStatsResponse = components['schemas']['PerformanceStatsResponse'];
 export type PersonResponse = components['schemas']['PersonResponse'];
 export type PresenceTicketResponse = components['schemas']['PresenceTicketResponse'];
 export type ProjectResponse = components['schemas']['ProjectResponse'];
@@ -7928,6 +8346,7 @@ export type TrackerConnectionResponse = components['schemas']['TrackerConnection
 export type TrackerSettings = components['schemas']['TrackerSettings'];
 export type TrackerStatusResponse = components['schemas']['TrackerStatusResponse'];
 export type UpdateAnnotationRequest = components['schemas']['UpdateAnnotationRequest'];
+export type UpdateAnnouncementRequest = components['schemas']['UpdateAnnouncementRequest'];
 export type UpdateAppearanceRequest = components['schemas']['UpdateAppearanceRequest'];
 export type UpdateDocRequest = components['schemas']['UpdateDocRequest'];
 export type UpdateDocThemeRequest = components['schemas']['UpdateDocThemeRequest'];

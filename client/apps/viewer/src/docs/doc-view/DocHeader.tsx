@@ -23,6 +23,7 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import {
   BookOpen,
   Building2,
+  Code,
   FileArchive,
   FileCode,
   FileDown,
@@ -31,6 +32,7 @@ import {
   Info,
   Link2,
   Lock,
+  LockOpen,
   MoreHorizontal,
   PanelRightClose,
   PanelRightOpen,
@@ -52,13 +54,15 @@ import { type DocInfo, type DocTree, docsApi } from "../docsApi";
 import { type Appearance, IconPicker } from "../IconPicker";
 import { rewriteLinks } from "../links";
 import { TagBar } from "../tags";
+import { CopyMenuItems, TemplateBadge, useTemplateToggle } from "./CopyActions";
 import { type ExportFormat, exportDoc } from "./docExports";
 import { statusDotClass, statusLabel } from "./docViewText";
 import { OrgShareDialog, useOrgShareOptions } from "./OrgShareDialog";
 import { SpaceMenu } from "./SpaceMenu";
 import { useSessionState } from "./useSessionState";
 
-export type Mode = "edit" | "read";
+/** Reading the rendered doc, editing it, or reviewing a locked one: its Markdown in the editor, read-only. */
+export type Mode = "edit" | "read" | "review";
 
 export interface DocHeaderProps {
   orgId: string;
@@ -102,6 +106,8 @@ export function DocHeader(props: DocHeaderProps) {
           </span>
         )}
         <div className="flex items-center gap-1">
+          {info.isTemplate && <TemplateBadge />}
+          {info.isLocked && <LockedBadge canLock={!!info.canLock} />}
           <SaveStatus status={state?.status ?? "connecting"} canEdit={canEdit} />
           <PeopleHere peers={state?.peers ?? []} onFollow={props.onFollow} />
           <DocTools {...props} onError={setError} />
@@ -135,6 +141,24 @@ export function SaveStatus({ status, canEdit }: { status: SessionStatus; canEdit
       <span className={cn("size-2 rounded-full", statusDotClass(status))} />
       {statusLabel(status, canEdit)}
     </span>
+  );
+}
+
+/** Says the doc is locked, and who can still change it. */
+function LockedBadge({ canLock }: { canLock: boolean }) {
+  return (
+    <Badge
+      variant="outline"
+      className="mr-1"
+      title={
+        canLock
+          ? "Locked: only Managers, Admins and Owners can change it. You can, and can unlock it from the menu."
+          : "Locked: only Managers, Admins and Owners can change it. You can read it, or review its Markdown."
+      }
+    >
+      <Lock data-icon="inline-start" />
+      Locked
+    </Badge>
   );
 }
 
@@ -200,6 +224,7 @@ function DocTools({
   const [orgShareOpen, setOrgShareOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const orgShare = useOrgShareOptions(info);
+  const template = useTemplateToggle(info, onError);
   const publicLinks = me.features.sharing && !info.sharedFrom;
   const publicLink = useDocPublicLink(info.id, publicLinks);
   const live = publicLinks ? publicLink.live : undefined;
@@ -225,21 +250,19 @@ function DocTools({
       setExporting(null);
     }
   };
-  const editing = mode === "edit";
+  const setLocked = async (locked: boolean) => {
+    onError(null);
+    try {
+      await docsApi.setLocked(info.id, locked);
+      await refreshAll();
+    } catch (e) {
+      onError(e as Error);
+    }
+  };
   return (
     <>
       {live && <PublicBadge share={live} />}
-      {canEdit && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setMode(editing ? "read" : "edit")}
-          title={editing ? "Reading view" : "Edit"}
-        >
-          {editing ? <BookOpen data-icon="inline-start" /> : <PenLine data-icon="inline-start" />}
-          {editing ? "Read" : "Edit"}
-        </Button>
-      )}
+      <ModeButton mode={mode} setMode={setMode} canEdit={canEdit} locked={!!info.isLocked} />
       <Button
         variant="ghost"
         size="icon"
@@ -272,6 +295,7 @@ function DocTools({
             <History />
             History
           </DropdownMenuItem>
+          <CopyMenuItems info={info} tree={tree} onError={onError} onToggleTemplate={template.toggle} />
           <DropdownMenuSeparator />
           <DropdownMenuLabel>{exporting ? "Exporting…" : "Export"}</DropdownMenuLabel>
           <DropdownMenuItem disabled={!!exporting} onClick={() => void runExport("markdown")}>
@@ -315,6 +339,15 @@ function DocTools({
               Make private
             </DropdownMenuItem>
           )}
+          {info.canLock && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => void setLocked(!info.isLocked)}>
+                {info.isLocked ? <LockOpen /> : <Lock />}
+                {info.isLocked ? "Unlock doc" : "Lock doc"}
+              </DropdownMenuItem>
+            </>
+          )}
           {info.canManage && (
             <>
               <DropdownMenuSeparator />
@@ -328,6 +361,7 @@ function DocTools({
       </DropdownMenu>
       <ErrorText error={publicLinks ? publicLink.error : null} />
       <OrgShareDialog info={info} open={orgShareOpen} onOpenChange={setOrgShareOpen} />
+      {template.dialog}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -346,6 +380,42 @@ function DocTools({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/** Read and the other view beside it: Edit for editors, or Review (the Markdown, read-only) for everyone else on a locked doc. */
+function ModeButton({
+  mode,
+  setMode,
+  canEdit,
+  locked,
+}: {
+  mode: Mode;
+  setMode: (mode: Mode) => void;
+  canEdit: boolean;
+  locked: boolean;
+}) {
+  const other: Mode | null = canEdit ? "edit" : locked ? "review" : null;
+  if (!other) return null;
+  if (mode !== "read") {
+    return (
+      <Button variant="ghost" size="sm" onClick={() => setMode("read")} title="Reading view">
+        <BookOpen data-icon="inline-start" />
+        Read
+      </Button>
+    );
+  }
+  const editing = other === "edit";
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => setMode(other)}
+      title={editing ? "Edit" : "Review the Markdown (read only)"}
+    >
+      {editing ? <PenLine data-icon="inline-start" /> : <Code data-icon="inline-start" />}
+      {editing ? "Edit" : "Review"}
+    </Button>
   );
 }
 

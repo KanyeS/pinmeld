@@ -77,6 +77,18 @@ export const docsApi = {
   /** Sets the doc's icon and colour (null for the defaults). Not a change to the doc: no version needed. */
   setAppearance: (docId: string, appearance: { icon: string | null; color: string | null }) =>
     api.put("/api/docs/{docId}/appearance", { ...doc(docId), body: appearance }) as Promise<DocResponse>,
+  /**
+   * Copies a doc or board into a new one in `projectId`'s space (null for General): to duplicate it, or to start a doc from a
+   * template. Without a title: the original's, with "(copy)" after it unless it's a template. Clashing titles get a number.
+   */
+  copy: (docId: string, target: { title?: string; folder: string; projectId: string | null }) =>
+    api.post("/api/docs/{docId}/copy", { ...doc(docId), body: target }),
+  /** Makes the doc a template (offered when adding a doc), or an ordinary doc again. */
+  setTemplate: (docId: string, isTemplate: boolean) =>
+    api.put("/api/docs/{docId}/template", { ...doc(docId), body: { isTemplate } }) as Promise<DocResponse>,
+  /** Locks or unlocks the doc (Managers and above): locked, everyone else only reads it. */
+  setLocked: (docId: string, locked: boolean) =>
+    api.put("/api/docs/{docId}/lock", { ...doc(docId), body: { locked } }) as Promise<DocResponse>,
   /** Shares the doc with another organisation (the same doc, not a copy), or changes whether it can edit the text. */
   shareWithOrg: (docId: string, orgId: string, canEdit: boolean) =>
     api.put("/api/docs/{docId}/organizations/{orgId}", { params: { path: { docId, orgId } }, body: { canEdit } }),

@@ -67,6 +67,7 @@ internal sealed class DocRevisionConfiguration : IEntityTypeConfiguration<DocRev
         builder.Property(r => r.Action).HasMaxLength(16);
         builder.Property(r => r.Folder).HasMaxLength(Doc.MaxFolderLength);
         builder.Property(r => r.Title).HasMaxLength(Doc.MaxTitleLength);
+        builder.Property(r => r.CopiedFromTitle).HasMaxLength(Doc.MaxTitleLength);
         builder.HasIndex(r => new { r.DocId, r.Version });
         builder.HasIndex(r => new { r.OrganizationId, r.OccurredAt });
         builder.HasOne<Doc>().WithMany().HasForeignKey(r => r.DocId).OnDelete(DeleteBehavior.Cascade);

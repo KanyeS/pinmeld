@@ -75,6 +75,18 @@ public sealed class Doc
     /// <summary>The colour for the doc's icon, <c>#rrggbb</c>; null for the theme's.</summary>
     public string? Color { get; set; }
 
+    /// <summary>
+    /// Locked: only Managers and above in its own space (product Managers, organisation Admins and Owners) can edit, rename,
+    /// move, delete or share it, or unlock it. Everyone else who can open it only reads it, whatever their role.
+    /// </summary>
+    public bool IsLocked { get; set; }
+
+    /// <summary>
+    /// A template: offered under "From template" when adding a doc, and copied (text, icon and colour) into a new doc
+    /// each time. Only markdown docs and boards can be templates (<see cref="DocKinds.CanCopy"/>).
+    /// </summary>
+    public bool IsTemplate { get; set; }
+
     public void Place(string folder, string title)
     {
         Folder = folder;
@@ -132,6 +144,10 @@ public static class DocKinds
 
     /// <summary>Kinds whose Yjs document holds maps, not text: any edit is a change, and history keeps the whole state.</summary>
     public static bool HasCards(string? kind) => kind is Board or Kanban;
+
+    /// <summary>Kinds that can be duplicated and made templates: all they are is their Yjs document (and a board's pictures).
+    /// A kanban's tasks and a site's files live elsewhere.</summary>
+    public static bool CanCopy(string? kind) => kind is Doc or Board;
 }
 
 public static class DocActions
@@ -170,6 +186,16 @@ public sealed class DocRevision
     /// <summary>For a board: its whole Yjs document at this point (cards, arrows, notes), so it can be shown and restored.
     /// Null for docs, whose <see cref="Content"/> is all there is.</summary>
     public byte[]? State { get; init; }
+
+    /// <summary>For a doc created as a copy (duplicated, or from a template): the doc it was copied from. Not a foreign key:
+    /// history outlives the original.</summary>
+    public Guid? CopiedFromDocId { get; init; }
+
+    /// <summary>That doc's title when it was copied, so history can name it even after it's renamed or deleted.</summary>
+    public string? CopiedFromTitle { get; init; }
+
+    /// <summary>Whether that doc was a template (<see cref="Doc.IsTemplate"/>) when it was copied, rather than duplicated.</summary>
+    public bool FromTemplate { get; init; }
 }
 
 /// <summary>

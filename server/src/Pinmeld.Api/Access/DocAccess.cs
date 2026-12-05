@@ -11,8 +11,22 @@ namespace Pinmeld.Api.Access;
 /// <param name="HomeRole">Their role in the doc's own space (its organisation's General space, or its product), or null if they can't see that space.</param>
 /// <param name="SharedRole">Their role through organisations the doc is shared with (see <see cref="Domain.Docs.DocOrgShare"/>), or null.</param>
 /// <param name="OrganizationId">The doc's own organisation.</param>
-public sealed record DocRole(Role? HomeRole, Role? SharedRole, Guid OrganizationId)
+/// <param name="IsLocked">Whether the doc is locked (<see cref="Doc.IsLocked"/>). Both roles above already allow for it.</param>
+/// <param name="CanLock">Whether they can lock and unlock it, and still edit it while it's locked: Managers and above in its own space.</param>
+public sealed record DocRole(Role? HomeRole, Role? SharedRole, Guid OrganizationId, bool IsLocked = false, bool CanLock = false)
 {
+    /// <summary>
+    /// Their access to a doc from their roles before any lock: on a locked doc, anyone who can't lock it is a Viewer
+    /// in both its own space and through shares, so every check made with these roles treats it as read-only.
+    /// </summary>
+    public static DocRole Of(Role? homeRole, Role? sharedRole, Guid organizationId, bool isLocked)
+    {
+        var canLock = homeRole is { } home && home.Grants(Permission.ManageAccess);
+        return isLocked && !canLock
+            ? new DocRole(homeRole is null ? null : Role.Viewer, sharedRole is null ? null : Role.Viewer, organizationId, true, false)
+            : new DocRole(homeRole, sharedRole, organizationId, isLocked, canLock);
+    }
+
     /// <summary>What they can do with the doc's text: the higher of the two.</summary>
     public Role Role => (HomeRole, SharedRole) switch
     {
@@ -119,7 +133,7 @@ internal static class DocAccess
     public static async Task<DocRole?> RoleAsync(PinmeldDbContext db, Guid userId, Guid docId, bool includeDeleted, CancellationToken ct)
     {
         var doc = await db.Docs.AsNoTracking().Where(d => d.Id == docId && (includeDeleted || d.DeletedAt == null))
-            .Select(d => new { d.OrganizationId, d.ProjectId, d.FeatureId }).SingleOrDefaultAsync(ct);
+            .Select(d => new { d.OrganizationId, d.ProjectId, d.FeatureId, d.IsLocked }).SingleOrDefaultAsync(ct);
         if (doc is null)
         {
             return null;
@@ -128,7 +142,7 @@ internal static class DocAccess
         var scope = await ScopeAsync(db, userId, doc.OrganizationId, ct);
         var home = scope.CanSee(doc.ProjectId, doc.FeatureId) ? scope.RoleIn(doc.ProjectId) : null;
         var sharedRole = await SharedRoleAsync(db, userId, docId, ct);
-        return home is null && sharedRole is null ? null : new DocRole(home, sharedRole, doc.OrganizationId);
+        return home is null && sharedRole is null ? null : DocRole.Of(home, sharedRole, doc.OrganizationId, doc.IsLocked);
     }
 
     /// <summary>The user's role on a doc through the organisations it's shared with, or null.</summary>

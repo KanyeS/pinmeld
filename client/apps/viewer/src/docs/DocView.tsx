@@ -66,9 +66,14 @@ export function DocView({ orgId, docId, tree, onTag }: DocViewProps) {
   const canEdit = snapshot?.canEdit ?? false;
   // On a demo server, sample people move about the doc with you (only in this browser).
   useDemoPeers(session, !!me.features.demo && liveCursors && !!snapshot?.loaded);
+  // Out of the editor when editing is taken away, except on a locked doc, where it stays open read-only (reviewing);
+  // back to editing when it's given back.
+  const locked = !!info.data?.isLocked;
   useEffect(() => {
-    if (snapshot && !snapshot.canEdit && mode === "edit" && snapshot.loaded) setMode("read");
-  }, [snapshot, mode]);
+    if (!snapshot?.loaded || mode === "read") return;
+    const next = snapshot.canEdit ? "edit" : locked ? "review" : "read";
+    if (next !== mode) setMode(next);
+  }, [snapshot, mode, locked]);
 
   if (info.error) {
     return (

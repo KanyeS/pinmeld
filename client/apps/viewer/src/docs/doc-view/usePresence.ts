@@ -60,7 +60,7 @@ export function usePresence(
   session: DocSession,
   editorRef: RefObject<DocEditor | null>,
   readingRef: RefObject<HTMLElement | null>,
-  mode: "read" | "edit",
+  mode: "read" | "edit" | "review",
   enabled: boolean,
 ): void {
   useEffect(() => {

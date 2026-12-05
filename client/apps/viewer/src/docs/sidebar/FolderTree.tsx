@@ -3,6 +3,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@pinmeld/ui/components/dropdown-menu";
@@ -16,6 +17,7 @@ import {
   FolderPlus,
   Globe,
   LayoutDashboard,
+  Lock,
   type LucideIcon,
   Pencil,
   Plus,
@@ -48,6 +50,8 @@ export interface FolderTreeProps {
   onDeleteFolder: (path: string) => void;
   /** Opens the import dialog for a folder. */
   onImport: (folder: string) => void;
+  /** Templates new docs can start from, offered in the add menus. */
+  templates: DocSummary[];
 }
 
 /** A folder's contents: its folders (each with its own contents when open), then its docs. */
@@ -98,6 +102,7 @@ function FolderItem(props: FolderTreeProps & { folder: FolderNode }) {
 
 /** A folder's row: open/close it, drag it, drop docs and folders on it; on hover, new doc/folder, rename and delete. */
 function FolderRow({
+  templates,
   space,
   folder,
   depth,
@@ -109,8 +114,8 @@ function FolderRow({
   onDeleteFolder,
   onImport,
 }: FolderTreeProps & { folder: FolderNode; isOpen: boolean }) {
-  const createHere = (kind: "doc" | "board" | "kanban" | "site" | "folder") => {
-    setDraft({ kind, parent: folder.path });
+  const createHere = (kind: NewKind, template?: DocSummary) => {
+    setDraft({ kind, parent: folder.path, template });
     if (!isOpen) toggle(folder.path);
   };
   const Chevron = isOpen ? ChevronDown : ChevronRight;
@@ -140,7 +145,13 @@ function FolderRow({
       </button>
       {canEdit && (
         <span className="hidden shrink-0 items-center pr-1 group-hover:flex has-data-popup-open:flex">
-          <AddMenu small where="in this folder" onCreate={createHere} onImport={() => onImport(folder.path)} />
+          <AddMenu
+            small
+            where="in this folder"
+            templates={templates}
+            onCreate={createHere}
+            onImport={() => onImport(folder.path)}
+          />
           <IconButton small title="Rename" onClick={() => setDraft({ kind: "rename", path: folder.path })}>
             <Pencil />
           </IconButton>
@@ -190,6 +201,11 @@ export function DocRow({
         className={cn("size-3.5 shrink-0", !doc.color && "text-muted-foreground")}
       />
       <span className="truncate">{doc.title}</span>
+      {doc.isLocked && (
+        <span className="shrink-0 text-muted-foreground" title="Locked: only Managers, Admins and Owners can change it">
+          <Lock className="size-3" aria-label="Locked" />
+        </span>
+      )}
       {showFolder && doc.folder && (
         <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{doc.folder}</span>
       )}
@@ -314,11 +330,14 @@ const ADD_OPTIONS: {
 export function AddMenu({
   onCreate,
   onImport,
+  templates,
   small,
   where,
 }: {
-  onCreate: (kind: NewKind) => void;
+  /** With a template: a new doc (or board) copied from it. */
+  onCreate: (kind: NewKind, template?: DocSummary) => void;
   onImport: () => void;
+  templates: DocSummary[];
   small?: boolean;
   /** Added to the button's title, e.g. "in this folder". */
   where?: string;
@@ -346,6 +365,23 @@ export function AddMenu({
           ({ kind, label, description, icon: Icon }) => (
             <AddItem key={kind} icon={Icon} label={label} description={description} onClick={() => onCreate(kind)} />
           ),
+        )}
+        {templates.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>From template</DropdownMenuLabel>
+            {templates.map((t) => (
+              <DropdownMenuItem key={t.id} onClick={() => onCreate(t.kind === "board" ? "board" : "doc", t)}>
+                <DocIcon
+                  icon={t.icon}
+                  kind={t.kind}
+                  color={t.color}
+                  className={cn("shrink-0", !t.color && "text-muted-foreground")}
+                />
+                <span className="truncate">{t.title}</span>
+              </DropdownMenuItem>
+            ))}
+          </>
         )}
         <DropdownMenuSeparator />
         <AddItem

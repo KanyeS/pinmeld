@@ -70,6 +70,16 @@ one click.
 Every doc, board, kanban and site can have its own icon and colour: click its icon in the header. Anything that hasn't
 chosen gets the organisation's default for its kind. See [Look and feel](14-look.md).
 
+## Duplicates and templates
+
+**Duplicate** in a doc's or board's **More** menu makes a copy beside it, called "(copy)", with the same text, icon and
+colour. A board's copy gets its pictures too. The copy has its own history, and changing one doesn't change the other.
+
+**Use as a template** marks a doc or board as a template, after a warning. Templates leave the sidebar and show a
+**Template** badge. They're listed under **From template** in every **+** menu instead: pick one, type a title, and the new
+doc starts with the template's text. To open a template to change it, find it with search (Ctrl K). **Stop using as a
+template** puts it back in the sidebar. Kanbans and hosted sites can't be copied or used as templates.
+
 ## History and undo
 
 - **History** in the doc's **More** menu lists saved versions. Open one to see it, and restore it if you can edit.
@@ -91,6 +101,10 @@ chosen gets the organisation's default for its kind. See [Look and feel](14-look
 ## Who can do what
 
 People who can comment in a space can add, edit, rename, move and delete its docs. Viewers can only read them.
+
+Managers, Admins and Owners can **lock** a doc from its **More** menu. A locked doc shows a lock in the sidebar and a
+**Locked** badge in its header. Only Managers, Admins and Owners can then edit, rename, move, delete, share or unlock it.
+Everyone else can **Read** it, or **Review** its Markdown in the editor without being able to change it.
 
 Back to the [Pinmeld guide](00-pinmeld-guide.md).
 
