@@ -163,3 +163,10 @@ export const queries = {
       queryOptions({ queryKey: ["admin", "tracker-apps"], queryFn: () => api.get("/api/admin/tracker-apps") }),
   },
 };
+    /** Where the server's time went over the last `minutes`; refreshed every 30 seconds while shown. */
+    performance: (minutes: number) =>
+      queryOptions({
+        queryKey: ["admin", "performance", minutes],
+        queryFn: () => api.get("/api/admin/performance", { params: { query: { minutes } } }),
+        refetchInterval: 30_000,
+      }),

@@ -35,6 +35,7 @@ try
     builder.Services.AddPinmeldInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
     builder.Services.AddPinmeldHosting(builder.Configuration);
     builder.Services.AddPinmeldLoadShedding(builder.Configuration);
+    Pinmeld.Api.Hosting.Performance.PerformanceTracking.AddPinmeldPerformance(builder.Services);
     builder.Services.AddPinmeldNetworkAccess(builder.Configuration);
     builder.Services.AddPinmeldFeatureSwitches(builder.Configuration);
     Pinmeld.Api.Demo.DemoSetup.AddPinmeldDemo(builder.Services, builder.Configuration);
@@ -59,6 +60,7 @@ try
     app.UsePinmeldHosting();
     app.UseViewerApp();
     app.UsePinmeldLoadShedding();
+    Pinmeld.Api.Hosting.Performance.PerformanceTracking.UsePinmeldPerformance(app);
     app.UsePinmeldAuth();
     Pinmeld.Api.Demo.DemoSetup.UsePinmeldDemo(app);
 

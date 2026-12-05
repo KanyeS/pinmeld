@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
+  Gauge,
   HardDrive,
   KeyRound,
   Link2,
@@ -25,6 +26,7 @@ import { FeaturesSection } from "@/components/FeaturesSection";
 import { ErrorText, Page, PageTitle, SectionTitle } from "@/components/Layout";
 import { LinkCards } from "@/components/LinkCards";
 import { NetworkAccessSection } from "@/components/NetworkAccessSection";
+import { PerformanceSection } from "@/components/PerformanceSection";
 import { type NavGroup, SectionNav } from "@/components/SectionNav";
 import { AdminSharesSection } from "@/components/Shares";
 import { SignInProvidersSection } from "@/components/SignInProvidersSection";
@@ -66,6 +68,7 @@ function adminGroups(me: Me): NavGroup[] {
           : []),
         { id: "email", label: "Email", icon: Mail, render: () => <EmailSetupSection /> },
         { id: "storage", label: "Storage", icon: HardDrive, render: () => <StorageSection scope={{}} /> },
+        { id: "performance", label: "Performance", icon: Gauge, render: () => <PerformanceSection /> },
       ],
     },
   ];
