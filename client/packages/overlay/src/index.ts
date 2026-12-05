@@ -35,7 +35,6 @@ export {
 export {
   type Child,
   copyText,
-  followColorScheme,
   h,
   keepTyping,
   lineIcon,
@@ -49,4 +48,14 @@ export { Overlay, type OverlayOptions } from "./overlay";
 export { browserOf, elementHtml, osOf, type Rect, screenshotArea } from "./pageDetails";
 export { initials, type PresencePeerView, safeColor } from "./people";
 export { PresenceLayer } from "./presence";
+export {
+  followColorScheme,
+  isDark,
+  onThemeChange,
+  parseThemeChoice,
+  setThemeChoice,
+  THEME_CHOICES,
+  type ThemeChoice,
+  themeChoice,
+} from "./theme";
 export * from "./types";

@@ -2,6 +2,7 @@ import { commentToOpen } from "@pinmeld/overlay";
 import type { LiveInit } from "./lib/live";
 import type { Response } from "./lib/messages";
 import type { RecorderState } from "./lib/recorder-protocol";
+import { followStoredTheme } from "./lib/theme";
 import { call, messageOf } from "./live/call";
 import type { View } from "./live/context";
 import { RecordingEffects } from "./live/recording-effects";
@@ -145,6 +146,8 @@ function listenForPause(): void {
 
 if (!globalThis.__pinmeldLive && window.top === window) {
   globalThis.__pinmeldLive = true;
+  // The panel and bubbles go light or dark as chosen in the popup's settings.
+  followStoredTheme();
   listenForPause();
   listenForOpen();
   listenForRecordings();

@@ -1,8 +1,10 @@
+import { followColorScheme } from "@pinmeld/overlay";
 import { Spinner } from "@pinmeld/ui/components/spinner";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { followAccent } from "@/lib/accent";
 import { type StateResponse, send } from "@/lib/messages";
+import { followStoredTheme } from "@/lib/theme";
 import { ClaudeImprove } from "@/popup/ClaudeImprove";
 import { ErrorText } from "@/popup/parts";
 import "./improve.css";
@@ -42,11 +44,9 @@ function ImproveSetup() {
   );
 }
 
-// Follow the system light/dark setting, as the popup does.
-const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
-const applyScheme = () => document.documentElement.classList.toggle("dark", darkScheme.matches);
-applyScheme();
-darkScheme.addEventListener("change", applyScheme);
+// Light, dark or the system's, as chosen in the popup's settings.
+followStoredTheme();
+followColorScheme(document.documentElement);
 
 const root = document.getElementById("root");
 if (root) {

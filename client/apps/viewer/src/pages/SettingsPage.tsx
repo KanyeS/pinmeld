@@ -2,7 +2,8 @@ import { Button } from "@pinmeld/ui/components/button";
 import { Checkbox } from "@pinmeld/ui/components/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@pinmeld/ui/components/field";
 import { Input } from "@pinmeld/ui/components/input";
-import { Bell, Bot, Link2, MousePointerClick, UserRound } from "lucide-react";
+import { ThemeSwitch } from "@pinmeld/ui/components/theme-switch";
+import { Bell, Bot, Link2, MousePointerClick, Palette, UserRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useMe } from "@/App";
 import { BrowserReviews, ConnectedApps } from "@/components/ConnectedApps";
@@ -11,6 +12,7 @@ import { type NavGroup, SectionNav } from "@/components/SectionNav";
 import { TrackerAccounts } from "@/components/TrackerAccounts";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/query";
+import { chooseTheme, useThemeChoice } from "@/lib/theme";
 
 /** Your own settings: who you are to others, and the apps and accounts you connected, one section at a time. */
 export function SettingsPage({ section }: { section?: string }) {
@@ -21,6 +23,7 @@ export function SettingsPage({ section }: { section?: string }) {
       sections: [
         { id: "profile", label: "Profile", icon: UserRound, render: () => <Profile /> },
         { id: "notifications", label: "Notifications", icon: Bell, render: () => <Notifications /> },
+        { id: "appearance", label: "Appearance", icon: Palette, render: () => <Appearance /> },
       ],
     },
     {
@@ -105,6 +108,21 @@ function Notifications() {
         </span>
       </label>
       <ErrorText error={error} />
+    </section>
+  );
+}
+
+function Appearance() {
+  const theme = useThemeChoice();
+  return (
+    <section>
+      <SectionTitle>Theme</SectionTitle>
+      <div className="flex max-w-md flex-col gap-2">
+        <ThemeSwitch value={theme} onChange={chooseTheme} className="w-72" />
+        <p className="text-sm text-muted-foreground">
+          System follows your computer's light or dark setting. This is kept in this browser.
+        </p>
+      </div>
     </section>
   );
 }

@@ -1,10 +1,13 @@
+import { onThemeChange, themeChoice } from "@pinmeld/overlay";
 import { Button } from "@pinmeld/ui/components/button";
 import { Field, FieldLabel } from "@pinmeld/ui/components/field";
 import { Input } from "@pinmeld/ui/components/input";
 import { Spinner } from "@pinmeld/ui/components/spinner";
-import { type FormEvent, useState } from "react";
+import { ThemeSwitch } from "@pinmeld/ui/components/theme-switch";
+import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { type StateResponse, send } from "@/lib/messages";
 import { normaliseServerUrl, updateSettings } from "@/lib/settings";
+import { chooseTheme } from "@/lib/theme";
 import { requestSiteAccess } from "./browser";
 import { ClaudeImprove } from "./ClaudeImprove";
 import { ErrorText, ServerLine } from "./parts";
@@ -97,6 +100,7 @@ export function Settings({
   return (
     <>
       <ServerLine url={state.serverUrl} />
+      <ThemeSetting />
       {state.signedIn && state.serverUrl && <ClaudeImprove serverUrl={state.serverUrl} />}
       <div className="flex items-center justify-between">
         <Button variant="ghost" size="sm" onClick={() => void onBack()}>
@@ -107,5 +111,16 @@ export function Settings({
         </Button>
       </div>
     </>
+  );
+}
+
+/** Light, dark or the system's, for the popup and the panels on pages. */
+function ThemeSetting() {
+  const theme = useSyncExternalStore(onThemeChange, themeChoice);
+  return (
+    <div className="flex items-center justify-between gap-3 text-xs">
+      <span className="text-muted-foreground">Theme</span>
+      <ThemeSwitch value={theme} onChange={(choice) => void chooseTheme(choice)} className="w-56" />
+    </div>
   );
 }

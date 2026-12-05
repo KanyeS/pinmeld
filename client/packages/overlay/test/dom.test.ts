@@ -1,14 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  copyText,
-  followColorScheme,
-  h,
-  keepTyping,
-  lineIcon,
-  nothing,
-  shadowTokens,
-  stopPropagation,
-} from "../src/dom";
+import { copyText, h, keepTyping, lineIcon, nothing, shadowTokens, stopPropagation } from "../src/dom";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -69,18 +60,6 @@ describe("theme tokens in a shadow root", () => {
   it("scopes the page-wide tokens to the host", () => {
     const css = "/* theme */\n:root { --primary: blue; }\n.dark { --primary: navy; }\n.darkness {}";
     expect(shadowTokens(css)).toBe("\n:host { --primary: blue; }\n:host(.dark) { --primary: navy; }\n.darkness {}");
-  });
-
-  it("follows the system's dark mode", () => {
-    let listener: () => void = () => undefined;
-    const media = { matches: true, addEventListener: (_: string, l: () => void) => (listener = l) };
-    vi.stubGlobal("matchMedia", () => media);
-    const host = document.createElement("div");
-    followColorScheme(host);
-    expect(host.classList.contains("dark")).toBe(true);
-    media.matches = false;
-    listener();
-    expect(host.classList.contains("dark")).toBe(false);
   });
 });
 

@@ -87,17 +87,6 @@ export function lineIcon(paths: readonly string[]): SVGSVGElement {
 }
 
 /**
- * Applies the theme's dark palette to a shadow host (tokens live under `:host(.dark)`), following the system setting
- * like the viewer and popup do.
- */
-export function followColorScheme(host: HTMLElement): void {
-  const dark = matchMedia("(prefers-color-scheme: dark)");
-  const apply = () => host.classList.toggle("dark", dark.matches);
-  apply();
-  dark.addEventListener("change", apply);
-}
-
-/**
  * The theme's colour tokens (`tokens.css`, written for a whole page) rewritten for a shadow root: `:root` becomes
  * `:host` and `.dark` becomes `:host(.dark)`. Comments are dropped.
  */
