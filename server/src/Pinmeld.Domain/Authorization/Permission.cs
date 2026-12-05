@@ -11,6 +11,9 @@ public enum Permission
     /// <summary>Change who can access an item; rename and archive products.</summary>
     ManageAccess,
 
+    /// <summary>Show announcements at the top of the app and under the bell: to a product's people (its Managers), or to the whole organisation (Admins).</summary>
+    Announce,
+
     /// <summary>Create products.</summary>
     ManageProjects,
 
@@ -32,6 +35,7 @@ public static class PermissionPolicy
         Permission.View => Role.Viewer,
         Permission.Comment => Role.Commenter,
         Permission.ManageAccess => Role.Manager,
+        Permission.Announce => Role.Manager,
         Permission.ManageProjects => Role.Admin,
         Permission.ManageMembers => Role.Admin,
         Permission.ManageOwners => Role.Owner,

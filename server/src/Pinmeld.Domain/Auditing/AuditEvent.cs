@@ -67,6 +67,9 @@ public static class AuditActions
     public const string TrackerAppRemoved = "tracker_app.removed";
     public const string StorageDeleted = "storage.deleted";
     public const string StorageLimitsChanged = "storage.limits_changed";
+    public const string AnnouncementCreated = "announcement.created";
+    public const string AnnouncementUpdated = "announcement.updated";
+    public const string AnnouncementDeleted = "announcement.deleted";
     public const string AppearanceChanged = "appearance.changed";
     public const string DocThemeChanged = "org.doc_theme_changed";
 }

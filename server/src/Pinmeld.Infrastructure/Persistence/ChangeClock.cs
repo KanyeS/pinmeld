@@ -84,6 +84,8 @@ public sealed partial class ChangeClock
         ["DocOrgShares"] = ChangeAreas.Docs,
         ["DocSearch"] = ChangeAreas.Docs,
         ["Notifications"] = ChangeAreas.Notifications,
+        ["Announcements"] = ChangeAreas.Notifications,
+        ["AnnouncementDismissals"] = ChangeAreas.Notifications,
     };
 
     /// <summary>

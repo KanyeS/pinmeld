@@ -8,6 +8,7 @@ internal static class NotificationSetup
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddSingleton<IntegrationSecrets>();
         services.AddScoped<NotificationService>();
+        services.AddSingleton<AnnouncementSchedule>();
         services.AddSingleton<NotificationDispatcher>();
         services.AddHostedService(sp => sp.GetRequiredService<NotificationDispatcher>());
         services.AddHttpClient(NotificationDispatcher.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(10));

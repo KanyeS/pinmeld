@@ -66,6 +66,10 @@ public sealed class PinmeldDbContext(DbContextOptions<PinmeldDbContext> options)
 
     public DbSet<Integration> Integrations => Set<Integration>();
 
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+
+    public DbSet<AnnouncementDismissal> AnnouncementDismissals => Set<AnnouncementDismissal>();
+
     public DbSet<OutboundMessage> OutboundMessages => Set<OutboundMessage>();
 
     public DbSet<IssueTrackerConnection> IssueTrackerConnections => Set<IssueTrackerConnection>();

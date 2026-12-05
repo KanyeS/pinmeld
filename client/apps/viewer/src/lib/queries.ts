@@ -20,6 +20,13 @@ export const queries = {
       queryKey: ["orgs", orgId, "doc-theme"],
       queryFn: () => api.get("/api/orgs/{orgId}/doc-theme", org(orgId)),
     }),
+  /** Your notifications and live announcements; checked every minute while the tab is visible (by the bell and the banners). */
+  inbox: () =>
+    queryOptions({
+      queryKey: ["me", "inbox"],
+      queryFn: () => api.get("/api/notifications", { params: { query: { limit: 20 } } }),
+      refetchInterval: 60_000,
+    }),
   connectedApps: () => queryOptions({ queryKey: ["me", "apps"], queryFn: () => api.get("/api/me/apps") }),
   trackerAccounts: () =>
     queryOptions({ queryKey: ["me", "tracker-accounts"], queryFn: () => api.get("/api/me/tracker-accounts") }),
@@ -84,6 +91,12 @@ export const queries = {
         api.get("/api/orgs/{orgId}/access-map/{principalType}/{principalId}", {
           params: { path: { orgId, principalType, principalId }, query: preview ?? {} },
         }),
+    }),
+  /** Announcements an Admin or product Manager can change in an organisation: scheduled, live and recently ended. */
+  orgAnnouncements: (orgId: string) =>
+    queryOptions({
+      queryKey: ["orgs", orgId, "announcements"],
+      queryFn: () => api.get("/api/orgs/{orgId}/announcements", org(orgId)),
     }),
   orgIntegrations: (orgId: string) =>
     queryOptions({
@@ -153,6 +166,13 @@ export const queries = {
     shares: () => queryOptions({ queryKey: ["admin", "shares"], queryFn: () => api.get("/api/admin/shares") }),
     network: () => queryOptions({ queryKey: ["admin", "network"], queryFn: () => api.get("/api/admin/network") }),
     features: () => queryOptions({ queryKey: ["admin", "features"], queryFn: () => api.get("/api/admin/features") }),
+    /** Where the server's time went over the last `minutes`; refreshed every 30 seconds while shown. */
+    performance: (minutes: number) =>
+      queryOptions({
+        queryKey: ["admin", "performance", minutes],
+        queryFn: () => api.get("/api/admin/performance", { params: { query: { minutes } } }),
+        refetchInterval: 30_000,
+      }),
     email: () => queryOptions({ queryKey: ["admin", "email"], queryFn: () => api.get("/api/admin/email") }),
     signInProviders: () =>
       queryOptions({
@@ -163,10 +183,3 @@ export const queries = {
       queryOptions({ queryKey: ["admin", "tracker-apps"], queryFn: () => api.get("/api/admin/tracker-apps") }),
   },
 };
-    /** Where the server's time went over the last `minutes`; refreshed every 30 seconds while shown. */
-    performance: (minutes: number) =>
-      queryOptions({
-        queryKey: ["admin", "performance", minutes],
-        queryFn: () => api.get("/api/admin/performance", { params: { query: { minutes } } }),
-        refetchInterval: 30_000,
-      }),

@@ -87,6 +87,7 @@ try
     app.MapMediaEndpoints();
     app.MapStorageEndpoints();
     app.MapNotificationEndpoints();
+    app.MapAnnouncementEndpoints();
     app.MapIssueEndpoints();
     app.MapTrackerAccountEndpoints();
     app.MapShareEndpoints();

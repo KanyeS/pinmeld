@@ -731,6 +731,49 @@ describe("inbox", () => {
     expect(root.querySelector("li.item")?.textContent).toContain("Bo mentioned you");
   });
 
+  it("shows live announcements first, and opening one dismisses it", async () => {
+    const fake = fakeChrome((message) =>
+      message.type === "live.inbox"
+        ? {
+            unread: 1,
+            serverUrl: "https://ink.test",
+            items: [],
+            announcements: [
+              {
+                id: "an1",
+                organizationId: "o1",
+                organizationName: "Acme",
+                projectId: "p1",
+                projectName: "Website",
+                title: "Maintenance tonight",
+                body: "Back by 10.",
+                link: "/orgs/o1/docs/d1",
+                tone: "warning",
+                startsAt: new Date().toISOString(),
+                endsAt: null,
+                status: "live",
+                author: null,
+                read: false,
+              },
+            ],
+          }
+        : null,
+    );
+    vi.stubGlobal("chrome", fake.chrome);
+    const view = new InboxView(fakeContext());
+    view.unread = 1;
+    await view.load();
+    const root = mount(view.parts());
+    const item = root.querySelector<HTMLElement>("li.announcement");
+    expect(item?.classList.contains("tone-warning")).toBe(true);
+    expect(item?.textContent).toContain("Acme · Website");
+    expect(item?.textContent).toContain("Maintenance tonight Back by 10.");
+    expect(item?.querySelector("a")?.getAttribute("href")).toBe("https://ink.test/orgs/o1/docs/d1");
+    expect(root.querySelector(".empty")).toBeNull();
+    item?.click();
+    expect(fake.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: "live.inboxRead", ids: ["an1"] }));
+  });
+
   it("says when there's nothing", async () => {
     vi.stubGlobal("chrome", fakeChrome(() => ({ unread: 0, serverUrl: "https://ink.test", items: [] })).chrome);
     const view = new InboxView(fakeContext());

@@ -15,9 +15,11 @@ public sealed record NotificationActor(Guid Id, string DisplayName, string FullN
 public sealed record NotificationResponse(
     Guid Id, [property: AllowedValues(NotificationKinds.Mention, NotificationKinds.Reply, NotificationKinds.Resolved, NotificationKinds.IssueClosed, NotificationKinds.IssueComment, NotificationKinds.AccessRequested, NotificationKinds.AccessGranted, NotificationKinds.AccessDeclined, NotificationKinds.TaskAssigned, NotificationKinds.TaskDue, NotificationKinds.TaskOverdue)] string Kind, NotificationActor? Actor, Guid OrganizationId, Guid? AnnotationId, Guid? DocId, string Preview, string Where, DateTime CreatedAt, bool Read, Guid? ProjectId = null, string? TaskKey = null);
 
-public sealed record InboxResponse(int Unread, IReadOnlyList<NotificationResponse> Items);
+/// <param name="Unread">Unread notifications, and live announcements you haven't dismissed.</param>
+/// <param name="Announcements">Live announcements for you, newest first, dismissed ones included (as read).</param>
+public sealed record InboxResponse(int Unread, IReadOnlyList<NotificationResponse> Items, IReadOnlyList<AnnouncementResponse> Announcements);
 
-/// <summary>Mark some (by id) or all as read.</summary>
+/// <summary>Mark some (by id) or all as read. Announcements' ids dismiss them; all dismisses every live one.</summary>
 public sealed record MarkReadRequest(List<Guid>? Ids, bool All = false);
 
 public sealed record PersonResponse(Guid Id, string DisplayName, string FullName);
@@ -47,7 +49,9 @@ internal static class NotificationEndpoints
     public static IEndpointRouteBuilder MapNotificationEndpoints(this IEndpointRouteBuilder app)
     {
         var inbox = app.MapGroup("/api/notifications").WithTags("Notifications").RequireAuthorization();
-        inbox.MapGet("/", InboxAsync).WithChangeStamp(ChangeAreas.Notifications).Produces<InboxResponse>().WithSummary("Your notifications, newest first, with how many are unread: ?before=&limit=");
+        inbox.MapGet("/", InboxAsync)
+            .WithChangeStamp(ChangeAreas.Notifications, http => http.RequestServices.GetRequiredService<AnnouncementSchedule>().PassedAsync(
+                http.RequestServices.GetRequiredService<PinmeldDbContext>(), http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, http.RequestAborted)).Produces<InboxResponse>().WithSummary("Your notifications, newest first, with how many are unread: ?before=&limit=");
         inbox.MapPost("/read", MarkReadAsync).Produces(StatusCodes.Status204NoContent).WithSummary("Mark notifications as read");
 
         app.MapGet("/api/orgs/{orgId:guid}/members/lookup", LookupAsync).Produces<List<PersonResponse>>().WithTags("Organizations").RequireAuthorization()
@@ -85,9 +89,11 @@ internal static class NotificationEndpoints
 
     /* ------------------------------------------------------------------ inbox */
 
-    private static async Task<IResult> InboxAsync(DateTime? before, int? limit, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
+    private static async Task<IResult> InboxAsync(
+        DateTime? before, int? limit, CurrentUser currentUser, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var userId = currentUser.Id!.Value;
+        var announcements = await AnnouncementEndpoints.LiveForAsync(db, access, userId, clock.GetUtcNow().UtcDateTime, ct);
         var query = db.Notifications.AsNoTracking().Where(n => n.UserId == userId);
         var unread = await query.CountAsync(n => n.ReadAt == null, ct);
         if (before is { } b)
@@ -108,20 +114,22 @@ internal static class NotificationEndpoints
             .Select(a => new { a.Id, a.OrganizationId, FeatureId = a.FeatureId!.Value }).ToListAsync(ct);
         var hidden = await Pinmeld.Api.Access.FeatureAccess.HiddenAsync(db, userId, [.. inFeatures.Select(a => a.OrganizationId).Distinct()], ct);
         var hiddenComments = inFeatures.Where(a => hidden.Contains(a.FeatureId)).Select(a => a.Id).ToHashSet();
-        return TypedResults.Ok(new InboxResponse(unread, [.. rows.Select(n => (n.DocId is { } d && !visible.Contains(d)) || (n.AnnotationId is { } c && hiddenComments.Contains(c))
+        return TypedResults.Ok(new InboxResponse(unread + announcements.Count(a => !a.Read), [.. rows.Select(n => (n.DocId is { } d && !visible.Contains(d)) || (n.AnnotationId is { } c && hiddenComments.Contains(c))
             ? new NotificationResponse(
                 n.Id, n.Kind, n.ActorUserId is { } a1 ? actors.GetValueOrDefault(a1) : null, n.OrganizationId, null, null, "",
                 n.DocId is not null ? "A doc you can no longer open" : "A comment you can no longer open",
                 n.CreatedAt, n.ReadAt is not null, n.ProjectId, n.TaskKey)
             : new NotificationResponse(
                 n.Id, n.Kind, n.ActorUserId is { } a ? actors.GetValueOrDefault(a) : null, n.OrganizationId, n.AnnotationId, n.DocId, n.Preview, n.Where, n.CreatedAt,
-                n.ReadAt is not null, n.ProjectId, n.TaskKey))]));
+                n.ReadAt is not null, n.ProjectId, n.TaskKey))], announcements));
     }
 
-    private static async Task<IResult> MarkReadAsync(MarkReadRequest request, CurrentUser currentUser, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> MarkReadAsync(
+        MarkReadRequest request, CurrentUser currentUser, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var userId = currentUser.Id!.Value;
         var now = clock.GetUtcNow().UtcDateTime;
+        await AnnouncementEndpoints.DismissAsync(db, access, userId, request.All ? null : request.Ids ?? [], now, ct);
         var query = db.Notifications.Where(n => n.UserId == userId && n.ReadAt == null);
         if (!request.All)
         {

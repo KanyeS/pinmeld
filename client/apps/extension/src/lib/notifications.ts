@@ -1,4 +1,4 @@
-import type { InboxResponse, NotificationResponse } from "@pinmeld/api";
+import type { AnnouncementResponse, InboxResponse, NotificationResponse } from "@pinmeld/api";
 import { api } from "./api";
 import { getSettings, isPaused } from "./settings";
 
@@ -8,6 +8,9 @@ import { getSettings, isPaused } from "./settings";
  */
 
 export type InboxItem = NotificationResponse;
+
+/** An organisation's or product's announcement, shown above the notifications until it's dismissed (marked read). */
+export type Announcement = AnnouncementResponse;
 
 export interface Inbox extends InboxResponse {
   /** The Pinmeld server, for opening a notification in the web app. */

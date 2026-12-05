@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pinmeld/ui/components
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { useMe } from "@/App";
+import { AnnouncementsSection } from "@/components/AnnouncementsSection";
 import { OrgDocLookSection } from "@/components/AppearanceSettings";
 import { AccessMapButton } from "@/components/access/AccessMap";
 import { TeamsSection } from "@/components/access/TeamsSection";
@@ -69,6 +70,9 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
   const isAdmin = atLeast(org.data.myRole, "Admin");
   // Admins and product Managers can see what people and teams can reach.
   const canSeeMaps = isAdmin || (projects.data?.some((p) => p.myRole === "Manager") ?? false);
+  // Admins announce to everyone or any product; product Managers to their products.
+  const announceTo = (projects.data ?? []).filter((p) => !p.isArchived && atLeast(p.myRole, "Manager"));
+  const canAnnounce = isAdmin || announceTo.length > 0;
 
   return (
     <Page>
@@ -89,6 +93,7 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
           <TabsTrigger value="projects">Products</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
           <TabsTrigger value="teams">Teams</TabsTrigger>
+          {canAnnounce && <TabsTrigger value="announcements">Announcements</TabsTrigger>}
           {isAdmin && <TabsTrigger value="integrations">Integrations</TabsTrigger>}
           {isAdmin && <TabsTrigger value="storage">Storage</TabsTrigger>}
           {isAdmin && <TabsTrigger value="docs-look">Docs look</TabsTrigger>}
@@ -121,6 +126,11 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
         <TabsContent value="teams">
           <TeamsSection orgId={orgId} isAdmin={isAdmin} canSeeMaps={canSeeMaps} />
         </TabsContent>
+        {canAnnounce && (
+          <TabsContent value="announcements">
+            <AnnouncementsSection orgId={orgId} isAdmin={isAdmin} products={announceTo} />
+          </TabsContent>
+        )}
         {isAdmin && (
           <TabsContent value="integrations">
             <IntegrationsSection orgId={orgId} />

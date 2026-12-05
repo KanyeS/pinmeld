@@ -11,6 +11,17 @@ Everyone gets in-app notifications: a bell in the web app, and a count on the ex
 
 The extension's **Notifications** tab lists them. One on the page you're on opens right there.
 
+## Announcements
+
+Announcements are notices across the top of every page in the web app, like the demo notice. They also show first under the bell, in the app and in the extension, and count towards its unread number. Each person dismisses them for themselves: closing the banner and opening one under the bell do the same thing.
+
+They're made in the organisation's **Announcements** tab:
+
+- Organisation **Admins** announce to everyone in the organisation, or to the people of one product.
+- A product's **Managers** announce to the people who can see that product.
+
+Each one has a title, optional text, an optional **Read more** link (https, or a page in Pinmeld), and a look: news, warning or good news. Leave **Starts** empty to show it now, or pick a time to schedule it. Leave **Ends** empty to show it until it's stopped. **Stop showing** ends it now and keeps it in the list.
+
 ## Email, Slack and webhooks
 
 Organisation Admins add integrations under the organisation's **Integrations** tab:

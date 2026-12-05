@@ -1,7 +1,7 @@
 /** @jsxImportSource preact */
 import type { ComponentChild } from "preact";
 import { INBOX_TEXT, inboxActor, inboxItemUrl } from "../../lib/inbox-text";
-import type { Inbox, InboxItem } from "../../lib/notifications";
+import type { Announcement, Inbox, InboxItem } from "../../lib/notifications";
 import { call, messageOf } from "../call";
 import type { PanelContext } from "../context";
 import { timeAgo } from "../format";
@@ -12,9 +12,17 @@ interface InboxState {
   error: string;
 }
 
+/** Each announcement tone's class (a coloured edge). */
+const TONE_CLASS: Record<Announcement["tone"], string> = {
+  info: "tone-info",
+  warning: "tone-warning",
+  success: "tone-success",
+};
+
 /**
- * The notifications tab: mentions, replies and resolved comments for you, newest first. A comment on this page opens
- * here; anything else in a new tab.
+ * The notifications tab: live announcements from your organisation first, then mentions, replies and resolved comments
+ * for you, newest first. A comment on this page opens here; anything else in a new tab. Opening an announcement
+ * dismisses it (here, under the bell in the app, and from the top of the app's pages).
  */
 export class InboxView {
   readonly #ctx: PanelContext;
@@ -62,8 +70,10 @@ export class InboxView {
         </div>
         {state?.error && <p className="error">{state.error}</p>}
         <ol className="list inbox">
+          {/* An older server sends none. */}
+          {(box?.announcements ?? []).map((a) => this.#announcement(a, box?.serverUrl ?? ""))}
           {(box?.items ?? []).map((item) => this.#item(item, box?.serverUrl ?? ""))}
-          {box?.items.length === 0 && (
+          {box?.items.length === 0 && !box.announcements?.length && (
             <li className="empty">
               Nothing yet. You'll hear here when someone mentions you, replies in your threads or resolves your
               comments.
@@ -72,6 +82,45 @@ export class InboxView {
         </ol>
         {state?.loading && !box && <p className="hint">Loading…</p>}
       </>
+    );
+  }
+
+  #announcement(a: Announcement, serverUrl: string): ComponentChild {
+    const read = () => {
+      if (!a.read)
+        void call({ type: "live.inboxRead", ids: [a.id] })
+          .then(() => this.load())
+          .catch(() => undefined);
+    };
+    const href = a.link ? (a.link.startsWith("/") ? serverUrl + a.link : a.link) : null;
+    return (
+      <li
+        key={a.id}
+        className={`item announcement ${TONE_CLASS[a.tone]} ${a.read ? "read" : "unread"}`}
+        title={a.read ? "" : "Dismiss"}
+        onClick={read}
+      >
+        <div className="meta">
+          {!a.read && <span className="unread-dot" role="img" aria-label="unread" />}
+          <span className="muted where">
+            Announcement · {a.projectName ? `${a.organizationName} · ${a.projectName}` : a.organizationName}
+          </span>
+          <span className="muted grow-left" title={new Date(a.startsAt).toLocaleString()}>
+            {timeAgo(a.startsAt)}
+          </span>
+        </div>
+        <p className="body">
+          <strong>{a.title}</strong>
+          {a.body && ` ${a.body}`}
+        </p>
+        {href && (
+          <div className="where">
+            <a href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+              Read more
+            </a>
+          </div>
+        )}
+      </li>
     );
   }
 

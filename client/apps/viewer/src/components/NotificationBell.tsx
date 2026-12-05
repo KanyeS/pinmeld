@@ -1,10 +1,13 @@
-import type { InboxResponse, NotificationResponse } from "@pinmeld/api";
+import type { AnnouncementResponse, InboxResponse, NotificationResponse } from "@pinmeld/api";
 import { Button } from "@pinmeld/ui/components/button";
-import { Bell } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell, Megaphone } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
+import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
+import { AnnouncementText, audienceOf } from "./Announcements";
 
 type InboxItem = NotificationResponse;
 
@@ -25,25 +28,18 @@ const KIND_TEXT: Record<InboxItem["kind"], string> = {
 /** Notifications that come from a tracker, not a person: no name in front. */
 const FROM_TRACKER = new Set<InboxItem["kind"]>(["issue_closed", "issue_comment", "task_due", "task_overdue"]);
 
-/** The in-app inbox: a bell with the unread count, and the recent notifications. Checks for new ones every minute. */
+const EMPTY: InboxResponse = { unread: 0, items: [], announcements: [] };
+
+/**
+ * The in-app inbox: a bell with the unread count, live announcements, and the recent notifications. Checks for new ones
+ * every minute (the inbox query, shared with the announcement banners).
+ */
 export function NotificationBell() {
-  const [inbox, setInbox] = useState<InboxResponse>({ unread: 0, items: [] });
+  const inbox = useQuery(queries.inbox()).data ?? EMPTY;
+  const client = useQueryClient();
+  const load = () => void client.invalidateQueries({ queryKey: queries.inbox().queryKey });
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-
-  const load = useCallback(
-    () =>
-      void api
-        .get("/api/notifications", { params: { query: { limit: 20 } } })
-        .then(setInbox)
-        .catch(() => undefined),
-    [],
-  );
-  useEffect(() => {
-    load();
-    const timer = window.setInterval(() => document.visibilityState === "visible" && load(), 60_000);
-    return () => window.clearInterval(timer);
-  }, [load]);
 
   // Close when clicking elsewhere.
   useEffect(() => {
@@ -102,7 +98,22 @@ export function NotificationBell() {
               </Button>
             )}
           </div>
-          {inbox.items.length === 0 ? (
+          {inbox.announcements.length > 0 && (
+            <ul className="mb-1 border-b pb-1">
+              {inbox.announcements.map((a) => (
+                <li key={a.id}>
+                  <AnnouncementItem
+                    announcement={a}
+                    onRead={async () => {
+                      await api.post("/api/notifications/read", { body: { ids: [a.id] } }).catch(() => undefined);
+                      load();
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {inbox.items.length === 0 && inbox.announcements.length === 0 ? (
             <p className="px-2 py-6 text-center text-sm text-muted-foreground">
               Nothing yet. You'll hear about mentions, replies and resolved comments here.
             </p>
@@ -143,6 +154,27 @@ export function NotificationBell() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** An announcement under the bell: its whole text (not a link to elsewhere); unread until dismissed here or on its banner. */
+function AnnouncementItem({ announcement: a, onRead }: { announcement: AnnouncementResponse; onRead: () => void }) {
+  return (
+    <div className={`rounded-xl px-2 py-2 text-sm ${a.read ? "opacity-70" : ""}`}>
+      <span className="mb-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+        {!a.read && <span role="img" aria-label="unread" className="inline-block size-2 rounded-full bg-primary" />}
+        <Megaphone className="size-3.5" />
+        <span className="truncate">
+          {audienceOf(a)} · {timeAgo(a.startsAt)}
+        </span>
+        {!a.read && (
+          <Button variant="link" size="sm" className="ml-auto h-auto px-0 text-xs" onClick={onRead}>
+            Dismiss
+          </Button>
+        )}
+      </span>
+      <AnnouncementText announcement={a} />
     </div>
   );
 }

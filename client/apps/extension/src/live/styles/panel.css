@@ -264,6 +264,21 @@ button.link.danger {
 .inbox .item.read {
   opacity: 0.7;
 }
+/* Announcements: a coloured edge for their tone. */
+.announcement {
+  border-left: 3px solid var(--tone);
+  border-radius: 4px 14px 14px 4px;
+  background: color-mix(in oklch, var(--tone) 8%, transparent);
+}
+.tone-info {
+  --tone: #0284c7;
+}
+.tone-warning {
+  --tone: #d97706;
+}
+.tone-success {
+  --tone: #059669;
+}
 .unread-dot {
   width: 7px;
   height: 7px;
