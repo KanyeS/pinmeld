@@ -2,6 +2,10 @@ import { type IconLibrary, iconPath } from "../docIcons";
 import {
   type Edge,
   type Highlight,
+  LABEL_GAP_PX,
+  LABEL_LINE,
+  LABEL_PX,
+  LABELS_FROM_ZOOM,
   type LabelCandidate,
   labelVisible,
   matches,
@@ -102,9 +106,10 @@ function drawEdges(
 }
 
 /**
- * Labels when zoomed in, for the hovered node and its neighbours, and for what the search found; but never over
- * another node or label. The most important go first (the hovered node's, then search hits, its neighbours, and the
- * most linked docs), and any that would cover what's already there wait until you zoom in or point at them.
+ * Labels when zoomed in, for the hovered node and its neighbours, and for what the search found; never hidden and
+ * never over another node or label. The layout keeps room under each doc for its title, so from LABELS_FROM_ZOOM in
+ * every one fits full size; zoomed out further, one that would cover something shrinks with the graph into its room.
+ * The most important go first (the hovered node's, then search hits, its neighbours, and the most linked docs).
  */
 function drawLabels(
   ctx: CanvasRenderingContext2D,
@@ -112,49 +117,37 @@ function drawLabels(
   hover: Node | null,
   focus: Set<string> | null,
 ) {
-  ctx.font = `${LABEL_PX}px system-ui, sans-serif`;
   const scale = 1 / view.k;
+  const roomScale = Math.min(1, view.k / LABELS_FROM_ZOOM);
   const rank = (n: Node) => (n === hover ? 3 : highlight?.has(n.id) ? 2 : focus?.has(n.id) ? 1 : 0);
   const shown = nodes
     .filter((n) => labelVisible(n, { hovered: n === hover, focus, zoom: view.k, highlight }))
     .sort((a, b) => rank(b) - rank(a) || b.degree - a.degree);
+  ctx.font = `${LABEL_PX}px system-ui, sans-serif`;
   const candidates: LabelCandidate[] = shown.map((n) => ({
     id: n.id,
     x: n.x ?? 0,
     y: n.y ?? 0,
     r: radius(n),
-    width: labelWidth(ctx, shortLabel(n.label)) * scale,
-    height: LABEL_PX * 1.2 * scale,
+    width: (n.labelWidth || ctx.measureText(shortLabel(n.label)).width) * scale,
+    height: LABEL_PX * LABEL_LINE * scale,
+    gap: LABEL_GAP_PX * scale,
+    roomScale,
     always: n === hover,
   }));
   const obstacles = nodes.map((n) => ({ id: n.id, x: n.x ?? 0, y: n.y ?? 0, r: radius(n) }));
-  const placed = placeLabels(candidates, obstacles, 3 * scale);
+  const placed = placeLabels(candidates, obstacles);
   const byId = new Map(shown.map((n) => [n.id, n]));
 
-  ctx.font = `${LABEL_PX * scale}px system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   for (const box of placed) {
     const n = byId.get(box.id)!;
+    ctx.font = `${LABEL_PX * scale * box.scale}px system-ui, sans-serif`;
     ctx.globalAlpha = focus && !focus.has(n.id) ? 0.2 : 1;
     ctx.fillStyle = n === hover ? palette.text : palette.muted;
     ctx.fillText(shortLabel(n.label), box.left + box.width / 2, box.top);
   }
-}
-
-/** Labels' size on screen, whatever the zoom. */
-const LABEL_PX = 12;
-const labelWidths = new Map<string, number>();
-
-/** How wide a label is at LABEL_PX (the context's font must be set to it), remembered. */
-function labelWidth(ctx: CanvasRenderingContext2D, label: string): number {
-  let width = labelWidths.get(label);
-  if (width === undefined) {
-    width = ctx.measureText(label).width;
-    if (labelWidths.size > 2000) labelWidths.clear();
-    labelWidths.set(label, width);
-  }
-  return width;
 }
 
 /** A round tile tinted and outlined in the node's colour, with its icon drawn inside in the same colour. */

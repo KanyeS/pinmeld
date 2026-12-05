@@ -1,4 +1,4 @@
-import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation } from "d3-force";
+import { forceCenter, forceLink, forceManyBody, forceSimulation } from "d3-force";
 import { useEffect, useRef } from "react";
 import { navigate } from "@/lib/router";
 import { type IconLibrary, useIcons } from "../docIcons";
@@ -6,11 +6,13 @@ import { drawGraph, readPalette, type Scene } from "./drawGraph";
 import {
   centreOn,
   type Edge,
+  forceRoom,
   type Highlight,
-  layoutRadius,
+  LABEL_PX,
   type Node,
   neighboursOf,
   nodeAt,
+  shortLabel,
   toWorld,
   type View,
   zoomView,
@@ -115,6 +117,10 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
       draw();
     };
 
+    // Titles' widths, so the layout can leave room for them.
+    ctx.font = `${LABEL_PX}px system-ui, sans-serif`;
+    for (const n of nodes) n.labelWidth = n.kind === "comment" ? 0 : ctx.measureText(shortLabel(n.label)).width;
+
     const simulation = forceSimulation(nodes)
       .force(
         "link",
@@ -125,7 +131,7 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
       )
       .force("charge", forceManyBody().strength(-140))
       .force("center", forceCenter(0, 0))
-      .force("collide", forceCollide<Node>().radius(layoutRadius))
+      .force("room", forceRoom())
       .on("tick", schedule);
 
     const worldAt = (e: { clientX: number; clientY: number }) => {
@@ -226,8 +232,9 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("wheel", onWheel, { passive: false });
-    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-    scheme.addEventListener("change", onScheme);
+    // Light/dark changes (the person's choice, or the system's) show as the page's dark class.
+    const scheme = new MutationObserver(onScheme);
+    scheme.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => {
       simulation.stop();
       observer.disconnect();
@@ -237,7 +244,7 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("wheel", onWheel);
-      scheme.removeEventListener("change", onScheme);
+      scheme.disconnect();
     };
   }, [data]);
 

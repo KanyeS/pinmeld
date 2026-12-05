@@ -4,8 +4,10 @@ import {
   buildGraph,
   centreOn,
   FOCUS_ZOOM,
+  footprint,
+  forceRoom,
+  LABEL_PX,
   labelVisible,
-  layoutRadius,
   MAX_ZOOM,
   MIN_ZOOM,
   matches,
@@ -14,6 +16,7 @@ import {
   nodeAt,
   placeLabels,
   radius,
+  separation,
   shortLabel,
   toWorld,
   zoomView,
@@ -169,44 +172,84 @@ describe("placeLabels", () => {
     r: 10,
     width: 60,
     height: 14,
+    gap: 3,
+    roomScale: 0.5,
     ...extra,
   });
   const node = (id: string, x: number, y: number) => ({ id, x, y, r: 10 });
 
-  it("places labels that have room, below their nodes", () => {
-    const placed = placeLabels([label("a", 0, 0), label("b", 200, 0)], [node("a", 0, 0), node("b", 200, 0)], 3);
+  it("places labels that have room full size, below their nodes", () => {
+    const placed = placeLabels([label("a", 0, 0), label("b", 200, 0)], [node("a", 0, 0), node("b", 200, 0)]);
     expect(placed.map((p) => p.id)).toEqual(["a", "b"]);
-    expect(placed[0]).toMatchObject({ left: -30, top: 13, width: 60, height: 14 });
+    expect(placed[0]).toMatchObject({ left: -30, top: 13, width: 60, height: 14, scale: 1 });
   });
 
-  it("skips a label that would cover one placed before it", () => {
-    const placed = placeLabels([label("a", 0, 0), label("b", 40, 0)], [node("a", 0, 0), node("b", 40, 0)], 3);
-    expect(placed.map((p) => p.id)).toEqual(["a"]);
+  it("never hides a crowded label: it shrinks into the room the layout keeps", () => {
+    const placed = placeLabels([label("a", 0, 0), label("b", 40, 0)], [node("a", 0, 0), node("b", 40, 0)]);
+    expect(placed.map((p) => [p.id, p.scale])).toEqual([
+      ["a", 1],
+      ["b", 0.5],
+    ]);
+    expect(placed[1]).toMatchObject({ left: 25, top: 11.5, width: 30, height: 7 });
   });
 
-  it("skips a label that would cover another node", () => {
-    const placed = placeLabels([label("a", 0, 0)], [node("a", 0, 0), node("c", 20, 22)], 3);
-    expect(placed).toEqual([]);
+  it("draws full size from the zoom the layout keeps room for", () => {
+    const placed = placeLabels([label("a", 0, 0, { roomScale: 1 })], [node("a", 0, 0), node("c", 20, 22)]);
+    expect(placed[0]?.scale).toBe(1);
   });
 
-  it("always draws the hovered node's label, and others keep clear of it", () => {
+  it("always draws the hovered node's label full size, and others keep clear of it", () => {
     const placed = placeLabels(
       [label("a", 0, 0, { always: true }), label("b", 40, 0)],
       [node("a", 0, 0), node("b", 40, 0), node("c", 20, 22)],
-      3,
     );
-    expect(placed.map((p) => p.id)).toEqual(["a"]);
+    expect(placed.map((p) => [p.id, p.scale])).toEqual([
+      ["a", 1],
+      ["b", 0.5],
+    ]);
   });
 });
 
-describe("layoutRadius", () => {
-  it("leaves room for a doc's title, within limits", () => {
-    const doc = { kind: "doc" as const, degree: 0 };
-    expect(layoutRadius({ ...doc, label: "A" })).toBe(radius(doc) + 4);
-    expect(layoutRadius({ ...doc, label: "A doc with a longish title" })).toBeGreaterThan(radius(doc) + 4);
-    expect(layoutRadius({ ...doc, label: "x".repeat(200) })).toBe(70);
-    expect(layoutRadius({ kind: "comment", degree: 0, label: "A long comment title here" })).toBe(
-      radius({ kind: "comment", degree: 0 }) + 4,
-    );
+describe("layout room for titles", () => {
+  const doc = (id: string, x: number, y: number, labelWidth = 90): Node =>
+    ({ id, kind: "doc", label: id, href: null, degree: 0, icon: "", color: null, labelWidth, x, y }) as Node;
+
+  it("a doc's footprint holds its title below it; a comment's is just its circle", () => {
+    const r = radius({ kind: "doc", degree: 0 });
+    const box = footprint(doc("a", 0, 0, 90));
+    expect(box.left).toBeCloseTo(-50);
+    expect(box.right).toBeCloseTo(50);
+    expect(box.top).toBe(-r);
+    expect(box.bottom).toBeGreaterThan(r + LABEL_PX);
+    expect(footprint({ kind: "comment", degree: 0, labelWidth: 0, x: 0, y: 0 })).toEqual({
+      left: -8,
+      top: -8,
+      right: 8,
+      bottom: 8,
+    });
+  });
+
+  it("separates overlapping boxes the shorter way, away from each other", () => {
+    const a = { left: 0, top: 0, right: 100, bottom: 30 };
+    expect(separation(a, { left: 90, top: 0, right: 190, bottom: 30 }, 0)).toEqual({ x: 10, y: 0 });
+    expect(separation(a, { left: 0, top: 25, right: 100, bottom: 55 }, 0)).toEqual({ x: 0, y: 5 });
+    expect(separation(a, { left: 200, top: 0, right: 300, bottom: 30 }, 0)).toBeNull();
+  });
+
+  it("pushes docs apart until their titles have room", () => {
+    const nodes = [doc("a", 0, 0), doc("b", 30, 5), doc("c", -20, 10)];
+    const room = forceRoom();
+    room.initialize(nodes);
+    for (let i = 0; i < 100; i++) {
+      for (const n of nodes) n.vx = n.vy = 0;
+      room();
+      for (const n of nodes) {
+        n.x = (n.x ?? 0) + (n.vx ?? 0);
+        n.y = (n.y ?? 0) + (n.vy ?? 0);
+      }
+    }
+    nodes.forEach((a, i) => {
+      for (const b of nodes.slice(i + 1)) expect(separation(footprint(a), footprint(b), 0)).toBeNull();
+    });
   });
 });

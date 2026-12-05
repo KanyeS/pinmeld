@@ -18,6 +18,8 @@ export interface Node extends SimulationNodeDatum {
   icon: string;
   /** The doc's own colour, else the docs look's for its kind; null for the graph's default for its kind. */
   color: string | null;
+  /** The title's width in pixels at LABEL_PX, measured before layout; 0 or unset for nodes without one (comments). */
+  labelWidth?: number;
 }
 
 export type Edge = SimulationLinkDatum<Node>;
@@ -182,7 +184,85 @@ export function labelVisible(
   return state.zoom > LABELS_FROM_ZOOM || state.highlight?.has(n.id) === true;
 }
 
-/** A label that could be drawn, under its node: its size in world units. */
+/** Labels' size on screen, at any zoom from LABELS_FROM_ZOOM in (below it, a label shrinks with the graph if crowded). */
+export const LABEL_PX = 12;
+/** A label's line height, as a multiple of its size. */
+export const LABEL_LINE = 1.2;
+/** The gap on screen between a node and its label. */
+export const LABEL_GAP_PX = 3;
+/** Room the layout keeps between two nodes' footprints, in world units. */
+const ROOM_PAD = 6;
+
+/** An axis-aligned box in world units. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * The space a node takes in the layout: itself and, below it, its title as big as it's ever drawn uncrowded (at
+ * LABELS_FROM_ZOOM), so no title ever has to cover another doc or title. `labelWidth` is the title's width at
+ * LABEL_PX; nodes without one (comments) take only their own circle.
+ */
+export function footprint(n: Pick<Node, "kind" | "degree" | "labelWidth" | "x" | "y">, dx = 0, dy = 0): Box {
+  const x = (n.x ?? 0) + dx;
+  const y = (n.y ?? 0) + dy;
+  const r = radius(n);
+  if (!n.labelWidth) return { left: x - r, top: y - r, right: x + r, bottom: y + r };
+  const scale = 1 / LABELS_FROM_ZOOM;
+  const half = Math.max(r, (n.labelWidth * scale) / 2);
+  const below = (LABEL_GAP_PX + LABEL_PX * LABEL_LINE) * scale;
+  return { left: x - half, top: y - r, right: x + half, bottom: y + r + below };
+}
+
+/**
+ * A d3 force that pushes apart any two nodes whose footprints (node and title) overlap, along whichever way is
+ * shorter, so titles get room instead of being hidden. Like forceCollide, it acts on where nodes are about to be.
+ */
+export function forceRoom(strength = 0.7) {
+  let nodes: Node[] = [];
+  const force = () => {
+    const items = nodes.map((n) => ({ n, b: footprint(n, n.vx ?? 0, n.vy ?? 0) })).sort((a, b) => a.b.left - b.b.left);
+    items.forEach((a, i) => {
+      for (let j = i + 1; j < items.length; j++) {
+        const other = items[j]!;
+        if (other.b.left >= a.b.right + ROOM_PAD) break;
+        const push = separation(a.b, other.b, ROOM_PAD);
+        if (!push) continue;
+        const b = other.n;
+        const share = strength * 0.5;
+        a.n.vx = (a.n.vx ?? 0) - push.x * share;
+        a.n.vy = (a.n.vy ?? 0) - push.y * share;
+        b.vx = (b.vx ?? 0) + push.x * share;
+        b.vy = (b.vy ?? 0) + push.y * share;
+      }
+    });
+  };
+  force.initialize = (ns: Node[]) => {
+    nodes = ns;
+  };
+  return force;
+}
+
+/**
+ * How far box `b` must move from box `a` (padded by `pad`) for them not to overlap, along the shorter axis and away
+ * from `a`'s centre; null if they don't overlap.
+ */
+export function separation(a: Box, b: Box, pad: number): { x: number; y: number } | null {
+  const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left) + pad;
+  const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) + pad;
+  if (ox <= 0 || oy <= 0) return null;
+  if (ox < oy) {
+    const dir = Math.sign(b.left + b.right - a.left - a.right) || 1;
+    return { x: ox * dir, y: 0 };
+  }
+  const dir = Math.sign(b.top + b.bottom - a.top - a.bottom) || 1;
+  return { x: 0, y: oy * dir };
+}
+
+/** A label to draw under its node, in world units: its size at full size, and how much it may shrink when crowded. */
 export interface LabelCandidate {
   id: string;
   x: number;
@@ -191,37 +271,49 @@ export interface LabelCandidate {
   r: number;
   width: number;
   height: number;
-  /** Drawn whatever it covers (the hovered node's): others keep clear of it instead. */
+  gap: number;
+  /** The scale (≤ 1) the layout keeps room for: drawn at this if full size would cover something. */
+  roomScale: number;
+  /** Drawn full size whatever it covers (the hovered node's): others keep clear of it instead. */
   always?: boolean;
 }
 
-/** A label's box, in world units. */
+/** A label's box, in world units, and the scale it's drawn at. */
 export interface LabelBox {
   id: string;
   left: number;
   top: number;
   width: number;
   height: number;
+  scale: number;
 }
 
 /**
- * Which labels to draw so none covers another label or any node: candidates in order of importance, each placed if
- * its box (padded by `gap`, the gap below its node too) is clear of every node but its own and of the labels placed
- * before it. The rest wait for the pointer or for zooming in, when there's room.
+ * Where every label goes, none hidden: candidates in order of importance, each full size if its box is clear of every
+ * node but its own and of the labels placed before it; otherwise at the size the layout keeps room for (only smaller
+ * when zoomed out past LABELS_FROM_ZOOM).
  */
 export function placeLabels(
   candidates: readonly LabelCandidate[],
   nodes: readonly { id: string; x: number; y: number; r: number }[],
-  gap: number,
 ): LabelBox[] {
   const placed: LabelBox[] = [];
+  const boxAt = (c: LabelCandidate, scale: number): LabelBox => ({
+    id: c.id,
+    left: c.x - (c.width * scale) / 2,
+    top: c.y + c.r + c.gap * scale,
+    width: c.width * scale,
+    height: c.height * scale,
+    scale,
+  });
   for (const c of candidates) {
-    const box = { id: c.id, left: c.x - c.width / 2, top: c.y + c.r + gap, width: c.width, height: c.height };
+    const full = boxAt(c, 1);
     const clear =
       c.always ||
-      (placed.every((p) => !boxesOverlap(box, p, gap)) &&
-        nodes.every((n) => n.id === c.id || !boxHitsCircle(box, n, gap)));
-    if (clear) placed.push(box);
+      c.roomScale >= 1 ||
+      (placed.every((p) => !boxesOverlap(full, p, c.gap)) &&
+        nodes.every((n) => n.id === c.id || !boxHitsCircle(full, n, c.gap)));
+    placed.push(clear ? full : boxAt(c, c.roomScale));
   }
   return placed;
 }
@@ -240,21 +332,6 @@ function boxHitsCircle(box: LabelBox, c: { x: number; y: number; r: number }, ga
   const nearestY = Math.max(box.top, Math.min(c.y, box.top + box.height));
   return (c.x - nearestX) ** 2 + (c.y - nearestY) ** 2 < (c.r + gap) ** 2;
 }
-
-/**
- * Room each node needs in the layout so its label (at the normal zoom) has space: its title's half-width, roughly,
- * within limits, and never less than the node itself.
- */
-export function layoutRadius(n: Pick<Node, "kind" | "label" | "degree">): number {
-  const r = radius(n);
-  if (n.kind === "comment") return r + 4;
-  const halfLabel = (shortLabel(n.label).length * LABEL_CHAR_PX) / 2;
-  return Math.max(r + 4, Math.min(halfLabel, MAX_LAYOUT_RADIUS));
-}
-
-/** About how wide one character of a label is at 12px, for spacing the layout. */
-const LABEL_CHAR_PX = 6.2;
-const MAX_LAYOUT_RADIUS = 70;
 
 /** How far in the view zooms to show a node chosen from the search. */
 export const FOCUS_ZOOM = 1.4;
