@@ -90,6 +90,19 @@ internal static class TrackerAppEndpoints
         }).Produces<List<TrackerAppResponse>>()
             .WithSummary("Set up or change a tracker's OAuth app. Leave out the client secret to keep it. Changing the app or its instance disconnects the accounts connected through it.");
 
+        admin.MapPost("/tracker-apps/{kind}/check", async (string kind, HttpContext http, TrackerOAuthApps apps, TrackerOAuth oauth, CancellationToken ct) =>
+        {
+            if (!TrackerAccounts.Kinds.Contains(kind) || apps.Source(kind) == TrackerAppSource.None)
+            {
+                return Results.NotFound();
+            }
+
+            return apps.NeedsSecret(kind)
+                ? Results.Ok(new OAuthCheckResponse(OAuthClientCheck.Failed, "The saved secret can't be read on this server any more. Enter it again.", DateTime.UtcNow))
+                : Results.Ok(await oauth.CheckAsync(kind, TrackerAccountEndpoints.CallbackUrl(http, kind), ct));
+        }).Produces<OAuthCheckResponse>()
+            .WithSummary("Check that the tracker accepts its app's client ID and secret (and callback URL, where it checks that first), without connecting anyone");
+
         admin.MapDelete("/tracker-apps/{kind}", async (string kind, HttpContext http, TrackerOAuthApps apps,
             CurrentUser currentUser, PinmeldDbContext db, AuditLog audit, CancellationToken ct) =>
         {

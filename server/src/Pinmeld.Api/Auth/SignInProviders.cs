@@ -193,6 +193,47 @@ internal sealed partial class SignInProviders(
         return errors;
     }
 
+    /// <summary>
+    /// Whether the provider accepts the client ID and secret sign-in uses (and the redirect URI, where it checks that first):
+    /// its token endpoint is sent a made-up code the way sign-in sends a real one, through the handler's own settings. Nobody is signed in.
+    /// </summary>
+    public async Task<OAuthCheckResponse> CheckClientAsync(string id, string redirectUri, CancellationToken ct)
+    {
+        var name = All.FirstOrDefault(p => p.Id == id)?.DisplayName ?? id;
+        var handler = services.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>().Get(AuthSchemes.ForProvider(id));
+        string tokenEndpoint;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            tokenEndpoint = (await handler.ConfigurationManager!.GetConfigurationAsync(timeout.Token)).TokenEndpoint;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            LogCheckFailed(logger, handler.Authority ?? id, ex);
+            return new(OAuthClientCheck.Failed, $"Couldn't read {name}'s discovery document from the server. Check the address, and that the server can reach it.", clock.GetUtcNow().UtcDateTime);
+        }
+
+        if (string.IsNullOrEmpty(tokenEndpoint))
+        {
+            return new(OAuthClientCheck.Unknown, $"{name}'s discovery document has no token endpoint, so the client ID and secret couldn't be checked.", clock.GetUtcNow().UtcDateTime);
+        }
+
+        var fields = new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code", ["code"] = OAuthClientCheck.Code, ["redirect_uri"] = redirectUri,
+            ["client_id"] = handler.ClientId ?? "", ["code_verifier"] = OAuthClientCheck.Verifier,
+        };
+        if (!string.IsNullOrEmpty(handler.ClientSecret))
+        {
+            fields["client_secret"] = handler.ClientSecret;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, tokenEndpoint) { Content = new FormUrlEncodedContent(fields) };
+        request.Headers.Accept.ParseAdd("application/json");
+        return await OAuthClientCheck.RunAsync(handler.Backchannel, request, name, clock, ct);
+    }
+
     /// <summary>Adds a provider or replaces an added one (keeping its secret when <paramref name="clientSecret"/> is null), and makes it usable straight away.</summary>
     public async Task<StoredOidcProvider> SaveAsync(PinmeldAuthOptions.OidcProviderOptions provider, string? clientSecret, Guid userId, CancellationToken ct)
     {

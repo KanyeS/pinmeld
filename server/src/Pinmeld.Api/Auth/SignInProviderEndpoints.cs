@@ -88,6 +88,22 @@ internal static class SignInProviderEndpoints
             return Results.Ok(await ListAsync(context, providers, currentUser.Id!.Value, db, ct));
         }).Produces<SignInProvidersResponse>().WithSummary("Change a provider an administrator added. Leave out the client secret to keep it.");
 
+        admin.MapPost("/sign-in-providers/{id}/check", async (string id, HttpContext context, SignInProviders providers, CancellationToken ct) =>
+        {
+            if (providers.NeedsSecret(id))
+            {
+                return Results.Ok(new OAuthCheckResponse(OAuthClientCheck.Failed, "The saved secret can't be read on this server any more. Enter it again.", DateTime.UtcNow));
+            }
+
+            if (providers.All.All(p => p.Id != id))
+            {
+                return Results.NotFound();
+            }
+
+            return Results.Ok(await providers.CheckClientAsync(id, $"{context.Request.Scheme}://{context.Request.Host}/auth/callback/{id}", ct));
+        }).Produces<OAuthCheckResponse>()
+            .WithSummary("Check that the provider accepts its client ID and secret (and redirect URI, where it checks that first), without signing anyone in");
+
         admin.MapDelete("/sign-in-providers/{id}", async (string id, HttpContext context, SignInProviders providers,
             CurrentUser currentUser, PinmeldDbContext db, AuditLog audit, CancellationToken ct) =>
         {

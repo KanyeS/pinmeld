@@ -2668,6 +2668,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/sign-in-providers/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check that the provider accepts its client ID and secret (and redirect URI, where it checks that first), without signing anyone in */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthCheckResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/tracker-apps": {
         parameters: {
             query?: never;
@@ -2763,6 +2801,44 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tracker-apps/{kind}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check that the tracker accepts its app's client ID and secret (and callback URL, where it checks that first), without connecting anyone */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kind: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OAuthCheckResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8233,6 +8309,13 @@ export interface components {
             projectId?: null | string;
             taskKey?: null | string;
         };
+        OAuthCheckResponse: {
+            /** @enum {string} */
+            status: "working" | "failed" | "unknown";
+            message: string;
+            /** Format: date-time */
+            checkedAt: string;
+        };
         OrganizationResponse: {
             /** Format: uuid */
             id: string;
@@ -9304,6 +9387,7 @@ export type NetworkEntry = components['schemas']['NetworkEntry'];
 export type NetworkListSource = components['schemas']['NetworkListSource'];
 export type NotificationActor = components['schemas']['NotificationActor'];
 export type NotificationResponse = components['schemas']['NotificationResponse'];
+export type OAuthCheckResponse = components['schemas']['OAuthCheckResponse'];
 export type OrganizationResponse = components['schemas']['OrganizationResponse'];
 export type PageSpeedField = components['schemas']['PageSpeedField'];
 export type PageSpeedLab = components['schemas']['PageSpeedLab'];

@@ -172,7 +172,48 @@ internal sealed class TrackerOAuth(IOptions<TrackerOAuthOptions> options, Tracke
         return TokenAsync(kind, fields, ct);
     }
 
+    /// <summary>
+    /// Whether the tracker accepts this app's client ID and secret (and the callback URL, where it checks that first): its
+    /// token endpoint is sent a made-up code, exactly as a connection would send a real one. Nobody is connected.
+    /// </summary>
+    public async Task<Pinmeld.Api.Auth.OAuthCheckResponse> CheckAsync(string kind, string redirectUri, CancellationToken ct)
+    {
+        HttpRequestMessage request;
+        try
+        {
+            request = TokenRequest(kind, new Dictionary<string, string>
+            {
+                ["grant_type"] = "authorization_code", ["code"] = Pinmeld.Api.Auth.OAuthClientCheck.Code, ["redirect_uri"] = redirectUri,
+                [Pkce(kind) ? "code_verifier" : ""] = Pinmeld.Api.Auth.OAuthClientCheck.Verifier,
+            });
+        }
+        catch (TrackerOAuthSetupException ex)
+        {
+            return new(Pinmeld.Api.Auth.OAuthClientCheck.Failed, ex.Message, clock.GetUtcNow().UtcDateTime);
+        }
+
+        using var _ = request;
+        using var client = http.CreateClient(Notifications.NotificationDispatcher.HttpClientName);
+        return await Pinmeld.Api.Auth.OAuthClientCheck.RunAsync(client, request, TrackerKinds.Name(kind), clock, ct);
+    }
+
     private async Task<OAuthTokens> TokenAsync(string kind, Dictionary<string, string> fields, CancellationToken ct)
+    {
+        using var request = TokenRequest(kind, fields);
+        var answer = await Trackers.SendAsync(http, request, ct);
+        if (answer?["access_token"]?.GetValue<string>() is not { Length: > 0 } token)
+        {
+            throw new InvalidOperationException(answer?["error_description"]?.GetValue<string>() ?? answer?["error"]?.GetValue<string>() ?? "No token came back.");
+        }
+
+        var expiresIn = answer["expires_in"] is JsonValue v && (v.TryGetValue<long>(out var n) || long.TryParse(v.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n))
+            ? n
+            : (long?)null;
+        return new OAuthTokens(token, answer["refresh_token"]?.GetValue<string>(), expiresIn is { } s ? clock.GetUtcNow().UtcDateTime.AddSeconds(s) : null);
+    }
+
+    /// <summary>A request to the tracker's token endpoint with <paramref name="fields"/> and the app's credentials.</summary>
+    private HttpRequestMessage TokenRequest(string kind, Dictionary<string, string> fields)
     {
         var client = Client(kind)!;
         var url = kind switch
@@ -202,22 +243,14 @@ internal sealed class TrackerOAuth(IOptions<TrackerOAuthOptions> options, Tracke
             fields["scope"] = AzureDevOpsScope;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        var request = new HttpRequestMessage(HttpMethod.Post, url)
         {
             // Atlassian takes JSON; the rest take a form.
             Content = kind == TrackerKinds.Jira ? Trackers.Json(fields) : new FormUrlEncodedContent(fields),
         };
         request.Headers.Accept.ParseAdd("application/json");
-        var answer = await Trackers.SendAsync(http, request, ct);
-        if (answer?["access_token"]?.GetValue<string>() is not { Length: > 0 } token)
-        {
-            throw new InvalidOperationException(answer?["error_description"]?.GetValue<string>() ?? answer?["error"]?.GetValue<string>() ?? "No token came back.");
-        }
-
-        var expiresIn = answer["expires_in"] is JsonValue v && (v.TryGetValue<long>(out var n) || long.TryParse(v.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n))
-            ? n
-            : (long?)null;
-        return new OAuthTokens(token, answer["refresh_token"]?.GetValue<string>(), expiresIn is { } s ? clock.GetUtcNow().UtcDateTime.AddSeconds(s) : null);
+        request.Headers.UserAgent.ParseAdd("Pinmeld");
+        return request;
     }
 
     public async Task<OAuthIdentity> IdentifyAsync(string kind, string accessToken, CancellationToken ct)

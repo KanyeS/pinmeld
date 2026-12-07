@@ -9,6 +9,7 @@ import { CopyIcon, ExternalLink } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading, SectionTitle } from "@/components/Layout";
+import { OAuthCheck } from "@/components/OAuthCheck";
 import { api, type SignInProvider } from "@/lib/api";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
@@ -128,6 +129,7 @@ export function SignInProvidersSection() {
           <TableRow>
             <TableHead>Provider</TableHead>
             <TableHead>Set up in</TableHead>
+            <TableHead>Status</TableHead>
             <TableHead>Accounts</TableHead>
             <TableHead />
           </TableRow>
@@ -152,6 +154,9 @@ export function SignInProvidersSection() {
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {p.source === "Config" ? "Server configuration" : "Added here"}
+                </TableCell>
+                <TableCell>
+                  <OAuthCheck provider={p.id} />
                 </TableCell>
                 <TableCell className="text-muted-foreground">{p.accounts}</TableCell>
                 <TableCell className="text-right">
@@ -336,7 +341,9 @@ function ProviderForm({
           <Input
             id="provider-secret"
             type="password"
-            autoComplete="off"
+            autoComplete="new-password"
+            data-1p-ignore
+            data-lpignore="true"
             value={draft.clientSecret}
             onChange={(e) => set({ clientSecret: e.target.value })}
             placeholder={isNew || initial.needsSecret ? "" : "Leave empty to keep the current secret"}

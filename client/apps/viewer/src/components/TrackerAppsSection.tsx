@@ -9,6 +9,7 @@ import { type FormEvent, useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { GuideLink, type GuideSection } from "@/components/GuideLink";
 import { ErrorText, Loading, SectionTitle } from "@/components/Layout";
+import { OAuthCheck } from "@/components/OAuthCheck";
 import { api, type TrackerApp } from "@/lib/api";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
@@ -54,7 +55,7 @@ const SOURCE: Record<TrackerApp["source"], string> = {
 };
 
 /**
- * Instance admins set up the OAuth apps that people connect their own tracker accounts through (Home → Tracker
+ * Instance admins set up the OAuth apps that people connect their own tracker accounts through (Settings → Tracker
  * accounts), without editing the server's configuration or restarting it.
  */
 export function TrackerAppsSection() {
@@ -71,15 +72,16 @@ export function TrackerAppsSection() {
     <section>
       <SectionTitle>Tracker apps</SectionTitle>
       <p className="mb-3 max-w-2xl text-sm text-muted-foreground">
-        Set up a tracker here and people can connect their own account to it under Tracker accounts on the home page, so
-        what they do from Pinmeld shows as them. It works as soon as you save. Apps set in the server's configuration
-        are changed there. <GuideLink section="registering-the-oauth-apps" />
+        Set up a tracker here and people can connect their own account to it under Settings → Tracker accounts, so what
+        they do from Pinmeld shows as them. It works as soon as you save. Apps set in the server's configuration are
+        changed there. <GuideLink section="registering-the-oauth-apps" />
       </p>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Tracker</TableHead>
             <TableHead>Set up in</TableHead>
+            <TableHead>Status</TableHead>
             <TableHead>Connected accounts</TableHead>
             <TableHead />
           </TableRow>
@@ -96,6 +98,13 @@ export function TrackerAppsSection() {
                 )}
               </TableCell>
               <TableCell className="text-muted-foreground">{SOURCE[a.source]}</TableCell>
+              <TableCell>
+                {a.source === "None" ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : (
+                  <OAuthCheck tracker={a.kind} />
+                )}
+              </TableCell>
               <TableCell className="text-muted-foreground">{a.accounts}</TableCell>
               <TableCell className="text-right">
                 {a.source !== "Config" && (
@@ -230,7 +239,9 @@ function TrackerAppForm({ app, onDone }: { app: TrackerApp; onDone: () => void }
           <Input
             id="tracker-app-secret"
             type="password"
-            autoComplete="off"
+            autoComplete="new-password"
+            data-1p-ignore
+            data-lpignore="true"
             value={clientSecret}
             onChange={(e) => setClientSecret(e.target.value)}
             placeholder={needsSecret ? "" : "Leave empty to keep the current secret"}

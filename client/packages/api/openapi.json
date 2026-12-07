@@ -2533,6 +2533,36 @@
         }
       }
     },
+    "/api/admin/sign-in-providers/{id}/check": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check that the provider accepts its client ID and secret (and redirect URI, where it checks that first), without signing anyone in",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/tracker-apps": {
       "get": {
         "tags": [
@@ -2623,6 +2653,36 @@
                   "items": {
                     "$ref": "#/components/schemas/TrackerAppResponse"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/tracker-apps/{kind}/check": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check that the tracker accepts its app\u0027s client ID and secret (and callback URL, where it checks that first), without connecting anyone",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthCheckResponse"
                 }
               }
             }
@@ -11650,6 +11710,31 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "OAuthCheckResponse": {
+        "required": [
+          "status",
+          "message",
+          "checkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "working",
+              "failed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

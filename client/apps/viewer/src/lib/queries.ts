@@ -181,5 +181,19 @@ export const queries = {
       }),
     trackerApps: () =>
       queryOptions({ queryKey: ["admin", "tracker-apps"], queryFn: () => api.get("/api/admin/tracker-apps") }),
+    /**
+     * Whether a tracker app or sign-in provider works: the server tries its client ID and secret on the provider, so the
+     * answer is kept for a few minutes. Under the list's key, so saving or removing one checks again.
+     */
+    oauthCheck: (what: "tracker" | "provider", id: string) =>
+      queryOptions({
+        queryKey: ["admin", what === "tracker" ? "tracker-apps" : "sign-in-providers", id, "check"],
+        queryFn: () =>
+          what === "tracker"
+            ? api.post("/api/admin/tracker-apps/{kind}/check", { params: { path: { kind: id } } })
+            : api.post("/api/admin/sign-in-providers/{id}/check", { params: { path: { id } } }),
+        staleTime: 5 * 60_000,
+        retry: false,
+      }),
   },
 };
