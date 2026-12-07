@@ -40,7 +40,7 @@
 
 <main class="policy">
   <h1>Privacy policy</h1>
-  <p class="updated">Pinmeld browser extension (Chrome and Firefox) and the pinmeld.online website. Last updated 5 December 2026.</p>
+  <p class="updated">Pinmeld browser extension (Chrome and Firefox) and the pinmeld.online website. Last updated 8 December 2026.</p>
 
   <div class="summary">
     <p><strong>Short version.</strong> Pinmeld is self-hosted. The extension talks only to the Pinmeld server that you (or your team) set up and enter in the extension. We, the developers of Pinmeld, do not run that server, do not receive your data, and the extension has no analytics, tracking or advertising of any kind. This website (pinmeld.online) uses Google Tag Manager to measure visits; see <a href="#website">This website</a>. The one server we do run is the public demo at demo.pinmeld.online; see <a href="#demo">The public demo</a>.</p>
@@ -52,7 +52,16 @@
   <h2>What the extension handles</h2>
 
   <h3>Sign-in</h3>
-  <p>When you sign in, the extension opens your server's sign-in page using the browser's standard sign-in window. Your server then gives the extension access and refresh tokens. These are kept in the extension's local storage, which only the extension can read, and are sent only to your server. Your password is entered on your server's page, never into the extension. Your name, email address and profile are stored on your server, not by the extension.</p>
+  <p>When you sign in, the extension opens your server's sign-in page using the browser's standard sign-in window. Your server then gives the extension access and refresh tokens. These are kept in the extension's local storage, which only the extension can read, and are sent only to your server. Your password is entered on your server's page, never into the extension. Your name, email address and profile are stored on your server, not by the extension; the extension shows them to you (for example next to your comments).</p>
+
+  <h3>Your IP address</h3>
+  <p>Your IP address is sent to your Pinmeld server with every request the extension makes, as with any website. The server uses it in three ways:</p>
+  <ul>
+    <li>it records it, with your account and the time, in its audit log of sign-ins and changes, which the server's administrators and your organisation's admins can see;</li>
+    <li>if the administrator has limited Pinmeld to certain networks (for example a company VPN), it checks your address against that list and refuses requests from outside it;</li>
+    <li>it may appear in the server's technical logs of requests and errors.</li>
+  </ul>
+  <p>An IP address can show roughly where you are, such as your country or city, but Pinmeld does not look up locations from it, and the extension does not use your device's location.</p>
 
   <h3>Showing comments on the pages you visit</h3>
   <p>Without website access, the extension only works on a page when you click its icon there. If you grant website access (optional), it runs on every page so it can show your team's comments automatically. Every few minutes it downloads from your server the list of sites (domains only) that have comments. On sites not in that list, nothing about the page is sent. On sites in that list, or on any page where you open the extension, it sends your server that page's address so it can load the comments for it.</p>
@@ -70,6 +79,15 @@
   </ul>
   <p>To capture these, when website access is granted, the extension keeps a short list of the latest errors and failed requests (up to 20 of each) in each page's own memory. That list is not stored or sent anywhere unless you save a comment on that page with this option on, and it is gone when you leave the page. You can turn the option off at any time.</p>
 
+  <h3>Screen recordings (optional)</h3>
+  <p>If you record a video to attach to a comment, you choose what to record (a tab, a window or your whole screen) in the browser's own picker. Nothing is recorded until you choose, and no sound is recorded. The video stays in the browser while you record. It is sent to your server only when you save the comment it's attached to; if you cancel, it is thrown away. While a recording is running, the extension keeps it in a hidden extension page (an "offscreen document"), so it keeps going while you move between tabs.</p>
+
+  <h3>Site maps (optional)</h3>
+  <p>When you map a site, you choose the site and the extension asks for access to that one site. It then opens that site's pages one by one in a separate window, in your browser, so pages that need you to be signed in are mapped as you see them. From each page it reads the page's address, title and status, its links and buttons, an outline of its layout (headings, forms, fields and images, without what you typed into them), how long it took to load, and the accessibility problems found by the open-source axe-core checker. It sends this to your server as the site map. It also reads the site's robots.txt and sitemap files to find its pages. It does not take screenshots of the pages, and it does not open pages on any site other than the one you chose.</p>
+
+  <h3>Improve with Claude (optional)</h3>
+  <p>If you turn on "Improve with Claude" and install Pinmeld's helper program on your computer, the extension can send a comment draft to that helper to be rewritten. The helper uses the Claude Code app already signed in on your computer, so the draft is processed by Anthropic under your own Claude account and its terms, not by us. The extension talks to the helper through the browser's native messaging, which reaches only programs installed on your own computer. Nothing is sent to your server until you save the comment. If you don't turn this on, the extension never contacts the helper.</p>
+
   <h3>Live presence (optional)</h3>
   <p>If you turn on live presence in a tab, other people on your server can see your cursor and that you are on the same page. The extension does not send the page's address for this: it sends a one-way hash of it, so the server can match people on the same page without learning which page it is.</p>
 
@@ -81,9 +99,9 @@
 
   <h2>What the extension does not do</h2>
   <ul>
-    <li>It does not send any data to us or to any service other than your Pinmeld server.</li>
-    <li>It does not take screenshots or send page details unless you save a comment with that option on.</li>
-    <li>It does not record or send your browsing history. Page addresses are only sent as described above. It does not record keystrokes, form contents or passwords.</li>
+    <li>It does not send any data to us or to any service other than your Pinmeld server (and, only if you turn on "Improve with Claude", the helper program on your own computer).</li>
+    <li>It does not take screenshots or send page details unless you save a comment with that option on, and it does not record your screen unless you start a recording.</li>
+    <li>It does not record or send your browsing history. Page addresses are only sent as described above. It does not record keystrokes, form contents, passwords or sound.</li>
     <li>It does not use analytics, crash reporting, advertising or tracking.</li>
     <li>It does not sell or share data, or use it for anything other than showing and sharing your team's comments.</li>
     <li>It does not load or run code from the internet; all of its code ships inside the extension.</li>
@@ -91,16 +109,19 @@
 
   <h2>Permissions</h2>
   <ul>
-    <li><strong>Active tab and scripting</strong>: to show the comment panel on the page you open it on.</li>
-    <li><strong>Access to websites</strong> (optional, only if you grant it): to show your team's comments on pages without clicking the icon each time, to keep the list of recent errors used for page details, and to take screenshots.</li>
+    <li><strong>Active tab and scripting</strong>: to show the comment panel on the page you open it on, to take a screenshot of it when you attach one, and to read the pages of a site you map.</li>
+    <li><strong>Access to websites</strong> (optional, only if you grant it): to show your team's comments on pages without clicking the icon each time, to keep the list of recent errors used for page details, and to take screenshots. When you map a site, access to that one site only.</li>
     <li><strong>Storage</strong>: to remember your server, sign-in and preferences.</li>
     <li><strong>Identity</strong>: to open your server's sign-in page.</li>
     <li><strong>Alarms</strong>: to check for new notifications in the background.</li>
+    <li><strong>Offscreen documents</strong>: to keep a screen recording running while you move between tabs.</li>
+    <li><strong>Screen capture</strong> (optional, asked for when you first record): to let you choose a tab, window or screen to record.</li>
+    <li><strong>Native messaging</strong> (optional, asked for when you turn on "Improve with Claude"): to talk to Pinmeld's helper program on your computer.</li>
   </ul>
 
   <h2>Your choices</h2>
   <ul>
-    <li>Turn off screenshots and page details, or live presence, at any time.</li>
+    <li>Turn off screenshots and page details, live presence, or "Improve with Claude" at any time. You can also take back optional permissions in the browser's extension settings.</li>
     <li>Sign out to remove your tokens from the extension, or uninstall it to remove all of its stored settings.</li>
     <li>To see, export or delete comments and account data, contact whoever runs your Pinmeld server.</li>
   </ul>
