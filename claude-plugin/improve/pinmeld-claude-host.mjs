@@ -128,7 +128,7 @@ export function claudeCommand(args, platform = process.platform, claude = CLAUDE
   if (platform === "win32" && /\.(cmd|bat)$/i.test(claude)) {
     const line = [claude, ...args].map((a) => `"${a.replaceAll('"', '""')}"`).join(" ");
     return {
-      command: process.env.ComSpec || "cmd.exe",
+      command: "cmd.exe",
       args: ["/d", "/s", "/c", `"${line}"`],
       options: { windowsVerbatimArguments: true },
     };

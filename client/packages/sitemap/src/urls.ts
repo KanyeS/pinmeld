@@ -255,7 +255,9 @@ function looksLikeSlug(value: string): boolean {
  */
 export function hostedScope(startUrl: string, serverUrl: string | null): string | null {
   if (!serverUrl) return null;
-  const server = serverUrl.replace(/\/+$/, "");
+  let end = serverUrl.length;
+  while (end > 0 && serverUrl[end - 1] === "/") end--;
+  const server = serverUrl.slice(0, end);
   const match = startUrl.startsWith(`${server}/sites/`)
     ? /^\/sites\/([^/?#]+)\//.exec(startUrl.slice(server.length))
     : null;

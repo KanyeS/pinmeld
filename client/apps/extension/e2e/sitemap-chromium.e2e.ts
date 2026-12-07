@@ -294,7 +294,7 @@ test("Map this site follows the site's links and sends what it finds", { timeout
   // The home page's links: every product (opened or not), and nothing off the site or that signs out.
   const homeLinks = (byPath.get("/")?.links ?? []) as { url: string; route: string }[];
   assert.equal(homeLinks.filter((l) => l.route === "/products/:id").length, 4);
-  assert.ok(!homeLinks.some((l) => l.url.includes("example.org") || l.url.endsWith("/logout")));
+  assert.ok(!homeLinks.some((l) => new URL(l.url).hostname === "example.org" || l.url.endsWith("/logout")));
 
   // The home page's skeleton: boxes and problems, never what was typed.
   const home = byPath.get("/") as {

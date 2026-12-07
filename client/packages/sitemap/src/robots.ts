@@ -24,7 +24,8 @@ export function parseRobots(text: string): Robots {
   let current: { agents: string[]; rules: Rule[] } | null = null;
   let lastWasAgent = false;
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/#.*$/, "").trim();
+    const hash = raw.indexOf("#");
+    const line = (hash < 0 ? raw : raw.slice(0, hash)).trim();
     const colon = line.indexOf(":");
     if (colon < 0) continue;
     const key = line.slice(0, colon).trim().toLowerCase();
@@ -80,10 +81,25 @@ function matches(pattern: string, path: string): boolean {
 
 /** The page addresses in a sitemap.xml, and the other sitemaps it lists when it's a sitemap index. */
 export function parseSitemap(xml: string): { pages: string[]; sitemaps: string[] } {
-  const locs = (block: string) =>
-    [...block.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)\s*(?:\]\]>)?\s*<\/loc>/gi)].map((m) =>
-      (m[1] ?? "").replace(/&amp;/g, "&"),
-    );
+  // Found with indexOf rather than one regex, which backtracks badly on a sitemap of `<loc>` and spaces.
+  const locs = (block: string) => {
+    const found: string[] = [];
+    const lower = block.toLowerCase();
+    let at = 0;
+    for (;;) {
+      const open = lower.indexOf("<loc>", at);
+      if (open < 0) break;
+      const close = lower.indexOf("</loc>", open + 5);
+      if (close < 0) break;
+      at = close + 6;
+      let value = block.slice(open + 5, close).trim();
+      if (value.startsWith("<![CDATA[")) value = value.slice(9);
+      if (value.endsWith("]]>")) value = value.slice(0, -3);
+      value = value.trim();
+      if (value && !/[<\]\s]/.test(value)) found.push(value.replace(/&amp;/g, "&"));
+    }
+    return found;
+  };
   if (/<sitemapindex[\s>]/i.test(xml)) return { pages: [], sitemaps: locs(xml) };
   return { pages: locs(xml), sitemaps: [] };
 }
