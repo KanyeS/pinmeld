@@ -352,8 +352,89 @@ button {
   margin-bottom: 8px;
 }
 
+/* The practice account: sign-in, orders and details. */
+.sign-in {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.sign-in form,
+.details {
+  display: grid;
+  gap: 10px;
+  max-width: 380px;
+}
+
+.sign-in form [data-step] {
+  display: grid;
+  gap: 10px;
+}
+
+.sign-in form [hidden] {
+  display: none;
+}
+
+.sign-in input,
+.details input,
+.details textarea {
+  font: inherit;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid #d6d3d1;
+}
+
+.sign-in label,
+.details label {
+  font-weight: 600;
+}
+
+.form-error {
+  color: #b91c1c;
+  margin: 0;
+}
+
+.practice-account {
+  padding: 18px 22px;
+  border-radius: 16px;
+  background: #ffedd5;
+}
+
+.practice-account h2 {
+  margin-top: 0;
+}
+
+.practice-account dt {
+  font-weight: 600;
+  margin-top: 10px;
+}
+
+.practice-account dd {
+  margin: 2px 0 0;
+}
+
+.orders {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 640px;
+}
+
+.orders th,
+.orders td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e7e5e4;
+}
+
+.order-items {
+  padding-left: 18px;
+  line-height: 1.8;
+}
+
 @media (max-width: 720px) {
-  .product {
+  .product,
+  .sign-in {
     grid-template-columns: 1fr;
   }
 }

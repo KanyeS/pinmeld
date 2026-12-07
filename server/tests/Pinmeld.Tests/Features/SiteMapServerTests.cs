@@ -313,6 +313,18 @@ public sealed class SiteMapServerTests(PinmeldApiFactory factory)
     }
 
     [Fact]
+    public void Sites_the_development_crawler_may_visit_on_this_machine_need_no_verifying_but_only_while_it_runs()
+    {
+        var options = new SiteMapOptions { DevCrawlerAllow = "localhost:5180, 127.0.0.1:5180" };
+        Assert.False(options.IsDevSite(new Uri("http://localhost:5180/try/shop/"))); // configured, but no dev crawler: production
+        options.DevCrawlerRunning = true;
+        Assert.True(options.IsDevSite(new Uri("http://localhost:5180/try/shop/")));
+        Assert.True(options.IsDevSite(new Uri("http://127.0.0.1:5180/")));
+        Assert.False(options.IsDevSite(new Uri("http://localhost:5181/")));
+        Assert.False(options.IsDevSite(new Uri("https://pinmeld.online/try/shop/")));
+    }
+
+    [Fact]
     public void Crawler_key_file_is_made_once_and_readable_by_the_group_only()
     {
         var folder = Directory.CreateTempSubdirectory("pinmeld-crawler-key");

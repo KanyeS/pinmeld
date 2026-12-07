@@ -188,3 +188,35 @@ export const SEARCHES = ["waterproof", "lightweight", "sale"];
 export function categoryOf(product: Product): Category {
   return CATEGORIES.find((c) => c.slug === product.category)!;
 }
+
+/**
+ * The practice account, for trying sign-ins (a site map's "fill in the sign-in form" and "send a header" options, the
+ * review plugin's sign_in_to_site): its details are on the sign-in page, as nothing behind it is real. Its pages under
+ * /try/shop/account/ redirect to the sign-in page until you've signed in.
+ */
+export const PRACTICE_ACCOUNT = {
+  email: "practice@pinmeld.online",
+  password: "trailhead-practice",
+  /** The one-time code's secret (base32, as an authenticator app takes it): 6 digits, 30-second steps, SHA-1. */
+  totp: "TRAILHEAD234PRAC",
+  /**
+   * The header that signs in instead, when a server answers: `vite dev` and `vite preview` check it (vite.config.ts).
+   * pinmeld.online is static files, which can't see a request's headers, so there only the form signs in.
+   */
+  header: { name: "X-Trailhead-Pass", value: "practice-pass" },
+  /** The cookie signing in sets, for /try/shop/ only. */
+  cookie: "trailhead-session",
+} as const;
+
+export interface Order {
+  id: string;
+  date: string;
+  status: string;
+  items: string[];
+}
+
+export const ORDERS: Order[] = [
+  { id: "10421", date: "2 November", status: "Delivered", items: ["summit-boot", "trekking-poles"] },
+  { id: "10388", date: "14 October", status: "Delivered", items: ["day-pack-24"] },
+  { id: "10302", date: "29 August", status: "Returned", items: ["trail-runner-2"] },
+];

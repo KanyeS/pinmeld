@@ -477,7 +477,7 @@ internal static partial class SiteMapServerEndpoints
             var start = SiteMapEndpoints.ParseUrl(run.StartUrl);
             var hosted = start is null ? null : await HostedSiteAsync(start, OwnOrigins(null, options.Value, map, configuration), map.OrganizationId, db, ct);
             string? failure = start is null ? "The map's start address isn't an http or https address."
-                : hosted is null && map.VerifyToken is null ? "The site hasn't been verified for server runs." : null;
+                : hosted is null && map.VerifyToken is null && !options.Value.IsDevSite(start) ? "The site hasn't been verified for server runs." : null;
             if (failure is not null)
             {
                 run.Status = SiteMapRunStatuses.Failed;
@@ -489,7 +489,7 @@ internal static partial class SiteMapServerEndpoints
 
             try
             {
-                return TypedResults.Ok(Job(run, map, hosted, secrets, passes));
+                return TypedResults.Ok(Job(run, map, hosted, secrets, passes, devSite: options.Value.IsDevSite(start!)));
             }
             catch (Exception ex) when (ex is System.Text.Json.JsonException or System.Security.Cryptography.CryptographicException)
             {
@@ -505,7 +505,8 @@ internal static partial class SiteMapServerEndpoints
         }
     }
 
-    private static CrawlerJobResponse Job(SiteMapRun run, SiteMap map, HostedSite? hosted, SiteMapSecrets secrets, SiteCrawlPass passes)
+    /// <param name="devSite">A site on this machine the development crawler may visit: it isn't asked for pinmeld.txt.</param>
+    private static CrawlerJobResponse Job(SiteMapRun run, SiteMap map, HostedSite? hosted, SiteMapSecrets secrets, SiteCrawlPass passes, bool devSite)
     {
         CrawlerLogin? login = map.LoginKind switch
         {
@@ -523,7 +524,7 @@ internal static partial class SiteMapServerEndpoints
             ]
             : [];
         return new CrawlerJobResponse(run.Id, run.DocId, run.StartUrl, run.MaxPages, hosted?.Folder,
-            SiteMapEndpoints.Read<SiteMapRouteRule>(map.RouteRules), hosted is null ? map.VerifyToken : null, hosted is null ? login : null, cookies);
+            SiteMapEndpoints.Read<SiteMapRouteRule>(map.RouteRules), hosted is null && !devSite ? map.VerifyToken : null, hosted is null ? login : null, cookies);
     }
 
     internal static async Task<IResult> CrawlerPagesAsync(Guid runId, SiteMapPagesRequest request, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)

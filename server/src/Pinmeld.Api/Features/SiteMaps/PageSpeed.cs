@@ -27,8 +27,20 @@ public sealed class SiteMapOptions
     /// <summary>In development: start the crawler (client/apps/crawler/dist, once built) alongside the server.</summary>
     public bool DevCrawler { get; set; } = true;
 
-    /// <summary>In development: more <c>host:port</c> pairs the crawler may visit though they're on this machine (a site you're building).</summary>
+    /// <summary>
+    /// In development: more <c>host:port</c> pairs the crawler may visit though they're on this machine (a site you're
+    /// building, like the practice site's <c>vite dev</c> at localhost:5180). They're yours, so they needn't publish a map's
+    /// line in pinmeld.txt. Ignored unless the development crawler runs.
+    /// </summary>
     public string DevCrawlerAllow { get; set; } = "";
+
+    /// <summary>Whether the development crawler runs (set at startup, never from configuration).</summary>
+    internal bool DevCrawlerRunning { get; set; }
+
+    /// <summary>A site the development crawler may visit on this machine, which needn't be verified for server runs.</summary>
+    internal bool IsDevSite(Uri start) =>
+        DevCrawlerRunning && DevCrawlerAllow.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Contains(start.Authority, StringComparer.OrdinalIgnoreCase);
 
     public bool CrawlerEnabled => CrawlerKey.Length >= 32;
 }
@@ -131,6 +143,7 @@ internal static class SiteMapSetup
 
         if (startDevCrawler)
         {
+            services.PostConfigure<SiteMapOptions>(o => o.DevCrawlerRunning = true);
             services.AddHostedService<DevCrawler>();
         }
 

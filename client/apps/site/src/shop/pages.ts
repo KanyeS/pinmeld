@@ -1,4 +1,16 @@
-import { CATEGORIES, categoryOf, HELP, type HelpPage, PRODUCTS, type Product, SEARCHES, SHOP_NAME } from "./catalog";
+import {
+  CATEGORIES,
+  categoryOf,
+  HELP,
+  type HelpPage,
+  ORDERS,
+  type Order,
+  PRACTICE_ACCOUNT,
+  PRODUCTS,
+  type Product,
+  SEARCHES,
+  SHOP_NAME,
+} from "./catalog";
 
 /**
  * The practice shop's pages, made when the site is built (vite.config.ts writes them to dist/try/shop/…, and serves them
@@ -9,6 +21,9 @@ import { CATEGORIES, categoryOf, HELP, type HelpPage, PRODUCTS, type Product, SE
  * labelled only by its placeholder, skipped heading levels, a page without an h1, low-contrast text, and a link to a
  * help page that doesn't exist. Links with a query (colours, searches, a newsletter link with tracking parameters) show
  * how site maps keep pages without their query.
+ *
+ * Its account pages (/try/shop/account/…) are behind a practice sign-in, for trying a site map's sign-in options: a
+ * two-step form with a one-time code, or (where a server answers, see vite.config.ts) a header.
  */
 
 export const SHOP = "/try/shop/";
@@ -25,6 +40,8 @@ const productUrl = (p: Product, colour?: string) =>
 const categoryUrl = (slug: string) => `${SHOP}category/${slug}/`;
 const helpUrl = (slug: string) => `${SHOP}help/${slug}/`;
 const searchUrl = (q: string) => `${SHOP}search/?q=${encodeURIComponent(q)}`;
+export const ACCOUNT = `${SHOP}account/`;
+export const SIGN_IN = `${ACCOUNT}sign-in/`;
 
 /** Every page of the shop. */
 export function shopPages(): ShopPage[] {
@@ -35,6 +52,12 @@ export function shopPages(): ShopPage[] {
     ...HELP.map((h) => ({ path: helpUrl(h.slug), html: help(h) })),
     { path: `${SHOP}search/`, html: search() },
     { path: `${SHOP}basket/`, html: basket() },
+    { path: SIGN_IN, html: signIn() },
+    { path: ACCOUNT, html: account() },
+    { path: `${ACCOUNT}orders/`, html: orders() },
+    ...ORDERS.map((o) => ({ path: `${ACCOUNT}orders/${o.id}/`, html: order(o) })),
+    { path: `${ACCOUNT}details/`, html: details() },
+    { path: `${ACCOUNT}sign-out/`, html: signOut() },
   ];
 }
 
@@ -43,9 +66,10 @@ export function fileOf(path: string): string {
   return `${path.replace(/^\//, "")}index.html`;
 }
 
-function layout(title: string, main: string, options: { description: string; script?: string }): string {
+/** account: "gated" for pages that send you to sign in first, "sign-in" for the sign-in and sign-out pages. */
+function layout(title: string, main: string, options: { description: string; account?: "gated" | "sign-in" }): string {
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${options.account ? ` data-account="${options.account}"` : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -61,7 +85,7 @@ function layout(title: string, main: string, options: { description: string; scr
 <meta name="robots" content="noindex">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${SHOP}shop.css">
-<script src="${SHOP}shop.js" defer></script>
+<script src="${SHOP}shop.js" defer></script>${options.account ? `\n<script src="${SHOP}account.js"></script>` : ""}
 </head>
 <body>
 <aside class="practice-strip" aria-label="About this shop">
@@ -73,6 +97,7 @@ function layout(title: string, main: string, options: { description: string; scr
     ${CATEGORIES.map((c) => `<a href="${categoryUrl(c.slug)}">${c.name}</a>`).join("\n    ")}
     <a href="${SHOP}search/">Search</a>
     <a href="${helpUrl("delivery")}">Help</a>
+    <a href="${ACCOUNT}">Account</a>
     <a href="${SHOP}basket/" class="basket-link">Basket (<span data-basket-count>0</span>)</a>
   </nav>
 </header>
@@ -233,5 +258,129 @@ function basket(): string {
 <p><a class="button" href="${SHOP}">Keep shopping</a> <button type="button" data-basket-clear>Empty the basket</button></p>
 <p class="note">Checkout is turned off: this shop is pretend.</p>`,
     { description: `Your basket at ${SHOP_NAME}.` },
+  );
+}
+
+/* ------------------------------------------------------------------ the practice account */
+
+const productNamed = (slug: string) => PRODUCTS.find((p) => p.slug === slug)!;
+
+function accountCrumbs(...trail: [string, string?][]): string {
+  const parts = trail.map(([text, href]) => (href ? `<a href="${href}">${text}</a>` : text));
+  return `<nav class="crumbs" aria-label="Breadcrumbs"><a href="${SHOP}">Home</a> › ${parts.join(" › ")}</nav>`;
+}
+
+function signIn(): string {
+  const a = PRACTICE_ACCOUNT;
+  return layout(
+    "Sign in",
+    `<h1>Sign in to your account</h1>
+<div class="sign-in">
+  <form data-sign-in novalidate>
+    <div data-step="email">
+      <label for="email">Email address</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+      <button class="button" type="submit">Next</button>
+    </div>
+    <div data-step="password" hidden>
+      <p class="signing-in-as">Signing in as <strong data-email></strong></p>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button class="button" type="submit">Sign in</button>
+    </div>
+    <div data-step="code" hidden>
+      <label for="code">The 6-digit code from your authenticator app</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+      <button class="button" type="submit">Verify</button>
+    </div>
+    <p class="form-error" role="alert" data-error hidden></p>
+  </form>
+  <aside class="practice-account" aria-labelledby="practice-account-title">
+    <h2 id="practice-account-title">The practice account</h2>
+    <p>Nothing here is real, so here are its details, for trying sign-ins (in a site map's settings, say).</p>
+    <dl>
+      <dt>Email</dt><dd><code>${a.email}</code></dd>
+      <dt>Password</dt><dd><code>${a.password}</code></dd>
+      <dt>One-time code secret</dt><dd><code>${a.totp}</code> (add it to an authenticator app, or give it to the site map)</dd>
+      <dt>Or a header</dt><dd><code>${a.header.name}: ${a.header.value}</code>, on a copy of this site served by <code>vite dev</code> or <code>vite preview</code>. The copy on pinmeld.online is plain files, which can't check headers, so use the form there.</dd>
+    </dl>
+  </aside>
+</div>`,
+    { description: `Sign in to your ${SHOP_NAME} account.`, account: "sign-in" },
+  );
+}
+
+function account(): string {
+  return layout(
+    "Your account",
+    `${accountCrumbs(["Your account"])}
+<h1>Your account</h1>
+<p>Signed in as <strong>${PRACTICE_ACCOUNT.email}</strong>. <a href="${ACCOUNT}sign-out/">Sign out</a></p>
+<div class="categories">
+  <a class="category" href="${ACCOUNT}orders/"><strong>Orders</strong><span>${ORDERS.length} orders, the latest on ${ORDERS[0]!.date}.</span></a>
+  <a class="category" href="${ACCOUNT}details/"><strong>Your details</strong><span>Name, email and delivery address.</span></a>
+  <a class="category" href="${helpUrl("returns")}"><strong>Returns</strong><span>Send something back within 60 days.</span></a>
+</div>`,
+    { description: `Your ${SHOP_NAME} account.`, account: "gated" },
+  );
+}
+
+function orders(): string {
+  return layout(
+    "Orders",
+    `${accountCrumbs(["Your account", ACCOUNT], ["Orders"])}
+<h1>Your orders</h1>
+<table class="orders">
+  <thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Items</th><th scope="col">Status</th></tr></thead>
+  <tbody>
+    ${ORDERS.map((o) => `<tr><td><a href="${ACCOUNT}orders/${o.id}/">#${o.id}</a></td><td>${o.date}</td><td>${o.items.length}</td><td>${o.status}</td></tr>`).join("\n    ")}
+  </tbody>
+</table>`,
+    { description: `Your ${SHOP_NAME} orders.`, account: "gated" },
+  );
+}
+
+function order(o: Order): string {
+  const items = o.items.map(productNamed);
+  const total = items.reduce((sum, p) => sum + p.price, 0);
+  return layout(
+    `Order #${o.id}`,
+    `${accountCrumbs(["Your account", ACCOUNT], ["Orders", `${ACCOUNT}orders/`], [`#${o.id}`])}
+<h1>Order #${o.id}</h1>
+<p>Placed on ${o.date}. ${o.status}.</p>
+<ul class="order-items">
+  ${items.map((p) => `<li><a href="${productUrl(p)}">${p.name}</a> <span class="price">${money(p.price)}</span></li>`).join("\n  ")}
+</ul>
+<p><strong>Total ${money(total)}</strong></p>
+<p><a href="${helpUrl("returns")}">Return something from this order</a></p>`,
+    { description: `Order #${o.id} at ${SHOP_NAME}.`, account: "gated" },
+  );
+}
+
+function details(): string {
+  return layout(
+    "Your details",
+    `${accountCrumbs(["Your account", ACCOUNT], ["Your details"])}
+<h1>Your details</h1>
+<form class="details" onsubmit="event.preventDefault(); this.querySelector('[role=status]').hidden = false">
+  <label for="name">Name</label>
+  <input id="name" name="name" autocomplete="name" value="Practice Person">
+  <label for="details-email">Email</label>
+  <input id="details-email" name="email" type="email" autocomplete="email" value="${PRACTICE_ACCOUNT.email}">
+  <label for="address">Delivery address</label>
+  <textarea id="address" name="address" autocomplete="street-address" rows="3">1 Trailhead Way</textarea>
+  <button class="button" type="submit">Save</button>
+  <p role="status" hidden>Saved. (Not really: this shop is pretend.)</p>
+</form>`,
+    { description: `Your details at ${SHOP_NAME}.`, account: "gated" },
+  );
+}
+
+function signOut(): string {
+  return layout(
+    "Signed out",
+    `<h1>You've signed out</h1>
+<p><a class="button" href="${SIGN_IN}">Sign in again</a> <a href="${SHOP}">Keep shopping</a></p>`,
+    { description: `Signed out of ${SHOP_NAME}.`, account: "sign-in" },
   );
 }
