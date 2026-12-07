@@ -5,3 +5,4 @@
 2	IGNORE	(Private IP disclosure: the 10.8.0.0/24 example text in the network access settings)
 100000	IGNORE	(Error responses: 401/404 from an unauthenticated API scan, and 503 from /auth/login with no sign-in providers configured, are expected. Real 500s show in the zap-server-log artifact)
 100001	IGNORE	(Unexpected Content-Type: non-API paths fall back to the viewer HTML by design)
+10104	IGNORE	(User Agent Fuzzer: informational, the server has no per-browser behaviour)
