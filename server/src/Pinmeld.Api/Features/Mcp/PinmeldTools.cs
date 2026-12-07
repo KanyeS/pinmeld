@@ -49,8 +49,8 @@ internal static class PinmeldTools
           [[task:WEB-12]].
         - Docs draw ```mermaid code blocks as diagrams (Mermaid 12, ELK layout, in the app's colours). In flowcharts, animate an
           arrow by giving it an id and setting animate: `A e1@--> B` then `e1@{ animate: true }` (or `animation: slow`); people
-          can also do it with a button. Readers can play flowcharts (box by box, along the flow) and sequence diagrams (one
-          message at a time) step by step, so write them in the order the story goes. create_doc, edit_doc and read_doc say
+          can also do it with a button. Flowcharts (box by box, along the flow) and sequence diagrams (one message at a
+          time) play step by step in the doc, over and over, so write them in the order the story goes. create_doc, edit_doc and read_doc say
           which diagrams can't be drawn and on which doc line (diagramProblems): fix those before you finish (the check reads
           diagrams without drawing them, so it can miss a rare problem only drawing shows). To see a diagram as people do,
           open the doc's url (read_doc and create_doc give it; ?diagram=2 goes to its second diagram) in a browser you can

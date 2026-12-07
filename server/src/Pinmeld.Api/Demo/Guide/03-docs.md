@@ -32,7 +32,9 @@ understands. [Everything a doc can do](https://demo.pinmeld.online/orgs/0193d000
 ## Links, tags and mentions
 
 - `[[Doc title]]` links to another doc. Use `[[Doc title#Heading]]` for a heading, `[[Doc title|shown text]]` for other
-  text, and `![[Doc title]]` to embed it. Linking to a doc that doesn't exist yet offers to create it.
+  text. Linking to a doc that doesn't exist yet offers to create it.
+- `![[Board title]]` shows a picture of a [board](06-boards.md) in the doc that plays step by step, like a diagram. Other
+  docs embedded this way show as links. People reading a shared link see the board's name, not its picture.
 - `[[comment:…]]` embeds a page comment as a card: type `[[` and pick one, or paste a comment's link. The comment then
   lists the doc under **Docs that link**.
 - `[[task:DEMO-1]]` links a kanban task and shows its title and status.
@@ -62,8 +64,10 @@ until you close it). Its **Outline** lists the doc's headings, **Links** what it
 *A table, code and Mermaid diagrams, drawn in read mode.*
 
 Checkboxes (`- [ ]`) that you can tick in read mode, `==highlights==`, footnotes, `:emoji:`, callouts (`> [!warning]`),
-`$maths$` and `$$` blocks, code with syntax highlighting, and Mermaid diagrams. A flowchart can be turned into a board in
-one click.
+`$maths$` and `$$` blocks, code with syntax highlighting, and Mermaid diagrams. Flowcharts and sequence diagrams play
+step by step right in the doc, over and over while they're on screen: pause one with the button on it, or open it full
+screen to step through it yourself. Nothing moves for people whose device asks for less motion. A flowchart can be
+turned into a board in one click.
 
 ## Icons and colours
 

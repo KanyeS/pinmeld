@@ -8,6 +8,8 @@ export const boardApi = {
   /** The docs on the board's cards that this person can open, with the start of each one's text. */
   cards: (boardId: string, docIds: string[]) =>
     api.post("/api/boards/{boardId}/cards", { params: { path: { boardId } }, body: { docIds } }),
+  /** The board as it is now (its snapshot and the edits since, as Yjs updates), to draw it without joining it live. */
+  state: (boardId: string) => api.get("/api/boards/{boardId}/state", { params: { path: { boardId } } }),
 };
 
 /** Previews go stale as people edit the docs: refetch this often. */

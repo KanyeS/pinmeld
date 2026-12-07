@@ -426,13 +426,17 @@ internal sealed partial class DemoSeeder(
 
         - Link a doc: [[Welcome to the Pinmeld demo]], or with your own text: [[Demo roadmap|the roadmap]].
         - Link a heading: [[Everything a doc can do#Diagrams]].
-        - See the same docs laid out on a board: [[Demo map]].
         - Tags, like #showcase, collect docs in the sidebar.
         - Type `[[` to pick a doc, or `@` to mention someone.
         """;
 
+
+        Embed a board with `![[Demo map]]`: a picture of it that plays step by step, like the diagrams above, with a
+        diagram's buttons (pause, full screen, PNG and GIF). Here are the same docs laid out on one:
+
+        ![[Demo map]]
     /// <summary>
-    /// A board showing what boards hold: columns, doc cards (one is the kanban), notes, a link and an arrow. Built as the
+    /// A board showing what boards hold: columns, doc cards (one is the kanban), notes, a link and an animated arrow. Built as the
     /// browser's board would save it (boards/boardModel.ts), as <see cref="BoardEditor"/> writes cards.
     /// </summary>
     private void AddBoard(string practice, Doc welcome, Doc checkout, Doc roadmap, DateTime now)
@@ -524,6 +528,7 @@ internal sealed partial class DemoSeeder(
                 ["from"] = Input.String(ids["practice"]), ["to"] = Input.String(ids["bugs"]), ["label"] = Input.String("Where the bugs are found"),
             }));
             write.Commit();
+                ["animation"] = Input.String("fast"),
         }
 
         using var after = ydoc.ReadTransaction();

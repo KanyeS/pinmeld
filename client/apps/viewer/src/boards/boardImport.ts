@@ -5,8 +5,10 @@ import { type DocTree, docsApi } from "@/docs/docsApi";
 import { summaryDocs } from "@/docs/links";
 import type { TaskSummary } from "@/kanban/kanbanApi";
 import {
+  type ArrowAnimation,
   addArrow,
   addCard,
+  arrowAnimation,
   CARD_SIZES,
   type CardType,
   LOCAL,
@@ -40,7 +42,7 @@ export interface ImportedCard {
 
 export interface ImportedBoard {
   cards: ImportedCard[];
-  arrows: { from: string; to: string; label?: string; color?: string }[];
+  arrows: { from: string; to: string; label?: string; color?: string; animation?: ArrowAnimation }[];
 }
 
 /** Whether parsed JSON looks like our board export. */
@@ -87,7 +89,7 @@ export function boardFromJson(value: unknown): ImportedBoard {
     const to = str(arrow.to);
     // Arrows for links are drawn by the board from the docs themselves.
     if (!from || !to || arrow.kind === "link" || !ids.has(from) || !ids.has(to)) return [];
-    return [{ from, to, label: str(arrow.label), color: str(arrow.color) }];
+    return [{ from, to, label: str(arrow.label), color: str(arrow.color), animation: arrowAnimation(arrow.animation) }];
   });
   return { cards, arrows };
 }
@@ -179,7 +181,9 @@ function fillBoard(doc: Y.Doc, data: ImportedBoard, lookups: Lookups): number {
       const from = ids.get(arrow.from);
       const to = ids.get(arrow.to);
       const id = from && to ? addArrow(doc, from, to) : null;
-      if (id && (arrow.label || arrow.color)) updateArrow(doc, id, { label: arrow.label, color: arrow.color });
+      if (id && (arrow.label || arrow.color || arrow.animation)) {
+        updateArrow(doc, id, { label: arrow.label, color: arrow.color, animation: arrow.animation });
+      }
     }
   }, LOCAL);
   return asNotes;

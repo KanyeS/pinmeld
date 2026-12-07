@@ -95,6 +95,30 @@
 .doc-reading .doc-comment-embed {
   display: block;
 }
+/* ![[Board]]: a picture of the board (light, like its export) with a diagram's buttons, and a link to the board under it. */
+.doc-reading .doc-board-embed {
+  display: block;
+  margin: 0.6em 0;
+}
+.doc-reading .doc-board-picture {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+}
+.doc-reading .doc-board-picture > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 640px;
+}
+.doc-reading .doc-board-picture > .doc-board-caption {
+  display: block;
+  font-size: 0.85em;
+  padding: 0.35em 0.8em;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
 .doc-comment-card {
   display: block;
   text-decoration: none !important;
@@ -433,6 +457,7 @@
 @media (prefers-reduced-motion: reduce) {
   .mermaid-diagram svg *,
   .cm-diagram-frame svg *,
+  .doc-board-picture svg *,
   .diagram-viewer svg * {
     animation: none !important;
     transition: none !important;

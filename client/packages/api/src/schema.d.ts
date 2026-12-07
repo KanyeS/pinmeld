@@ -5616,6 +5616,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/boards/{boardId}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The board's cards and arrows as they are now (Yjs updates), to draw a picture of it in a doc */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    boardId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BoardStateResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/boards/{boardId}/media": {
         parameters: {
             query?: never;
@@ -7076,6 +7114,10 @@ export interface components {
         };
         BoardMediaResponse: {
             id: string;
+        };
+        BoardStateResponse: {
+            state: null | string;
+            updates: string[];
         };
         ConnectKanbanTrackerRequest: {
             /** Format: uuid */
@@ -8812,6 +8854,7 @@ export type AxeViolation = components['schemas']['AxeViolation'];
 export type BoardCardsRequest = components['schemas']['BoardCardsRequest'];
 export type BoardDocCardResponse = components['schemas']['BoardDocCardResponse'];
 export type BoardMediaResponse = components['schemas']['BoardMediaResponse'];
+export type BoardStateResponse = components['schemas']['BoardStateResponse'];
 export type ConnectKanbanTrackerRequest = components['schemas']['ConnectKanbanTrackerRequest'];
 export type ConnectedAppResponse = components['schemas']['ConnectedAppResponse'];
 export type ConsoleEntry = components['schemas']['ConsoleEntry'];

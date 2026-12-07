@@ -14,7 +14,20 @@ A board is a canvas for laying things out: doc cards, notes, pictures, links, ta
 - **Pictures** and **links** to web pages.
 - **Columns**, to group cards.
 - **Task cards** and **kanbans**: a whole kanban inside a card, live, with tasks to drag between its columns.
-- **Arrows**: draw your own between cards. Arrows for `[[links]]` between docs on the board are drawn for you.
+- **Arrows**: draw your own between cards. Arrows for `[[links]]` between docs on the board are drawn for you. Select an
+  arrow and click ✨ by its label to animate it: once for moving dashes, again for slow ones, again to stop.
+
+## Boards in docs
+
+Write `![[Board title]]` on a line of its own in a doc to show a picture of the board there: the same picture as its
+SVG export, as the board is when the doc is opened, with its animated arrows moving. Like a diagram, it plays step by
+step in the doc while it's on screen, and has a diagram's buttons: pause, open it full screen to pan, zoom and step
+through it, copy it as SVG or as an outline, or download it as a PNG or an animated GIF. The link under it opens the
+board.
+
+Step by step, a board shows a column (with its cards) or a card at a time, top to bottom and left to right, except
+that a card an arrow points to waits for the card the arrow starts from. **Export → Animation** makes the same GIF from
+the board itself.
 
 ## Diagrams to boards
 
@@ -34,7 +47,7 @@ flowchart LR
 ## History, export and import
 
 - **History** shows earlier versions of the board.
-- **Export** gives a picture of the whole board (SVG, PNG or PDF), drawn from its data, so it's everything and not just
+- **Export** gives a picture of the whole board (SVG, PNG, an animated GIF or PDF), drawn from its data, so it's everything and not just
   what's on screen. You can also export an outline in Markdown, a web page, or JSON with everything.
 - **Import** a JSON export to bring a board back, in this organisation or another. Doc and task cards reconnect to the
   same docs and tasks where they exist.

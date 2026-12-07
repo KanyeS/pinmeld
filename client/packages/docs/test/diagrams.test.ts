@@ -174,3 +174,82 @@ describe("animating a flowchart's arrows", () => {
     expect(stopped).toBe("flowchart LR\n  A e1@--> B\n  e9@{ curve: linear }\n");
   });
 });
+
+describe("pictures that mark their own steps", () => {
+  it("shows a step at a time from data-step, ghosting what's to come", async () => {
+    const { markedSteps, GHOST_OPACITY } = await import("../src/diagramSteps");
+    const svg = new DOMParser().parseFromString(
+      `<svg xmlns="http://www.w3.org/2000/svg"><g data-step="0" id="a"/><g data-step="2" id="c"/><g data-step="1" id="b"/><g id="always"/></svg>`,
+      "image/svg+xml",
+    ).documentElement;
+    const plan = markedSteps(svg)!;
+    expect(plan.count).toBe(3);
+    plan.show(0);
+    const opacity = (id: string) => (svg.querySelector(`#${id}`) as unknown as SVGElement).style.opacity;
+    expect([opacity("a"), opacity("b"), opacity("c"), opacity("always")]).toEqual([
+      "",
+      GHOST_OPACITY,
+      GHOST_OPACITY,
+      "",
+    ]);
+    plan.show(null);
+    expect(opacity("c")).toBe("");
+    expect(markedSteps(new DOMParser().parseFromString("<svg/>", "image/svg+xml").documentElement)).toBeNull();
+  });
+});
+
+describe("pictures playing in the page", () => {
+  it("steps through over and over while on screen, and pauses on request", async () => {
+    const { vi } = await import("vitest");
+    const { addPictureTools } = await import("../src/diagramTools");
+    vi.useFakeTimers();
+    let onScreen: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: typeof onScreen) {
+          onScreen = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const shown: (number | null)[] = [];
+    const frame = document.createElement("div");
+    frame.innerHTML = "<svg></svg>";
+    document.body.append(frame);
+    addPictureTools(frame, {
+      noun: "board",
+      fileName: "board",
+      text: { label: "Copy", get: () => "" },
+      exportSvg: async () => "<svg/>",
+      background: () => "#fff",
+      canStep: true,
+      steps: async () => ({ count: 2, show: (step) => shown.push(step) }),
+      canAnimate: true,
+    });
+    await vi.advanceTimersByTimeAsync(0); // the steps are found
+    expect(frame.classList.contains("diagram-stepping")).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(shown).toEqual([]); // not on screen yet
+    onScreen([{ isIntersecting: true }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown).toEqual([0]);
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(shown).toEqual([0, 1]); // the last step: the whole picture, held a while
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(shown).toEqual([0, 1, 0]);
+
+    const pause = frame.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')!;
+    pause.click();
+    expect(shown.at(-1)).toBeNull();
+    expect(pause.getAttribute("aria-label")).toBe("Play step by step");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(shown.at(-1)).toBeNull();
+
+    frame.remove();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+});

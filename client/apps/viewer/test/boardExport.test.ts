@@ -3,6 +3,7 @@ import {
   type BoardExportData,
   boardJson,
   boardMarkdown,
+  boardSteps,
   boardSvg,
   itemName,
   type Measure,
@@ -108,6 +109,43 @@ describe("exporting canvas boards", () => {
     expect(svg.indexOf(">Ideas<")).toBeLessThan(svg.indexOf("<line"));
     expect(svg.indexOf("<line")).toBeLessThan(svg.indexOf(">Pricing spec<"));
     expect(boardSvg({ ...data, items: [] }, measure).svg).toContain("This board is empty.");
+  });
+
+  it("plays a column (with its cards) or a loose card at a time, in reading order, after what points to it", () => {
+    const steps = boardSteps(data);
+    expect(Object.fromEntries(steps)).toEqual({ col: 0, n1: 0, d1: 1, l1: 2, t1: 3, i1: 4 });
+    // An arrow from the link to the doc: the doc waits for the link.
+    const reordered = boardSteps({
+      ...data,
+      connections: [...data.connections, { from: "l1", to: "d1", kind: "drawn" }],
+    });
+    expect([reordered.get("l1"), reordered.get("d1")]).toEqual([1, 2]);
+    // Arrows both ways: the one closing the loop is ignored, so reading order wins.
+    const looped = boardSteps({
+      ...data,
+      connections: [
+        { from: "l1", to: "d1", kind: "drawn" },
+        { from: "d1", to: "l1", kind: "drawn" },
+      ],
+    });
+    expect([looped.get("d1"), looped.get("l1"), looped.get("t1")]).toEqual([1, 2, 3]);
+    // Arrows for [[links]] don't change the order.
+    const linked = boardSteps({ ...data, connections: [{ from: "l1", to: "d1", kind: "link" }] });
+    expect([linked.get("d1"), linked.get("l1")]).toEqual([1, 2]);
+    expect(boardSteps({ ...data, items: data.items.slice(0, 2) }).size).toBe(0);
+  });
+
+  it("marks each part's step, and animates arrows as a doc diagram's", () => {
+    const { svg } = boardSvg(
+      { ...data, connections: [{ from: "n1", to: "d1", kind: "drawn", animation: "slow" }] },
+      measure,
+    );
+    expect(svg).toContain('class="board-picture"');
+    expect(svg).toContain('<g data-step="1"><rect x="400"');
+    // The arrow shows with the later of its cards.
+    expect(svg).toMatch(/<g data-step="1"><line [^>]*class="edge-animation-slow"/);
+    expect(svg).toContain('<animate attributeName="stroke-dashoffset" from="0" to="-140" dur="8s"');
+    expect(boardSvg(data, measure).svg).not.toContain("<animate");
   });
 
   it("writes an outline: columns and their cards, the rest, then the connections", () => {

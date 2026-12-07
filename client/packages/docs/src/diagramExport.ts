@@ -2,10 +2,10 @@
 /**
  * Diagrams as files: a PNG, or an animated GIF that plays the diagram step by step (diagramSteps.ts) with its animated
  * arrows moving. Both are drawn from the export version of the SVG (SVG text, not HTML labels), so the browser can
- * paint it onto a canvas.
+ * paint it onto a canvas. The same works for any such SVG (svgPng, svgGif), such as a board's picture.
  */
 
-import { planSteps } from "./diagramSteps";
+import { planSteps, type StepPlan } from "./diagramSteps";
 import { type DiagramTheme, diagramBackground, renderDiagram } from "./diagrams";
 
 /** The diagram's natural size, from its viewBox. */
@@ -17,12 +17,8 @@ export function svgSize(svg: SVGSVGElement): { w: number; h: number } {
   return { w, h };
 }
 
-/** The export SVG, parsed, at its natural size. */
-async function exportSvg(
-  source: string,
-  theme: DiagramTheme = "page",
-): Promise<{ svg: SVGSVGElement; w: number; h: number }> {
-  const markup = await renderDiagram(source, { exportable: true, theme });
+/** An export SVG, parsed, at its natural size. */
+function parseSvg(markup: string): { svg: SVGSVGElement; w: number; h: number } {
   const svg = new DOMParser().parseFromString(markup, "image/svg+xml").documentElement as unknown as SVGSVGElement;
   if (svg?.nodeName !== "svg") throw new Error("the diagram has no picture");
   const { w, h } = svgSize(svg);
@@ -32,13 +28,13 @@ async function exportSvg(
   return { svg, w, h };
 }
 
-/** Paints the SVG, as it is now, onto `canvas` (sized for it at `scale`, with `padding` round it, on the background). */
+/** Paints the SVG, as it is now, onto `canvas` (sized for it at `scale`, with `padding` round it, on `background`). */
 async function paint(
   svg: SVGSVGElement,
   canvas: HTMLCanvasElement,
   scale: number,
   padding: number,
-  theme: DiagramTheme = "page",
+  background: string,
 ): Promise<void> {
   const { w, h } = svgSize(svg);
   const url = URL.createObjectURL(
@@ -55,7 +51,7 @@ async function paint(
     canvas.height = Math.ceil((h + padding * 2) * scale);
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new Error("no canvas");
-    ctx.fillStyle = diagramBackground(theme);
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, padding * scale, padding * scale, w * scale, h * scale);
   } finally {
@@ -65,9 +61,14 @@ async function paint(
 
 /** The diagram as a PNG at twice its size, on the theme's background (the page's, or always light). */
 export async function diagramPng(source: string, { theme = "page" }: { theme?: DiagramTheme } = {}): Promise<Blob> {
-  const { svg } = await exportSvg(source, theme);
+  return svgPng(await renderDiagram(source, { exportable: true, theme }), diagramBackground(theme));
+}
+
+/** An export SVG as a PNG at twice its size (at most 8,000 pixels across or down), on `background`. */
+export async function svgPng(markup: string, background: string): Promise<Blob> {
+  const { svg, w, h } = parseSvg(markup);
   const canvas = document.createElement("canvas");
-  await paint(svg, canvas, 2, 16, theme);
+  await paint(svg, canvas, Math.min(2, 8000 / (w + 32), 8000 / (h + 32)), 16, background);
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("couldn't make the picture"))), "image/png"),
   );
@@ -96,16 +97,33 @@ export function animatedArrowsIn(svg: Element): Element[] {
   return [...svg.querySelectorAll(".edge-animation-fast, .edge-animation-slow")];
 }
 
+/** Arrows that move by SVG's own <animate> (a board's picture) stop, to be moved frame by frame instead. */
+function holdArrowsStill(arrows: Element[]) {
+  for (const motion of arrows.flatMap((arrow) => [...arrow.querySelectorAll("animate")])) motion.remove();
+}
+
 /**
  * The diagram as an animated GIF: step by step if it has steps (a flowchart or sequence diagram), with its animated
  * arrows moving throughout. Loops forever.
  */
 export async function diagramGif(source: string): Promise<Blob> {
-  const [{ svg, w }, { GIFEncoder, quantize, applyPalette }] = await Promise.all([exportSvg(source), import("gifenc")]);
-  const steps = await planSteps(svg, source);
+  const markup = await renderDiagram(source, { exportable: true });
+  return svgGif(markup, diagramBackground(), (svg) => planSteps(svg, source));
+}
+
+/**
+ * An export SVG as an animated GIF: step by step if `steps` finds steps in it, with its animated arrows (the
+ * edge-animation-fast and -slow classes, dashes repeating every 14 px) moving throughout. Loops forever.
+ */
+export async function svgGif(
+  markup: string,
+  background: string,
+  planOf: (svg: SVGSVGElement) => Promise<StepPlan | null>,
+): Promise<Blob> {
+  const { svg, w } = parseSvg(markup);
+  const [{ GIFEncoder, quantize, applyPalette }, steps] = await Promise.all([import("gifenc"), planOf(svg)]);
   const arrows = animatedArrowsIn(svg);
-  if (!steps && arrows.length === 0)
-    throw new Error("this diagram has nothing to play: it has no steps or animated arrows");
+  if (!steps && arrows.length === 0) throw new Error("there is nothing to play: no steps and no animated arrows");
 
   // The frames: which step shows, and how far the dashes have moved.
   const frames: { step: number | null; tick: number; delay: number }[] = [];
@@ -120,6 +138,8 @@ export async function diagramGif(source: string): Promise<Blob> {
     for (let t = 0; t < LOOP_FRAMES; t++) frames.push({ step: null, tick: t, delay: FRAME_MS });
   }
 
+  holdArrowsStill(arrows);
+
   const scale = Math.min(1.5, MAX_GIF_WIDTH / (w + 32));
   const canvas = document.createElement("canvas");
   const pixels: Uint8ClampedArray[] = [];
@@ -131,7 +151,7 @@ export async function diagramGif(source: string): Promise<Blob> {
       style.setProperty("animation", "none");
       style.setProperty("stroke-dashoffset", String(-((frame.tick * DASH_REPEAT) / repeatFrames)));
     }
-    await paint(svg, canvas, scale, 16);
+    await paint(svg, canvas, scale, 16, background);
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
     pixels.push(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
   }

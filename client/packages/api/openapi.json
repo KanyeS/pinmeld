@@ -5451,6 +5451,37 @@
         }
       }
     },
+    "/api/boards/{boardId}/state": {
+      "get": {
+        "tags": [
+          "Boards"
+        ],
+        "summary": "The board\u0027s cards and arrows as they are now (Yjs updates), to draw a picture of it in a doc",
+        "parameters": [
+          {
+            "name": "boardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardStateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/boards/{boardId}/media": {
       "post": {
         "tags": [
@@ -8091,6 +8122,27 @@
         "properties": {
           "id": {
             "type": "string"
+          }
+        }
+      },
+      "BoardStateResponse": {
+        "required": [
+          "state",
+          "updates"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

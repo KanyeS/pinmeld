@@ -479,7 +479,7 @@ export function TitleRow({
     }
   };
 
-  const icon = <DocIcon icon={appearance.icon} color={appearance.color} />;
+  const icon = <DocIcon icon={appearance.icon} color={appearance.color} kind={info.kind} />;
   return (
     <>
       <div className="mt-2 flex items-center gap-2">

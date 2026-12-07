@@ -118,3 +118,18 @@ function sequenceSteps(svg: Element): StepPlan | null {
   }
   return plan(groups);
 }
+
+/**
+ * Steps marked in the SVG itself: each element with data-step="n" shows from step n (counted from 0). For pictures drawn
+ * here rather than by mermaid, such as a board's.
+ */
+export function markedSteps(svg: Element): StepPlan | null {
+  const groups: Element[][] = [];
+  for (const el of svg.querySelectorAll("[data-step]")) {
+    const n = Number(el.getAttribute("data-step"));
+    if (!Number.isInteger(n) || n < 0) continue;
+    while (groups.length <= n) groups.push([]);
+    groups[n]!.push(el);
+  }
+  return plan(groups);
+}

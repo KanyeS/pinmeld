@@ -5,15 +5,16 @@ import { type DocTree, docPath, docsApi } from "@/docs/docsApi";
 import { kanbanApi, type TaskSummary } from "@/kanban/kanbanApi";
 import { type BoardDoc, boardApi } from "./boardApi";
 import boardCss from "./boardExport.css?raw";
-import { absolutePosition, type Card, readArrows, readCards } from "./boardModel";
+import { type ArrowAnimation, absolutePosition, type Card, readArrows, readCards } from "./boardModel";
 
 /**
  * A canvas board as files: a picture of the whole board (SVG, or PNG and PDF made from it), drawn from the board's own
  * data rather than the screen (so no zoom, cursors or selections, and all of it, not just what's in view); an outline in
- * Markdown (columns and their cards, then the connections); a web page with both; and JSON with everything.
+ * Markdown (columns and their cards, then the connections); a web page with both; and JSON with everything. The GIF plays
+ * the picture step by step (boardSteps), with animated arrows moving, as a doc diagram's does.
  */
 
-export type BoardExportFormat = "svg" | "png" | "pdf" | "html" | "markdown" | "json";
+export type BoardExportFormat = "svg" | "png" | "gif" | "pdf" | "html" | "markdown" | "json";
 
 /** One card, ready to draw and list: where it is on the board and what it shows. */
 export interface BoardItem {
@@ -46,6 +47,8 @@ export interface BoardConnection {
   color?: string;
   /** Drawn by someone, or drawn by the board for a [[link]] or a pinned task. */
   kind: "drawn" | "link";
+  /** Its dashes move along it (drawn arrows only). */
+  animation?: ArrowAnimation;
 }
 
 export interface BoardExportData {
@@ -149,12 +152,15 @@ function textLines(lines: string[], x: number, y: number, lineHeight: number, fo
     .join("");
 }
 
-function drawItem(item: BoardItem, measure: Measure): string {
+/** data-step="n" on a part that shows from step n, when the picture is played step by step (markedSteps). */
+const stepMark = (step: number | undefined) => (step === undefined ? "" : ` data-step="${step}"`);
+
+function drawItem(item: BoardItem, measure: Measure, step?: number): string {
   const { x, y, w, h } = item;
   const inner = w - 2 * PAD;
   if (item.type === "column") {
     const title = wrap(item.title, inner, TITLE, 1, measure);
-    return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${esc(item.color ?? COLOURS.column)}" stroke="${COLOURS.border}"/>${textLines(title, x + PAD, y + 26, 20, TITLE, COLOURS.text)}</g>`;
+    return `<g${stepMark(step)}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${esc(item.color ?? COLOURS.column)}" stroke="${COLOURS.border}"/>${textLines(title, x + PAD, y + 26, 20, TITLE, COLOURS.text)}</g>`;
   }
   const fill = item.type === "note" ? (item.color ?? "#fef3c7") : COLOURS.card;
   const parts = [
@@ -166,7 +172,7 @@ function drawItem(item: BoardItem, measure: Measure): string {
       `<clipPath id="${esc(clip)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/></clipPath>`,
       `<image href="${esc(item.image)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${esc(clip)})"/>`,
     );
-    return `<g>${parts.join("")}</g>`;
+    return `<g${stepMark(step)}>${parts.join("")}</g>`;
   }
   let at = y + PAD + 14;
   const room = (lineHeight: number) => Math.max(0, Math.floor((y + h - PAD - (at - lineHeight + 4)) / lineHeight));
@@ -185,10 +191,10 @@ function drawItem(item: BoardItem, measure: Measure): string {
     const colour = item.type === "note" ? COLOURS.text : COLOURS.muted;
     if (max > 0) parts.push(textLines(wrap(item.body, inner, BODY, max, measure), x + PAD, at, 18, BODY, colour));
   }
-  return `<g>${parts.join("")}</g>`;
+  return `<g${stepMark(step)}>${parts.join("")}</g>`;
 }
 
-function drawConnection(c: BoardConnection, from: BoardItem, to: BoardItem, measure: Measure): string {
+function drawConnection(c: BoardConnection, from: BoardItem, to: BoardItem, measure: Measure, step?: number): string {
   const start = edgePoint(from, { x: to.x + to.w / 2, y: to.y + to.h / 2 });
   const end = edgePoint(to, { x: from.x + from.w / 2, y: from.y + from.h / 2 });
   const colour = c.color ?? (c.kind === "link" ? COLOURS.link : COLOURS.arrow);
@@ -196,9 +202,10 @@ function drawConnection(c: BoardConnection, from: BoardItem, to: BoardItem, meas
   const angle = Math.atan2(end.y - start.y, end.x - start.x);
   const head = (spread: number) =>
     `${(end.x - 11 * Math.cos(angle - spread)).toFixed(1)},${(end.y - 11 * Math.sin(angle - spread)).toFixed(1)}`;
-  const dash = c.kind === "link" ? ' stroke-dasharray="6 4"' : "";
+  const dash = c.animation ? ' stroke-dasharray="9 5"' : c.kind === "link" ? ' stroke-dasharray="6 4"' : "";
+  const line = `<line x1="${start.x.toFixed(1)}" y1="${start.y.toFixed(1)}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}" stroke="${esc(colour)}" stroke-width="1.8"${dash}`;
   const parts = [
-    `<line x1="${start.x.toFixed(1)}" y1="${start.y.toFixed(1)}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}" stroke="${esc(colour)}" stroke-width="1.8"${dash}/>`,
+    c.animation ? `${line} class="edge-animation-${c.animation}">${ARROW_MOTION[c.animation]}</line>` : `${line}/>`,
     `<polygon points="${end.x.toFixed(1)},${end.y.toFixed(1)} ${head(0.4)} ${head(-0.4)}" fill="${esc(colour)}"/>`,
   ];
   if (c.label) {
@@ -211,7 +218,66 @@ function drawConnection(c: BoardConnection, from: BoardItem, to: BoardItem, meas
       textLines([label], mx - width / 2 + 7, my + 4.5, 18, BODY, COLOURS.text),
     );
   }
-  return `<g>${parts.join("")}</g>`;
+  return `<g${stepMark(step)}>${parts.join("")}</g>`;
+}
+
+/**
+ * An animated arrow's dashes moving along it, as in a doc's diagrams: 14 px every 0.3 s (fast) or 0.8 s (slow), the
+ * speeds the GIF export draws them at. SVG's own animation, so it moves wherever the picture is shown. The arrow also has
+ * mermaid's class for it (edge-animation-fast or -slow), which is how the GIF export finds it.
+ */
+const ARROW_MOTION = {
+  fast: '<animate attributeName="stroke-dashoffset" from="0" to="-140" dur="3s" repeatCount="indefinite"/>',
+  slow: '<animate attributeName="stroke-dashoffset" from="0" to="-140" dur="8s" repeatCount="indefinite"/>',
+};
+
+/** Reading order: top to bottom, then left to right (things on about the same row count as one row). */
+const readingOrder = (a: BoardItem, b: BoardItem) => Math.round((a.y - b.y) / 40) || a.x - b.x;
+
+/**
+ * The step each card shows from, when the board is played step by step: a column (with its cards) or a card outside
+ * columns is one step, in reading order, except that something an arrow someone drew points to comes after where the
+ * arrow starts (an arrow that closes a loop is ignored). Fewer than two steps: none.
+ */
+export function boardSteps(data: BoardExportData): Map<string, number> {
+  const byId = new Map(data.items.map((i) => [i.id, i]));
+  const unitOf = (id: string) => {
+    const item = byId.get(id);
+    return item?.column && byId.get(item.column)?.type === "column" ? item.column : id;
+  };
+  const units = data.items.filter((i) => unitOf(i.id) === i.id).sort(readingOrder);
+  if (units.length < 2) return new Map();
+  const out = new Map<string, string[]>(units.map((u) => [u.id, []]));
+  for (const c of data.connections) {
+    if (c.kind !== "drawn") continue;
+    const from = unitOf(c.from);
+    const to = unitOf(c.to);
+    if (from !== to && out.has(from) && out.has(to)) out.get(from)!.push(to);
+  }
+  // Arrows that close a loop (found depth first, in reading order) don't hold anything back.
+  const before = new Map<string, Set<string>>(units.map((u) => [u.id, new Set()]));
+  const state = new Map<string, "visiting" | "done">();
+  const visit = (id: string) => {
+    state.set(id, "visiting");
+    for (const next of out.get(id)!) {
+      if (state.get(next) === "visiting") continue;
+      before.get(next)!.add(id);
+      if (!state.has(next)) visit(next);
+    }
+    state.set(id, "done");
+  };
+  for (const u of units) if (!state.has(u.id)) visit(u.id);
+
+  const step = new Map<string, number>();
+  const shown = new Set<string>();
+  while (shown.size < units.length) {
+    const left = units.filter((u) => !shown.has(u.id));
+    // The first, in reading order, with nothing left pointing to it (there always is one: loops are broken).
+    const next = left.find((u) => [...before.get(u.id)!].every((b) => shown.has(b))) ?? left[0]!;
+    step.set(next.id, shown.size);
+    shown.add(next.id);
+  }
+  return new Map(data.items.map((i) => [i.id, step.get(unitOf(i.id)) ?? 0]));
 }
 
 /** The whole board as an SVG picture, fitted to what's on it, in the light theme. */
@@ -226,14 +292,17 @@ export function boardSvg(data: BoardExportData, measure: Measure): { svg: string
   const width = Math.ceil(Math.max(...items.map((i) => i.x + i.w)) + MARGIN - left);
   const height = Math.ceil(Math.max(...items.map((i) => i.y + i.h)) + MARGIN - top);
   const byId = new Map(items.map((i) => [i.id, i]));
-  const columns = items.filter((i) => i.type === "column").map((i) => drawItem(i, measure));
+  const steps = boardSteps(data);
+  const columns = items.filter((i) => i.type === "column").map((i) => drawItem(i, measure, steps.get(i.id)));
   const lines = data.connections.flatMap((c) => {
     const from = byId.get(c.from);
     const to = byId.get(c.to);
-    return from && to && from !== to ? [drawConnection(c, from, to, measure)] : [];
+    // An arrow shows with the later of the two cards it joins.
+    const step = steps.size ? Math.max(steps.get(c.from) ?? 0, steps.get(c.to) ?? 0) : undefined;
+    return from && to && from !== to ? [drawConnection(c, from, to, measure, step)] : [];
   });
-  const cards = items.filter((i) => i.type !== "column").map((i) => drawItem(i, measure));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}">
+  const cards = items.filter((i) => i.type !== "column").map((i) => drawItem(i, measure, steps.get(i.id)));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="board-picture" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}">
 <title>${esc(data.title)}</title>
 <rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${COLOURS.background}"/>
 ${columns.join("\n")}
@@ -275,9 +344,6 @@ function outlineLine(item: BoardItem): string[] {
     }
   }
 }
-
-/** Reading order: top to bottom, then left to right (cards on about the same row count as one row). */
-const readingOrder = (a: BoardItem, b: BoardItem) => Math.round((a.y - b.y) / 40) || a.x - b.x;
 
 /** The board as an outline: each column with its cards, the cards around them, then the connections. */
 export function boardMarkdown(data: BoardExportData): string {
@@ -406,19 +472,23 @@ function toItem(card: Card, base: Placement, { orgId, origin, docInfo, tasks, pi
   }
 }
 
-/** Reads the board once, for an export: every card with its content, and every arrow, drawn or linked. */
+/**
+ * Reads the board once, for an export: every card with its content, and every arrow, drawn or linked. Cards are the size
+ * they're drawn on screen, unless `onScreen` is false (the board isn't open: a picture of it in a doc), when they're the
+ * size saved with them.
+ */
 export async function gatherBoard(options: {
   orgId: string;
   boardId: string;
   title: string;
   doc: Y.Doc;
-  tree: DocTree;
+  onScreen?: boolean;
 }): Promise<BoardExportData> {
   const { orgId, boardId, doc } = options;
   const origin = window.location.origin;
   const cards = readCards(doc);
   const byId = new Map(cards.map((c) => [c.id, c]));
-  const sizes = drawnSizes();
+  const sizes = options.onScreen === false ? new Map<string, { w: number; h: number }>() : drawnSizes();
 
   const docIds = [...new Set(cards.flatMap((c) => (c.type === "doc" ? [c.docId] : [])))];
   const kanbanIds = [...new Set(cards.flatMap((c) => (c.type === "task" ? [c.kanbanId] : [])))];
@@ -449,7 +519,14 @@ export async function gatherBoard(options: {
 
   const connections: BoardConnection[] = readArrows(doc)
     .filter((a) => byId.has(a.from) && byId.has(a.to))
-    .map((a) => ({ from: a.from, to: a.to, label: a.label, color: a.color, kind: "drawn" as const }));
+    .map((a) => ({
+      from: a.from,
+      to: a.to,
+      label: a.label,
+      color: a.color,
+      kind: "drawn" as const,
+      animation: a.animation,
+    }));
   // As on the board: arrows for [[links]] between docs on it, and from pinned tasks to their kanban, doc and parent.
   const cardOfDoc = new Map(cards.flatMap((c) => (c.type === "doc" ? [[c.docId, c.id] as const] : [])));
   const cardOfTask = new Map(
@@ -541,6 +618,13 @@ export async function exportBoard(
       return save(new Blob([svg], { type: "image/svg+xml" }), file("svg"));
     case "png":
       return save(await boardPng(svg, width, height), file("png"));
+    case "gif": {
+      const [{ svgGif }, { markedSteps }] = await Promise.all([
+        import("@pinmeld/docs/diagramExport"),
+        import("@pinmeld/docs/diagramSteps"),
+      ]);
+      return save(await svgGif(svg, COLOURS.background, async (el) => markedSteps(el)), file("gif"));
+    }
     case "html":
       return save(
         new Blob([await boardHtml(data, svg, width, height)], { type: "text/html;charset=utf-8" }),

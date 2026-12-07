@@ -14,6 +14,7 @@ import {
   Download,
   FileCode,
   FileDown,
+  Film,
   History,
   Image,
   MoreHorizontal,
@@ -144,6 +145,10 @@ export function BoardView({ orgId, docId, tree }: { orgId: string; docId: string
             <DropdownMenuItem onClick={() => void runExport("svg")}>
               <Shapes />
               Picture, scalable (.svg)
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void runExport("gif")}>
+              <Film />
+              Animation, step by step (.gif)
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => void runExport("pdf")}>
               <Printer />

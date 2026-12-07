@@ -23,6 +23,11 @@ public sealed record BoardDocCardResponse(
 /// <param name="Id">The picture's id on the board, for its card: <c>/api/boards/{boardId}/media/{id}</c>.</param>
 public sealed record BoardMediaResponse(string Id);
 
+/// <summary>A board as it is now, to draw it outside the board (as a picture in a doc), without joining it live.</summary>
+/// <param name="State">Its last snapshot: a Yjs update, base64. Null for a board never saved.</param>
+/// <param name="Updates">The edits since that snapshot, in order: Yjs updates, base64.</param>
+public sealed record BoardStateResponse(string? State, IReadOnlyList<string> Updates);
+
 /// <summary>
 /// What boards need beyond the docs hub. A board is a doc of kind "board" (see <see cref="Doc.Kind"/>): its cards and
 /// arrows are in its Yjs document, which the server only relays. These addresses are under /api/boards, so they answer only
@@ -47,6 +52,8 @@ internal static partial class BoardEndpoints
         var boards = app.MapGroup("/api/boards").WithTags("Boards").RequireAuthorization();
         boards.MapPost("/{boardId:guid}/cards", CardsAsync).Produces<List<BoardDocCardResponse>>()
             .WithSummary("The docs on a board's cards that the caller can open, with the start of each one's text");
+        boards.MapGet("/{boardId:guid}/state", StateAsync).Produces<BoardStateResponse>()
+            .WithSummary("The board's cards and arrows as they are now (Yjs updates), to draw a picture of it in a doc");
         boards.MapPost("/{boardId:guid}/media", UploadAsync).Produces<BoardMediaResponse>(StatusCodes.Status201Created)
             .WithMetadata(new RequestSizeLimitAttribute(MaxImageBytes + (64 * 1024)))
             .WithSummary("Add a picture to the board (Commenter and above): PNG, JPEG, WebP or GIF, at most 10 MB, sent as the body");
@@ -181,6 +188,26 @@ internal static partial class BoardEndpoints
 
     private static IResult TooLarge() =>
         TypedResults.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: "Pictures can be at most 10 MB.");
+
+    private static async Task<IResult> StateAsync(
+        Guid boardId, AccessService access, PinmeldDbContext db, DocEditBuffer edits, CancellationToken ct)
+    {
+        if (await BoardAsync(boardId, Permission.View, access, db, ct) is { } denied)
+        {
+            return denied;
+        }
+
+        // Edits still being buffered count: the picture shows the board as people see it.
+        await edits.FlushAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var board = await db.Docs.AsNoTracking().Where(d => d.Id == boardId).Select(d => new { d.State, d.SnapshotSeq }).SingleAsync(ct);
+        var updates = await db.DocUpdates.AsNoTracking().Where(u => u.DocId == boardId && u.Seq > board.SnapshotSeq)
+            .OrderBy(u => u.Seq).Select(u => u.Bytes).ToListAsync(ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Ok(new BoardStateResponse(
+            board.State is { Length: > 0 } state ? Convert.ToBase64String(state) : null,
+            updates.Select(Convert.ToBase64String).ToList()));
+    }
 
     private static async Task<IResult> CardsAsync(
         Guid boardId, BoardCardsRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)

@@ -1,8 +1,12 @@
 /**
- * What you can do with a drawn diagram: open it full screen (to pan and zoom), play it step by step, copy it as SVG,
+ * What you can do with a drawn diagram: it plays step by step where it is (flowcharts and sequence diagrams, over and over
+ * while on screen, with a button to pause); open it full screen (to pan and zoom, and step through it), copy it as SVG,
  * download it as a PNG or an animated GIF, copy its text, animate a flowchart's arrows (in the editor), and (where the app
  * offers it) turn a flowchart into a board. Plain DOM, so the viewer and the showcase
  * site share it, in the reading view and under the editor's diagrams alike.
+ *
+ * The same buttons and full-screen view work on any picture drawn as SVG that says what it can do (a {@link Picture}),
+ * such as a board's picture in a doc.
  */
 
 import {
@@ -25,10 +29,44 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide";
-import { diagramGif, diagramPng, svgSize } from "./diagramExport";
+import { svgGif, svgPng, svgSize } from "./diagramExport";
 import { animateArrows, hasAnimatedArrows, isFlowchartSource, stopArrowAnimation } from "./diagramGraph";
-import { canStep, planSteps } from "./diagramSteps";
-import { type DiagramError, renderDiagram } from "./diagrams";
+import { canStep, GHOST_OPACITY, planSteps, type StepPlan } from "./diagramSteps";
+import { type DiagramError, diagramBackground, renderDiagram } from "./diagrams";
+
+/** A picture the diagram tools work on: a mermaid diagram, or something else drawn as SVG (such as a board). */
+export interface Picture {
+  /** What it is, for the buttons: "diagram", "board". */
+  noun: string;
+  /** Downloads' name, without the extension. */
+  fileName: string;
+  /** Its text, to copy (a diagram's mermaid, a board's outline), and the button's label. */
+  text: { label: string; get: () => string | Promise<string> };
+  /** The SVG to copy and to make the PNG and GIF from: SVG text, not HTML labels, so a canvas can paint it. */
+  exportSvg: () => Promise<string>;
+  /** Painted behind it in the PNG and GIF. */
+  background: () => string;
+  /** Whether it can be played step by step, known before it's drawn. */
+  canStep: boolean;
+  /** Its steps, found in a drawn copy (on screen, or detached for the GIF). */
+  steps: (svg: SVGSVGElement) => Promise<StepPlan | null>;
+  /** Whether a GIF of it would move (it has steps or animated arrows). */
+  canAnimate: boolean;
+}
+
+/** A mermaid diagram, as a {@link Picture}. */
+export function mermaidPicture(source: string): Picture {
+  return {
+    noun: "diagram",
+    fileName: "diagram",
+    text: { label: "Copy the diagram's text", get: () => source },
+    exportSvg: () => renderDiagram(source, { exportable: true }),
+    background: () => diagramBackground(),
+    canStep: canStep(source),
+    steps: (svg) => planSteps(svg, source),
+    canAnimate: canStep(source) || hasAnimatedArrows(source),
+  };
+}
 
 /** What the app around a diagram can do with it. */
 export interface DiagramHooks {
@@ -83,21 +121,21 @@ function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-async function downloadPng(button: HTMLButtonElement, source: string) {
+async function downloadPng(button: HTMLButtonElement, picture: Picture) {
   try {
-    save(await diagramPng(source), "diagram.png");
+    save(await svgPng(await picture.exportSvg(), picture.background()), `${picture.fileName}.png`);
     flash(button, true, "Downloaded");
   } catch (e) {
     flash(button, false, `Couldn't make a picture: ${(e as Error).message}`);
   }
 }
 
-async function downloadGif(button: HTMLButtonElement, source: string, status?: HTMLElement) {
+async function downloadGif(button: HTMLButtonElement, picture: Picture, status?: HTMLElement) {
   if (button.disabled) return;
   button.disabled = true;
   if (status) status.textContent = "Making a GIF…";
   try {
-    save(await diagramGif(source), "diagram.gif");
+    save(await svgGif(await picture.exportSvg(), picture.background(), picture.steps), `${picture.fileName}.gif`);
     if (status) status.textContent = "";
     flash(button, true, "Downloaded");
   } catch (e) {
@@ -108,9 +146,6 @@ async function downloadGif(button: HTMLButtonElement, source: string, status?: H
     button.disabled = false;
   }
 }
-
-/** Whether a diagram can be played or exported as an animation. */
-const canAnimate = (source: string) => canStep(source) || hasAnimatedArrows(source);
 
 /**
  * The flowchart with every arrow animated, checked by mermaid: the same arrows, all animated. Arrows written in ways the
@@ -144,81 +179,192 @@ export function addDiagramTools(
   hooks: DiagramHooks = {},
   { editSource }: { editSource?: (next: string) => boolean } = {},
 ): void {
+  addPictureTools(frame, mermaidPicture(source), (status) => {
+    const afterPlay: HTMLElement[] = [];
+    const end: HTMLElement[] = [];
+    if (editSource && isFlowchartSource(source)) {
+      const animated = hasAnimatedArrows(source);
+      afterPlay.push(
+        iconButton(Sparkles, animated ? "Stop animating the arrows" : "Animate the arrows", async (b) => {
+          if (b.disabled) return;
+          b.disabled = true;
+          try {
+            const next = animated ? stopArrowAnimation(source) : await checkedAnimation(source);
+            if (!editSource(next)) status.textContent = "The diagram has changed: try again.";
+          } catch (e) {
+            status.textContent = (e as Error).message;
+          } finally {
+            b.disabled = false;
+          }
+        }),
+      );
+    }
+    const toBoard = hooks.toBoard;
+    if (toBoard && isFlowchartSource(source)) {
+      end.push(
+        iconButton(LayoutDashboard, "Make a board of this flowchart", async (b) => {
+          if (b.disabled) return;
+          b.disabled = true;
+          status.textContent = "Making a board…";
+          try {
+            await toBoard(source);
+            status.textContent = "";
+          } catch (e) {
+            status.textContent = `Couldn't make a board: ${(e as Error).message}`;
+          } finally {
+            b.disabled = false;
+          }
+        }),
+      );
+    }
+    return { afterPlay, end };
+  });
+}
+
+/**
+ * Adds a picture's buttons to `frame` (shown when it's hovered or focused), and opens the full-screen view when the
+ * picture is clicked. `frame` holds the drawn SVG as a child. `extra` adds buttons of the caller's own: after Play, and
+ * at the end; they can write to the toolbar's status line.
+ */
+export function addPictureTools(
+  frame: HTMLElement,
+  picture: Picture,
+  extra?: (status: HTMLElement) => { afterPlay?: HTMLElement[]; end?: HTMLElement[] },
+): void {
   frame.querySelector(":scope > .diagram-tools")?.remove();
   frame.classList.add("diagram-frame");
   const tools = document.createElement("div");
   tools.className = "diagram-tools";
   tools.setAttribute("role", "toolbar");
-  tools.setAttribute("aria-label", "Diagram");
+  tools.setAttribute("aria-label", picture.noun[0]!.toUpperCase() + picture.noun.slice(1));
 
   const status = document.createElement("span");
   status.className = "diagram-status";
   status.setAttribute("aria-live", "polite");
+  const more = extra?.(status) ?? {};
 
-  const open = (autoplay = false) => {
-    const svg = frame.querySelector(":scope > svg");
-    if (svg) openDiagramViewer(svg.outerHTML, source, { autoplay });
+  const open = () => {
+    const svg = frame.querySelector<SVGSVGElement>(":scope > svg");
+    if (svg) openPictureViewer(wholePicture(svg), picture);
   };
 
   tools.append(
     status,
-    iconButton(Maximize2, "Open full screen (pan and zoom)", () => open()),
+    iconButton(Maximize2, "Open full screen (pan and zoom, step by step)", () => open()),
   );
-  if (canStep(source)) tools.append(iconButton(Play, "Play step by step", () => open(true)));
-  if (editSource && isFlowchartSource(source)) {
-    const animated = hasAnimatedArrows(source);
-    tools.append(
-      iconButton(Sparkles, animated ? "Stop animating the arrows" : "Animate the arrows", async (b) => {
-        if (b.disabled) return;
-        b.disabled = true;
-        try {
-          const next = animated ? stopArrowAnimation(source) : await checkedAnimation(source);
-          if (!editSource(next)) status.textContent = "The diagram has changed: try again.";
-        } catch (e) {
-          status.textContent = (e as Error).message;
-        } finally {
-          b.disabled = false;
-        }
-      }),
-    );
-  }
+  // Pictures that step play in the page (unless people ask for less motion); full screen has its own controls.
+  const playsHere = picture.canStep && !reducedMotion() && typeof IntersectionObserver !== "undefined";
+  const pause = playsHere ? iconButton(Pause, "Pause", () => player?.toggle()) : null;
+  if (pause) tools.append(pause);
   tools.append(
-    iconButton(Copy, "Copy the diagram's text", (b) => void copyText(b, () => source)),
-    iconButton(FileCode, "Copy as SVG", (b) => void copyText(b, () => renderDiagram(source, { exportable: true }))),
-    iconButton(Download, "Download as PNG", (b) => void downloadPng(b, source)),
+    ...(more.afterPlay ?? []),
+    iconButton(Copy, picture.text.label, (b) => void copyText(b, picture.text.get)),
+    iconButton(FileCode, "Copy as SVG", (b) => void copyText(b, picture.exportSvg)),
+    iconButton(Download, "Download as PNG", (b) => void downloadPng(b, picture)),
   );
-  if (canAnimate(source)) {
-    tools.append(iconButton(Film, "Download as animated GIF", (b) => void downloadGif(b, source, status)));
+  if (picture.canAnimate) {
+    tools.append(iconButton(Film, "Download as animated GIF", (b) => void downloadGif(b, picture, status)));
   }
-  const toBoard = hooks.toBoard;
-  if (toBoard && isFlowchartSource(source)) {
-    tools.append(
-      iconButton(LayoutDashboard, "Make a board of this flowchart", async (b) => {
-        if (b.disabled) return;
-        b.disabled = true;
-        status.textContent = "Making a board…";
-        try {
-          await toBoard(source);
-          status.textContent = "";
-        } catch (e) {
-          status.textContent = `Couldn't make a board: ${(e as Error).message}`;
-        } finally {
-          b.disabled = false;
-        }
-      }),
-    );
-  }
+  tools.append(...(more.end ?? []));
   frame.append(tools);
 
   const svg = frame.querySelector<SVGSVGElement>(":scope > svg");
+  let player: InlinePlayer | null = null;
   if (svg) {
+    holdStillIfAsked(svg);
     svg.classList.add("diagram-zoomable");
     svg.addEventListener("click", (e) => {
-      // Mermaid links inside the diagram still work.
+      // Links inside the picture still work.
       if ((e.target as Element).closest("a")) return;
       open();
     });
+    if (pause) {
+      void picture.steps(svg).then((plan) => {
+        if (plan && svg.isConnected) player = playInline(frame, svg, plan, pause);
+        else pause.remove();
+      });
+    }
   }
+}
+
+/* ------------------------------------------------------------------ playing in the page */
+
+/** How long the whole picture stays before it plays again from the start. */
+const INLINE_HOLD_MS = 4000;
+
+interface InlinePlayer {
+  /** Pauses (showing the whole picture), or plays again from the start. */
+  toggle(): void;
+}
+
+const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/**
+ * Plays a picture step by step where it is in the page, over and over: a step at a time, then the whole picture for a
+ * moment, then again. Only while it's on screen; it stops for good once the picture leaves the page (it's redrawn).
+ * `button` pauses and plays it.
+ */
+function playInline(frame: HTMLElement, svg: SVGSVGElement, plan: StepPlan, button: HTMLButtonElement): InlinePlayer {
+  let step = -1;
+  let timer = 0;
+  let paused = false;
+  let visible = false;
+  frame.classList.add("diagram-stepping");
+
+  const label = () => {
+    const text = paused ? "Play step by step" : "Pause";
+    button.replaceChildren(createIcon(paused ? Play : Pause));
+    button.title = text;
+    button.setAttribute("aria-label", text);
+  };
+  const halt = () => {
+    clearTimeout(timer);
+    timer = 0;
+  };
+  const advance = () => {
+    timer = 0;
+    if (!svg.isConnected) return observer.disconnect();
+    step = step >= plan.count - 1 ? 0 : step + 1;
+    plan.show(step);
+    timer = window.setTimeout(advance, step === plan.count - 1 ? INLINE_HOLD_MS : PLAY_STEP_MS);
+  };
+  const resume = () => {
+    if (paused || !visible || timer) return;
+    // Back on screen: carry on from where it was (or start).
+    timer = window.setTimeout(advance, step < 0 ? 0 : PLAY_STEP_MS);
+  };
+
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (!svg.isConnected) return observer.disconnect();
+      visible = entry?.isIntersecting ?? false;
+      if (visible) resume();
+      else halt();
+    },
+    { threshold: 0.4 },
+  );
+  observer.observe(frame);
+  label();
+
+  return {
+    toggle() {
+      paused = !paused;
+      halt();
+      if (paused) plan.show(null);
+      else step = -1;
+      label();
+      resume();
+    },
+  };
+}
+
+/** The picture's markup with every part showing (it may be partway through playing in the page). */
+function wholePicture(svg: SVGSVGElement): string {
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  for (const el of copy.querySelectorAll<SVGElement>("[style]")) {
+    if (el.style.opacity === GHOST_OPACITY) el.style.removeProperty("opacity");
+  }
+  return copy.outerHTML;
 }
 
 /** "Couldn't draw this diagram (line 3): …", with mermaid's full message under a toggle. */
@@ -240,6 +386,14 @@ export function diagramErrorNote(error: DiagramError): HTMLElement {
   return note;
 }
 
+/**
+ * Stops SVG's own animations (<animate>, as a board's moving arrows use) for people who ask for less motion. The
+ * stylesheets stop CSS animations (mermaid's) themselves.
+ */
+function holdStillIfAsked(svg: SVGSVGElement) {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) svg.pauseAnimations?.();
+}
+
 /* ------------------------------------------------------------------ full screen */
 
 const MIN_ZOOM = 0.1;
@@ -252,13 +406,18 @@ const PLAY_STEP_MS = 1300;
  * Shows a diagram over the page, to pan (drag) and zoom (wheel, pinch, + and −), and to play step by step (space, ← and
  * →) where it can. `autoplay` starts playing at once. Esc or the X closes it.
  */
-export function openDiagramViewer(markup: string, source: string, { autoplay = false } = {}): void {
+export function openDiagramViewer(markup: string, source: string, options: { autoplay?: boolean } = {}): void {
+  openPictureViewer(markup, mermaidPicture(source), options);
+}
+
+/** {@link openDiagramViewer} for any {@link Picture}. */
+export function openPictureViewer(markup: string, picture: Picture, { autoplay = false } = {}): void {
   const before = document.activeElement as HTMLElement | null;
   const overlay = document.createElement("div");
   overlay.className = "diagram-viewer";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-label", "Diagram");
+  overlay.setAttribute("aria-label", picture.noun[0]!.toUpperCase() + picture.noun.slice(1));
   overlay.tabIndex = -1;
 
   const stage = document.createElement("div");
@@ -274,6 +433,7 @@ export function openDiagramViewer(markup: string, source: string, { autoplay = f
     svg.setAttribute("width", String(size.w));
     svg.setAttribute("height", String(size.h));
     svg.classList.remove("diagram-zoomable");
+    holdStillIfAsked(svg);
   }
 
   let zoom = 1;
@@ -370,15 +530,17 @@ export function openDiagramViewer(markup: string, source: string, { autoplay = f
     zoomLabel,
     iconButton(ZoomIn, "Zoom in (+)", () => zoomAt(1.25)),
     iconButton(Scan, "Fit to screen (0)", fit),
-    iconButton(Copy, "Copy the diagram's text", (b) => void copyText(b, () => source)),
-    iconButton(Download, "Download as PNG", (b) => void downloadPng(b, source)),
+    iconButton(Copy, picture.text.label, (b) => void copyText(b, picture.text.get)),
+    iconButton(Download, "Download as PNG", (b) => void downloadPng(b, picture)),
   );
-  if (canAnimate(source)) bar.append(iconButton(Film, "Download as animated GIF", (b) => void downloadGif(b, source)));
+  if (picture.canAnimate) {
+    bar.append(iconButton(Film, "Download as animated GIF", (b) => void downloadGif(b, picture)));
+  }
   bar.append(closeButton);
   overlay.append(stage, bar);
   // Step by step, once the diagram's steps are known.
-  if (svg && canStep(source)) {
-    void planSteps(svg, source).then((plan) => {
+  if (svg && picture.canStep) {
+    void picture.steps(svg).then((plan) => {
       if (!plan || !overlay.isConnected) return;
       stepping = stepControls(plan);
       layer.classList.add("diagram-stepping");

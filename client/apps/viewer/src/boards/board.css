@@ -110,7 +110,31 @@
   }
 
   .board-edge-label {
-    @apply pointer-events-auto absolute rounded-md border bg-background px-2 py-0.5 text-xs shadow-sm;
+    @apply pointer-events-auto absolute flex items-center gap-1.5 rounded-md border bg-background px-2 py-0.5 text-xs shadow-sm;
+  }
+
+  /* Animating an arrow (edges.tsx): the button by its label while it's selected. */
+  .board-arrow-animate {
+    @apply -mr-1 flex items-center gap-0.5 rounded px-1 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground;
+  }
+  .board-arrow-animate.active {
+    @apply text-primary;
+  }
+
+  /* Animated arrows: dashes moving along, at the speeds of a doc diagram's (and of the picture's, boardExport.ts). */
+  .react-flow__edge-path.board-arrow-fast,
+  .react-flow__edge-path.board-arrow-slow {
+    stroke-dasharray: 9 5;
+    animation: board-arrow-dash 3s linear infinite;
+  }
+  .react-flow__edge-path.board-arrow-slow {
+    animation-duration: 8s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .react-flow__edge-path.board-arrow-fast,
+    .react-flow__edge-path.board-arrow-slow {
+      animation: none;
+    }
   }
 
   /* Who else has a card selected: their names above it, in their colours. cards.tsx */
@@ -172,5 +196,11 @@
 
   .board-minimap.react-flow__minimap {
     @apply hidden rounded-lg border md:block;
+  }
+}
+
+@keyframes board-arrow-dash {
+  to {
+    stroke-dashoffset: -140;
   }
 }

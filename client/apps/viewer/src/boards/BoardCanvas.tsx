@@ -280,7 +280,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
         source: a.from,
         target: a.to,
         type: "arrow",
-        data: { label: a.label, color: a.color },
+        data: { label: a.label, color: a.color, animation: a.animation },
         markerEnd: { ...marker, color: a.color ?? "var(--board-arrow)" },
         deletable: canEdit,
       }));

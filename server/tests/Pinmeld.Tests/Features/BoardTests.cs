@@ -13,6 +13,8 @@ public sealed record BoardRevisionDto(Guid Id, string Action);
 
 public sealed record BoardRevisionContentDto(Guid Id, string Action, string Content, byte[]? State);
 
+public sealed record BoardStateDto(byte[]? State, List<byte[]> Updates);
+
 /// <summary>
 /// Boards are docs of kind "board": the same folders, access and live hub, with cards in their Yjs document instead of text,
 /// and a markdown summary (the docs on them as [[links]], and their notes) for links, backlinks and search.
@@ -95,6 +97,46 @@ public sealed class BoardTests(PinmeldApiFactory factory)
         var elsewhere = await Scenario.CreateOrganizationAsync(admin);
         var (outsider, _) = await Scenario.AddMemberAsync(factory, admin, elsewhere.Id, "Commenter");
         await outsider.GetAsync(new Uri($"/api/boards/{boardId}/media/{media.Id}", UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+        outsider.Dispose();
+        admin.Dispose();
+        ana.Dispose();
+        viewer.Dispose();
+    }
+
+    [Fact]
+    public async Task A_boards_state_is_its_snapshot_and_the_edits_since_for_anyone_who_can_see_it()
+    {
+        var (admin, orgId, ana, viewer, boardId) = await BoardAsync();
+        using (var empty = await viewer.GetAsync(new Uri($"/api/boards/{boardId}/state", UriKind.Relative)))
+        {
+            var never = await empty.ReadAsync<BoardStateDto>();
+            Assert.Null(never.State);
+            Assert.Empty(never.Updates);
+        }
+
+        await using (var live = await DocsProbe.ConnectAsync(factory, ana))
+        {
+            await live.OpenAsync(boardId);
+            var seq = await live.UpdateAsync(boardId, 1);
+            Assert.True(await live.SnapshotAsync(boardId, [0xAA], "", seq));
+            await live.UpdateAsync(boardId, 2, 3);
+            await live.UpdateAsync(boardId, 4);
+        }
+
+        using (var now = await viewer.GetAsync(new Uri($"/api/boards/{boardId}/state", UriKind.Relative)))
+        {
+            var state = await now.ReadAsync<BoardStateDto>();
+            Assert.Equal([0xAA], state.State);
+            Assert.Equal([[2, 3], [4]], state.Updates);
+        }
+
+        // Only boards, and only for people who can see them.
+        using var docCreated = await ana.PostJsonAsync($"/api/orgs/{orgId}/docs", new { title = "Plain" });
+        var doc = await docCreated.ReadAsync<DocSummaryDto>(HttpStatusCode.Created);
+        await viewer.GetAsync(new Uri($"/api/boards/{doc.Id}/state", UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+        var elsewhere = await Scenario.CreateOrganizationAsync(admin);
+        var (outsider, _) = await Scenario.AddMemberAsync(factory, admin, elsewhere.Id, "Commenter");
+        await outsider.GetAsync(new Uri($"/api/boards/{boardId}/state", UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
         outsider.Dispose();
         admin.Dispose();
         ana.Dispose();

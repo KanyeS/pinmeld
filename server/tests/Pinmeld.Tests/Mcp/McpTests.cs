@@ -238,7 +238,7 @@ public sealed partial class McpTests(PinmeldApiFactory factory)
                 new { op = "add_doc", @ref = "roadmap", doc = "Plans/Roadmap", column = "plans" },
                 new { op = "add_doc", @ref = "spec", doc = "Spec" },
                 new { op = "add_note", @ref = "note", text = "Ship the beta #launch" },
-                new { op = "connect", from = "note", to = "spec", label = "feeds" },
+                new { op = "connect", from = "note", to = "spec", label = "feeds", animation = "slow" },
                 new { op = "add_link", url = "https://example.com/", title = "Example" },
             },
         });
@@ -256,7 +256,8 @@ public sealed partial class McpTests(PinmeldApiFactory factory)
             var spec = cards.Single(c => P(c, "docTitle") == "Spec");
             var link = Assert.Single(read.RootElement.GetProperty("docLinks").EnumerateArray());
             Assert.Equal((spec.GetProperty("id").GetString(), inColumn.GetProperty("id").GetString()), (link.GetProperty("from").GetString(), link.GetProperty("to").GetString()));
-            Assert.Equal("feeds", Assert.Single(read.RootElement.GetProperty("arrows").EnumerateArray()).GetProperty("label").GetString());
+            var arrow = Assert.Single(read.RootElement.GetProperty("arrows").EnumerateArray());
+            Assert.Equal(("feeds", "slow"), (P(arrow, "label"), P(arrow, "animation")));
 
             // Out of the column, and the column removed.
             var moved = await mcp.CallToolAsync("edit_board", new Dictionary<string, object?>
@@ -266,9 +267,15 @@ public sealed partial class McpTests(PinmeldApiFactory factory)
                 {
                     new { op = "move", id = inColumn.GetProperty("id").GetString(), column = "", x = 900, y = 0 },
                     new { op = "remove", id = column.GetProperty("id").GetString() },
+                    new { op = "update", id = arrow.GetProperty("id").GetString(), animation = "none" },
                 },
             });
             Assert.True(moved.IsError != true, Text(moved));
+            Assert.True((await mcp.CallToolAsync("edit_board", new Dictionary<string, object?>
+            {
+                ["boardId"] = board,
+                ["operations"] = new object[] { new { op = "update", id = arrow.GetProperty("id").GetString(), animation = "wiggly" } },
+            })).IsError);
         }
 
         using (var after = JsonDocument.Parse(Text(await mcp.CallToolAsync("read_board", new Dictionary<string, object?> { ["boardId"] = board }))))
@@ -276,6 +283,8 @@ public sealed partial class McpTests(PinmeldApiFactory factory)
             var roadmapCard = after.RootElement.GetProperty("cards").EnumerateArray().Single(c => P(c, "docTitle") == "Roadmap");
             Assert.Equal((null, 900d), (P(roadmapCard, "column"), roadmapCard.GetProperty("x").GetDouble()));
             Assert.Equal(4, after.RootElement.GetProperty("cards").GetArrayLength());
+            var still = Assert.Single(after.RootElement.GetProperty("arrows").EnumerateArray());
+            Assert.Equal(("feeds", null), (P(still, "label"), P(still, "animation")));
         }
 
         // The board's summary links the docs on it, so they list it in their backlinks; search finds its notes.

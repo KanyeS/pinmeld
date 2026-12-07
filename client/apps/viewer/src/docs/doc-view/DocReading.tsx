@@ -44,7 +44,7 @@ function useRenderedHtml({ orgId, session, tree, canEdit, person }: DocReadingPr
         renderMarkdown(session.text.toString(), {
           doc: (link) => {
             const doc = resolveLink(tree.docs, link, spaceOf(tree, session.docId));
-            return doc ? { href: docPath(orgId, doc.id) } : null;
+            return doc ? { href: docPath(orgId, doc.id), board: doc.kind === "board" ? doc.id : undefined } : null;
           },
           person,
           tickable: canEdit,
@@ -92,6 +92,18 @@ export function DocReading(props: DocReadingProps) {
     for (const el of root.querySelectorAll<HTMLElement>("[data-comment-id]")) {
       const id = el.dataset.commentId ?? "";
       void loadComment(id).then((c) => el.replaceChildren(commentCard(c, id)));
+    }
+    // ![[Board]]: a picture of the board with a diagram's buttons, and a link to it. The link stays if it can't be drawn.
+    for (const el of root.querySelectorAll<HTMLElement>("[data-board-id]")) {
+      const link = el.querySelector<HTMLAnchorElement>("a");
+      void Promise.all([import("@/boards/boardPicture"), import("@pinmeld/docs/diagramTools")])
+        .then(async ([{ boardPicture }, { addPictureTools }]) => {
+          const board = await boardPicture(orgId, el.dataset.boardId ?? "", el.dataset.title ?? "");
+          if (!link || !el.isConnected) return;
+          showBoardPicture(el, link, board.svg);
+          addPictureTools(el, board.picture);
+        })
+        .catch(() => undefined);
     }
     // Task links: the task's title and status.
     for (const el of root.querySelectorAll<HTMLAnchorElement>("a[data-task-key]")) {
@@ -158,6 +170,18 @@ export function DocReading(props: DocReadingProps) {
       }}
     />
   );
+}
+
+/** A board's picture in a doc: the SVG, then the board's name, leading to it. */
+function showBoardPicture(el: HTMLElement, link: HTMLAnchorElement, svg: string) {
+  const caption = document.createElement("a");
+  caption.className = "doc-wikilink doc-board-caption";
+  caption.href = link.getAttribute("href") ?? "#";
+  caption.textContent = `Open the board: ${link.textContent ?? ""}`;
+  el.classList.add("doc-board-picture");
+  // Drawn by boardSvg, which escapes everything people wrote; pictures in it are data: URLs of the board's own images.
+  el.innerHTML = svg;
+  el.append(caption);
 }
 
 /** Shares this person's pointer while they read, as a text position (throttled), like the editor does. */

@@ -10,14 +10,18 @@ import { parseLink, type WikiLink } from "./docMarkdown";
  * <ul>
  * <li>raw HTML in the markdown is shown as text, never as HTML (<code>html: false</code>);</li>
  * <li>links and images only keep http(s), mailto and same-site addresses (images may also be data: images);</li>
- * <li>[[links]], #tags and [[comment:…]] become links and placeholders that the page wires up.</li>
+ * <li>[[links]], #tags and [[comment:…]] become links and placeholders that the page wires up; so does ![[Board]], a
+ * picture of the board.</li>
  * <li>Also: - [ ] checkboxes, ==highlights==, footnotes, :emoji:, &gt; [!note] callouts, $maths$ and mermaid diagrams.
  * Maths, diagrams and code highlighting are placeholders here; enhance.ts fills them in, loading what they need.</li>
  * </ul>
  */
 export interface LinkResolver {
-  /** The doc a link points to, or null if it doesn't exist yet. */
-  doc(link: WikiLink): { href: string } | null;
+  /**
+   * The doc a link points to, or null if it doesn't exist yet. `board` is its id when it's a board, so `![[Board]]` can
+   * show a picture of it (the page draws it into the placeholder).
+   */
+  doc(link: WikiLink): { href: string; board?: string } | null;
   /** The name (and real name) of a mentioned person. */
   person?(id: string): { displayName: string; fullName: string } | undefined;
   /** For guests on a share link: links to docs they can't open, comment embeds and #tags are shown as plain text. */
@@ -281,6 +285,10 @@ export function renderMarkdown(text: string, resolver: LinkResolver): string {
     const shown = link.alias ?? (link.heading ? `${link.target} › ${link.heading}` : link.target!);
     const target = resolver.doc(link);
     if (!target && resolver.guest) return `<span class="doc-wikilink-text">${escapeHtml(shown)}</span>`;
+    if (link.embed && target?.board && !resolver.guest) {
+      // The link until the picture is drawn (and if it can't be).
+      return `<span class="doc-board-embed" data-board-id="${escapeHtml(target.board)}" data-title="${escapeHtml(shown)}"><a class="doc-wikilink" href="${escapeHtml(target.href)}">${escapeHtml(shown)}</a></span>`;
+    }
     return target
       ? `<a class="doc-wikilink" href="${escapeHtml(target.href)}">${escapeHtml(shown)}</a>`
       : `<a class="doc-wikilink unresolved" href="#" data-create="${escapeHtml(link.target!)}" title="Create this doc">${escapeHtml(shown)}</a>`;

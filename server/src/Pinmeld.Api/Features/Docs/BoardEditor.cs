@@ -15,7 +15,8 @@ public sealed record BoardCardInfo(
     string? Description = null);
 
 /// <summary>An arrow someone drew between two cards.</summary>
-public sealed record BoardArrowInfo(string Id, string From, string To, string? Label = null);
+/// <param name="Animation">"fast" or "slow" when its dashes move along it (as in a doc's diagrams), else null.</param>
+public sealed record BoardArrowInfo(string Id, string From, string To, string? Label = null, string? Animation = null);
 
 /// <summary>An arrow the board draws by itself, because one doc on it links another with [[...]].</summary>
 public sealed record BoardLinkInfo(string From, string To);
@@ -42,7 +43,8 @@ public sealed record BoardOperation(
     [property: Description("add_*, move: height (notes, docs and links grow with their content)")] double? H = null,
     [property: Description("connect: the card the arrow starts at (id or ref)")] string? From = null,
     [property: Description("connect: the card the arrow points to (id or ref)")] string? To = null,
-    [property: Description("connect, update: the arrow's label; update with \"\" clears it")] string? Label = null);
+    [property: Description("connect, update: the arrow's label; update with \"\" clears it")] string? Label = null,
+    [property: Description("connect, update: animate the arrow (its dashes move along it): \"fast\" or \"slow\"; update with \"none\" stops it")] string? Animation = null);
 
 /// <summary>What edit_board did: the new cards' ids by the refs given, and the board afterwards.</summary>
 public sealed record BoardEditResult(IReadOnlyDictionary<string, string> Created, IReadOnlyList<string> Notes, BoardInfo Board);
@@ -113,12 +115,26 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
         }
     }
 
-    private sealed record ArrowState(string Id, string From, string To, string? Label, string? Color)
+    private sealed record ArrowState(string Id, string From, string To, string? Label, string? Color, string? Animation = null)
     {
         public bool IsNew { get; init; }
 
         public bool LabelChanged { get; init; }
+
+        public bool AnimationChanged { get; init; }
     }
+
+    /// <summary>An arrow's animation as stored: "fast", "slow", or null for none (also for anything unknown).</summary>
+    internal static string? StoredAnimation(string? value) => value is "fast" or "slow" ? value : null;
+
+    /// <summary>The animation asked for: "fast" or "slow", or null for "none" (or ""). Anything else is refused.</summary>
+    private static string? AnimationAskedFor(string value) => value.Trim().ToLowerInvariant() switch
+    {
+        "fast" or "true" => "fast",
+        "slow" => "slow",
+        "none" or "" or "false" => null,
+        _ => throw new InvalidOperationException($"An arrow's animation is \"fast\", \"slow\" or \"none\", not \"{value}\"."),
+    };
 
     /* ------------------------------------------------------------------ reading */
 
@@ -162,7 +178,7 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
             })
             .ToList();
         return new BoardInfo(
-            id, orgId, folder, title, canEdit, described, [.. arrows.Select(a => new BoardArrowInfo(a.Id, a.From, a.To, a.Label))],
+            id, orgId, folder, title, canEdit, described, [.. arrows.Select(a => new BoardArrowInfo(a.Id, a.From, a.To, a.Label, a.Animation))],
             [.. links.Select(l => new BoardLinkInfo(cardOfDoc[l.Source], cardOfDoc[l.Target]))]);
     }
 
@@ -235,7 +251,8 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
         {
             if (value.Tag == OutputTag.Map && Str(value.Map.Get(read, "from")) is { } from && Str(value.Map.Get(read, "to")) is { } to)
             {
-                arrows.Add(new ArrowState(id, from, to, Str(value.Map.Get(read, "label")), Str(value.Map.Get(read, "color"))));
+                arrows.Add(new ArrowState(
+                    id, from, to, Str(value.Map.Get(read, "label")), Str(value.Map.Get(read, "color")), StoredAnimation(Str(value.Map.Get(read, "animation")))));
             }
         }
 
@@ -485,10 +502,18 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
                                 card.Set("color", () => card.Color = Color(op.Color));
                             }
                         }
-                        else if (op.Label is not null)
+                        else
                         {
                             var index = arrows.FindIndex(a => a.Id == id);
-                            arrows[index] = arrows[index] with { Label = op.Label.Length == 0 ? null : Clip(op.Label, 200), LabelChanged = true };
+                            if (op.Label is not null)
+                            {
+                                arrows[index] = arrows[index] with { Label = op.Label.Length == 0 ? null : Clip(op.Label, 200), LabelChanged = true };
+                            }
+
+                            if (op.Animation is not null)
+                            {
+                                arrows[index] = arrows[index] with { Animation = AnimationAskedFor(op.Animation), AnimationChanged = true };
+                            }
                         }
 
                         break;
@@ -542,7 +567,8 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
                             break;
                         }
 
-                        var arrow = new ArrowState(Guid.NewGuid().ToString(), from, to, Clip(op.Label, 200), null) { IsNew = true };
+                        var arrow = new ArrowState(
+                            Guid.NewGuid().ToString(), from, to, Clip(op.Label, 200), null, op.Animation is null ? null : AnimationAskedFor(op.Animation)) { IsNew = true };
                         arrows.Add(arrow);
                         if (op.Ref is { Length: > 0 } name)
                         {
@@ -755,22 +781,40 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
                     fields["label"] = Input.String(label);
                 }
 
+                if (arrow.Animation is { } animation)
+                {
+                    fields["animation"] = Input.String(animation);
+                }
+
                 arrowsMap.Insert(write, arrow.Id, Input.Map(fields));
             }
-            else if (arrow.LabelChanged && arrowsMap.Get(write, arrow.Id) is { Tag: OutputTag.Map } existing)
+            else if ((arrow.LabelChanged || arrow.AnimationChanged) && arrowsMap.Get(write, arrow.Id) is { Tag: OutputTag.Map } existing)
             {
-                if (arrow.Label is { } label)
+                if (arrow.LabelChanged)
                 {
-                    existing.Map.Insert(write, "label", Input.String(label));
+                    Set(existing.Map, "label", arrow.Label);
                 }
-                else
+
+                if (arrow.AnimationChanged)
                 {
-                    existing.Map.Remove(write, "label");
+                    Set(existing.Map, "animation", arrow.Animation);
                 }
             }
         }
 
         write.Commit();
+
+        void Set(YDotNet.Document.Types.Maps.Map map, string field, string? value)
+        {
+            if (value is not null)
+            {
+                map.Insert(write, field, Input.String(value));
+            }
+            else
+            {
+                map.Remove(write, field);
+            }
+        }
     }
 
     /// <summary>A field's value for Yjs. Numbers are always doubles: the browser reads them as plain numbers.</summary>

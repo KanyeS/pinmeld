@@ -7,12 +7,25 @@ import {
   type InternalNode,
   useInternalNode,
 } from "@xyflow/react";
+import { Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBoard } from "./boardContext";
-import { updateArrow } from "./boardModel";
+import { type ArrowAnimation, updateArrow } from "./boardModel";
 
 /** An arrow someone drew (stored on the board), or one drawn for a [[link]] or a linked comment (not stored). */
-export type ArrowEdge = Edge<{ label?: string; color?: string }, "arrow">;
+export type ArrowEdge = Edge<{ label?: string; color?: string; animation?: ArrowAnimation }, "arrow">;
+
+/** The animate button goes round: still, moving, moving slowly, still. */
+const NEXT_ANIMATION: Record<"none" | ArrowAnimation, ArrowAnimation | null> = {
+  none: "fast",
+  fast: "slow",
+  slow: null,
+};
+const ANIMATION_LABEL = {
+  none: "Animate the arrow",
+  fast: "Animate the arrow slowly",
+  slow: "Stop animating the arrow",
+} as const;
 export type LinkEdge = Edge<Record<string, never>, "link">;
 export type BoardEdge = ArrowEdge | LinkEdge;
 
@@ -64,6 +77,7 @@ export function ArrowEdgeView({ id, source, target, data, selected, markerEnd }:
     setEditing(false);
     if (label.trim() !== (data?.label ?? "")) updateArrow(doc, id, { label: label.trim() || null });
   };
+  const animation = data?.animation ?? "none";
   return (
     <>
       <BaseEdge
@@ -71,6 +85,7 @@ export function ArrowEdgeView({ id, source, target, data, selected, markerEnd }:
         path={geometry.path}
         markerEnd={markerEnd}
         interactionWidth={16}
+        className={data?.animation ? `board-arrow-${data.animation}` : undefined}
         style={{ stroke: data?.color ?? "var(--board-arrow)", strokeWidth: selected ? 2.5 : 1.75 }}
       />
       {(editing || data?.label || (selected && canEdit)) && (
@@ -101,6 +116,22 @@ export function ArrowEdgeView({ id, source, target, data, selected, markerEnd }:
               />
             ) : (
               data?.label || <span className="text-muted-foreground">Double-click to label</span>
+            )}
+            {selected && canEdit && !editing && (
+              <button
+                type="button"
+                className={`board-arrow-animate ${data?.animation ? "active" : ""}`}
+                title={ANIMATION_LABEL[animation]}
+                aria-label={ANIMATION_LABEL[animation]}
+                aria-pressed={Boolean(data?.animation)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  updateArrow(doc, id, { animation: NEXT_ANIMATION[animation] });
+                }}
+              >
+                <Sparkles className="size-3" />
+                {data?.animation === "slow" && <span>slow</span>}
+              </button>
             )}
           </div>
         </EdgeLabelRenderer>

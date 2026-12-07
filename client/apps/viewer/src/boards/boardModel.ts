@@ -77,6 +77,15 @@ export interface Arrow {
   to: string;
   label?: string;
   color?: string;
+  /** Its dashes move along it, like an animated arrow in a doc's diagram. */
+  animation?: ArrowAnimation;
+}
+
+export type ArrowAnimation = "fast" | "slow";
+
+/** An arrow's animation as stored (anything else counts as none). */
+export function arrowAnimation(value: unknown): ArrowAnimation | undefined {
+  return value === "fast" || value === "slow" ? value : undefined;
 }
 
 /** Sizes new cards start at. */
@@ -185,7 +194,16 @@ export function readArrows(doc: Y.Doc): Arrow[] {
   for (const [id, map] of arrowsOf(doc)) {
     const from = str(map.get("from"));
     const to = str(map.get("to"));
-    if (from && to) arrows.push({ id, from, to, label: str(map.get("label")), color: str(map.get("color")) });
+    if (from && to) {
+      arrows.push({
+        id,
+        from,
+        to,
+        label: str(map.get("label")),
+        color: str(map.get("color")),
+        animation: arrowAnimation(map.get("animation")),
+      });
+    }
   }
   return arrows;
 }
@@ -335,7 +353,11 @@ export function addArrow(doc: Y.Doc, from: string, to: string): string | null {
   return id;
 }
 
-export function updateArrow(doc: Y.Doc, id: string, fields: { label?: string | null; color?: string | null }): void {
+export function updateArrow(
+  doc: Y.Doc,
+  id: string,
+  fields: { label?: string | null; color?: string | null; animation?: ArrowAnimation | null },
+): void {
   const map = arrowsOf(doc).get(id);
   if (!map) return;
   doc.transact(() => {

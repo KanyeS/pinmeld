@@ -99,6 +99,21 @@ describe("reading view", () => {
     expect(html).toContain('data-task-key="WEB-12"');
     expect(html).toContain('data-task-key="WEB-13">the copy</a>');
   });
+
+  it("shows ![[Board]] as a placeholder for its picture, and other embeds as links", () => {
+    const html = renderMarkdown("![[Map]] ![[Roadmap]] [[Map]]", {
+      doc: (l) =>
+        l.target === "Map"
+          ? { href: "/orgs/o/docs/2", board: "b2" }
+          : l.target === "Roadmap"
+            ? { href: "/orgs/o/docs/1" }
+            : null,
+    });
+    expect(html).toContain('<span class="doc-board-embed" data-board-id="b2" data-title="Map">');
+    expect(html.match(/data-board-id/g)).toHaveLength(1);
+    expect(html).toContain('<a class="doc-wikilink" href="/orgs/o/docs/1">Roadmap</a>');
+    expect(html).not.toContain("!");
+  });
 });
 
 describe("public docs (guests on a share link)", () => {
@@ -118,6 +133,11 @@ describe("public docs (guests on a share link)", () => {
     expect(html).not.toContain("doc-tag");
     expect(html).toContain("#launch");
     expect(html).not.toContain("the bug");
+  });
+
+  it("shows an embedded board as a link, never its picture", () => {
+    const html = renderMarkdown("![[Map]]", { guest: true, doc: () => ({ href: "/s/map", board: "b2" }) });
+    expect(html).toBe('<p><a class="doc-wikilink" href="/s/map">Map</a></p>\n');
   });
 
   it("leaves the signed-in reading view as it was", () => {
