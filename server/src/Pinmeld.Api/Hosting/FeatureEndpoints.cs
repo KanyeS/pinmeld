@@ -111,7 +111,7 @@ internal static class FeatureEndpoints
         Feature.Boards => "Boards: a big canvas of doc cards, sticky notes, images and links, with arrows wherever docs link each other. Docs open and edit right on the board. Needs docs.",
         Feature.Kanban => "Kanban boards: Jira-style columns of tasks with assignees, due dates, tags, sub-tasks and links between them, synced with Jira if you like. Needs docs.",
         Feature.Sites => "Hosted sites: upload a built prototype (a zip of static files) and comment on it like any page. Each site runs sandboxed, away from Pinmeld's own pages and API. Needs docs.",
-        Feature.SiteMaps => "Site maps: the extension follows a site's links in the person's own browser and maps the pages it reaches, with broken links, pages nothing links to and things keyboard users can't reach. Pinmeld's server never visits the site. Needs docs.",
+        Feature.SiteMaps => "Site maps: follow a site's links (from the extension in the person's own browser, or on the server's crawler when it has one) and map the pages reached, with broken links, pages nothing links to, accessibility problems and things keyboard users can't reach. Needs docs.",
         _ => "",
     };
 }

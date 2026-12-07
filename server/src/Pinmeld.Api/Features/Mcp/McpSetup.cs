@@ -22,7 +22,7 @@ internal static class McpSetup
                 o.ServerInstructions = PinmeldTools.Instructions;
             })
             .WithHttpTransport(o => o.Stateless = true)
-            .WithTools([typeof(PinmeldTools), typeof(KanbanTools), typeof(SiteTools)])
+            .WithTools([typeof(PinmeldTools), typeof(KanbanTools), typeof(SiteTools), typeof(SiteMapTools)])
             // Tools of a turned-off feature (docs, issue trackers) are hidden and refused.
             .WithRequestFilters(filters =>
             {
@@ -46,7 +46,7 @@ internal static class McpSetup
     {
         var states = await services.GetRequiredService<FeatureSwitches>().StatesAsync(ct);
         var off = new Dictionary<string, Feature>(StringComparer.Ordinal);
-        foreach (var (feature, tools) in new[] { (Feature.Docs, PinmeldTools.DocTools), (Feature.Docs, KanbanTools.Names), (Feature.Boards, PinmeldTools.BoardTools), (Feature.Kanban, KanbanTools.Names), (Feature.Docs, SiteTools.Names), (Feature.Sites, SiteTools.Names), (Feature.IssueTrackers, PinmeldTools.IssueTools) })
+        foreach (var (feature, tools) in new[] { (Feature.Docs, PinmeldTools.DocTools), (Feature.Docs, KanbanTools.Names), (Feature.Boards, PinmeldTools.BoardTools), (Feature.Kanban, KanbanTools.Names), (Feature.Docs, SiteTools.Names), (Feature.Sites, SiteTools.Names), (Feature.Docs, SiteMapTools.Names), (Feature.SiteMaps, SiteMapTools.Names), (Feature.IssueTrackers, PinmeldTools.IssueTools) })
         {
             if (!states[feature].Enabled)
             {

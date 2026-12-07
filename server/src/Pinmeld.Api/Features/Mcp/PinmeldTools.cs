@@ -61,6 +61,10 @@ internal static class PinmeldTools
           sandboxed, so people comment on them with the extension like any page. To publish one: create_site (or reuse one from
           list_sites, so the address and its comments stay), get_site_upload_url, then from the person's terminal build it, zip
           the build folder's contents and run the curl command it gives. Report what the checks found and the site's address.
+        - Site maps (kind "sitemap") live among the docs too: runs that follow a site's links (from the extension, or on the
+          server's crawler) and check each page for broken links and accessibility problems. read_site_map gives a run's routes,
+          findings and what changed since the run before; read_site_map_page gives one page with the CSS selectors of the
+          elements at fault. run_site_map runs one again on the server (organisation Admins and Owners only).
         - You act as the signed-in person: you can do what their role allows (Viewers read; Commenters and above reply,
           resolve and edit docs). Start with whoami to see their organisations.
         """;
@@ -354,7 +358,7 @@ internal static class PinmeldTools
 
         if (kind == DocKinds.SiteMap)
         {
-            throw new McpException("That's a site map, not a doc: it has no text to edit. It's made by the extension following the site's links.");
+            throw new McpException("That's a site map, not a doc: it has no text to edit. Read what its runs found with read_site_map and read_site_map_page.");
         }
 
         var result = await docText.EditAsync(docId, currentUser.Id!.Value, before => mode switch
