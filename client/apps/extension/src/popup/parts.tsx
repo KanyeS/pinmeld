@@ -2,7 +2,7 @@ import { Button } from "@pinmeld/ui/components/button";
 import { type ReactNode, useEffect, useState } from "react";
 import { send } from "@/lib/messages";
 import { openInNewTab, requestSiteAccess, SITE_ACCESS } from "./browser";
-import { OpenIcon, SparklesIcon } from "./icons";
+import { SparklesIcon } from "./icons";
 
 /** Small pieces several popup screens use. */
 
@@ -44,44 +44,6 @@ export function ScreenshotAccess() {
         Allow screenshots
       </Button>
     </div>
-  );
-}
-
-/** Opens the organisation in the web app (its docs, boards, kanbans and sites). With several organisations, lists them to pick from. */
-export function OpenDocs({
-  serverUrl,
-  organizations,
-}: {
-  serverUrl: string;
-  organizations: { id: string; name: string }[];
-}) {
-  const [picking, setPicking] = useState(false);
-  const openDocs = (orgId: string) => void openInNewTab(`${serverUrl}/orgs/${encodeURIComponent(orgId)}/docs`);
-  const [only] = organizations;
-  if (organizations.length === 1 && only) {
-    return (
-      <Button variant="outline" onClick={() => openDocs(only.id)}>
-        <OpenIcon />
-        Open Pinmeld
-      </Button>
-    );
-  }
-  return (
-    <>
-      <Button variant={picking ? "secondary" : "outline"} aria-expanded={picking} onClick={() => setPicking(!picking)}>
-        <OpenIcon />
-        Open Pinmeld
-      </Button>
-      {picking && (
-        <div className="flex flex-col gap-1">
-          {organizations.map((o) => (
-            <Button key={o.id} variant="ghost" size="sm" className="justify-start" onClick={() => openDocs(o.id)}>
-              {o.name}
-            </Button>
-          ))}
-        </div>
-      )}
-    </>
   );
 }
 

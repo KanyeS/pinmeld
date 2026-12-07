@@ -1,24 +1,33 @@
 import { Button } from "@pinmeld/ui/components/button";
 import { useEffect, useState } from "react";
 import { type StateResponse, send } from "@/lib/messages";
-import { activeTabId, requestSiteAccess } from "./browser";
-import { CommentIcon, CursorIcon, MapIcon } from "./icons";
-import { Notifications } from "./Notifications";
-import { ConnectAssistant, ErrorText, Hint, OpenDocs, ScreenshotAccess } from "./parts";
+import { activeTabId, openInNewTab, requestSiteAccess } from "./browser";
+import { CommentIcon, CursorIcon, GearIcon, MapIcon, PauseIcon, PlayIcon } from "./icons";
+import { Notifications, type useInbox } from "./Notifications";
+import { ConnectAssistant, ErrorText, Hint, ScreenshotAccess } from "./parts";
 
 const OFF_LIMITS = "(browser pages and extension stores are off limits)";
 
 type Me = NonNullable<StateResponse["me"]>;
 
-/** The main screen: comment on this page, live cursors, notifications and docs. */
+/** What the main screen shows: this page's tools, the notifications (the bell) or the organisations to open (Open Pinmeld). */
+export type Panel = "tools" | "inbox" | "orgs";
+
+/** The main screen, under the header's bell and Open Pinmeld: this page's tools or what those opened, then the footer. */
 export function SignedIn({
   state,
   me,
+  panel,
+  inbox,
+  onPanel,
   onSettings,
   onSignedOut,
 }: {
   state: StateResponse;
   me: Me;
+  panel: Panel;
+  inbox: ReturnType<typeof useInbox>;
+  onPanel: (panel: Panel) => void;
   onSettings: () => void;
   onSignedOut: () => Promise<void>;
 }) {
@@ -64,6 +73,40 @@ export function SignedIn({
     }
   };
 
+  if (panel === "inbox") {
+    return (
+      <>
+        <Notifications box={inbox.box} reload={inbox.reload} />
+        {footer}
+      </>
+    );
+  }
+
+  if (panel === "orgs" && state.serverUrl) {
+    const serverUrl = state.serverUrl;
+    return (
+      <>
+        <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Open Pinmeld in</h2>
+        <div className="flex flex-col gap-1">
+          {me.organizations.map((o) => (
+            <Button
+              key={o.id}
+              variant="ghost"
+              className="justify-start"
+              onClick={() => void openInNewTab(`${serverUrl}/orgs/${encodeURIComponent(o.id)}/docs`)}
+            >
+              {o.name}
+            </Button>
+          ))}
+        </div>
+        <Button variant="link" size="sm" className="self-start px-0" onClick={() => onPanel("tools")}>
+          Back
+        </Button>
+        {footer}
+      </>
+    );
+  }
+
   return (
     <>
       <Button
@@ -74,17 +117,13 @@ export function SignedIn({
         <CommentIcon />
         Comment on this page
       </Button>
-      {/* Hidden while an administrator has turned live cursors off. */}
+      {/* Each hidden while an administrator has turned it off. */}
       {me.features.liveCursors && <LiveCursors onError={setError} />}
-      <ScreenshotAccess />
-      <Notifications />
-      {/* Hidden while an administrator has turned site maps (or docs) off. */}
       {me.features.siteMaps && <MapThisSite />}
-      {/* Hidden while an administrator has turned docs off. */}
-      {me.features.docs && state.serverUrl && <OpenDocs serverUrl={state.serverUrl} organizations={me.organizations} />}
+      <ErrorText>{error}</ErrorText>
+      <ScreenshotAccess />
       {/* Hidden while an administrator has turned AI assistants off. */}
       {me.features.mcp && state.serverUrl && <ConnectAssistant serverUrl={state.serverUrl} />}
-      <ErrorText>{error}</ErrorText>
       {footer}
     </>
   );
@@ -141,10 +180,11 @@ function LiveCursors({ onError }: { onError: (message: string) => void }) {
     <Button
       variant={live ? "secondary" : "outline"}
       disabled={live === null}
+      aria-pressed={live === true}
       title={
         live
-          ? "People in your organisations who are on this page with live cursors on see your pointer and selections. Only this tab shares."
-          : "See the pointers and selections of people in your organisations on the same page, and share yours. Only this tab, until you close it."
+          ? "On for this tab: people in your organisations who are on this page with live cursors on see your pointer and selections. Click to stop."
+          : "Off for this tab. See the pointers and selections of people in your organisations on the same page, and share yours. Only this tab, until you close it."
       }
       onClick={() => void toggle()}
     >
@@ -153,7 +193,7 @@ function LiveCursors({ onError }: { onError: (message: string) => void }) {
       ) : (
         <CursorIcon />
       )}
-      {live ? "Stop live cursors on this tab" : "Live cursors on this tab"}
+      Live cursors
     </Button>
   );
 }
@@ -176,18 +216,28 @@ function Footer({
     await onChanged();
   };
   return (
-    <div className="mt-1 flex items-center justify-between border-t pt-3">
-      <Button variant="ghost" size="sm" onClick={onSettings}>
-        Settings
-      </Button>
-      <Button
-        variant={paused ? "default" : "ghost"}
-        size="sm"
-        title={paused ? undefined : "Hide Pinmeld on every page and stop it running, until you resume"}
-        onClick={() => void setPaused(!paused)}
-      >
-        {paused ? "Resume" : "Pause"}
-      </Button>
+    <div className="mt-2 flex items-center justify-between border-t pt-3">
+      <div className="flex items-center gap-1">
+        <Button variant="ghost" size="icon-sm" aria-label="Settings" title="Settings" onClick={onSettings}>
+          <GearIcon />
+        </Button>
+        {paused ? (
+          <Button size="sm" title="Run Pinmeld on pages again" onClick={() => void setPaused(false)}>
+            <PlayIcon />
+            Resume
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Pause Pinmeld"
+            title="Pause: hide Pinmeld on every page and stop it running, until you resume"
+            onClick={() => void setPaused(true)}
+          >
+            <PauseIcon />
+          </Button>
+        )}
+      </div>
       <Button variant="ghost" size="sm" onClick={() => void signOut()}>
         Sign out
       </Button>

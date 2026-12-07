@@ -7,22 +7,30 @@ import type { Announcement, Inbox, InboxItem } from "@/lib/notifications";
 import { openInNewTab } from "./browser";
 
 /**
- * Live announcements, then recent notifications; opening a notification marks it read and opens it in the web app,
- * and opening an announcement dismisses it.
+ * The popup's inbox, read when the popup opens (and only when `enabled`), and again after changes: undefined while
+ * it loads, null if it couldn't be.
  */
-export function Notifications() {
-  const [box, setBox] = useState<Inbox | null>(null);
-  const load = useCallback(
-    () =>
-      void send({ type: "notifications" })
-        .then(setBox)
-        .catch(() => setBox(null)),
-    [],
-  );
-  useEffect(load, [load]);
+export function useInbox(enabled: boolean): { box: Inbox | null | undefined; reload: () => void } {
+  const [box, setBox] = useState<Inbox | null>();
+  const reload = useCallback(() => {
+    if (!enabled) return;
+    void send({ type: "notifications" })
+      .then(setBox)
+      .catch(() => setBox(null));
+  }, [enabled]);
+  useEffect(reload, [reload]);
+  return { box, reload };
+}
+
+/**
+ * Live announcements, then recent notifications; opening a notification marks it read and opens it in the web app,
+ * and opening an announcement dismisses it. The header's bell shows this list.
+ */
+export function Notifications({ box, reload }: { box: Inbox | null | undefined; reload: () => void }) {
+  if (box === undefined) return null;
+  if (!box) return <p className="text-xs text-muted-foreground">Notifications can't be loaded right now.</p>;
   // An older server sends no announcements.
-  const announcements = box?.announcements ?? [];
-  if (!box || (box.items.length === 0 && announcements.length === 0)) return null;
+  const announcements = box.announcements ?? [];
 
   const open = async (item: InboxItem) => {
     await send({ type: "notificationsRead", ids: [item.id] });
@@ -30,15 +38,15 @@ export function Notifications() {
   };
   const dismiss = async (a: Announcement) => {
     if (a.dismissable && !a.read) await send({ type: "notificationsRead", ids: [a.id] });
-    load();
+    reload();
   };
   const markAllRead = async () => {
     await send({ type: "notificationsRead" });
-    load();
+    reload();
   };
 
   return (
-    <section className="flex flex-col gap-1 border-t pt-3">
+    <section className="flex flex-col gap-1">
       <div className="flex items-center justify-between">
         <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           Notifications {box.unread > 0 && `(${box.unread})`}
@@ -49,7 +57,10 @@ export function Notifications() {
           </Button>
         )}
       </div>
-      <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+      {announcements.length === 0 && box.items.length === 0 && (
+        <p className="py-4 text-center text-xs text-muted-foreground">You're all caught up.</p>
+      )}
+      <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
         {announcements.map((a) => (
           <li key={a.id}>
             <AnnouncementButton announcement={a} serverUrl={box.serverUrl} onOpen={() => void dismiss(a)} />
