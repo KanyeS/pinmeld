@@ -12,7 +12,7 @@ internal sealed class LinearTracker(IHttpClientFactory http) : IIssueTracker, II
 {
     private const string Api = "https://api.linear.app/graphql";
 
-    private async Task<JsonNode> QueryAsync(TrackerAuth token, string query, object variables, CancellationToken ct)
+    internal async Task<JsonNode> QueryAsync(TrackerAuth token, string query, object variables, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, Api) { Content = Trackers.Json(new { query, variables }) };
         // An API key goes in as it is; an OAuth token as a bearer token.

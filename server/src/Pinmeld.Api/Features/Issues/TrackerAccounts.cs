@@ -72,7 +72,7 @@ internal sealed class TrackerAccounts(PinmeldDbContext db, IntegrationSecrets se
         await ForUserAsync(connection, userId, ct) ?? throw new TrackerAccountNeededException(NeededMessage(connection.Kind));
 
     public static string NeededMessage(string kind) =>
-        $"Connect your {TrackerKinds.Name(kind)} account to Pinmeld first (on the home page, under Tracker accounts), or ask a project Admin to add a shared account.";
+        $"Connect your {TrackerKinds.Name(kind)} account to Pinmeld first (under Settings → Tracker accounts), or ask a project Admin to add a shared account.";
 
     /// <summary>
     /// For work no one is doing right now (checking issues): the shared account, else the first of <paramref name="people"/>

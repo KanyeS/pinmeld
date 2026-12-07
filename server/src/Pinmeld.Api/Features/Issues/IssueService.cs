@@ -14,9 +14,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Pinmeld.Api.Features.Issues;
 
 /// <param name="PullRequest">A pull request (GitLab: merge request) rather than an issue; it can be merged.</param>
+/// <param name="Notice">Only when one was just created or linked: something to tell the person, such as the screenshot being
+/// left out because Pinmeld is at a local address the tracker can't load pictures from.</param>
 public sealed record IssueResponse(
     Guid Id, [property: AllowedValues(TrackerKinds.GitHub, TrackerKinds.Jira, TrackerKinds.Linear, TrackerKinds.AzureDevOps, TrackerKinds.GitLab, TrackerKinds.Forgejo)] string Kind, string Key, string Url,
-    [property: AllowedValues(IssueStates.Open, IssueStates.Closed, IssueStates.Merged)] string State, bool PullRequest = false);
+    [property: AllowedValues(IssueStates.Open, IssueStates.Closed, IssueStates.Merged)] string State, bool PullRequest = false, string? Notice = null);
 
 /// <summary>A comment on a linked issue, written in the tracker, shown in the Pinmeld thread.</summary>
 public sealed record IssueCommentResponse(

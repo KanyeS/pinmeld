@@ -309,6 +309,47 @@
         }
       }
     },
+    "/api/annotations/{annotationId}/issues/personal": {
+      "post": {
+        "tags": [
+          "Issues"
+        ],
+        "summary": "Create an issue from a comment as your own account, in a repository, project or team you choose that the project hasn\u0027t connected",
+        "parameters": [
+          {
+            "name": "annotationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePersonalIssueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/annotations/{annotationId}/issues/link": {
       "post": {
         "tags": [
@@ -4150,6 +4191,50 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/me/tracker-accounts/{kind}/places": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "The repositories, projects or teams your own account can create issues in, to create one in a place the project hasn\u0027t connected",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerPlacesResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -9068,6 +9153,61 @@
           }
         }
       },
+      "CreatePersonalIssueRequest": {
+        "required": [
+          "kind",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "github",
+              "jira",
+              "linear",
+              "azuredevops",
+              "gitlab",
+              "forgejo"
+            ],
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/TrackerSettings"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parent": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CreateProjectRequest": {
         "required": [
           "name"
@@ -10865,6 +11005,12 @@
           "pullRequest": {
             "type": "boolean",
             "default": false
+          },
+          "notice": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14857,6 +15003,10 @@
           "pullRequests": {
             "type": "boolean",
             "default": false
+          },
+          "personal": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14923,6 +15073,52 @@
           },
           "personalAccounts": {
             "type": "boolean"
+          }
+        }
+      },
+      "TrackerPlaceResponse": {
+        "required": [
+          "name",
+          "detail",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/TrackerSettings"
+          }
+        }
+      },
+      "TrackerPlacesResponse": {
+        "required": [
+          "login",
+          "places"
+        ],
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackerPlaceResponse"
+            }
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -7,6 +7,7 @@ internal static class IssueSetup
         services.AddSingleton<Trackers>();
         services.AddScoped<IssueService>();
         services.AddScoped<TrackerAccounts>();
+        services.AddScoped<TrackerPlaces>();
         services.AddSingleton<TrackerOAuthApps>();
         services.AddHostedService(sp => sp.GetRequiredService<TrackerOAuthApps>());
         services.AddSingleton<TrackerOAuth>();

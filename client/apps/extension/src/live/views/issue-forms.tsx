@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import { useEffect, useState } from "preact/hooks";
-import type { FoundIssue, TrackerChoice } from "../../lib/live";
+import type { FoundIssue, TrackerChoice, TrackerPlace, TrackerPlaces } from "../../lib/live";
 import { call } from "../call";
 import { TRACKER_NAMES } from "../labels";
 
@@ -292,6 +292,137 @@ export function CreateTypedIssue({
       <div className="row">
         <button type="submit" disabled={busy || !types || unclear}>
           Create in {TRACKER_NAMES[tracker.kind]}
+        </button>
+        <button type="button" className="link" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** What each tracker calls a place to create issues in. */
+export const PLACE_NOUN: Record<TrackerChoice["kind"], string> = {
+  github: "repository",
+  gitlab: "project",
+  forgejo: "repository",
+  jira: "project",
+  linear: "team",
+  azuredevops: "project",
+};
+
+/**
+ * Chooses a repository, project or team the user's own tracker account can create issues in, listed by the tracker as
+ * them, then creates the issue there. Typing narrows the list; owner/repo finds one beyond the first page. Azure DevOps
+ * asks for the organisation when it can't find theirs. The place is kept for the user alone.
+ */
+export function PickPlace({
+  kind,
+  login,
+  busy,
+  onCreate,
+  onCancel,
+}: {
+  kind: TrackerChoice["kind"];
+  login: string | null;
+  busy: boolean;
+  onCreate: (place: TrackerPlace) => void;
+  onCancel: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [site, setSite] = useState("");
+  const [found, setFound] = useState<TrackerPlaces | null>(null);
+  const [error, setError] = useState("");
+  const [picked, setPicked] = useState<TrackerPlace | null>(null);
+  const noun = PLACE_NOUN[kind];
+
+  useEffect(() => {
+    if (picked) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      call<TrackerPlaces>({ type: "live.trackerPlaces", kind, q: query.trim(), site: site.trim() || undefined })
+        .then((places) => {
+          if (!current) return;
+          setFound(places);
+          setError("");
+        })
+        .catch((e: unknown) => {
+          if (!current) return;
+          setFound(null);
+          setError(e instanceof Error ? e.message : `Couldn't list your ${noun}s.`);
+        });
+    }, 300);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [kind, query, site, picked, noun]);
+
+  const submit = (e: Event) => {
+    e.preventDefault();
+    if (picked) onCreate(picked);
+  };
+  const as = found?.login ?? login;
+
+  return (
+    <form className="link-issue" onSubmit={submit}>
+      {picked ? (
+        <div className="row">
+          <span className="muted">In</span>
+          <strong>{picked.name}</strong>
+          {picked.detail && <span className="muted">{picked.detail}</span>}
+          <button type="button" className="link" onClick={() => setPicked(null)}>
+            Change
+          </button>
+        </div>
+      ) : (
+        <>
+          {kind === "azuredevops" && (
+            <input
+              type="text"
+              aria-label="Azure DevOps organisation"
+              placeholder="Organisation (optional): acme, or https://dev.azure.com/acme"
+              value={site}
+              onInput={(e) => setSite((e.currentTarget as HTMLInputElement).value)}
+            />
+          )}
+          <input
+            type="text"
+            aria-label={`Find a ${noun}`}
+            placeholder={
+              kind === "github" || kind === "forgejo" ? "Find a repository, or type owner/repo" : `Find a ${noun}`
+            }
+            value={query}
+            onInput={(e) => setQuery((e.currentTarget as HTMLInputElement).value)}
+          />
+          {!found && !error && <p className="muted">Asking {TRACKER_NAMES[kind]} as your account…</p>}
+          {found && found.places.length > 0 && (
+            <ul className="found" aria-label={`Your ${noun}s`}>
+              {found.places.map((p) => (
+                <li key={`${p.detail ?? ""}/${p.name}`}>
+                  <button type="button" onClick={() => setPicked(p)}>
+                    <strong>{p.name}</strong> {p.detail ?? ""}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {found && found.places.length === 0 && !found.note && (
+            <p className="muted">
+              No {noun}s{query.trim() ? ` matching "${query.trim()}"` : ""} that {found.login} can create issues in.
+            </p>
+          )}
+          {found?.note && <p className="muted">{found.note}</p>}
+          {error && <p className="error">{error}</p>}
+        </>
+      )}
+      <p className="muted">
+        Created as {as ?? "your own account"}, with the comment and its details; closing it resolves the comment. Only
+        you are offered this {noun} again.
+      </p>
+      <div className="row">
+        <button type="submit" disabled={busy || !picked}>
+          {picked ? `Create in ${picked.name}` : `Choose a ${noun}`}
         </button>
         <button type="button" className="link" onClick={onCancel}>
           Cancel

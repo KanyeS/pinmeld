@@ -4,16 +4,14 @@ import { Button } from "@pinmeld/ui/components/button";
 import { Checkbox } from "@pinmeld/ui/components/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@pinmeld/ui/components/field";
 import { Input } from "@pinmeld/ui/components/input";
-import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, GitPullRequest, Link2, Plus } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { GuideLink } from "@/components/GuideLink";
-import { IssueTypeChoice, IssueTypeField, ParentField, SavedIssueType, TYPED_KINDS } from "@/components/IssueTypes";
+import { IssueTypeField, SavedIssueType, TYPED_KINDS } from "@/components/IssueTypes";
 import { ErrorText } from "@/components/Layout";
-import { LinkIssueForm, StateIcon } from "@/components/LinkIssueForm";
-import { accountName, connectTrackerUrl } from "@/components/TrackerAccounts";
+import { StateIcon } from "@/components/LinkIssueForm";
 import { api } from "@/lib/api";
 import { dateTime, timeAgo } from "@/lib/format";
 import { queries } from "@/lib/queries";
@@ -54,189 +52,6 @@ export function IssueChips({ issues }: { issues: Issue[] }) {
       ))}
     </div>
   );
-}
-
-type IssueMode = "new" | "existing" | "pull";
-
-/**
- * "Create issue" and "Link existing issue" for a comment, in one of the project's connected trackers. Hidden when none
- * are connected. Linking searches the tracker's open issues, or takes a pasted address or number.
- */
-export function CreateIssueButton({ commentId, projectId }: { commentId: string; projectId: string }) {
-  const choices = useQuery(queries.issueTrackerChoices(projectId));
-  const [mode, setMode] = useState<IssueMode | null>(null);
-  const [connectionId, setConnectionId] = useState("");
-  const [title, setTitle] = useState("");
-  // The parent to create the issue under: picked, or typed as a number or address. Other words are only a search.
-  const [parent, setParent] = useState({ reference: "", ok: true });
-  const [issueType, setIssueType] = useState("");
-  const { run, error, pending: busy } = useAction();
-
-  const first = choices.data?.[0];
-  if (!choices.data || !first) return null;
-  const chosen = connectionId || first.id;
-  const choice = choices.data.find((c) => c.id === chosen) ?? first;
-  const trackerName = choices.data.length === 1 ? first.name : "tracker";
-
-  if (!mode) {
-    return (
-      <>
-        <Button variant="outline" onClick={() => setMode("new")}>
-          <Plus data-icon="inline-start" />
-          Create issue
-        </Button>
-        <Button variant="outline" onClick={() => setMode("existing")}>
-          <Link2 data-icon="inline-start" />
-          Link existing issue
-        </Button>
-        {choices.data.some((c) => c.pullRequests) && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              // Start on a tracker that has pull requests.
-              const withPulls = choices.data.find((c) => c.pullRequests);
-              if (withPulls && !choice.pullRequests) setConnectionId(withPulls.id);
-              setMode("pull");
-            }}
-          >
-            <GitPullRequest data-icon="inline-start" />
-            Link pull request
-          </Button>
-        )}
-      </>
-    );
-  }
-
-  const create = async (e: FormEvent) => {
-    e.preventDefault();
-    const created = await run(() =>
-      api.post("/api/annotations/{annotationId}/issues", {
-        params: { path: { annotationId: commentId } },
-        body: {
-          connectionId: chosen,
-          title: title.trim() || undefined,
-          parent: TYPED_KINDS.has(choice.kind) ? parent.reference || undefined : undefined,
-          type: TYPED_KINDS.has(choice.kind) ? issueType || undefined : undefined,
-        },
-      }),
-    );
-    if (created.ok) {
-      setMode(null);
-      setTitle("");
-      setParent({ reference: "", ok: true });
-    }
-  };
-
-  return (
-    <div className="mt-3 flex w-full flex-col gap-2 rounded-xl border p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1" role="tablist" aria-label="Issue">
-          {(choices.data.some((c) => c.pullRequests)
-            ? (["new", "existing", "pull"] as const)
-            : (["new", "existing"] as const)
-          ).map((m) => (
-            <Button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              size="sm"
-              variant={mode === m ? "secondary" : "ghost"}
-              onClick={() => setMode(m)}
-            >
-              {m === "new" ? "New issue" : m === "existing" ? "Existing issue" : "Pull request"}
-            </Button>
-          ))}
-        </div>
-        {choices.data.length > 1 && (
-          <NativeSelect aria-label="Tracker" value={chosen} onChange={(e) => setConnectionId(e.target.value)}>
-            {choices.data.map((c) => (
-              <NativeSelectOption key={c.id} value={c.id}>
-                {TRACKER_NAMES[c.kind]}: {c.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
-      </div>
-      {choice.postsAs === "connect" ? (
-        <div className="flex flex-col items-start gap-2 text-sm">
-          <p className="text-muted-foreground">
-            Issues here are created and linked as your own {TRACKER_NAMES[choice.kind]} account. Connect it first; you
-            come straight back here.
-          </p>
-          <div className="flex items-center gap-2">
-            <Button nativeButton={false} render={<a href={connectTrackerUrl(choice.kind)} />}>
-              <ExternalLink data-icon="inline-start" />
-              Connect {TRACKER_NAMES[choice.kind]}
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => setMode(null)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : mode === "pull" && !choice.pullRequests ? (
-        <p className="text-sm text-muted-foreground">{TRACKER_NAMES[choice.kind]} has no pull requests to link.</p>
-      ) : mode === "existing" || mode === "pull" ? (
-        <LinkIssueForm
-          key={`${mode}-${chosen}`}
-          commentId={commentId}
-          projectId={projectId}
-          connectionId={chosen}
-          trackerName={trackerName}
-          pullRequests={mode === "pull"}
-          onDone={() => setMode(null)}
-        />
-      ) : (
-        <form onSubmit={create} className="flex flex-col gap-2">
-          <Input
-            aria-label="Issue title"
-            placeholder="Title (defaults to the comment's first line)"
-            value={title}
-            maxLength={120}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          {TYPED_KINDS.has(choice.kind) && (
-            <IssueTypeChoice
-              key={`type-${chosen}`}
-              projectId={projectId}
-              connectionId={chosen}
-              value={issueType}
-              onChange={setIssueType}
-            />
-          )}
-          {TYPED_KINDS.has(choice.kind) && (
-            <ParentField
-              key={chosen}
-              projectId={projectId}
-              connectionId={chosen}
-              label={choice.kind === "jira" ? "Sub-task of (optional)" : "Child of (optional)"}
-              onChange={setParent}
-            />
-          )}
-          <p className="text-xs text-muted-foreground">
-            The issue gets the comment, its replies, the page and its details. Closing the issue resolves the comment.{" "}
-            <PostsAs choice={choice} />
-          </p>
-          <div className="flex items-center gap-2">
-            <Button type="submit" disabled={busy || (TYPED_KINDS.has(choice.kind) && !parent.ok)}>
-              Create in {trackerName}
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => setMode(null)}>
-              Cancel
-            </Button>
-            <ErrorText error={error} />
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
-
-/** Who an issue or note will come from in the tracker. */
-function PostsAs({ choice }: { choice: { postsAs: string; login?: string | null; kind: TrackerKind } }) {
-  if (choice.postsAs === "you" && choice.login) return <>Posted as {accountName(choice.kind, choice.login)}.</>;
-  if (choice.postsAs === "shared") return <>Posted as the project's shared {TRACKER_NAMES[choice.kind]} account.</>;
-  return null;
 }
 
 /** A comment on a linked issue, written in the tracker: read-only, in the thread with the replies. */
@@ -501,6 +316,9 @@ function AddTracker({ projectId }: { projectId: string }) {
         id={`tracker-${id}`}
         required={required}
         placeholder={placeholder}
+        autoComplete="off"
+        data-1p-ignore
+        data-lpignore="true"
         value={settings[id] ?? ""}
         onChange={set(id)}
       />
@@ -587,7 +405,7 @@ function AddTracker({ projectId }: { projectId: string }) {
           People create issues, post replies and close issues as their own {TRACKER_NAMES[kind]} accounts.{" "}
           {account.login
             ? `Your account (${account.login}) checks the settings.`
-            : `Connect your own account first, on the home page, so Pinmeld can check the settings.`}
+            : `Connect your own account first, under Settings → Tracker accounts, so Pinmeld can check the settings.`}
         </p>
       )}
       <Field>
@@ -598,7 +416,11 @@ function AddTracker({ projectId }: { projectId: string }) {
           id="tracker-token"
           type="password"
           required={!personal}
-          autoComplete="off"
+          // "off" is ignored on password fields; "new-password" stops the browser
+          // filling a saved login (and treating the field above as its username).
+          autoComplete="new-password"
+          data-1p-ignore
+          data-lpignore="true"
           value={token}
           onChange={(e) => setToken(e.target.value)}
         />

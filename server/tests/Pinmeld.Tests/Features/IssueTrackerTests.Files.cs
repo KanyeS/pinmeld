@@ -180,6 +180,8 @@ public sealed partial class IssueTrackerTests
         using var connected = await admin.PostJsonAsync($"/api/projects/{projectId}/issue-trackers", new { kind, token = "shared", settings = InstallFileTracker(kind) });
         var tracker = await connected.ReadAsync<TrackerDto>(HttpStatusCode.Created);
         var comment = await CommentAsync(ana, projectId, "Footer overlaps");
+        // As a server at a public address: GitHub can only show pictures from one.
+        ana.DefaultRequestHeaders.Host = PublicHost;
         await PutImageAsync(ana, $"/api/annotations/{comment}/screenshot?width=800&height=400", Png);
         await PutImageAsync(ana, $"/api/annotations/{comment}/media/fullpage?width=1200&height=9000", FullPagePng);
         var before = factory.Outbound.Requests.Count;
@@ -247,9 +249,9 @@ public sealed partial class IssueTrackerTests
             {
                 // GitHub can't take files: shown from Pinmeld's public address, which anyone (GitHub's image proxy) can fetch.
                 var body = JsonDocument.Parse(Sent("/repos/acme/files/issues", HttpMethod.Post)).RootElement.GetProperty("body").GetString()!;
-                var fullPage = Regex.Match(body, @"!\[Full page\]\(http://localhost(/media/[A-Za-z0-9_-]{43}\.png)\)");
+                var fullPage = Regex.Match(body, @"!\[Full page\]\(http://pinmeld.example(/media/[A-Za-z0-9_-]{43}\.png)\)");
                 Assert.True(fullPage.Success, body);
-                Assert.Matches(@"!\[Screenshot\]\(http://localhost/media/[A-Za-z0-9_-]{43}\.png\)", body);
+                Assert.Matches(@"!\[Screenshot\]\(http://pinmeld.example/media/[A-Za-z0-9_-]{43}\.png\)", body);
                 using var anyone = factory.CreateClient();
                 using var fetched = await anyone.GetAsync(new Uri(fullPage.Groups[1].Value, UriKind.Relative));
                 Assert.Equal(FullPagePng, await fetched.Content.ReadAsByteArrayAsync());
@@ -272,11 +274,13 @@ public sealed partial class IssueTrackerTests
         using var connected = await admin.PostJsonAsync($"/api/projects/{projectId}/issue-trackers", new { kind = "gitlab", token = "glpat", settings = new { projectKey = "acme/noupload" } });
         var tracker = await connected.ReadAsync<TrackerDto>(HttpStatusCode.Created);
         var comment = await CommentAsync(ana, projectId, "Logo blurry");
+        // As a server at a public address: GitHub can only show pictures from one.
+        ana.DefaultRequestHeaders.Host = PublicHost;
         await PutImageAsync(ana, $"/api/annotations/{comment}/screenshot", Png);
 
         await ana.PostJsonAsync($"/api/annotations/{comment}/issues", new { connectionId = tracker.Id }).ExpectAsync(HttpStatusCode.Created);
         var body = JsonDocument.Parse(factory.Outbound.To($"{Project}/issues").Single(x => x.Request.Method == HttpMethod.Post).Body).RootElement.GetProperty("description").GetString()!;
-        Assert.Matches(@"!\[Screenshot\]\(http://localhost/media/", body);
+        Assert.Matches(@"!\[Screenshot\]\(http://pinmeld.example/media/", body);
         using var list = await admin.GetAsync(new Uri($"/api/projects/{projectId}/issue-trackers", UriKind.Relative));
         Assert.Contains("Uploading the screenshot", await list.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
@@ -289,6 +293,8 @@ public sealed partial class IssueTrackerTests
         using var _b = ana;
         using var _c = viewer;
         var comment = await CommentAsync(ana, projectId, "Menu jumps when scrolling");
+        // As a server at a public address: GitHub can only show pictures from one.
+        ana.DefaultRequestHeaders.Host = PublicHost;
         var path = $"/api/annotations/{comment}/media/video";
         byte[] webm = [0x1A, 0x45, 0xDF, 0xA3, .. Enumerable.Range(0, 100_000).Select(i => (byte)(i % 253))];
 
@@ -334,7 +340,7 @@ public sealed partial class IssueTrackerTests
         var tracker = await connected.ReadAsync<TrackerDto>(HttpStatusCode.Created);
         await ana.PostJsonAsync($"/api/annotations/{comment}/issues", new { connectionId = tracker.Id }).ExpectAsync(HttpStatusCode.Created);
         var body = JsonDocument.Parse(factory.Outbound.To($"{Repo}/issues").Single(x => x.Request.Method == HttpMethod.Post).Body).RootElement.GetProperty("body").GetString()!;
-        var link = Regex.Match(body, @"\[!\[Recording\]\(http://localhost/media/[A-Za-z0-9_-]{43}\.png\)\]\(http://localhost(/media/[A-Za-z0-9_-]{43}\.webm)\)");
+        var link = Regex.Match(body, @"\[!\[Recording\]\(http://pinmeld.example/media/[A-Za-z0-9_-]{43}\.png\)\]\(http://pinmeld.example(/media/[A-Za-z0-9_-]{43}\.webm)\)");
         Assert.True(link.Success, body);
         using var anyone = factory.CreateClient();
         using var played = await anyone.GetAsync(new Uri(link.Groups[1].Value, UriKind.Relative));

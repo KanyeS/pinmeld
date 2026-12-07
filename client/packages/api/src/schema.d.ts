@@ -359,6 +359,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/annotations/{annotationId}/issues/personal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an issue from a comment as your own account, in a repository, project or team you choose that the project hasn't connected */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    annotationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePersonalIssueRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssueResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/annotations/{annotationId}/issues/link": {
         parameters: {
             query?: never;
@@ -4269,6 +4311,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/tracker-accounts/{kind}/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The repositories, projects or teams your own account can create issues in, to create one in a place the project hasn't connected */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    site?: string;
+                };
+                header?: never;
+                path: {
+                    kind: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrackerPlacesResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shares": {
         parameters: {
             query?: never;
@@ -7606,6 +7689,15 @@ export interface components {
             defaultRole?: null | components["schemas"]["Role"];
             allowedDomains?: null | string[];
         };
+        CreatePersonalIssueRequest: {
+            /** @enum {string} */
+            kind: "github" | "jira" | "linear" | "azuredevops" | "gitlab" | "forgejo";
+            settings: components["schemas"]["TrackerSettings"];
+            name?: null | string;
+            title?: null | string;
+            parent?: null | string;
+            type?: null | string;
+        };
         CreateProjectRequest: {
             name: string;
         };
@@ -8083,6 +8175,7 @@ export interface components {
             state: "open" | "closed" | "merged";
             /** @default false */
             pullRequest?: boolean;
+            notice?: null | string;
         };
         IssueTypesRequest: {
             kind: string;
@@ -9105,6 +9198,8 @@ export interface components {
             login: null | string;
             /** @default false */
             pullRequests?: boolean;
+            /** @default false */
+            personal?: boolean;
         };
         TrackerConnectionResponse: {
             /** Format: uuid */
@@ -9120,6 +9215,16 @@ export interface components {
             lastError: null | string;
             postRepliesToIssue: boolean;
             personalAccounts: boolean;
+        };
+        TrackerPlaceResponse: {
+            name: string;
+            detail: null | string;
+            settings: components["schemas"]["TrackerSettings"];
+        };
+        TrackerPlacesResponse: {
+            login: string;
+            places: components["schemas"]["TrackerPlaceResponse"][];
+            note?: null | string;
         };
         TrackerSettings: {
             owner?: null | string;
@@ -9313,6 +9418,7 @@ export type CreateInvitationRequest = components['schemas']['CreateInvitationReq
 export type CreateIssueRequest = components['schemas']['CreateIssueRequest'];
 export type CreateLiveAnnotationRequest = components['schemas']['CreateLiveAnnotationRequest'];
 export type CreateOrganizationRequest = components['schemas']['CreateOrganizationRequest'];
+export type CreatePersonalIssueRequest = components['schemas']['CreatePersonalIssueRequest'];
 export type CreateProjectRequest = components['schemas']['CreateProjectRequest'];
 export type CreateReplyRequest = components['schemas']['CreateReplyRequest'];
 export type CreateShareRequest = components['schemas']['CreateShareRequest'];
@@ -9477,6 +9583,8 @@ export type TrackerAppResponse = components['schemas']['TrackerAppResponse'];
 export type TrackerAppSource = components['schemas']['TrackerAppSource'];
 export type TrackerChoiceResponse = components['schemas']['TrackerChoiceResponse'];
 export type TrackerConnectionResponse = components['schemas']['TrackerConnectionResponse'];
+export type TrackerPlaceResponse = components['schemas']['TrackerPlaceResponse'];
+export type TrackerPlacesResponse = components['schemas']['TrackerPlacesResponse'];
 export type TrackerSettings = components['schemas']['TrackerSettings'];
 export type TrackerStatusResponse = components['schemas']['TrackerStatusResponse'];
 export type UpdateAnnotationRequest = components['schemas']['UpdateAnnotationRequest'];

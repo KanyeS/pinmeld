@@ -39,6 +39,8 @@ internal static class TrackerAccountEndpoints
         accounts.MapGet("/", ListAsync).Produces<List<TrackerAccountResponse>>()
             .WithSummary("Trackers you can connect your own account to, and the accounts you've connected");
         accounts.MapDelete("/{kind}", DisconnectAsync).Produces(StatusCodes.Status204NoContent).WithSummary("Disconnect your account from a tracker");
+        accounts.MapGet("/{kind}/places", PlacesAsync).Produces<TrackerPlacesResponse>()
+            .WithSummary("The repositories, projects or teams your own account can create issues in, to create one in a place the project hasn't connected");
         // Browser navigations, not API calls.
         accounts.MapGet("/{kind}/connect", Connect).ExcludeFromDescription();
         accounts.MapGet("/{kind}/callback", CallbackAsync).ExcludeFromDescription();
@@ -135,6 +137,30 @@ internal static class TrackerAccountEndpoints
         account.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
         return TypedResults.Redirect(back);
+    }
+
+    /// <param name="q">Narrows the list; <c>owner/repo</c> also finds a repository beyond the first page.</param>
+    /// <param name="site">Azure DevOps: the organisation to list projects in, when yours can't be found by themselves.</param>
+    private static async Task<IResult> PlacesAsync(
+        string kind, string? q, string? site, CurrentUser currentUser, TrackerPlaces places, Hosting.FeatureSwitches features, CancellationToken ct)
+    {
+        if (!TrackerAccounts.Kinds.Contains(kind) || !await features.IsEnabledAsync(Hosting.Feature.IssueTrackers, ct))
+        {
+            return TypedResults.NotFound();
+        }
+
+        try
+        {
+            return TypedResults.Ok(await places.ListAsync(kind, currentUser.Id!.Value, q, site, ct));
+        }
+        catch (TrackerAccountNeededException ex)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: ex.Message, type: "tracker-account-needed");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status502BadGateway, title: $"{TrackerKinds.Name(kind)} didn't list your places.", detail: ex.Message);
+        }
     }
 
     private static async Task<IResult> DisconnectAsync(

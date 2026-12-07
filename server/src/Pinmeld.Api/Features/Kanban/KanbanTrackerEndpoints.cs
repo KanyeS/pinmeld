@@ -64,7 +64,7 @@ internal static class KanbanTrackerEndpoints
         }
 
         var orgId = await db.Docs.AsNoTracking().Where(d => d.Id == kanbanId).Select(d => d.OrganizationId).SingleAsync(ct);
-        var connections = await db.IssueTrackerConnections.AsNoTracking().Where(c => c.OrganizationId == orgId && c.Kind == TrackerKinds.Jira)
+        var connections = await db.IssueTrackerConnections.AsNoTracking().Where(c => c.OrganizationId == orgId && c.Kind == TrackerKinds.Jira && c.PersonalForUserId == null)
             .Join(db.Projects, c => c.ProjectId, p => p.Id, (c, p) => new { Connection = c, ProjectName = p.Name })
             .ToListAsync(ct);
         var choices = new List<KanbanTrackerChoiceResponse>();
@@ -84,7 +84,7 @@ internal static class KanbanTrackerEndpoints
     private static async Task<IssueTrackerConnection?> ConnectionAsync(Guid kanbanId, Guid connectionId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
         var orgId = await db.Docs.AsNoTracking().Where(d => d.Id == kanbanId).Select(d => d.OrganizationId).SingleAsync(ct);
-        var connection = await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == connectionId && c.OrganizationId == orgId, ct);
+        var connection = await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == connectionId && c.OrganizationId == orgId && c.PersonalForUserId == null, ct);
         return connection is not null && (await access.CheckProjectAsync(connection.ProjectId, Permission.Comment, ct)).IsAllowed ? connection : null;
     }
 

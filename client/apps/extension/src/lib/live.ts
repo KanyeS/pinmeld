@@ -377,6 +377,21 @@ const HANDLERS: Handlers = {
       params: { path: { projectId: r.projectId, id: r.connectionId } },
     });
   },
+  // The user's own tracker accounts, and the places they can create issues in as them.
+  "live.trackerAccounts": () => api.get("/api/me/tracker-accounts"),
+  "live.trackerPlaces": (r) =>
+    api.get("/api/me/tracker-accounts/{kind}/places", {
+      params: {
+        path: { kind: r.kind },
+        query: { q: r.q.slice(0, 200) || undefined, site: r.site?.slice(0, 200) || undefined },
+      },
+    }),
+  // An issue as their own account in a place they picked; the server checks the comment and the place.
+  "live.issuePersonal": (r) =>
+    api.post("/api/annotations/{annotationId}/issues/personal", {
+      params: { path: { annotationId: r.annotationId } },
+      body: { kind: r.kind, settings: r.place.settings, name: r.place.name.slice(0, 100) },
+    }),
   // Searching is limited to the user's own projects, like the tracker list.
   "live.issueSearch": async (r) => {
     if (!(await projects.get()).some((p) => p.id === r.projectId)) throw new Error("Unknown project.");

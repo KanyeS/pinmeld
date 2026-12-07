@@ -52,6 +52,13 @@ public sealed class IssueTrackerConnection
 
     public Guid CreatedByUserId { get; init; }
 
+    /// <summary>
+    /// Set on a personal connection: one person created issues in a repository, project or team of their own choosing,
+    /// as their own account, without a project Admin connecting it. It's theirs alone: left out of the project's trackers
+    /// and offered to no one else; it exists so their issues are kept in sync like any other.
+    /// </summary>
+    public Guid? PersonalForUserId { get; init; }
+
     public DateTime CreatedAt { get; init; }
 
     public DateTime? LastErrorAt { get; set; }

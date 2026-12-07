@@ -2,7 +2,8 @@
 import { commentParts, stopPropagation } from "@pinmeld/overlay";
 import type { ComponentChild } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { TrackerChoice } from "../../lib/live";
+import type { LinkedIssue, TrackerAccount, TrackerChoice } from "../../lib/live";
+import type { LiveRequest } from "../../lib/live-types";
 import { personTitle } from "../../lib/people";
 import { sizeDiffers } from "../../lib/viewportMatch";
 import { call } from "../call";
@@ -11,7 +12,7 @@ import { contextSummary, networkLine, timeAgo } from "../format";
 import { TRACKER_NAMES } from "../labels";
 import { loadScreenshot, paint } from "../page-io";
 import { draftBody, EMPTY_DRAFT, SuggestBox, type TextDraft } from "../suggestions";
-import { CreateTypedIssue, LinkIssue, NESTING_KINDS } from "./issue-forms";
+import { CreateTypedIssue, LinkIssue, NESTING_KINDS, PickPlace, PLACE_NOUN } from "./issue-forms";
 
 /** Where a reply box is: in a bubble next to the mark, or in the panel's list. Each keeps its own draft. */
 export type ReplyPlace = "bubble" | "panel";
@@ -29,6 +30,9 @@ export interface CommentPartsOptions {
 
 const HTTPS = /^https:\/\//;
 
+/** The issue menu's value for "a place of your own" in a tracker, rather than one of the project's trackers. */
+const PLACE = "place:";
+
 /**
  * The pieces a comment is shown with, shared by its entry in the panel and its bubble next to the mark: the text with
  * links, screenshot, page details, issues, replies and the reply box. Each is null when there's nothing to show.
@@ -41,8 +45,13 @@ export class CommentParts {
   readonly #replies = new Map<string, TextDraft>();
   /** Each project's connected issue trackers, loaded the first time a comment there is shown. */
   readonly #trackers = new Map<string, TrackerChoice[] | "loading">();
-  /** Comments with "Link issue" open ("link"), or the create form for a Jira or Azure DevOps tracker (its id). */
-  readonly #linking = new Map<string, "link" | { create: string }>();
+  /** The user's own tracker accounts, loaded the first time a comment is shown: they can create issues anywhere those can. */
+  #accounts: TrackerAccount[] | "loading" | undefined;
+  /**
+   * Comments with "Link issue" open ("link"), the create form for a Jira or Azure DevOps tracker (its id), or the picker
+   * for a place of the user's own in a tracker (its kind).
+   */
+  readonly #linking = new Map<string, "link" | { create: string } | { place: TrackerChoice["kind"] }>();
 
   constructor(ctx: PanelContext, options: CommentPartsOptions) {
     this.#ctx = ctx;
@@ -135,17 +144,30 @@ export class CommentParts {
     const choices = this.#options.canCommentIn(a.projectId) ? this.#trackersIn(a.projectId) : [];
     // Trackers where the person acts as their own account, which they haven't connected (and there's no shared one).
     const trackers = choices.filter((t) => t.postsAs !== "connect");
-    const toConnect = choices.find((t) => t.postsAs === "connect");
+    // Trackers the user has their own account in: they can create issues in a place of theirs there.
+    const own = this.#options.canCommentIn(a.projectId) ? this.#ownAccounts() : [];
+    const toConnect = own.length === 0 ? choices.find((t) => t.postsAs === "connect") : undefined;
     const linking = this.#linking.get(a.id);
-    const creating = typeof linking === "object" ? trackers.find((t) => t.id === linking.create) : undefined;
+    const creating =
+      typeof linking === "object" && "create" in linking ? trackers.find((t) => t.id === linking.create) : undefined;
+    const placing = typeof linking === "object" && "place" in linking ? linking.place : undefined;
     const close = () => {
       this.#linking.delete(a.id);
       this.#ctx.render();
     };
-    const create = this.#createIssue(a, trackers, (t) => {
-      this.#linking.set(a.id, { create: t.id });
-      this.#ctx.render();
-    });
+    const create = this.#createIssue(
+      a,
+      trackers,
+      own,
+      (t) => {
+        this.#linking.set(a.id, { create: t.id });
+        this.#ctx.render();
+      },
+      (kind) => {
+        this.#linking.set(a.id, { place: kind });
+        this.#ctx.render();
+      },
+    );
     const toggleLink = () => {
       if (linking === "link") close();
       else {
@@ -176,17 +198,20 @@ export class CommentParts {
         {!create && toConnect && (
           <a
             className="link"
-            href={`${this.#ctx.init.serverUrl}/#tracker-accounts`}
+            href={`${this.#ctx.init.serverUrl}/settings/tracker-accounts`}
             target="_blank"
             rel="noopener noreferrer"
             title={`Issues are created as your own ${TRACKER_NAMES[toConnect.kind]} account`}
             // Asked again next time, so the buttons show once the account is connected.
-            onClick={() => this.#trackers.delete(a.projectId)}
+            onClick={() => {
+              this.#trackers.delete(a.projectId);
+              this.#accounts = undefined;
+            }}
           >
             Connect {TRACKER_NAMES[toConnect.kind]} to create issues
           </a>
         )}
-        {create && (
+        {create && trackers.length > 0 && (
           <button
             type="button"
             className="link"
@@ -205,8 +230,32 @@ export class CommentParts {
             onLink={(connectionId, reference, addComment, pullRequest) => {
               this.#linking.delete(a.id);
               this.#ctx.mutate(() =>
-                call({ type: "live.issueLink", annotationId: a.id, connectionId, reference, addComment, pullRequest }),
+                this.#makeIssue({
+                  type: "live.issueLink",
+                  annotationId: a.id,
+                  connectionId,
+                  reference,
+                  addComment,
+                  pullRequest,
+                }),
               );
+            }}
+            onCancel={close}
+          />
+        )}
+        {placing && (
+          <PickPlace
+            key={placing}
+            kind={placing}
+            login={own.find((acc) => acc.kind === placing)?.login ?? null}
+            busy={this.#ctx.busy}
+            onCreate={(place) => {
+              this.#linking.delete(a.id);
+              // Offered among the project's trackers from now on (to this user only), so ask again.
+              this.#ctx.mutate(async () => {
+                await this.#makeIssue({ type: "live.issuePersonal", annotationId: a.id, kind: placing, place });
+                this.#trackers.delete(a.projectId);
+              });
             }}
             onCancel={close}
           />
@@ -220,7 +269,13 @@ export class CommentParts {
             onCreate={(issueType, parent) => {
               this.#linking.delete(a.id);
               this.#ctx.mutate(() =>
-                call({ type: "live.issue", annotationId: a.id, connectionId: creating.id, issueType, parent }),
+                this.#makeIssue({
+                  type: "live.issue",
+                  annotationId: a.id,
+                  connectionId: creating.id,
+                  issueType,
+                  parent,
+                }),
               );
             }}
             onCancel={close}
@@ -231,30 +286,46 @@ export class CommentParts {
   }
 
   /**
-   * A button (one tracker) or a menu (several) to create an issue from the comment; null with none connected. Jira and
-   * Azure DevOps open a form first (`choose`), for the issue's type and an optional parent.
+   * A button (one tracker) or a menu (several) to create an issue from the comment; null with none to create in. Jira
+   * and Azure DevOps open a form first (`choose`), for the issue's type and an optional parent. The user's own accounts
+   * add "another place of yours" (`pickPlace`), where they choose a repository, project or team their account can use.
    */
-  #createIssue(a: PageAnnotation, trackers: TrackerChoice[], choose: (t: TrackerChoice) => void): ComponentChild {
-    const createIn = (connectionId: string) => {
-      const tracker = trackers.find((t) => t.id === connectionId);
+  #createIssue(
+    a: PageAnnotation,
+    trackers: TrackerChoice[],
+    own: TrackerAccount[],
+    choose: (t: TrackerChoice) => void,
+    pickPlace: (kind: TrackerChoice["kind"]) => void,
+  ): ComponentChild {
+    const createIn = (value: string) => {
+      if (value.startsWith(PLACE)) {
+        pickPlace(value.slice(PLACE.length) as TrackerChoice["kind"]);
+        return;
+      }
+      const tracker = trackers.find((t) => t.id === value);
       if (tracker && NESTING_KINDS.has(tracker.kind)) choose(tracker);
-      else this.#ctx.mutate(() => call({ type: "live.issue", annotationId: a.id, connectionId }));
+      else this.#ctx.mutate(() => this.#makeIssue({ type: "live.issue", annotationId: a.id, connectionId: value }));
     };
     const [only] = trackers;
-    if (trackers.length === 1 && only) {
+    const [onlyOwn] = own;
+    if (trackers.length + own.length === 1 && (only || onlyOwn)) {
       return (
         <button
           type="button"
           className="link"
-          title={`Create an issue in ${TRACKER_NAMES[only.kind]}: ${only.name}`}
+          title={
+            only
+              ? `Create an issue in ${TRACKER_NAMES[only.kind]}: ${only.name}`
+              : `Create an issue as your ${TRACKER_NAMES[onlyOwn!.kind]} account, in a ${PLACE_NOUN[onlyOwn!.kind]} you choose`
+          }
           disabled={this.#ctx.busy}
-          onClick={() => createIn(only.id)}
+          onClick={() => createIn(only ? only.id : `${PLACE}${onlyOwn!.kind}`)}
         >
           Create issue
         </button>
       );
     }
-    if (trackers.length < 2) return null;
+    if (trackers.length + own.length < 2) return null;
     const pick = (e: Event) => {
       const value = (e.currentTarget as HTMLSelectElement).value;
       if (value) createIn(value);
@@ -271,10 +342,43 @@ export class CommentParts {
         {trackers.map((t) => (
           <option key={t.id} value={t.id}>
             {TRACKER_NAMES[t.kind]}: {t.name}
+            {t.personal ? " (yours)" : ""}
+          </option>
+        ))}
+        {own.map((acc) => (
+          <option key={acc.kind} value={`${PLACE}${acc.kind}`}>
+            {TRACKER_NAMES[acc.kind]}: another {PLACE_NOUN[acc.kind]} of yours…
           </option>
         ))}
       </select>
     );
+  }
+
+  /**
+   * Creates or links an issue, and shows what the server says about it: such as the screenshot being left out of a
+   * GitHub issue because this Pinmeld is at a local address GitHub can't load pictures from.
+   */
+  async #makeIssue(
+    request: Extract<LiveRequest, { type: "live.issue" | "live.issueLink" | "live.issuePersonal" }>,
+  ): Promise<void> {
+    const made = await call<LinkedIssue>(request);
+    if (made?.notice) this.#ctx.flashNote(made.notice);
+  }
+
+  /** The trackers the user has connected their own account to; loaded once, then the panel draws again. */
+  #ownAccounts(): TrackerAccount[] {
+    if (this.#accounts === undefined) {
+      this.#accounts = "loading";
+      void call<TrackerAccount[]>({ type: "live.trackerAccounts" })
+        .then((accounts) => {
+          this.#accounts = accounts.filter((acc) => acc.login);
+          if (this.#accounts.length) this.#ctx.render();
+        })
+        .catch(() => {
+          this.#accounts = [];
+        });
+    }
+    return Array.isArray(this.#accounts) ? this.#accounts : [];
   }
 
   #trackersIn(projectId: string): TrackerChoice[] {

@@ -6,6 +6,8 @@ import type {
   LivePageAnnotationsResponse,
   LiveProjectResponse,
   PullRequestPageResponse,
+  TrackerChoiceResponse,
+  TrackerPlaceResponse,
 } from "@pinmeld/api";
 import type { AnnotationKind, Rect } from "@pinmeld/overlay";
 import type { Features } from "./api";
@@ -27,7 +29,10 @@ export type {
   PersonResponse as PersonLookup,
   PullRequestPageResponse as PullRequestPage,
   ReplyResponse as LiveReply,
+  TrackerAccountResponse as TrackerAccount,
   TrackerChoiceResponse as TrackerChoice,
+  TrackerPlaceResponse as TrackerPlace,
+  TrackerPlacesResponse as TrackerPlaces,
 } from "@pinmeld/api";
 
 /** A doc suggested while typing [[ in a comment. */
@@ -107,6 +112,14 @@ export type LiveRequest =
   | { type: "live.trackers"; projectId: string }
   | { type: "live.issue"; annotationId: string; connectionId: string; parent?: string; issueType?: string }
   | { type: "live.issueTypes"; projectId: string; connectionId: string }
+  | { type: "live.trackerAccounts" }
+  | { type: "live.trackerPlaces"; kind: TrackerChoiceResponse["kind"]; q: string; site?: string }
+  | {
+      type: "live.issuePersonal";
+      annotationId: string;
+      kind: TrackerChoiceResponse["kind"];
+      place: TrackerPlaceResponse;
+    }
   | { type: "live.issueSearch"; projectId: string; connectionId: string; q: string; pullRequests?: boolean }
   | {
       type: "live.issueLink";

@@ -30,6 +30,17 @@ export const queries = {
   connectedApps: () => queryOptions({ queryKey: ["me", "apps"], queryFn: () => api.get("/api/me/apps") }),
   trackerAccounts: () =>
     queryOptions({ queryKey: ["me", "tracker-accounts"], queryFn: () => api.get("/api/me/tracker-accounts") }),
+  /** Where your own account can create issues (repositories, projects, teams), narrowed by `q`; Azure DevOps in `site`. */
+  trackerPlaces: (kind: string, q: string, site: string) =>
+    queryOptions({
+      queryKey: ["me", "tracker-accounts", kind, "places", q, site],
+      queryFn: () =>
+        api.get("/api/me/tracker-accounts/{kind}/places", {
+          params: { path: { kind }, query: { q: q || undefined, site: site || undefined } },
+        }),
+      staleTime: 60_000,
+      retry: false,
+    }),
   livePages: () => queryOptions({ queryKey: ["live", "pages"], queryFn: () => api.get("/api/live/pages") }),
 
   org: (orgId: string) =>

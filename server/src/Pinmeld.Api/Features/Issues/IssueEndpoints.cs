@@ -17,9 +17,10 @@ public sealed record TrackerConnectionResponse(
 /// <summary>What Commenters need to pick a tracker, and who they'd act as in it.</summary>
 /// <param name="PostsAs"><c>you</c>: your own connected account (<paramref name="Login"/>); <c>shared</c>: the project's shared
 /// account; <c>connect</c>: neither, so connect your account first.</param>
+/// <param name="Personal">A place of your own you created issues in before, not one of the project's trackers; only you see it.</param>
 public sealed record TrackerChoiceResponse(
     Guid Id, [property: AllowedValues(TrackerKinds.GitHub, TrackerKinds.Jira, TrackerKinds.Linear, TrackerKinds.AzureDevOps, TrackerKinds.GitLab, TrackerKinds.Forgejo)] string Kind, string Name,
-    [property: AllowedValues("you", "shared", "connect")] string PostsAs, string? Login, bool PullRequests = false);
+    [property: AllowedValues("you", "shared", "connect")] string PostsAs, string? Login, bool PullRequests = false, bool Personal = false);
 
 /// <param name="Token">The shared account's token. Optional where people can connect their own accounts (GitHub, when the server allows it).</param>
 public sealed record CreateTrackerRequest(string Kind, string? Name, string? Token, TrackerSettings Settings, bool CloseIssueOnResolve = true, bool PostRepliesToIssue = false);
@@ -30,6 +31,17 @@ public sealed record UpdateTrackerRequest(string? Name, string? Token, TrackerSe
 /// <param name="Parent">Create the issue under this one (its address, number or key): a sub-task in Jira, a child work item in Azure DevOps.</param>
 /// <param name="Type">Jira and Azure DevOps: the issue type, from <c>/issue-trackers/{id}/issue-types</c>; the tracker's own when empty.</param>
 public sealed record CreateIssueRequest(Guid ConnectionId, string? Title, [property: StringLength(2000)] string? Parent = null, [property: StringLength(200)] string? Type = null);
+
+/// <summary>
+/// An issue made as your own account in a place you chose (from <c>/api/me/tracker-accounts/{kind}/places</c>), where the
+/// project has no tracker connected for it. It's kept for you alone: your issues there stay in sync, and nobody else is offered it.
+/// </summary>
+/// <param name="Name">How the place is shown, as the places list gave it.</param>
+/// <param name="Type">Jira and Azure DevOps: the issue type; the project's Bug, Issue or Task (else its first) when empty.</param>
+public sealed record CreatePersonalIssueRequest(
+    [property: AllowedValues(TrackerKinds.GitHub, TrackerKinds.Jira, TrackerKinds.Linear, TrackerKinds.AzureDevOps, TrackerKinds.GitLab, TrackerKinds.Forgejo)] string Kind,
+    TrackerSettings Settings, [property: StringLength(100)] string? Name = null, [property: StringLength(300)] string? Title = null,
+    [property: StringLength(2000)] string? Parent = null, [property: StringLength(200)] string? Type = null);
 
 /// <summary>
 /// Which types issues can be created as, for a tracker's settings before they're saved. <see cref="Token"/>: a shared token
@@ -72,6 +84,8 @@ internal static class IssueEndpoints
 
         app.MapPost("/api/annotations/{annotationId:guid}/issues", CreateIssueAsync).Produces<IssueResponse>(StatusCodes.Status201Created).WithTags("Issues").RequireAuthorization()
             .WithSummary("Create an issue from a comment, with its replies, page and page details");
+        app.MapPost("/api/annotations/{annotationId:guid}/issues/personal", CreatePersonalIssueAsync).Produces<IssueResponse>(StatusCodes.Status201Created).WithTags("Issues").RequireAuthorization()
+            .WithSummary("Create an issue from a comment as your own account, in a repository, project or team you choose that the project hasn't connected");
         app.MapPost("/api/annotations/{annotationId:guid}/issues/link", LinkIssueAsync).Produces<IssueResponse>(StatusCodes.Status201Created).WithTags("Issues").RequireAuthorization()
             .WithSummary("Link an issue that already exists to a comment, optionally adding the comment to it");
         return app;
@@ -85,7 +99,7 @@ internal static class IssueEndpoints
             return check.Denied!;
         }
 
-        var rows = await db.IssueTrackerConnections.AsNoTracking().Where(c => c.ProjectId == projectId).OrderBy(c => c.CreatedAt).ToListAsync(ct);
+        var rows = await db.IssueTrackerConnections.AsNoTracking().Where(c => c.ProjectId == projectId && c.PersonalForUserId == null).OrderBy(c => c.CreatedAt).ToListAsync(ct);
         return TypedResults.Ok(rows.Select(c => ToResponse(c, secrets, accounts)).ToList());
     }
 
@@ -99,13 +113,16 @@ internal static class IssueEndpoints
         }
 
         var userId = currentUser.Id!.Value;
-        var connections = await db.IssueTrackerConnections.AsNoTracking().Where(c => c.ProjectId == projectId).OrderBy(c => c.CreatedAt).ToListAsync(ct);
+        // The project's trackers, then the places of your own you've created issues in before.
+        var connections = await db.IssueTrackerConnections.AsNoTracking()
+            .Where(c => c.ProjectId == projectId && (c.PersonalForUserId == null || c.PersonalForUserId == userId))
+            .OrderBy(c => c.PersonalForUserId != null).ThenBy(c => c.CreatedAt).ToListAsync(ct);
         var mine = await db.TrackerAccounts.AsNoTracking().Where(a => a.UserId == userId).ToDictionaryAsync(a => a.Kind, a => a.Login, ct);
         return TypedResults.Ok(connections.Select(c =>
         {
             var login = accounts.PersonalFor(c) ? mine.GetValueOrDefault(c.Kind) : null;
             var postsAs = login is not null ? "you" : c.ProtectedToken is not null ? "shared" : "connect";
-            return new TrackerChoiceResponse(c.Id, c.Kind, c.Name, postsAs, login, IssueService.KindHasPullRequests(c.Kind));
+            return new TrackerChoiceResponse(c.Id, c.Kind, c.Name, postsAs, login, IssueService.KindHasPullRequests(c.Kind), c.PersonalForUserId is not null);
         }).ToList());
     }
 
@@ -180,7 +197,7 @@ internal static class IssueEndpoints
             return check.Denied!;
         }
 
-        var connection = await db.IssueTrackerConnections.SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId, ct);
+        var connection = await db.IssueTrackerConnections.SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId && c.PersonalForUserId == null, ct);
         if (connection is null)
         {
             return TypedResults.NotFound();
@@ -250,7 +267,7 @@ internal static class IssueEndpoints
         }
 
         var saved = request.ConnectionId is { } id
-            ? await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId && c.Kind == request.Kind, ct)
+            ? await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId && c.Kind == request.Kind && c.PersonalForUserId == null, ct)
             : null;
         var shared = request.Token?.Trim() is { Length: > 0 } t ? t : saved?.ProtectedToken is { } p ? secrets.Unprotect(p) : null;
         if (Validate(request.Kind, request.Settings, shared is not null) is { } invalid)
@@ -285,7 +302,7 @@ internal static class IssueEndpoints
             return check.Denied!;
         }
 
-        return await db.IssueTrackerConnections.Where(c => c.Id == id && c.ProjectId == projectId).ExecuteDeleteAsync(ct) == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+        return await db.IssueTrackerConnections.Where(c => c.Id == id && c.ProjectId == projectId && c.PersonalForUserId == null).ExecuteDeleteAsync(ct) == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
     private static async Task<IResult> TestAsync(
@@ -297,7 +314,7 @@ internal static class IssueEndpoints
             return check.Denied!;
         }
 
-        var connection = await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId, ct);
+        var connection = await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId && c.PersonalForUserId == null, ct);
         if (connection is null)
         {
             return TypedResults.NotFound();
@@ -335,7 +352,8 @@ internal static class IssueEndpoints
             return check.Denied!;
         }
 
-        var connection = await db.IssueTrackerConnections.SingleOrDefaultAsync(c => c.Id == request.ConnectionId && c.ProjectId == comment.ProjectId, ct);
+        var connection = await db.IssueTrackerConnections.SingleOrDefaultAsync(c => c.Id == request.ConnectionId && c.ProjectId == comment.ProjectId
+            && (c.PersonalForUserId == null || c.PersonalForUserId == currentUser.Id), ct);
         if (connection is null)
         {
             return Invalid("connectionId", "That tracker isn't connected to this comment's project.");
@@ -344,7 +362,7 @@ internal static class IssueEndpoints
         try
         {
             var issue = await issues.CreateAsync(comment, connection, request.Title, currentUser.Id!.Value, ct, request.Parent, request.Type);
-            return TypedResults.Created(issue.Url, new IssueResponse(issue.Id, connection.Kind, issue.Key, issue.Url, issue.State));
+            return TypedResults.Created(issue.Url, new IssueResponse(issue.Id, connection.Kind, issue.Key, issue.Url, issue.State, Notice: issues.LeftOutNotice(connection.Kind)));
         }
         catch (TrackerAccountNeededException ex)
         {
@@ -360,6 +378,112 @@ internal static class IssueEndpoints
         }
     }
 
+    internal static async Task<IResult> CreatePersonalIssueAsync(
+        Guid annotationId, CreatePersonalIssueRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, IssueService issues,
+        TrackerAccounts accounts, Trackers trackers, TimeProvider clock, CancellationToken ct)
+    {
+        var comment = await db.Annotations.SingleOrDefaultAsync(a => a.Id == annotationId && a.DeletedAt == null, ct);
+        if (comment is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var check = await access.CheckCommentAsync(comment.ProjectId, comment.FeatureId, Permission.Comment, ct);
+        if (!check.IsAllowed)
+        {
+            return check.Denied!;
+        }
+
+        if (!TrackerAccounts.Kinds.Contains(request.Kind))
+        {
+            return Invalid("kind", $"Choose one of {string.Join(", ", TrackerAccounts.Kinds)}.");
+        }
+
+        var kind = request.Kind;
+        var settings = PlaceSettings(kind, request.Settings);
+        if (Validate(kind, settings, sharedToken: false) is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (!accounts.PersonalFor(kind, settings))
+        {
+            return Invalid("settings", $"Pinmeld can't act as your own {TrackerKinds.Name(kind)} account there: it's on another instance, or {TrackerKinds.Name(kind)} accounts aren't set up on this server.");
+        }
+
+        var userId = currentUser.Id!.Value;
+        if (await accounts.AccountAsync(userId, kind, ct) is not { } account)
+        {
+            return AccountNeeded(new TrackerAccountNeededException($"Connect your {TrackerKinds.Name(kind)} account first, under Settings → Tracker accounts."));
+        }
+
+        // Your issues in one place share one personal connection, so they're checked together.
+        var json = IssueService.SettingsJson(settings);
+        var connection = await db.IssueTrackerConnections.SingleOrDefaultAsync(
+            c => c.ProjectId == comment.ProjectId && c.PersonalForUserId == userId && c.Kind == kind && c.Settings == json, ct);
+        try
+        {
+            if (connection is null)
+            {
+                // Checked as you before anything's kept: the place exists and your account can see it.
+                var token = await accounts.TokenAsync(account, settings, ct)
+                    ?? throw new TrackerAccountNeededException($"Your {TrackerKinds.Name(kind)} account needs connecting again, under Settings → Tracker accounts.");
+                await trackers.For(kind).TestAsync(settings, token.Auth, ct);
+                connection = new IssueTrackerConnection
+                {
+                    ProjectId = comment.ProjectId,
+                    OrganizationId = comment.OrganizationId,
+                    Kind = kind,
+                    Name = Name(request.Name, kind, settings),
+                    Settings = json,
+                    CloseIssueOnResolve = true,
+                    PostRepliesToIssue = true,
+                    CreatedByUserId = userId,
+                    PersonalForUserId = userId,
+                    CreatedAt = clock.GetUtcNow().UtcDateTime,
+                };
+                db.IssueTrackerConnections.Add(connection);
+            }
+
+            var type = request.Type?.Trim() is { Length: > 0 } wanted ? wanted
+                : trackers.For(kind) is IIssueTypes ? (await issues.IssueTypesAsync(connection, userId, ct)).Suggested
+                : null;
+            var issue = await issues.CreateAsync(comment, connection, request.Title, userId, ct, request.Parent, type);
+            return TypedResults.Created(issue.Url, new IssueResponse(issue.Id, connection.Kind, issue.Key, issue.Url, issue.State, Notice: issues.LeftOutNotice(connection.Kind)));
+        }
+        catch (TrackerAccountNeededException ex)
+        {
+            return AccountNeeded(ex);
+        }
+        catch (IssueParentException ex)
+        {
+            return Invalid("parent", ex.Message);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status502BadGateway, title: $"{TrackerKinds.Name(kind)} didn't create the issue.", detail: ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Only what says where a place is, tidied, so the same place is always written the same way (and its personal
+    /// connection found again): never a token's email, nor an issue type, which is chosen per issue.
+    /// </summary>
+    internal static TrackerSettings PlaceSettings(string kind, TrackerSettings s)
+    {
+        static string? T(string? v) => v?.Trim() is { Length: > 0 } t ? t : null;
+        static string? Url(string? v) => T(v)?.TrimEnd('/');
+        return kind switch
+        {
+            TrackerKinds.GitHub => new TrackerSettings(Owner: T(s.Owner), Repo: T(s.Repo), ApiUrl: Url(s.ApiUrl)),
+            TrackerKinds.GitLab => new TrackerSettings(Site: Url(s.Site), ProjectKey: T(s.ProjectKey)),
+            TrackerKinds.Forgejo => new TrackerSettings(Site: Url(s.Site), Owner: T(s.Owner), Repo: T(s.Repo)),
+            TrackerKinds.Jira or TrackerKinds.AzureDevOps => new TrackerSettings(Site: Url(s.Site), ProjectKey: T(s.ProjectKey)),
+            TrackerKinds.Linear => new TrackerSettings(TeamId: T(s.TeamId)),
+            _ => s,
+        };
+    }
+
     internal static async Task<IResult> TrackerIssueTypesAsync(
         Guid projectId, Guid id, AccessService access, CurrentUser currentUser, PinmeldDbContext db, IssueService issues, CancellationToken ct)
     {
@@ -369,7 +493,7 @@ internal static class IssueEndpoints
             return check.Denied!;
         }
 
-        var connection = await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId, ct);
+        var connection = await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId && (c.PersonalForUserId == null || c.PersonalForUserId == currentUser.Id), ct);
         if (connection is null)
         {
             return TypedResults.NotFound();
@@ -401,7 +525,7 @@ internal static class IssueEndpoints
             return check.Denied!;
         }
 
-        var connection = await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId, ct);
+        var connection = await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id && c.ProjectId == projectId && (c.PersonalForUserId == null || c.PersonalForUserId == currentUser.Id), ct);
         if (connection is null)
         {
             return TypedResults.NotFound();
@@ -490,7 +614,8 @@ internal static class IssueEndpoints
             return check.Denied!;
         }
 
-        var connection = await db.IssueTrackerConnections.SingleOrDefaultAsync(c => c.Id == request.ConnectionId && c.ProjectId == comment.ProjectId, ct);
+        var connection = await db.IssueTrackerConnections.SingleOrDefaultAsync(c => c.Id == request.ConnectionId && c.ProjectId == comment.ProjectId
+            && (c.PersonalForUserId == null || c.PersonalForUserId == currentUser.Id), ct);
         if (connection is null)
         {
             return Invalid("connectionId", "That tracker isn't connected to this comment's project.");
@@ -527,7 +652,8 @@ internal static class IssueEndpoints
         try
         {
             var issue = await issues.LinkAsync(comment, connection, found, request.AddComment, currentUser.Id!.Value, ct);
-            return TypedResults.Created(issue.Url, new IssueResponse(issue.Id, connection.Kind, issue.Key, issue.Url, issue.State, issue.PullRequest));
+            return TypedResults.Created(issue.Url, new IssueResponse(issue.Id, connection.Kind, issue.Key, issue.Url, issue.State, issue.PullRequest,
+                issues.LeftOutNotice(connection.Kind)));
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
         {
@@ -540,7 +666,7 @@ internal static class IssueEndpoints
         await accounts.AccountAsync(currentUser.Id!.Value, kind, ct) is { } own && await accounts.TokenAsync(own, settings, ct) is { } token ? token.Auth : null;
 
     private static string OwnNeeded(string kind) =>
-        $"Connect your own {TrackerKinds.Name(kind)} account first (on the home page, under Tracker accounts), so Pinmeld can check the settings; or add a shared token.";
+        $"Connect your own {TrackerKinds.Name(kind)} account first (under Settings → Tracker accounts), so Pinmeld can check the settings; or add a shared token.";
 
     /// <param name="sharedToken">Whether the connection has a shared token: Jira's needs the account email that goes with it.</param>
     private static IResult? Validate(string kind, TrackerSettings s, bool sharedToken)

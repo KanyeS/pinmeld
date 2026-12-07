@@ -49,7 +49,8 @@ export function LinkIssueForm({
   connectionId: string;
   trackerName: string;
   pullRequests?: boolean;
-  onDone: () => void;
+  /** Closes the form; with what the server said about the link, if anything. */
+  onDone: (notice?: string | null) => void;
 }) {
   const noun = pullRequests ? "pull request" : "issue";
   const [query, setQuery] = useState("");
@@ -94,7 +95,7 @@ export function LinkIssueForm({
         body: { connectionId, reference, addComment, pullRequest: pullRequests },
       }),
     );
-    if (linked.ok) onDone();
+    if (linked.ok) onDone(linked.value.notice);
   };
 
   return (
@@ -147,7 +148,7 @@ export function LinkIssueForm({
         <Button type="submit" disabled={busy || (!picked && !query.trim())}>
           {picked ? `Link ${picked.key}` : `Link from ${trackerName}`}
         </Button>
-        <Button type="button" variant="ghost" onClick={onDone}>
+        <Button type="button" variant="ghost" onClick={() => onDone()}>
           Cancel
         </Button>
         <ErrorText error={error} />

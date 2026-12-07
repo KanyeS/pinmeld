@@ -120,6 +120,9 @@ internal sealed class TrackerOAuth(IOptions<TrackerOAuthOptions> options, Tracke
         _ => null,
     };
 
+    /// <summary>The API of the GitHub people's accounts are on.</summary>
+    public string GitHubApi => Trim(O.GitHub.ApiUrl);
+
     /// <summary>Whether people's own accounts work for a connection with these settings: the right instance, and the app is set up.</summary>
     public bool PersonalFor(string kind, TrackerSettings s) => Available(kind) && kind switch
     {

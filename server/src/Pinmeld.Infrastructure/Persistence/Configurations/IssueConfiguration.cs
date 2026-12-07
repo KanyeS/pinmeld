@@ -17,6 +17,7 @@ internal sealed class IssueTrackerConnectionConfiguration : IEntityTypeConfigura
         builder.Property(c => c.Settings).HasMaxLength(2000);
         builder.Property(c => c.LastError).HasMaxLength(500);
         builder.HasIndex(c => c.ProjectId);
+        builder.HasIndex(c => new { c.ProjectId, c.PersonalForUserId });
         builder.HasOne<Project>().WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
     }
 }

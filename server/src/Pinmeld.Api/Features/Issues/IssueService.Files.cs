@@ -53,12 +53,83 @@ internal sealed partial class IssueService
         (await mediaStore.GetAsync(media.StorageKey, null, null, ct))?.Content
             ?? throw new InvalidOperationException($"The {media.Kind} file is missing from storage.");
 
-    /// <summary>The file at Pinmeld's public address (made the first time it's needed); null without an address to give.</summary>
+    /// <summary>
+    /// The files left out of the issue because Pinmeld's address is local (see <see cref="IsLocalAddress"/>): the tracker
+    /// would only show a broken picture. Said to the person who made the issue.
+    /// </summary>
+    public IReadOnlyCollection<string> LeftOut => leftOut;
+
+    private readonly SortedSet<string> leftOut = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// What to tell the person about files left out of an issue: Pinmeld is at a local address the tracker can't load
+    /// pictures from. Null when nothing was left out.
+    /// </summary>
+    public string? LeftOutNotice(string kind)
+    {
+        if (leftOut.Count == 0)
+        {
+            return null;
+        }
+
+        var what = string.Join(" and ", leftOut.Select(l => l.ToLowerInvariant()));
+        var host = Uri.TryCreate(Origin(), UriKind.Absolute, out var u) ? u.Authority : "a local address";
+        return $"The {what} {(leftOut.Count == 1 ? "wasn't" : "weren't")} added to the {TrackerKinds.Name(kind)} issue: this Pinmeld is at {host}, "
+            + $"which {TrackerKinds.Name(kind)} can't load pictures from. That works once Pinmeld runs at a public address.";
+    }
+
+    /// <summary>
+    /// Whether an address can only be reached from this machine or network (localhost, a private or link-local IP, a name
+    /// without a dot, .local, .lan, .internal, .home.arpa), so a tracker's servers can't fetch anything from it.
+    /// </summary>
+    internal static bool IsLocalAddress(string origin)
+    {
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        var host = uri.IdnHost.TrimEnd('.');
+        if (System.Net.IPAddress.TryParse(host.Trim('[', ']'), out var ip))
+        {
+            if (System.Net.IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6UniqueLocal)
+            {
+                return true;
+            }
+
+            if (ip.IsIPv4MappedToIPv6)
+            {
+                ip = ip.MapToIPv4();
+            }
+
+            var b = ip.GetAddressBytes();
+            return b.Length == 4 && (b[0] == 10 || b[0] == 127 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168)
+                || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] is >= 64 and <= 127) || b[0] == 0);
+        }
+
+        return !host.Contains('.', StringComparison.Ordinal)
+            || host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || LocalSuffixes.Any(t => host.EndsWith(t, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Names only a local network resolves.</summary>
+    private static readonly string[] LocalSuffixes = [".localhost", ".local", ".lan", ".internal", ".home.arpa"];
+
+    /// <summary>
+    /// The file at Pinmeld's public address (made the first time it's needed); null without an address to give, or when
+    /// the address is local and the tracker couldn't load it (noted in <see cref="LeftOut"/>).
+    /// </summary>
     private async Task<string?> PublicUrlAsync(CommentFile file, CancellationToken ct)
     {
         var origin = Origin();
         if (origin.Length == 0)
         {
+            return null;
+        }
+
+        if (IsLocalAddress(origin))
+        {
+            leftOut.Add(file.File.Label);
             return null;
         }
 
@@ -184,7 +255,8 @@ internal sealed partial class IssueService
         }
 
         AddPlayable(lines, await PublicUrlAsync(poster, ct) is { } url ? poster.File.Markdown(url) : null, play);
-        return lines;
+        // Nothing to show or play (Pinmeld's address is local): no heading on its own either.
+        return lines.Count > 1 ? lines : [];
     }
 
     /// <summary>

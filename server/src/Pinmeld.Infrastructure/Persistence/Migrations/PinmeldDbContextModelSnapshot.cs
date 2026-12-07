@@ -1805,6 +1805,9 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("PersonalForUserId")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("PostRepliesToIssue")
                         .HasColumnType("INTEGER");
 
@@ -1822,6 +1825,8 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("ProjectId", "PersonalForUserId");
 
                     b.ToTable("IssueTrackerConnections");
                 });
