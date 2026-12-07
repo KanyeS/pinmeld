@@ -1,0 +1,121 @@
+/* Site maps (sitemaps/): the diagram of page cards and the skeletons drawn in them. In the components layer, like
+   boards/board.css (whose canvas look it shares), so a utility class on the same element still wins. */
+
+@layer components {
+  .sitemap-canvas {
+    @apply relative h-[70vh] min-h-[28rem] overflow-hidden rounded-lg border;
+  }
+
+  .sitemap-canvas .react-flow {
+    --xy-background-color: var(--color-background);
+    --xy-node-border-radius: 0.75rem;
+    --xy-edge-stroke: color-mix(in oklab, var(--color-foreground) 35%, transparent);
+    --xy-edge-stroke-selected: var(--color-primary);
+  }
+
+  /* A route's card. SiteMapDiagram.tsx */
+  .sitemap-card {
+    @apply flex h-full flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm transition-[opacity,box-shadow];
+  }
+
+  .react-flow__node.selected .sitemap-card {
+    @apply ring-2 ring-primary;
+  }
+
+  .sitemap-card-dimmed {
+    @apply opacity-35;
+  }
+
+  .sitemap-card-unvisited {
+    @apply border-dashed shadow-none;
+  }
+
+  .sitemap-card-header {
+    @apply flex min-w-0 flex-col border-b px-2.5 py-1.5;
+  }
+
+  .sitemap-card-body {
+    @apply relative min-h-0 flex-1 overflow-hidden bg-muted/30 p-1.5;
+  }
+
+  .sitemap-card-footer {
+    @apply flex items-center gap-1.5 border-t px-2.5 py-1 text-xs text-muted-foreground;
+  }
+
+  .sitemap-handle.react-flow__handle {
+    @apply size-2 border-0 bg-transparent;
+  }
+
+  .sitemap-minimap.react-flow__minimap {
+    @apply hidden rounded-lg border md:block;
+  }
+
+  /* A page's skeleton. Skeleton.tsx */
+  .sitemap-skeleton {
+    @apply block h-auto w-full;
+  }
+
+  .sitemap-sk-page {
+    fill: var(--color-background);
+  }
+
+  .sitemap-sk-landmark {
+    fill: color-mix(in oklab, var(--color-muted) 70%, transparent);
+    stroke: color-mix(in oklab, var(--color-foreground) 25%, transparent);
+  }
+
+  .sitemap-sk-text rect {
+    fill: color-mix(in oklab, var(--color-foreground) 14%, transparent);
+  }
+
+  .sitemap-sk-heading {
+    fill: color-mix(in oklab, var(--color-foreground) 55%, transparent);
+  }
+
+  .sitemap-sk-image rect {
+    fill: color-mix(in oklab, var(--color-foreground) 10%, transparent);
+  }
+
+  .sitemap-sk-mark {
+    fill: color-mix(in oklab, var(--color-foreground) 18%, transparent);
+  }
+
+  .sitemap-sk-button {
+    fill: color-mix(in oklab, var(--color-primary) 70%, transparent);
+  }
+
+  .sitemap-sk-link {
+    fill: color-mix(in oklab, var(--color-primary) 35%, transparent);
+  }
+
+  .sitemap-sk-form {
+    fill: none;
+    stroke: color-mix(in oklab, var(--color-primary) 50%, transparent);
+  }
+
+  .sitemap-sk-field {
+    fill: var(--color-background);
+    stroke: color-mix(in oklab, var(--color-foreground) 40%, transparent);
+  }
+
+  .sitemap-sk-clickable {
+    fill: none;
+    stroke: color-mix(in oklab, var(--color-foreground) 50%, transparent);
+  }
+
+  .sitemap-sk-pulse {
+    animation: sitemap-pulse 1.6s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sitemap-sk-pulse {
+      animation: none;
+    }
+  }
+
+  @keyframes sitemap-pulse {
+    50% {
+      fill-opacity: 0.08;
+    }
+  }
+}

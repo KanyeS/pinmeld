@@ -7,15 +7,16 @@
   "scripts": {
     "build": "vite build && vite build --mode live && vite build --mode capture && node scripts/build-firefox.mjs",
     "dev": "vite build --watch",
-    "e2e": "node --test e2e/chromium.e2e.ts e2e/chrome.e2e.ts e2e/firefox.e2e.ts e2e/isolation-chromium.e2e.ts e2e/isolation-firefox.e2e.ts",
+    "e2e": "node --test e2e/chromium.e2e.ts e2e/chrome.e2e.ts e2e/firefox.e2e.ts e2e/isolation-chromium.e2e.ts e2e/isolation-firefox.e2e.ts e2e/sitemap-chromium.e2e.ts",
     "e2e:sites": "node --test --test-timeout=120000 e2e/sites-chromium.e2e.ts e2e/sites-chrome.e2e.ts e2e/sites-firefox.e2e.ts"
   },
   "dependencies": {
     "@fontsource-variable/outfit": "5.3.0",
+    "@microsoft/signalr": "10.0.11",
     "@pinmeld/api": "workspace:*",
     "@pinmeld/overlay": "workspace:*",
     "@pinmeld/ui": "workspace:*",
-    "@microsoft/signalr": "10.0.11",
+    "axe-core": "^4.14.1",
     "preact": "11.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

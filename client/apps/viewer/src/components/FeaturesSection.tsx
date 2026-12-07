@@ -20,6 +20,7 @@ const ENV_NAMES: Record<FeatureSetting["feature"], string> = {
   boards: "PINMELD_FEATURE_BOARDS",
   kanban: "PINMELD_FEATURE_KANBAN",
   sites: "PINMELD_FEATURE_SITES",
+  siteMaps: "PINMELD_FEATURE_SITE_MAPS",
 };
 
 /** Instance admins turn major features on or off for everyone. Changes apply straight away. */

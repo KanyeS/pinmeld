@@ -115,7 +115,9 @@ internal sealed class DocText(
 
             if (stored.Kind != kind && DocKinds.HasNoText(stored.Kind))
             {
-                throw new InvalidOperationException("That's a hosted site: it has no text to edit. Upload a new version instead.");
+                throw new InvalidOperationException(stored.Kind == DocKinds.SiteMap
+                    ? "That's a site map: it has no text to edit. Run it again from the extension instead."
+                    : "That's a hosted site: it has no text to edit. Upload a new version instead.");
             }
 
             if (stored.Kind != kind)

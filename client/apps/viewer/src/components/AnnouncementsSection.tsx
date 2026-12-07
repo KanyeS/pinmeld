@@ -1,6 +1,7 @@
 import type { AnnouncementResponse } from "@pinmeld/api";
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
+import { Checkbox } from "@pinmeld/ui/components/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@pinmeld/ui/components/field";
 import { Input } from "@pinmeld/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
@@ -75,6 +76,7 @@ export function AnnouncementsSection({
           <li key={a.id} className="space-y-1 px-4 py-3">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Badge variant={STATUS[a.status].variant}>{STATUS[a.status].label}</Badge>
+              {!a.dismissable && <Badge variant="outline">Can't be dismissed</Badge>}
               <span className="text-muted-foreground">
                 {a.projectName ? `${a.projectName} only` : "Everyone"} · {when(a)}
               </span>
@@ -146,6 +148,7 @@ function AnnouncementForm({
   const [body, setBody] = useState(editing?.body ?? "");
   const [link, setLink] = useState(editing?.link ?? "");
   const [tone, setTone] = useState<Tone>(editing?.tone ?? "info");
+  const [dismissable, setDismissable] = useState(editing?.dismissable ?? true);
   const [projectId, setProjectId] = useState(
     editing ? (editing.projectId ?? "") : isAdmin ? "" : (products[0]?.id ?? ""),
   );
@@ -166,6 +169,7 @@ function AnnouncementForm({
               body,
               link,
               tone,
+              dismissable,
               ...times,
               // Emptied start: from now. Emptied end: until it's stopped.
               startsAt: times.startsAt ?? (editing.status === "scheduled" ? new Date().toISOString() : undefined),
@@ -176,7 +180,15 @@ function AnnouncementForm({
       : await run(() =>
           api.post("/api/orgs/{orgId}/announcements", {
             params: { path: { orgId } },
-            body: { title, body, link: link || undefined, tone, projectId: projectId || undefined, ...times },
+            body: {
+              title,
+              body,
+              link: link || undefined,
+              tone,
+              dismissable,
+              projectId: projectId || undefined,
+              ...times,
+            },
           }),
         );
     if (saved.ok) {
@@ -185,6 +197,7 @@ function AnnouncementForm({
       setLink("");
       setStartsAt("");
       setEndsAt("");
+      setDismissable(true);
       onDone();
     }
   };
@@ -204,6 +217,7 @@ function AnnouncementForm({
     status: "live",
     author: null,
     read: false,
+    dismissable,
   };
 
   return (
@@ -291,8 +305,18 @@ function AnnouncementForm({
           <FieldDescription>Leave empty to show it until you stop it.</FieldDescription>
         </Field>
       </div>
+      <label className="flex items-start gap-2 text-sm">
+        <Checkbox checked={dismissable} onCheckedChange={(on) => setDismissable(on === true)} className="mt-0.5" />
+        <span>
+          People can dismiss it
+          <span className="block text-muted-foreground">
+            Turn off for notices everyone must keep seeing: it then shows until it ends, and doesn't count as unread
+            under the bell.
+          </span>
+        </span>
+      </label>
       <div className="overflow-hidden rounded-lg border">
-        <TopBanner tone={tone} icon={ANNOUNCEMENT_ICONS[tone]} onDismiss={() => undefined}>
+        <TopBanner tone={tone} icon={ANNOUNCEMENT_ICONS[tone]} onDismiss={dismissable ? () => undefined : undefined}>
           <AnnouncementText announcement={preview} />
         </TopBanner>
       </div>

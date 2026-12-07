@@ -427,6 +427,39 @@
         }
       }
     },
+    "/api/sitemaps": {
+      "get": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Site maps the caller can see whose site is at the given origin (https://example.com), to run one again",
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiteMapSummaryResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/activity": {
       "get": {
         "tags": [
@@ -6182,6 +6215,383 @@
           }
         }
       }
+    },
+    "/api/docs/{docId}/sitemap": {
+      "get": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "A site map\u0027s site and its runs, newest first",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/runs/{runId}": {
+      "get": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "One run: the pages it visited, their links, and what it found",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapRunDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/runs": {
+      "post": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Start a run (Commenter and above). The extension then sends the pages it visits, and finishes it.",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSiteMapRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapRunResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/runs/{runId}/pages": {
+      "post": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Add visited pages to a running run (only the person who started it)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteMapPagesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapRunResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/runs/{runId}/finish": {
+      "post": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Finish a run (only the person who started it)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishSiteMapRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapRunResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/route-rules": {
+      "put": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Set which parts of the site\u0027s addresses are slugs, so their pages are one route (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSiteMapRouteRulesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiteMapRouteRule"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/runs/{runId}/page": {
+      "get": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "One page of a run in full: its skeleton and every element axe-core reported",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapPageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/audits": {
+      "get": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "The PageSpeed Insights audits of the map\u0027s pages, newest first",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiteMapAuditResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Audit one of the map\u0027s pages with PageSpeed Insights (Commenter and above). Google fetches the page, so it must be public.",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSiteMapAuditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapAuditResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7309,7 +7719,8 @@
           "endsAt",
           "status",
           "author",
-          "read"
+          "read",
+          "dismissable"
         ],
         "type": "object",
         "properties": {
@@ -7387,6 +7798,9 @@
             ]
           },
           "read": {
+            "type": "boolean"
+          },
+          "dismissable": {
             "type": "boolean"
           }
         }
@@ -7534,6 +7948,67 @@
           }
         }
       },
+      "AxeNode": {
+        "required": [
+          "s",
+          "html",
+          "r"
+        ],
+        "type": "object",
+        "properties": {
+          "s": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "r": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "AxeViolation": {
+        "required": [
+          "id",
+          "impact",
+          "help",
+          "url",
+          "count",
+          "nodes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "impact": {
+            "type": "string"
+          },
+          "help": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AxeNode"
+            }
+          }
+        }
+      },
       "BoardCardsRequest": {
         "required": [
           "docIds"
@@ -7582,7 +8057,8 @@
               "doc",
               "board",
               "kanban",
-              "site"
+              "site",
+              "sitemap"
             ],
             "type": "string"
           },
@@ -7795,6 +8271,10 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "dismissable": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -8725,7 +9205,8 @@
               "doc",
               "board",
               "kanban",
-              "site"
+              "site",
+              "sitemap"
             ],
             "type": "string",
             "default": "doc"
@@ -9007,7 +9488,8 @@
               "doc",
               "board",
               "kanban",
-              "site"
+              "site",
+              "sitemap"
             ],
             "type": "string",
             "default": "doc"
@@ -9363,6 +9845,10 @@
             "type": "boolean",
             "default": false
           },
+          "siteMaps": {
+            "type": "boolean",
+            "default": false
+          },
           "demo": {
             "oneOf": [
               {
@@ -9372,6 +9858,50 @@
                 "$ref": "#/components/schemas/DemoInfo"
               }
             ]
+          }
+        }
+      },
+      "FinishSiteMapRunRequest": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "done",
+              "stopped",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "capped": {
+            "type": "boolean",
+            "default": false
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sitemapUrls": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -10706,6 +11236,130 @@
           }
         }
       },
+      "PageSpeedField": {
+        "required": [
+          "lcpMs",
+          "cls",
+          "inpMs",
+          "overall"
+        ],
+        "type": "object",
+        "properties": {
+          "lcpMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "cls": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "inpMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "overall": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PageSpeedLab": {
+        "required": [
+          "lcpMs",
+          "cls",
+          "tbtMs",
+          "fcpMs",
+          "speedIndexMs"
+        ],
+        "type": "object",
+        "properties": {
+          "lcpMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "cls": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "tbtMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fcpMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "speedIndexMs": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "PageSpeedScores": {
+        "required": [
+          "performance",
+          "accessibility",
+          "bestPractices",
+          "seo"
+        ],
+        "type": "object",
+        "properties": {
+          "performance": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "accessibility": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "bestPractices": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "seo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "PerformanceFeatureResponse": {
         "required": [
           "stats",
@@ -11384,6 +12038,20 @@
           }
         }
       },
+      "SetSiteMapRouteRulesRequest": {
+        "required": [
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapRouteRule"
+            }
+          }
+        }
+      },
       "ShareDocWithOrganizationRequest": {
         "required": [
           "canEdit"
@@ -11552,7 +12220,8 @@
               "doc",
               "board",
               "kanban",
-              "site"
+              "site",
+              "sitemap"
             ],
             "type": "string",
             "default": "doc"
@@ -11722,6 +12391,636 @@
           }
         }
       },
+      "SiteMapAuditResponse": {
+        "required": [
+          "id",
+          "url",
+          "strategy",
+          "scores",
+          "lab",
+          "field",
+          "requestedBy",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "strategy": {
+            "enum": [
+              "mobile",
+              "desktop"
+            ],
+            "type": "string"
+          },
+          "scores": {
+            "$ref": "#/components/schemas/PageSpeedScores"
+          },
+          "lab": {
+            "$ref": "#/components/schemas/PageSpeedLab"
+          },
+          "field": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PageSpeedField"
+              }
+            ]
+          },
+          "requestedBy": {
+            "$ref": "#/components/schemas/DocActor"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SiteMapClickable": {
+        "required": [
+          "text",
+          "element"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "element": {
+            "type": "string"
+          }
+        }
+      },
+      "SiteMapFindingResponse": {
+        "required": [
+          "kind",
+          "severity",
+          "title",
+          "detail",
+          "url",
+          "pages"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "broken",
+              "leaves",
+              "deep",
+              "keyboard",
+              "sitemap",
+              "feature",
+              "accessibility",
+              "structure",
+              "slow"
+            ],
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rule": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SiteMapLink": {
+        "required": [
+          "url",
+          "route",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "SiteMapPageRequest": {
+        "required": [
+          "url",
+          "route",
+          "depth"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "finalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "links": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SiteMapLink"
+            }
+          },
+          "clickables": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SiteMapClickable"
+            }
+          },
+          "skeleton": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteMapSkeleton"
+              }
+            ]
+          },
+          "timing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteMapTiming"
+              }
+            ]
+          },
+          "axe": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AxeViolation"
+            }
+          },
+          "axeError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SiteMapPageResponse": {
+        "required": [
+          "url",
+          "route",
+          "finalUrl",
+          "status",
+          "title",
+          "depth",
+          "error",
+          "links",
+          "clickables"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "finalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapLink"
+            }
+          },
+          "clickables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapClickable"
+            }
+          },
+          "timing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteMapTiming"
+              }
+            ]
+          },
+          "skeleton": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteMapSkeleton"
+              }
+            ]
+          },
+          "axe": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AxeViolation"
+            }
+          },
+          "axeError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SiteMapPagesRequest": {
+        "required": [
+          "pages"
+        ],
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapPageRequest"
+            }
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SiteMapResponse": {
+        "required": [
+          "startUrl",
+          "canRun",
+          "runs",
+          "routeRules"
+        ],
+        "type": "object",
+        "properties": {
+          "startUrl": {
+            "type": "string"
+          },
+          "canRun": {
+            "type": "boolean"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapRunResponse"
+            }
+          },
+          "routeRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapRouteRule"
+            }
+          }
+        }
+      },
+      "SiteMapRouteRule": {
+        "required": [
+          "parent",
+          "group"
+        ],
+        "type": "object",
+        "properties": {
+          "parent": {
+            "type": "string"
+          },
+          "group": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SiteMapRunDetailResponse": {
+        "required": [
+          "run",
+          "pages",
+          "findings"
+        ],
+        "type": "object",
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/SiteMapRunResponse"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapPageResponse"
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapFindingResponse"
+            }
+          }
+        }
+      },
+      "SiteMapRunResponse": {
+        "required": [
+          "id",
+          "startUrl",
+          "status",
+          "capped",
+          "pageCount",
+          "maxPages",
+          "note",
+          "startedBy",
+          "startedAt",
+          "finishedAt",
+          "groups"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startUrl": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "done",
+              "stopped",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "pageCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedBy": {
+            "$ref": "#/components/schemas/DocActor"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SiteMapSkeleton": {
+        "required": [
+          "w",
+          "h",
+          "blocks",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "w": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "h": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkeletonBlock"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SiteMapSummaryResponse": {
+        "required": [
+          "docId",
+          "organizationId",
+          "organizationName",
+          "projectId",
+          "title",
+          "startUrl",
+          "lastRunAt"
+        ],
+        "type": "object",
+        "properties": {
+          "docId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startUrl": {
+            "type": "string"
+          },
+          "lastRunAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SiteMapTiming": {
+        "required": [
+          "ttfb",
+          "dcl",
+          "load",
+          "bytes",
+          "requests"
+        ],
+        "type": "object",
+        "properties": {
+          "ttfb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "dcl": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "load": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "bytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SiteResponse": {
         "required": [
           "url",
@@ -11836,6 +13135,90 @@
           },
           "live": {
             "type": "boolean"
+          }
+        }
+      },
+      "SkeletonBlock": {
+        "required": [
+          "k",
+          "r"
+        ],
+        "type": "object",
+        "properties": {
+          "k": {
+            "type": "string"
+          },
+          "r": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "t": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "l": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "i": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "s": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StartSiteMapAuditRequest": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "strategy": {
+            "enum": [
+              "mobile",
+              "desktop"
+            ],
+            "type": "string",
+            "default": "mobile"
+          }
+        }
+      },
+      "StartSiteMapRunRequest": {
+        "required": [
+          "startUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "startUrl": {
+            "type": "string"
+          },
+          "maxPages": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -12966,6 +14349,12 @@
           "endNow": {
             "type": "boolean",
             "default": false
+          },
+          "dismissable": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -13118,6 +14507,12 @@
             ]
           },
           "sites": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "siteMaps": {
             "type": [
               "null",
               "boolean"
@@ -13404,6 +14799,9 @@
     },
     {
       "name": "Sites"
+    },
+    {
+      "name": "Site maps"
     },
     {
       "name": "Activity"

@@ -3,16 +3,15 @@ import type { LucideIcon } from "lucide-react";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 
-export type BannerTone = "info" | "warning" | "success" | "demo";
+export type BannerTone = "info" | "warning" | "success";
 
 const TONES: Record<BannerTone, { box: string; icon: string }> = {
   info: { box: "border-sky-500/40 bg-sky-500/10", icon: "text-sky-600" },
   warning: { box: "border-amber-500/50 bg-amber-500/10", icon: "text-amber-600" },
   success: { box: "border-emerald-500/40 bg-emerald-500/10", icon: "text-emerald-600" },
-  demo: { box: "border-violet-500/40 bg-violet-500/10", icon: "text-violet-600" },
 };
 
-/** A strip across the top of every page, under the header: the demo notice and announcements. */
+/** A strip across the top of every page, under the header: an announcement (the demo notice is one too). */
 export function TopBanner({
   tone,
   icon: Icon,

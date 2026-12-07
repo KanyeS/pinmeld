@@ -186,6 +186,7 @@ internal sealed partial class DemoSeeder(
         }
 
         db.TeamMembers.Add(new TeamMember { TeamId = DemoPolicy.VisitorsTeamId, UserId = Riley, AddedAt = now });
+        SeedNotice(now);
 
         await db.SaveChangesAsync(ct);
         await SeedCommentsAsync(now, ct);

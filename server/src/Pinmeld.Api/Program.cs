@@ -50,6 +50,7 @@ try
     builder.Services.AddPinmeldKanban();
     builder.Services.AddPinmeldSharing(builder.Configuration);
     Pinmeld.Api.Features.Sites.SiteSetup.AddPinmeldSites(builder.Services, builder.Configuration);
+    Pinmeld.Api.Features.SiteMaps.SiteMapSetup.AddPinmeldSiteMaps(builder.Services, builder.Configuration);
     Pinmeld.Api.Features.Docs.LinkPreviewer.Configure(builder.Services);
     Pinmeld.Api.Features.Diagrams.DiagramService.Configure(builder.Services, builder.Configuration);
     builder.Services.AddValidation();
@@ -99,6 +100,7 @@ try
     app.MapKanbanEndpoints();
     app.MapKanbanTrackerEndpoints();
     Pinmeld.Api.Features.Sites.SiteEndpoints.MapSiteEndpoints(app);
+    Pinmeld.Api.Features.SiteMaps.SiteMapEndpoints.MapSiteMapEndpoints(app);
     app.MapPinmeldMcp();
     app.MapActivityEndpoints();
     app.MapViewerFallback();

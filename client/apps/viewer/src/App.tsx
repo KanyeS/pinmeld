@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, lazy, type ReactNode, Suspense, useContext } from "react";
 import { AnnouncementBanners } from "./components/Announcements";
-import { DemoBanner } from "./components/DemoBanner";
 import { Layout, Loading, Page, PageTitle } from "./components/Layout";
 import { StorageWarnings } from "./components/StorageWarnings";
 import { ApiError, type Me } from "./lib/api";
@@ -72,7 +71,6 @@ function SignedInApp({ path }: { path: string }) {
     <MeContext.Provider value={{ me }}>
       <CurrentOrgLook path={path}>
         <Layout wide={isWide(path)}>
-          <DemoBanner demo={me.features.demo} />
           <AnnouncementBanners />
           <StorageWarnings
             enabled={me.isSystemAdmin || me.organizations.some((o) => o.role === "Admin" || o.role === "Owner")}

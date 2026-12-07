@@ -13,14 +13,14 @@ The extension's **Notifications** tab lists them. One on the page you're on open
 
 ## Announcements
 
-Announcements are notices across the top of every page in the web app, like the demo notice. They also show first under the bell, in the app and in the extension, and count towards its unread number. Each person dismisses them for themselves: closing the banner and opening one under the bell do the same thing.
+Announcements are notices across the top of every page in the web app. The demo notice at the top of this demo is one. They also show first under the bell, in the app and in the extension, and count towards its unread number. Each person dismisses them for themselves: closing the banner and opening one under the bell do the same thing.
 
 They're made in the organisation's **Announcements** tab:
 
 - Organisation **Admins** announce to everyone in the organisation, or to the people of one product.
 - A product's **Managers** announce to the people who can see that product.
 
-Each one has a title, optional text, an optional **Read more** link (https, or a page in Pinmeld), and a look: news, warning or good news. Leave **Starts** empty to show it now, or pick a time to schedule it. Leave **Ends** empty to show it until it's stopped. **Stop showing** ends it now and keeps it in the list.
+Each one has a title, optional text, an optional **Read more** link (https, or a page in Pinmeld), and a look: news, warning or good news. Leave **Starts** empty to show it now, or pick a time to schedule it. Leave **Ends** empty to show it until it's stopped. **Stop showing** ends it now and keeps it in the list. Turn off **People can dismiss it** for a notice everyone must keep seeing, like the demo notice: it then stays until it ends, and doesn't count as unread.
 
 ## Email, Slack and webhooks
 

@@ -52,6 +52,17 @@ public sealed class DemoTests(DemoApiFactory factory)
     }
 
     [Fact]
+    public async Task Everyone_gets_the_demo_notice_as_an_announcement_they_cannot_dismiss()
+    {
+        var (visitor, _) = await VisitorAsync();
+        using var response = await visitor.GetAsync(new Uri("/api/notifications", UriKind.Relative));
+        var notice = Assert.Single((await response.ReadAsync<AnnouncementInboxDto>()).Announcements, a => a.Title == DemoSeeder.NoticeTitle);
+        Assert.False(notice.Dismissable);
+        Assert.Contains("reset every day", notice.Body);
+        Assert.Equal(Practice, notice.Link);
+    }
+
+    [Fact]
     public async Task Comments_only_go_on_the_practice_page_and_never_freehand()
     {
         var (visitor, _) = await VisitorAsync();

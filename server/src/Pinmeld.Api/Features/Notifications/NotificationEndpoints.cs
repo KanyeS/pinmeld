@@ -15,7 +15,7 @@ public sealed record NotificationActor(Guid Id, string DisplayName, string FullN
 public sealed record NotificationResponse(
     Guid Id, [property: AllowedValues(NotificationKinds.Mention, NotificationKinds.Reply, NotificationKinds.Resolved, NotificationKinds.IssueClosed, NotificationKinds.IssueComment, NotificationKinds.AccessRequested, NotificationKinds.AccessGranted, NotificationKinds.AccessDeclined, NotificationKinds.TaskAssigned, NotificationKinds.TaskDue, NotificationKinds.TaskOverdue)] string Kind, NotificationActor? Actor, Guid OrganizationId, Guid? AnnotationId, Guid? DocId, string Preview, string Where, DateTime CreatedAt, bool Read, Guid? ProjectId = null, string? TaskKey = null);
 
-/// <param name="Unread">Unread notifications, and live announcements you haven't dismissed.</param>
+/// <param name="Unread">Unread notifications, and live announcements you can dismiss and haven't.</param>
 /// <param name="Announcements">Live announcements for you, newest first, dismissed ones included (as read).</param>
 public sealed record InboxResponse(int Unread, IReadOnlyList<NotificationResponse> Items, IReadOnlyList<AnnouncementResponse> Announcements);
 
@@ -114,7 +114,7 @@ internal static class NotificationEndpoints
             .Select(a => new { a.Id, a.OrganizationId, FeatureId = a.FeatureId!.Value }).ToListAsync(ct);
         var hidden = await Pinmeld.Api.Access.FeatureAccess.HiddenAsync(db, userId, [.. inFeatures.Select(a => a.OrganizationId).Distinct()], ct);
         var hiddenComments = inFeatures.Where(a => hidden.Contains(a.FeatureId)).Select(a => a.Id).ToHashSet();
-        return TypedResults.Ok(new InboxResponse(unread + announcements.Count(a => !a.Read), [.. rows.Select(n => (n.DocId is { } d && !visible.Contains(d)) || (n.AnnotationId is { } c && hiddenComments.Contains(c))
+        return TypedResults.Ok(new InboxResponse(unread + announcements.Count(a => a.Dismissable && !a.Read), [.. rows.Select(n => (n.DocId is { } d && !visible.Contains(d)) || (n.AnnotationId is { } c && hiddenComments.Contains(c))
             ? new NotificationResponse(
                 n.Id, n.Kind, n.ActorUserId is { } a1 ? actors.GetValueOrDefault(a1) : null, n.OrganizationId, null, null, "",
                 n.DocId is not null ? "A doc you can no longer open" : "A comment you can no longer open",

@@ -2,7 +2,7 @@ import { Button } from "@pinmeld/ui/components/button";
 import { useEffect, useState } from "react";
 import { type StateResponse, send } from "@/lib/messages";
 import { activeTabId, requestSiteAccess } from "./browser";
-import { CommentIcon, CursorIcon } from "./icons";
+import { CommentIcon, CursorIcon, MapIcon } from "./icons";
 import { Notifications } from "./Notifications";
 import { ConnectAssistant, ErrorText, Hint, OpenDocs, ScreenshotAccess } from "./parts";
 
@@ -78,6 +78,8 @@ export function SignedIn({
       {me.features.liveCursors && <LiveCursors onError={setError} />}
       <ScreenshotAccess />
       <Notifications />
+      {/* Hidden while an administrator has turned site maps (or docs) off. */}
+      {me.features.siteMaps && <MapThisSite />}
       {/* Hidden while an administrator has turned docs off. */}
       {me.features.docs && state.serverUrl && <OpenDocs serverUrl={state.serverUrl} organizations={me.organizations} />}
       {/* Hidden while an administrator has turned AI assistants off. */}
@@ -85,6 +87,26 @@ export function SignedIn({
       <ErrorText>{error}</ErrorText>
       {footer}
     </>
+  );
+}
+
+/** Opens the site map page for the current tab's site: it follows the site's links and maps the pages it reaches. */
+function MapThisSite() {
+  const open = async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const url = tab?.url && /^https?:/i.test(tab.url) ? tab.url : "";
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`sitemap.html?url=${encodeURIComponent(url)}`) });
+    window.close();
+  };
+  return (
+    <Button
+      variant="outline"
+      title="Follow this site's links and map the pages they reach, with broken links and pages keyboard users can't get to"
+      onClick={() => void open()}
+    >
+      <MapIcon />
+      Map this site
+    </Button>
   );
 }
 

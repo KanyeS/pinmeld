@@ -158,17 +158,22 @@ export function NotificationBell() {
   );
 }
 
-/** An announcement under the bell: its whole text (not a link to elsewhere); unread until dismissed here or on its banner. */
+/**
+ * An announcement under the bell: its whole text (not a link to elsewhere); unread until dismissed here or on its banner,
+ * unless it can't be dismissed (then never unread).
+ */
 function AnnouncementItem({ announcement: a, onRead }: { announcement: AnnouncementResponse; onRead: () => void }) {
   return (
     <div className={`rounded-xl px-2 py-2 text-sm ${a.read ? "opacity-70" : ""}`}>
       <span className="mb-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-        {!a.read && <span role="img" aria-label="unread" className="inline-block size-2 rounded-full bg-primary" />}
+        {a.dismissable && !a.read && (
+          <span role="img" aria-label="unread" className="inline-block size-2 rounded-full bg-primary" />
+        )}
         <Megaphone className="size-3.5" />
         <span className="truncate">
           {audienceOf(a)} · {timeAgo(a.startsAt)}
         </span>
-        {!a.read && (
+        {a.dismissable && !a.read && (
           <Button variant="link" size="sm" className="ml-auto h-auto px-0 text-xs" onClick={onRead}>
             Dismiss
           </Button>

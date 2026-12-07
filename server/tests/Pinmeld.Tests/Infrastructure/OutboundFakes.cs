@@ -88,3 +88,20 @@ public sealed class FakeSiteThreatLookup : Pinmeld.Api.Features.Sites.ISiteThrea
     public Task<IReadOnlyList<(string Host, string Threat)>> SearchAsync(IReadOnlyList<string> hosts, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<(string Host, string Threat)>>([.. hosts.Where(Dangerous.ContainsKey).Select(h => (h, Dangerous[h]))]);
 }
+
+/// <summary>Stands in for PageSpeed Insights: answers <see cref="Result"/>, or fails with <see cref="Failure"/>.</summary>
+public sealed class FakePageSpeedClient : Pinmeld.Api.Features.SiteMaps.IPageSpeedClient
+{
+    public Pinmeld.Api.Features.SiteMaps.PageSpeedResult Result { get; set; } = new(
+        new(91, 87, 100, 92), new(1800, 0.02, 120, 900, 1500), null);
+
+    public string? Failure { get; set; }
+
+    public System.Collections.Concurrent.ConcurrentQueue<(string Url, string Strategy)> Calls { get; } = new();
+
+    public Task<Pinmeld.Api.Features.SiteMaps.PageSpeedResult> AuditAsync(string url, string strategy, CancellationToken ct)
+    {
+        Calls.Enqueue((url, strategy));
+        return Failure is { } failure ? throw new Pinmeld.Api.Features.SiteMaps.PageSpeedException(failure) : Task.FromResult(Result);
+    }
+}

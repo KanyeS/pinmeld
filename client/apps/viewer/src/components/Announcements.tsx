@@ -11,7 +11,10 @@ type Announcement = AnnouncementResponse;
 /** Each tone's icon, on banners. */
 export const ANNOUNCEMENT_ICONS = { info: Megaphone, warning: TriangleAlert, success: CircleCheck } as const;
 
-/** Live announcements you haven't dismissed, across the top of every page. Dismissing one marks it read under the bell too. */
+/**
+ * Live announcements you haven't dismissed, across the top of every page (ones that can't be dismissed are never read).
+ * Dismissing one marks it read under the bell too.
+ */
 export function AnnouncementBanners() {
   const { data } = useQuery(queries.inbox());
   const client = useQueryClient();
@@ -36,7 +39,12 @@ export function AnnouncementBanners() {
   return (
     <>
       {shown.map((a) => (
-        <TopBanner key={a.id} tone={a.tone} icon={ANNOUNCEMENT_ICONS[a.tone]} onDismiss={() => void dismiss(a.id)}>
+        <TopBanner
+          key={a.id}
+          tone={a.tone}
+          icon={ANNOUNCEMENT_ICONS[a.tone]}
+          onDismiss={a.dismissable ? () => void dismiss(a.id) : undefined}
+        >
           <AnnouncementText announcement={a} />
         </TopBanner>
       ))}

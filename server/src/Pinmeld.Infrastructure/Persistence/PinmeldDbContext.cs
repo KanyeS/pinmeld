@@ -110,6 +110,14 @@ public sealed class PinmeldDbContext(DbContextOptions<PinmeldDbContext> options)
 
     public DbSet<SiteVersion> SiteVersions => Set<SiteVersion>();
 
+    public DbSet<SiteMap> SiteMaps => Set<SiteMap>();
+
+    public DbSet<SiteMapRun> SiteMapRuns => Set<SiteMapRun>();
+
+    public DbSet<SiteMapPage> SiteMapPages => Set<SiteMapPage>();
+
+    public DbSet<SiteMapAudit> SiteMapAudits => Set<SiteMapAudit>();
+
     public DbSet<KanbanTask> KanbanTasks => Set<KanbanTask>();
 
     public DbSet<KanbanTaskAssignee> KanbanTaskAssignees => Set<KanbanTaskAssignee>();

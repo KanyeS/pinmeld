@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
+import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
 import { TitleRow } from "@/docs/doc-view/DocHeader";
@@ -24,6 +25,7 @@ import { docsApi } from "@/docs/docsApi";
 import { dateTime, formatBytes } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { Link, navigate } from "@/lib/router";
+import { MapSiteButton } from "./MapSiteButton";
 import {
   MAX_SITE_DESCRIPTION,
   type SiteFinding,
@@ -39,6 +41,7 @@ import {
  * what the checks found, and opens the site in a new tab, where people comment on it with the extension.
  */
 export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
+  const { me } = useMe();
   const info = useQuery(queries.doc(docId));
   const site = useQuery(siteQueries.site(docId));
   const client = useQueryClient();
@@ -111,6 +114,14 @@ export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
             <ExternalLink data-icon="inline-start" />
             Open site
           </Button>
+        )}
+        {live && me.features.siteMaps && (
+          <MapSiteButton
+            siteUrl={new URL(site.data.url, window.location.origin).href}
+            title={info.data.title}
+            orgId={orgId}
+            projectId={info.data.projectId ?? null}
+          />
         )}
         {info.data.canManage && (
           <ConfirmButton

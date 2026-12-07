@@ -86,8 +86,10 @@ export class InboxView {
   }
 
   #announcement(a: Announcement, serverUrl: string): ComponentChild {
+    // One that can't be dismissed is never unread, and clicking it does nothing.
+    const unread = a.dismissable && !a.read;
     const read = () => {
-      if (!a.read)
+      if (unread)
         void call({ type: "live.inboxRead", ids: [a.id] })
           .then(() => this.load())
           .catch(() => undefined);
@@ -96,12 +98,12 @@ export class InboxView {
     return (
       <li
         key={a.id}
-        className={`item announcement ${TONE_CLASS[a.tone]} ${a.read ? "read" : "unread"}`}
-        title={a.read ? "" : "Dismiss"}
+        className={`item announcement ${TONE_CLASS[a.tone]} ${!a.dismissable ? "fixed" : a.read ? "read" : "unread"}`}
+        title={unread ? "Dismiss" : ""}
         onClick={read}
       >
         <div className="meta">
-          {!a.read && <span className="unread-dot" role="img" aria-label="unread" />}
+          {unread && <span className="unread-dot" role="img" aria-label="unread" />}
           <span className="muted where">
             Announcement · {a.projectName ? `${a.organizationName} · ${a.projectName}` : a.organizationName}
           </span>

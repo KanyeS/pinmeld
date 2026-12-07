@@ -754,6 +754,7 @@ describe("inbox", () => {
                 status: "live",
                 author: null,
                 read: false,
+                dismissable: true,
               },
             ],
           }

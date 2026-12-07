@@ -23,7 +23,7 @@ public sealed record DocActor(Guid Id, string DisplayName, string? FullName = nu
 /// <param name="IsTemplate">Whether it's a template, offered when adding a doc.</param>
 public sealed record DocSummaryResponse(
     Guid Id, string Folder, string Title, DateTime UpdatedAt, IReadOnlyList<string> Tags, string? Icon = null, string? Color = null,
-    [property: AllowedValues("doc", "board", "kanban", "site")] string Kind = DocKinds.Doc, Guid? ProjectId = null, Guid? FeatureId = null,
+    [property: AllowedValues("doc", "board", "kanban", "site", "sitemap")] string Kind = DocKinds.Doc, Guid? ProjectId = null, Guid? FeatureId = null,
     bool IsLocked = false, bool IsTemplate = false);
 
 /// <summary>A product's feature, as a doc space lists it.</summary>
@@ -71,7 +71,7 @@ public sealed record DocResponse(
     bool CanEdit, IReadOnlyList<string> Tags, IReadOnlyList<DocSummaryResponse> Backlinks, IReadOnlyList<DocCommentLinkResponse> CommentBacklinks,
     IReadOnlyList<DocLinkResponse> Links, IReadOnlyList<Guid> CommentLinks, IReadOnlyList<Notifications.PersonResponse>? People = null,
     string? Icon = null, string? Color = null, bool CanManage = false, DocOrganizationResponse? SharedFrom = null, IReadOnlyList<DocOrgShareResponse>? SharedWith = null,
-    [property: AllowedValues("doc", "board", "kanban", "site")] string Kind = DocKinds.Doc, Guid? ProjectId = null, string? ProjectName = null,
+    [property: AllowedValues("doc", "board", "kanban", "site", "sitemap")] string Kind = DocKinds.Doc, Guid? ProjectId = null, string? ProjectName = null,
     Guid? FeatureId = null, string? FeatureName = null, bool IsLocked = false, bool CanLock = false, bool IsTemplate = false);
 
 /// <param name="Id">The organisation.</param>
@@ -85,7 +85,7 @@ public sealed record DocOrgShareResponse(Guid OrganizationId, string Name, bool 
 /// <param name="CanEdit">Whether the caller can edit its text.</param>
 public sealed record SharedDocResponse(
     Guid Id, string Title, DateTime UpdatedAt, DocOrganizationResponse From, bool CanEdit, string? Icon = null, string? Color = null,
-    [property: AllowedValues("doc", "board", "kanban", "site")] string Kind = DocKinds.Doc);
+    [property: AllowedValues("doc", "board", "kanban", "site", "sitemap")] string Kind = DocKinds.Doc);
 
 /// <param name="RelinkDocs">After a rename or move: docs whose text links the old name. The client that renamed rewrites those links.</param>
 public sealed record DocChangedResponse(DocResponse Doc, IReadOnlyList<Guid> RelinkDocs);
@@ -262,7 +262,7 @@ internal static class DocEndpoints
         var kind = string.IsNullOrEmpty(request.Kind) ? DocKinds.Doc : request.Kind;
         if (!DocKinds.IsValid(kind))
         {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["kind"] = ["A doc's kind is \"doc\", \"board\", \"kanban\" or \"site\"."] });
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["kind"] = ["A doc's kind is \"doc\", \"board\", \"kanban\", \"site\" or \"sitemap\"."] });
         }
 
         if (kind == DocKinds.Board && !await features.IsEnabledAsync(Feature.Boards, ct))
@@ -278,6 +278,11 @@ internal static class DocEndpoints
         if (kind == DocKinds.Site && !await features.IsEnabledAsync(Feature.Sites, ct))
         {
             return FeatureSwitchExtensions.TurnedOff(Feature.Sites);
+        }
+
+        if (kind == DocKinds.SiteMap && !await features.IsEnabledAsync(Feature.SiteMaps, ct))
+        {
+            return FeatureSwitchExtensions.TurnedOff(Feature.SiteMaps);
         }
 
         var prefix = request.KeyPrefix?.Trim().ToUpperInvariant();
@@ -328,6 +333,12 @@ internal static class DocEndpoints
             doc.Content = Sites.SiteEndpoints.Summary(site, null);
         }
 
+        var siteMap = kind == DocKinds.SiteMap ? new SiteMap { DocId = doc.Id, OrganizationId = orgId } : null;
+        if (siteMap is not null)
+        {
+            doc.Content = SiteMaps.SiteMapEndpoints.Summary(null);
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.Docs.Add(doc);
         db.DocRevisions.Add(Revision(doc, DocActions.Created, userId, now));
@@ -343,6 +354,11 @@ internal static class DocEndpoints
         if (site is not null)
         {
             db.HostedSites.Add(site);
+        }
+
+        if (siteMap is not null)
+        {
+            db.SiteMaps.Add(siteMap);
         }
 
         await db.SaveChangesAsync(ct);

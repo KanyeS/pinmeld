@@ -137,10 +137,13 @@ public static class DocKinds
     /// <summary>A built prototype site, uploaded as a zip and served sandboxed for comments (<see cref="HostedSite"/>).</summary>
     public const string Site = "site";
 
-    public static bool IsValid(string? kind) => kind is Doc or Board or Kanban or Site;
+    /// <summary>The pages of a site reachable by its links, found by the extension (<see cref="Pinmeld.Domain.Docs.SiteMap"/>).</summary>
+    public const string SiteMap = "sitemap";
+
+    public static bool IsValid(string? kind) => kind is Doc or Board or Kanban or Site or SiteMap;
 
     /// <summary>Kinds whose <see cref="Doc.Content"/> is written by the server, not typed: there's no text to edit live.</summary>
-    public static bool HasNoText(string? kind) => kind is Site;
+    public static bool HasNoText(string? kind) => kind is Site or SiteMap;
 
     /// <summary>Kinds whose Yjs document holds maps, not text: any edit is a change, and history keeps the whole state.</summary>
     public static bool HasCards(string? kind) => kind is Board or Kanban;

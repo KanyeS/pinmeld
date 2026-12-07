@@ -352,6 +352,11 @@ internal static class PinmeldTools
             throw new McpException("That's a hosted site, not a doc: it has no text to edit. New versions are uploaded in Pinmeld.");
         }
 
+        if (kind == DocKinds.SiteMap)
+        {
+            throw new McpException("That's a site map, not a doc: it has no text to edit. It's made by the extension following the site's links.");
+        }
+
         var result = await docText.EditAsync(docId, currentUser.Id!.Value, before => mode switch
         {
             "replace_all" => [Minimal(before, text)],

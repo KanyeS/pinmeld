@@ -270,6 +270,10 @@ button.link.danger {
   border-radius: 4px 14px 14px 4px;
   background: color-mix(in oklch, var(--tone) 8%, transparent);
 }
+/* One that can't be dismissed: clicking it does nothing. */
+.announcement.fixed {
+  cursor: default;
+}
 .tone-info {
   --tone: #0284c7;
 }

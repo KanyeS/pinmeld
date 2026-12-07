@@ -10,22 +10,26 @@ using Microsoft.EntityFrameworkCore;
 namespace Pinmeld.Api.Features.Notifications;
 
 /// <param name="ProjectId">The product it's for; null for the whole organisation.</param>
-/// <param name="Read">Whether you've dismissed it (it no longer shows at the top for you).</param>
+/// <param name="Read">Whether you've dismissed it (it no longer shows at the top for you). Never for one that can't be dismissed.</param>
+/// <param name="Dismissable">Whether people can close it; when not, it shows until it ends and isn't counted as unread.</param>
 public sealed record AnnouncementResponse(
     Guid Id, Guid OrganizationId, string OrganizationName, Guid? ProjectId, string? ProjectName, string Title, string Body, string? Link,
     [property: AllowedValues(AnnouncementTones.Info, AnnouncementTones.Warning, AnnouncementTones.Success)] string Tone,
     DateTime StartsAt, DateTime? EndsAt,
     [property: AllowedValues(AnnouncementStatuses.Scheduled, AnnouncementStatuses.Live, AnnouncementStatuses.Ended)] string Status,
-    NotificationActor? Author, bool Read);
+    NotificationActor? Author, bool Read, bool Dismissable);
 
 /// <param name="StartsAt">When it starts showing; leave out for now.</param>
 /// <param name="EndsAt">When it stops showing; leave out to show it until it's removed.</param>
-public sealed record CreateAnnouncementRequest(string Title, string? Body, string? Link, string? Tone, Guid? ProjectId, DateTime? StartsAt, DateTime? EndsAt);
+/// <param name="Dismissable">Whether people can close it (the default).</param>
+public sealed record CreateAnnouncementRequest(
+    string Title, string? Body, string? Link, string? Tone, Guid? ProjectId, DateTime? StartsAt, DateTime? EndsAt, bool Dismissable = true);
 
 /// <param name="ClearEndsAt">Show it until it's removed.</param>
 /// <param name="EndNow">Stop showing it now (keeps it in the list, ended).</param>
 public sealed record UpdateAnnouncementRequest(
-    string? Title, string? Body, string? Link, string? Tone, DateTime? StartsAt, DateTime? EndsAt, bool ClearEndsAt = false, bool EndNow = false);
+    string? Title, string? Body, string? Link, string? Tone, DateTime? StartsAt, DateTime? EndsAt, bool ClearEndsAt = false, bool EndNow = false,
+    bool? Dismissable = null);
 
 public static class AnnouncementStatuses
 {
@@ -85,7 +89,7 @@ internal static class AnnouncementEndpoints
     public static async Task DismissAsync(PinmeldDbContext db, AccessService access, Guid userId, IReadOnlyCollection<Guid>? ids, DateTime now, CancellationToken ct)
     {
         var live = await LiveForAsync(db, access, userId, now, ct);
-        var dismiss = live.Where(a => !a.Read && (ids is null || ids.Contains(a.Id))).Select(a => a.Id).ToList();
+        var dismiss = live.Where(a => a.Dismissable && !a.Read && (ids is null || ids.Contains(a.Id))).Select(a => a.Id).ToList();
         if (dismiss.Count == 0)
         {
             return;
@@ -157,6 +161,7 @@ internal static class AnnouncementEndpoints
             Body = (request.Body ?? "").Trim(),
             Link = Link(request.Link),
             Tone = request.Tone ?? AnnouncementTones.Info,
+            Dismissable = request.Dismissable,
             StartsAt = startsAt,
             EndsAt = endsAt,
             CreatedByUserId = currentUser.Id!.Value,
@@ -205,6 +210,7 @@ internal static class AnnouncementEndpoints
         announcement.Body = body.Trim();
         announcement.Link = Link(link);
         announcement.Tone = tone;
+        announcement.Dismissable = request.Dismissable ?? announcement.Dismissable;
         announcement.StartsAt = startsAt;
         announcement.EndsAt = endsAt;
         announcement.UpdatedAt = now;
@@ -269,7 +275,7 @@ internal static class AnnouncementEndpoints
             a.Id, a.OrganizationId, orgs.GetValueOrDefault(a.OrganizationId, ""), a.ProjectId, a.ProjectId is { } p ? projects.GetValueOrDefault(p) : null,
             a.Title, a.Body, a.Link, a.Tone, a.StartsAt, a.EndsAt,
             a.StartsAt > now ? AnnouncementStatuses.Scheduled : a.IsLive(now) ? AnnouncementStatuses.Live : AnnouncementStatuses.Ended,
-            authors.GetValueOrDefault(a.CreatedByUserId), read.Contains(a.Id)))];
+            authors.GetValueOrDefault(a.CreatedByUserId), a.Dismissable && read.Contains(a.Id), a.Dismissable))];
     }
 
     private static IResult? Validate(string? title, string? body, string? link, string? tone, DateTime startsAt, DateTime? endsAt)

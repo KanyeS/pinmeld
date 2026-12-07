@@ -1,0 +1,184 @@
+namespace Pinmeld.Domain.Docs;
+
+/// <summary>
+/// What a site map (a doc of kind <see cref="DocKinds.SiteMap"/>) keeps outside the doc: the site it maps. A site map is
+/// the pages of a site that can be reached by following its links, found by the extension in the person's own browser
+/// (so logged-in areas work and Pinmeld's server never fetches the site), kept as runs so they can be compared.
+/// </summary>
+public sealed class SiteMap
+{
+    public const int MaxUrlLength = 2000;
+
+    /// <summary>The most runs kept per map; older ones are deleted when a new one starts.</summary>
+    public const int KeepRuns = 10;
+
+    public required Guid DocId { get; init; }
+
+    public required Guid OrganizationId { get; init; }
+
+    /// <summary>Where the latest run started; empty until the first run.</summary>
+    public string StartUrl { get; set; } = "";
+
+    /// <summary>The most route rules a map keeps.</summary>
+    public const int MaxRouteRules = 100;
+
+    /// <summary>
+    /// People's rules for which parts of the site's addresses are slugs, as JSON: a list of <c>{ parent, group }</c>. With
+    /// <c>group</c> true the pages under <c>parent</c> (<c>/c</c>) are one route (<c>/c/:slug</c>); with false each is its own,
+    /// whatever was learned.
+    /// </summary>
+    public string RouteRules { get; set; } = "[]";
+}
+
+/// <summary>One crawl of a site map's site: started, filled in batches of pages as the extension visits them, then finished.</summary>
+public sealed class SiteMapRun
+{
+    /// <summary>The most pages one run can hold: what "until it's done" stops at (about 40 MB of pages).</summary>
+    public const int MaxPagesLimit = 2000;
+
+    public const int MaxNoteLength = 500;
+
+    public const int MaxSitemapUrls = 2000;
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public required Guid DocId { get; init; }
+
+    public required string StartUrl { get; init; }
+
+    /// <summary>The page cap chosen for this run.</summary>
+    public required int MaxPages { get; init; }
+
+    /// <summary>See <see cref="SiteMapRunStatuses"/>.</summary>
+    public string Status { get; set; } = SiteMapRunStatuses.Running;
+
+    /// <summary>Whether the crawl stopped because it reached <see cref="MaxPages"/> with pages still to visit.</summary>
+    public bool Capped { get; set; }
+
+    public int PageCount { get; set; }
+
+    /// <summary>Why it stopped or failed, in the extension's words.</summary>
+    public string? Note { get; set; }
+
+    /// <summary>The addresses the site's sitemap.xml lists, as a JSON list of strings, to compare with what links reach.</summary>
+    public string SitemapUrls { get; set; } = "[]";
+
+    /// <summary>The most learned groups a run keeps.</summary>
+    public const int MaxGroups = 200;
+
+    /// <summary>
+    /// The routes whose next part the crawl learned is a slug, as a JSON list (<c>/c</c> for <c>/c/:slug</c>): applied to
+    /// all the run's pages when it's read, including those sent before it was learned.
+    /// </summary>
+    public string Groups { get; set; } = "[]";
+
+    public required Guid StartedByUserId { get; init; }
+
+    public DateTime StartedAt { get; init; }
+
+    public DateTime? FinishedAt { get; set; }
+}
+
+public static class SiteMapRunStatuses
+{
+    public const string Running = "running";
+    public const string Done = "done";
+
+    /// <summary>Stopped by the person before it ran out of pages.</summary>
+    public const string Stopped = "stopped";
+
+    public const string Failed = "failed";
+
+    public static bool IsFinished(string? status) => status is Done or Stopped or Failed;
+}
+
+/// <summary>One page a run visited: what it was, how it was reached, and what it links to.</summary>
+public sealed class SiteMapPage
+{
+    public const int MaxTitleLength = 300;
+    public const int MaxErrorLength = 500;
+    public const int MaxLinks = 500;
+    public const int MaxClickables = 20;
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public required Guid RunId { get; init; }
+
+    public required Guid DocId { get; init; }
+
+    /// <summary>The address visited, without its query or fragment (except a <c>#/</c> route).</summary>
+    public required string Url { get; init; }
+
+    /// <summary>The address with ids replaced by placeholders: <c>/docs/:id</c>. Pages with the same route are one node in the map.</summary>
+    public required string Route { get; set; }
+
+    /// <summary>Where the page ended up after redirects, when that differs from <see cref="Url"/>.</summary>
+    public string? FinalUrl { get; set; }
+
+    /// <summary>The HTTP status, when the browser says; null when it doesn't.</summary>
+    public int? Status { get; set; }
+
+    public string Title { get; set; } = "";
+
+    /// <summary>Clicks from the start page: 0 for the start page itself.</summary>
+    public int Depth { get; set; }
+
+    /// <summary>Why the page couldn't be read (it didn't load, or it left the site).</summary>
+    public string? Error { get; set; }
+
+    /// <summary>The links on the page, as JSON: a list of <c>{ url, route, text }</c> on the same site.</summary>
+    public string Links { get; set; } = "[]";
+
+    /// <summary>
+    /// Things on the page that look clickable but can't be reached with the keyboard (no link, button or tabindex), as
+    /// JSON: a list of <c>{ text, element }</c>.
+    /// </summary>
+    public string Clickables { get; set; } = "[]";
+
+    /// <summary>The page's skeleton as JSON: its size and the boxes of its regions, headings, text, images, buttons,
+    /// forms, fields and links, with the problems found on each. Null when the page couldn't be read.</summary>
+    public string? Skeleton { get; set; }
+
+    /// <summary>How long it took to load, as JSON (time to first byte, DOMContentLoaded, load, bytes, requests).</summary>
+    public string? Timing { get; set; }
+
+    /// <summary>What axe-core found, as JSON: the accessibility rules the page breaks, with some of the elements.</summary>
+    public string? Axe { get; set; }
+
+    /// <summary>Why axe-core couldn't check the page.</summary>
+    public string? AxeError { get; set; }
+
+    public DateTime CrawledAt { get; init; }
+}
+
+/// <summary>
+/// A PageSpeed Insights audit of one of a site map's pages: Google runs Lighthouse on the public page and reports scores
+/// and loading metrics (and real visitors' Core Web Vitals, when Chrome has enough of them).
+/// </summary>
+public sealed class SiteMapAudit
+{
+    /// <summary>The most audits kept per page and strategy.</summary>
+    public const int Keep = 5;
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public required Guid DocId { get; init; }
+
+    public required string Url { get; init; }
+
+    /// <summary>mobile or desktop.</summary>
+    public required string Strategy { get; init; }
+
+    /// <summary>Lighthouse's category scores (0 to 100), as JSON.</summary>
+    public string Scores { get; init; } = "{}";
+
+    /// <summary>Lighthouse's measurements in its test run, as JSON.</summary>
+    public string Lab { get; init; } = "{}";
+
+    /// <summary>Real visitors' Core Web Vitals from Chrome, as JSON; null when Google has too few.</summary>
+    public string? Field { get; init; }
+
+    public required Guid RequestedByUserId { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+}

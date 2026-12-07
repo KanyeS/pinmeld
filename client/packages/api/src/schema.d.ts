@@ -518,6 +518,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sitemaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Site maps the caller can see whose site is at the given origin (https://example.com), to run one again */
+        get: {
+            parameters: {
+                query: {
+                    origin: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapSummaryResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/activity": {
         parameters: {
             query?: never;
@@ -6329,6 +6367,358 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/docs/{docId}/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A site map's site and its runs, newest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One run: the pages it visited, their links, and what it found */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapRunDetailResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a run (Commenter and above). The extension then sends the pages it visits, and finishes it. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartSiteMapRunRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapRunResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/runs/{runId}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add visited pages to a running run (only the person who started it) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteMapPagesRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapRunResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/runs/{runId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish a run (only the person who started it) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FinishSiteMapRunRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapRunResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/route-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set which parts of the site's addresses are slugs, so their pages are one route (Commenter and above) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetSiteMapRouteRulesRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapRouteRule"][];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/runs/{runId}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of a run in full: its skeleton and every element axe-core reported */
+        get: {
+            parameters: {
+                query: {
+                    url: string;
+                };
+                header?: never;
+                path: {
+                    docId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapPageResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The PageSpeed Insights audits of the map's pages, newest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapAuditResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Audit one of the map's pages with PageSpeed Insights (Commenter and above). Google fetches the page, so it must be public. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartSiteMapAuditRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapAuditResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6621,6 +7011,7 @@ export interface components {
             status: "scheduled" | "live" | "ended";
             author: null | components["schemas"]["NotificationActor"];
             read: boolean;
+            dismissable: boolean;
         };
         AppearanceResponse: {
             accent: null | string;
@@ -6651,6 +7042,20 @@ export interface components {
             fullName?: null | string;
             role?: null | components["schemas"]["Role"];
         };
+        AxeNode: {
+            s: string;
+            html: string;
+            r: null | number[];
+        };
+        AxeViolation: {
+            id: string;
+            impact: string;
+            help: string;
+            url: string;
+            /** Format: int32 */
+            count: number;
+            nodes: components["schemas"]["AxeNode"][];
+        };
         BoardCardsRequest: {
             docIds: string[];
         };
@@ -6662,7 +7067,7 @@ export interface components {
             folder: string;
             title: string;
             /** @enum {string} */
-            kind: "doc" | "board" | "kanban" | "site";
+            kind: "doc" | "board" | "kanban" | "site" | "sitemap";
             icon: null | string;
             color: null | string;
             /** Format: date-time */
@@ -6721,6 +7126,8 @@ export interface components {
             startsAt?: null | string;
             /** Format: date-time */
             endsAt?: null | string;
+            /** @default true */
+            dismissable?: boolean;
         };
         CreateDocRequest: {
             folder?: null | string;
@@ -6946,7 +7353,7 @@ export interface components {
              * @default doc
              * @enum {string}
              */
-            kind?: "doc" | "board" | "kanban" | "site";
+            kind?: "doc" | "board" | "kanban" | "site" | "sitemap";
             /** Format: uuid */
             projectId?: null | string;
             projectName?: null | string;
@@ -7028,7 +7435,7 @@ export interface components {
              * @default doc
              * @enum {string}
              */
-            kind?: "doc" | "board" | "kanban" | "site";
+            kind?: "doc" | "board" | "kanban" | "site" | "sitemap";
             /** Format: uuid */
             projectId?: null | string;
             /** Format: uuid */
@@ -7126,7 +7533,18 @@ export interface components {
             kanban?: boolean;
             /** @default false */
             sites?: boolean;
+            /** @default false */
+            siteMaps?: boolean;
             demo?: null | components["schemas"]["DemoInfo"];
+        };
+        FinishSiteMapRunRequest: {
+            /** @enum {string} */
+            status: "done" | "stopped" | "failed";
+            /** @default false */
+            capped?: boolean;
+            note?: null | string;
+            sitemapUrls?: null | string[];
+            groups?: null | string[];
         };
         FolderRequest: {
             path: string;
@@ -7481,6 +7899,37 @@ export interface components {
             createdAt: string;
             myRole: components["schemas"]["Role"];
         };
+        PageSpeedField: {
+            /** Format: double */
+            lcpMs: null | number;
+            /** Format: double */
+            cls: null | number;
+            /** Format: double */
+            inpMs: null | number;
+            overall: null | string;
+        };
+        PageSpeedLab: {
+            /** Format: double */
+            lcpMs: null | number;
+            /** Format: double */
+            cls: null | number;
+            /** Format: double */
+            tbtMs: null | number;
+            /** Format: double */
+            fcpMs: null | number;
+            /** Format: double */
+            speedIndexMs: null | number;
+        };
+        PageSpeedScores: {
+            /** Format: int32 */
+            performance: null | number;
+            /** Format: int32 */
+            accessibility: null | number;
+            /** Format: int32 */
+            bestPractices: null | number;
+            /** Format: int32 */
+            seo: null | number;
+        };
         PerformanceFeatureResponse: {
             stats: components["schemas"]["PerformanceStatsResponse"];
             /** Format: double */
@@ -7666,6 +8115,9 @@ export interface components {
         SetRoleRequest: {
             role?: null | components["schemas"]["Role"];
         };
+        SetSiteMapRouteRulesRequest: {
+            rules: components["schemas"]["SiteMapRouteRule"][];
+        };
         ShareDocWithOrganizationRequest: {
             canEdit: boolean;
         };
@@ -7713,7 +8165,7 @@ export interface components {
              * @default doc
              * @enum {string}
              */
-            kind?: "doc" | "board" | "kanban" | "site";
+            kind?: "doc" | "board" | "kanban" | "site" | "sitemap";
         };
         SignInProvider: {
             id: string;
@@ -7755,6 +8207,145 @@ export interface components {
             detail: null | string;
             link: null | string;
         };
+        SiteMapAuditResponse: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            /** @enum {string} */
+            strategy: "mobile" | "desktop";
+            scores: components["schemas"]["PageSpeedScores"];
+            lab: components["schemas"]["PageSpeedLab"];
+            field: null | components["schemas"]["PageSpeedField"];
+            requestedBy: components["schemas"]["DocActor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SiteMapClickable: {
+            text: string;
+            element: string;
+        };
+        SiteMapFindingResponse: {
+            /** @enum {string} */
+            kind: "broken" | "leaves" | "deep" | "keyboard" | "sitemap" | "feature" | "accessibility" | "structure" | "slow";
+            /** @enum {string} */
+            severity: "error" | "warning" | "info";
+            title: string;
+            detail: null | string;
+            url: null | string;
+            pages: string[];
+            link?: null | string;
+            rule?: null | string;
+        };
+        SiteMapLink: {
+            url: string;
+            route: string;
+            text: string;
+        };
+        SiteMapPageRequest: {
+            url: string;
+            route: string;
+            finalUrl?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            title?: null | string;
+            /** Format: int32 */
+            depth: number;
+            error?: null | string;
+            links?: null | components["schemas"]["SiteMapLink"][];
+            clickables?: null | components["schemas"]["SiteMapClickable"][];
+            skeleton?: null | components["schemas"]["SiteMapSkeleton"];
+            timing?: null | components["schemas"]["SiteMapTiming"];
+            axe?: null | components["schemas"]["AxeViolation"][];
+            axeError?: null | string;
+        };
+        SiteMapPageResponse: {
+            url: string;
+            route: string;
+            finalUrl: null | string;
+            /** Format: int32 */
+            status: null | number;
+            title: string;
+            /** Format: int32 */
+            depth: number;
+            error: null | string;
+            links: components["schemas"]["SiteMapLink"][];
+            clickables: components["schemas"]["SiteMapClickable"][];
+            timing?: null | components["schemas"]["SiteMapTiming"];
+            skeleton?: null | components["schemas"]["SiteMapSkeleton"];
+            axe?: null | components["schemas"]["AxeViolation"][];
+            axeError?: null | string;
+        };
+        SiteMapPagesRequest: {
+            pages: components["schemas"]["SiteMapPageRequest"][];
+            groups?: null | string[];
+        };
+        SiteMapResponse: {
+            startUrl: string;
+            canRun: boolean;
+            runs: components["schemas"]["SiteMapRunResponse"][];
+            routeRules: components["schemas"]["SiteMapRouteRule"][];
+        };
+        SiteMapRouteRule: {
+            parent: string;
+            group: boolean;
+        };
+        SiteMapRunDetailResponse: {
+            run: components["schemas"]["SiteMapRunResponse"];
+            pages: components["schemas"]["SiteMapPageResponse"][];
+            findings: components["schemas"]["SiteMapFindingResponse"][];
+        };
+        SiteMapRunResponse: {
+            /** Format: uuid */
+            id: string;
+            startUrl: string;
+            /** @enum {string} */
+            status: "running" | "done" | "stopped" | "failed";
+            capped: boolean;
+            /** Format: int32 */
+            pageCount: number;
+            /** Format: int32 */
+            maxPages: number;
+            note: null | string;
+            startedBy: components["schemas"]["DocActor"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            groups: string[];
+        };
+        SiteMapSkeleton: {
+            /** Format: int32 */
+            w: number;
+            /** Format: int32 */
+            h: number;
+            blocks: components["schemas"]["SkeletonBlock"][];
+            issues: string[];
+        };
+        SiteMapSummaryResponse: {
+            /** Format: uuid */
+            docId: string;
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** Format: uuid */
+            projectId: null | string;
+            title: string;
+            startUrl: string;
+            /** Format: date-time */
+            lastRunAt: null | string;
+        };
+        SiteMapTiming: {
+            /** Format: int32 */
+            ttfb: null | number;
+            /** Format: int32 */
+            dcl: null | number;
+            /** Format: int32 */
+            load: null | number;
+            /** Format: int64 */
+            bytes: null | number;
+            /** Format: int32 */
+            requests: number;
+        };
         SiteResponse: {
             url: string;
             /** Format: int32 */
@@ -7783,6 +8374,28 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             live: boolean;
+        };
+        SkeletonBlock: {
+            k: string;
+            r: number[];
+            t?: null | string;
+            /** Format: int32 */
+            l?: null | number;
+            i?: null | string[];
+            s?: null | string;
+        };
+        StartSiteMapAuditRequest: {
+            url: string;
+            /**
+             * @default mobile
+             * @enum {string}
+             */
+            strategy?: "mobile" | "desktop";
+        };
+        StartSiteMapRunRequest: {
+            startUrl: string;
+            /** Format: int32 */
+            maxPages?: null | number;
         };
         StorageCategoryResponse: {
             id: string;
@@ -8065,6 +8678,7 @@ export interface components {
             clearEndsAt?: boolean;
             /** @default false */
             endNow?: boolean;
+            dismissable?: null | boolean;
         };
         UpdateAppearanceRequest: {
             accent?: null | string;
@@ -8095,6 +8709,7 @@ export interface components {
             boards?: null | boolean;
             kanban?: null | boolean;
             sites?: null | boolean;
+            siteMaps?: null | boolean;
         };
         UpdateIntegrationRequest: {
             name?: null | string;
@@ -8192,6 +8807,8 @@ export type AppearanceResponse = components['schemas']['AppearanceResponse'];
 export type ApproveAccessRequest = components['schemas']['ApproveAccessRequest'];
 export type AuditEventResponse = components['schemas']['AuditEventResponse'];
 export type AuthorSummary = components['schemas']['AuthorSummary'];
+export type AxeNode = components['schemas']['AxeNode'];
+export type AxeViolation = components['schemas']['AxeViolation'];
 export type BoardCardsRequest = components['schemas']['BoardCardsRequest'];
 export type BoardDocCardResponse = components['schemas']['BoardDocCardResponse'];
 export type BoardMediaResponse = components['schemas']['BoardMediaResponse'];
@@ -8245,6 +8862,7 @@ export type FeatureResponse = components['schemas']['FeatureResponse'];
 export type FeatureSettingResponse = components['schemas']['FeatureSettingResponse'];
 export type FeatureSource = components['schemas']['FeatureSource'];
 export type FeaturesResponse = components['schemas']['FeaturesResponse'];
+export type FinishSiteMapRunRequest = components['schemas']['FinishSiteMapRunRequest'];
 export type FolderRequest = components['schemas']['FolderRequest'];
 export type FoundIssue = components['schemas']['FoundIssue'];
 export type GrantResponse = components['schemas']['GrantResponse'];
@@ -8282,6 +8900,9 @@ export type NetworkListSource = components['schemas']['NetworkListSource'];
 export type NotificationActor = components['schemas']['NotificationActor'];
 export type NotificationResponse = components['schemas']['NotificationResponse'];
 export type OrganizationResponse = components['schemas']['OrganizationResponse'];
+export type PageSpeedField = components['schemas']['PageSpeedField'];
+export type PageSpeedLab = components['schemas']['PageSpeedLab'];
+export type PageSpeedScores = components['schemas']['PageSpeedScores'];
 export type PerformanceFeatureResponse = components['schemas']['PerformanceFeatureResponse'];
 export type PerformanceResponse = components['schemas']['PerformanceResponse'];
 export type PerformanceStatsResponse = components['schemas']['PerformanceStatsResponse'];
@@ -8306,6 +8927,7 @@ export type SetAudienceRequest = components['schemas']['SetAudienceRequest'];
 export type SetCommentFeatureRequest = components['schemas']['SetCommentFeatureRequest'];
 export type SetGrantRequest = components['schemas']['SetGrantRequest'];
 export type SetRoleRequest = components['schemas']['SetRoleRequest'];
+export type SetSiteMapRouteRulesRequest = components['schemas']['SetSiteMapRouteRulesRequest'];
 export type ShareDocWithOrganizationRequest = components['schemas']['ShareDocWithOrganizationRequest'];
 export type ShareResponse = components['schemas']['ShareResponse'];
 export type SharedDocResponse = components['schemas']['SharedDocResponse'];
@@ -8315,9 +8937,26 @@ export type SignInProviderSource = components['schemas']['SignInProviderSource']
 export type SignInProvidersResponse = components['schemas']['SignInProvidersResponse'];
 export type SiteDescriptionRequest = components['schemas']['SiteDescriptionRequest'];
 export type SiteFindingResponse = components['schemas']['SiteFindingResponse'];
+export type SiteMapAuditResponse = components['schemas']['SiteMapAuditResponse'];
+export type SiteMapClickable = components['schemas']['SiteMapClickable'];
+export type SiteMapFindingResponse = components['schemas']['SiteMapFindingResponse'];
+export type SiteMapLink = components['schemas']['SiteMapLink'];
+export type SiteMapPageRequest = components['schemas']['SiteMapPageRequest'];
+export type SiteMapPageResponse = components['schemas']['SiteMapPageResponse'];
+export type SiteMapPagesRequest = components['schemas']['SiteMapPagesRequest'];
+export type SiteMapResponse = components['schemas']['SiteMapResponse'];
+export type SiteMapRouteRule = components['schemas']['SiteMapRouteRule'];
+export type SiteMapRunDetailResponse = components['schemas']['SiteMapRunDetailResponse'];
+export type SiteMapRunResponse = components['schemas']['SiteMapRunResponse'];
+export type SiteMapSkeleton = components['schemas']['SiteMapSkeleton'];
+export type SiteMapSummaryResponse = components['schemas']['SiteMapSummaryResponse'];
+export type SiteMapTiming = components['schemas']['SiteMapTiming'];
 export type SiteResponse = components['schemas']['SiteResponse'];
 export type SiteUploadResponse = components['schemas']['SiteUploadResponse'];
 export type SiteVersionResponse = components['schemas']['SiteVersionResponse'];
+export type SkeletonBlock = components['schemas']['SkeletonBlock'];
+export type StartSiteMapAuditRequest = components['schemas']['StartSiteMapAuditRequest'];
+export type StartSiteMapRunRequest = components['schemas']['StartSiteMapRunRequest'];
 export type StorageCategoryResponse = components['schemas']['StorageCategoryResponse'];
 export type StorageDeleteRequest = components['schemas']['StorageDeleteRequest'];
 export type StorageDeletedResponse = components['schemas']['StorageDeletedResponse'];

@@ -17,7 +17,7 @@ public sealed record BoardCardsRequest(IReadOnlyList<Guid> DocIds);
 /// <summary>A doc on a board's card: enough to draw the card without opening the doc.</summary>
 /// <param name="Excerpt">The start of its markdown, as of its last save.</param>
 public sealed record BoardDocCardResponse(
-    Guid Id, Guid OrganizationId, string Folder, string Title, [property: AllowedValues("doc", "board", "kanban", "site")] string Kind, string? Icon, string? Color,
+    Guid Id, Guid OrganizationId, string Folder, string Title, [property: AllowedValues("doc", "board", "kanban", "site", "sitemap")] string Kind, string? Icon, string? Color,
     DateTime UpdatedAt, string Excerpt);
 
 /// <param name="Id">The picture's id on the board, for its card: <c>/api/boards/{boardId}/media/{id}</c>.</param>

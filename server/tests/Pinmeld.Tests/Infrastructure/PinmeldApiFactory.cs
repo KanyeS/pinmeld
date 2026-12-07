@@ -54,6 +54,7 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     /// <summary>What the stand-in for Google Web Risk says is dangerous, by host.</summary>
     public FakeSiteThreatLookup SiteThreats { get; } = new();
+    public FakePageSpeedClient PageSpeed { get; } = new();
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -117,6 +118,7 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<Pinmeld.Api.Features.Notifications.IEmailSender>(Emails);
             services.AddSingleton<Pinmeld.Api.Features.Diagrams.IDiagramService>(Diagrams);
             services.AddSingleton<Pinmeld.Api.Features.Sites.ISiteThreatLookup>(SiteThreats);
+            services.AddSingleton<Pinmeld.Api.Features.SiteMaps.IPageSpeedClient>(PageSpeed);
             services.AddSingleton<Pinmeld.Api.Features.Annotations.INetworkLookup, FakeNetworkLookup>();
             services.AddHttpClient(Pinmeld.Api.Features.Notifications.NotificationDispatcher.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         });

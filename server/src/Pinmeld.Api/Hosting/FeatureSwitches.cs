@@ -36,6 +36,9 @@ public enum Feature
 
     /// <summary>Hosted sites: built prototype sites uploaded as a zip and served sandboxed, for comments. Needs docs.</summary>
     Sites,
+
+    /// <summary>Site maps: the pages of a site reachable by its links, found by the extension in the person's browser. Needs docs.</summary>
+    SiteMaps,
 }
 
 /// <summary>
@@ -65,6 +68,8 @@ public sealed class FeatureOptions
 
     public bool Sites { get; set; } = true;
 
+    public bool SiteMaps { get; set; } = true;
+
     public bool this[Feature feature] => feature switch
     {
         Feature.Docs => Docs,
@@ -76,6 +81,7 @@ public sealed class FeatureOptions
         Feature.Boards => Boards,
         Feature.Kanban => Kanban,
         Feature.Sites => Sites,
+        Feature.SiteMaps => SiteMaps,
         _ => true,
     };
 }
@@ -99,10 +105,10 @@ public sealed record FeatureState(bool Enabled, FeatureSource Source);
 public sealed class FeatureSwitches(IOptions<FeatureOptions> options, IServiceScopeFactory scopes, IOptions<Demo.DemoOptions> demo) : IDisposable
 {
     /// <summary>
-    /// Off on a demo server whatever administrators chose: they take uploads (screenshots, recordings, sites) or reach other
-    /// services (AI assistants, issue trackers, public share links).
+    /// Off on a demo server whatever administrators chose: they take uploads (screenshots, recordings, sites), reach other
+    /// services (AI assistants, issue trackers, public share links) or send visitors' browsers round other sites (site maps).
     /// </summary>
-    public static readonly IReadOnlySet<Feature> OffInDemo = new HashSet<Feature> { Feature.BugContext, Feature.Mcp, Feature.IssueTrackers, Feature.Sharing, Feature.Sites };
+    public static readonly IReadOnlySet<Feature> OffInDemo = new HashSet<Feature> { Feature.BugContext, Feature.Mcp, Feature.IssueTrackers, Feature.Sharing, Feature.Sites, Feature.SiteMaps };
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
     private readonly SemaphoreSlim _loadLock = new(1, 1);
@@ -187,7 +193,9 @@ public sealed class FeatureSwitches(IOptions<FeatureOptions> options, IServiceSc
 /// <param name="Boards">On only while docs are on too: boards are made of docs.</param>
 /// <param name="Kanban">On only while docs are on too: kanbans are docs.</param>
 /// <param name="Sites">On only while docs are on too: hosted sites are docs.</param>
-public sealed record FeaturesResponse(bool Docs, bool LiveCursors, bool Mcp, bool BugContext, bool IssueTrackers, bool Sharing, bool Boards = false, bool Kanban = false, bool Sites = false)
+/// <param name="SiteMaps">On only while docs are on too: site maps are docs.</param>
+public sealed record FeaturesResponse(
+    bool Docs, bool LiveCursors, bool Mcp, bool BugContext, bool IssueTrackers, bool Sharing, bool Boards = false, bool Kanban = false, bool Sites = false, bool SiteMaps = false)
 {
     /// <summary>Set on a demo server: what it allows and when it resets. Null otherwise.</summary>
     public Demo.DemoInfo? Demo { get; init; }
@@ -196,7 +204,7 @@ public sealed record FeaturesResponse(bool Docs, bool LiveCursors, bool Mcp, boo
         new(states[Feature.Docs].Enabled, states[Feature.LiveCursors].Enabled, states[Feature.Mcp].Enabled,
             states[Feature.BugContext].Enabled, states[Feature.IssueTrackers].Enabled, states[Feature.Sharing].Enabled,
             states[Feature.Boards].Enabled && states[Feature.Docs].Enabled, states[Feature.Kanban].Enabled && states[Feature.Docs].Enabled,
-            states[Feature.Sites].Enabled && states[Feature.Docs].Enabled);
+            states[Feature.Sites].Enabled && states[Feature.Docs].Enabled, states[Feature.SiteMaps].Enabled && states[Feature.Docs].Enabled);
 }
 
 internal static class FeatureSwitchExtensions
@@ -221,6 +229,7 @@ internal static class FeatureSwitchExtensions
                 path.StartsWithSegments("/api/boards", StringComparison.OrdinalIgnoreCase) ? [[Feature.Docs], [Feature.Boards]]
                 : path.StartsWithSegments("/sites", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/sites", StringComparison.OrdinalIgnoreCase)
                     || IsDocPart(path, "site") ? [[Feature.Docs], [Feature.Sites]]
+                : path.StartsWithSegments("/api/sitemaps", StringComparison.OrdinalIgnoreCase) || IsDocPart(path, "sitemap") ? [[Feature.Docs], [Feature.SiteMaps]]
                 : path.StartsWithSegments("/api/kanbans", StringComparison.OrdinalIgnoreCase) && (path.Value ?? "").Contains("/tracker", StringComparison.OrdinalIgnoreCase)
                     ? [[Feature.Docs], [Feature.Kanban], [Feature.IssueTrackers]]
                 : path.StartsWithSegments("/api/kanbans", StringComparison.OrdinalIgnoreCase) || IsOrgPart(path, "tasks") ? [[Feature.Docs], [Feature.Kanban]]
@@ -274,6 +283,7 @@ internal static class FeatureSwitchExtensions
         Feature.Boards => "Boards",
         Feature.Kanban => "Kanban boards",
         Feature.Sites => "Hosted sites",
+        Feature.SiteMaps => "Site maps",
         _ => feature.ToString(),
     };
 

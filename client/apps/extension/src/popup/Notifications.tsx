@@ -29,7 +29,7 @@ export function Notifications() {
     await openInNewTab(inboxItemUrl(item, box.serverUrl));
   };
   const dismiss = async (a: Announcement) => {
-    if (!a.read) await send({ type: "notificationsRead", ids: [a.id] });
+    if (a.dismissable && !a.read) await send({ type: "notificationsRead", ids: [a.id] });
     load();
   };
   const markAllRead = async () => {
@@ -111,11 +111,13 @@ function AnnouncementButton({
   onOpen: () => void;
 }) {
   const href = a.link ? (a.link.startsWith("/") ? serverUrl + a.link : a.link) : null;
+  // One that can't be dismissed is never unread.
+  const unread = a.dismissable && !a.read;
   return (
     <div className={cn("rounded-lg border-l-2 bg-muted/50 px-2 py-1.5", TONE_EDGE[a.tone], a.read && "opacity-70")}>
-      <button type="button" onClick={onOpen} className="w-full text-left" title={a.read ? undefined : "Dismiss"}>
+      <button type="button" onClick={onOpen} className="w-full text-left" title={unread ? "Dismiss" : undefined}>
         <span className="block text-xs">
-          {!a.read && (
+          {unread && (
             <span
               role="img"
               aria-label="unread"

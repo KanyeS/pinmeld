@@ -69,6 +69,8 @@ services:
       Pinmeld__Features__Sharing: ${PINMELD_FEATURE_SHARING:-true}
       Pinmeld__Features__Boards: ${PINMELD_FEATURE_BOARDS:-true}
       Pinmeld__Features__Sites: ${PINMELD_FEATURE_SITES:-true}
+      Pinmeld__Features__SiteMaps: ${PINMELD_FEATURE_SITE_MAPS:-true}
+      Pinmeld__SiteMaps__PageSpeedApiKey: ${PINMELD_SITEMAPS_PAGESPEED_API_KEY:-}
       Pinmeld__Sites__WebRiskApiKey: ${PINMELD_SITES_WEB_RISK_API_KEY:-}
       # Checks docs' mermaid diagrams for AI assistants, in the server (about 115 MB for a few minutes after it's used).
       Pinmeld__Diagrams__Enabled: ${PINMELD_DIAGRAMS_CHECK:-true}

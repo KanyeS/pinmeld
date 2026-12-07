@@ -35,6 +35,9 @@ public sealed class Announcement
 
     public string Tone { get; set; } = AnnouncementTones.Info;
 
+    /// <summary>Whether people can close it. When not, it shows until it ends, and doesn't count as unread under the bell.</summary>
+    public bool Dismissable { get; set; } = true;
+
     public required DateTime StartsAt { get; set; }
 
     /// <summary>When it stops showing; null to show until it's removed.</summary>

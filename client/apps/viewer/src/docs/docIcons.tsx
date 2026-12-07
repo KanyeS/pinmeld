@@ -39,6 +39,9 @@ export function iconName(pascal: string): string {
     .toLowerCase();
 }
 
+/** Site maps' icon, unless they have their own. (They aren't part of docs looks: no one picks a look for them yet.) */
+export const SITE_MAP_ICON = "network";
+
 let loading: Promise<IconLibrary> | null = null;
 
 /** The whole icon set, fetched once. */
@@ -105,7 +108,7 @@ export function DocIcon({
   icon?: string | null;
   color?: string | null;
   className?: string;
-  /** Boards, kanbans and hosted sites get their own default icons. */
+  /** Boards, kanbans, hosted sites and site maps get their own default icons. */
   kind?: string | null;
 }) {
   const library = useIcons();
@@ -113,7 +116,11 @@ export function DocIcon({
   const k: LookKind = kind === "board" || kind === "kanban" || kind === "site" ? kind : "doc";
   // The doc's own icon, else the look's default for its kind, else the built-in one (should the look name an icon this
   // version of the set doesn't have).
-  const node = library?.get(icon) ?? library?.get(look.icons[k]) ?? library?.get(DEFAULT_ICONS[k]);
+  const node =
+    library?.get(icon) ??
+    (kind === "sitemap" ? library?.get(SITE_MAP_ICON) : undefined) ??
+    library?.get(look.icons[k]) ??
+    library?.get(DEFAULT_ICONS[k]);
   const shown = color ?? look.colors[k];
   const style = shown ? { color: shown } : undefined;
   if (!node) return <FileText className={className} style={style} />;

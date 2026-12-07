@@ -686,7 +686,7 @@ internal sealed partial class StorageCleanup(
             var history = revisions.GetValueOrDefault(d.Id);
             var files = docFiles.GetValueOrDefault(d.Id);
             var size = d.Bytes + (history?.Bytes ?? 0) + updates.GetValueOrDefault(d.Id) + (files?.Bytes ?? 0);
-            var what = d.Kind switch { DocKinds.Board => "Board", DocKinds.Kanban => "Kanban", DocKinds.Site => "Hosted site", _ => "Doc" };
+            var what = d.Kind switch { DocKinds.Board => "Board", DocKinds.Kanban => "Kanban", DocKinds.Site => "Hosted site", DocKinds.SiteMap => "Site map", _ => "Doc" };
             var detail = $"{what}{(d.Folder.Length > 0 ? $" in {d.Folder}" : "")}"
                 + (history is { Count: > 0 } ? $" · {history.Count} versions" : "") + (files is { Count: > 0 } ? $" · {files.Count} {(d.Kind == DocKinds.Site ? "files" : "pictures")}" : "");
             return new StorageItemResponse($"trash-doc:{d.Id}", StorageCategories.Trash, d.Title, detail, size, d.DeletedAt,

@@ -163,7 +163,9 @@ internal sealed partial class DocsHub(
 
         if (DocKinds.HasNoText(kind))
         {
-            throw new HubException("A hosted site has nothing to edit here: upload a new version instead.");
+            throw new HubException(kind == DocKinds.SiteMap
+                ? "A site map has nothing to edit here: run it again from the extension instead."
+                : "A hosted site has nothing to edit here: upload a new version instead.");
         }
 
         // Join first, so no update made while this one loads is missed; seeing one twice does no harm.

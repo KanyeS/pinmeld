@@ -1,0 +1,46 @@
+import type { SiteMapRouteRule } from "@pinmeld/api";
+import { queryOptions } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+const map = (docId: string) => ({ params: { path: { docId } } });
+
+export const siteMapApi = {
+  get: (docId: string) => api.get("/api/docs/{docId}/sitemap", map(docId)),
+  run: (docId: string, runId: string) =>
+    api.get("/api/docs/{docId}/sitemap/runs/{runId}", { params: { path: { docId, runId } } }),
+  /** One page in full: its skeleton and every element axe-core reported. */
+  page: (docId: string, runId: string, url: string) =>
+    api.get("/api/docs/{docId}/sitemap/runs/{runId}/page", { params: { path: { docId, runId }, query: { url } } }),
+  /** People's rules for which parts of the site's addresses are slugs: all of them, replacing those before. */
+  setRouteRules: (docId: string, rules: SiteMapRouteRule[]) =>
+    api.put("/api/docs/{docId}/sitemap/route-rules", { ...map(docId), body: { rules } }),
+  audits: (docId: string) => api.get("/api/docs/{docId}/sitemap/audits", map(docId)),
+  audit: (docId: string, url: string, strategy: "mobile" | "desktop") =>
+    api.post("/api/docs/{docId}/sitemap/audits", { ...map(docId), body: { url, strategy } }),
+};
+
+/** While a run is still going, its pages arrive every few seconds: look again this often. */
+const RUNNING_REFRESH_MS = 5_000;
+
+export const siteMapQueries = {
+  map: (docId: string) =>
+    queryOptions({
+      queryKey: ["sitemaps", docId],
+      queryFn: () => siteMapApi.get(docId),
+      refetchInterval: (q) => (q.state.data?.runs.some((r) => r.status === "running") ? RUNNING_REFRESH_MS : false),
+    }),
+  run: (docId: string, runId: string) =>
+    queryOptions({
+      queryKey: ["sitemaps", docId, "runs", runId],
+      queryFn: () => siteMapApi.run(docId, runId),
+      refetchInterval: (q) => (q.state.data?.run.status === "running" ? RUNNING_REFRESH_MS : false),
+    }),
+  page: (docId: string, runId: string, url: string) =>
+    queryOptions({
+      queryKey: ["sitemaps", docId, "runs", runId, "page", url],
+      queryFn: () => siteMapApi.page(docId, runId, url),
+      staleTime: Number.POSITIVE_INFINITY,
+    }),
+  audits: (docId: string) =>
+    queryOptions({ queryKey: ["sitemaps", docId, "audits"], queryFn: () => siteMapApi.audits(docId) }),
+};

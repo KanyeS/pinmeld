@@ -3,7 +3,7 @@ using Pinmeld.Tests.Infrastructure;
 
 namespace Pinmeld.Tests.Features;
 
-public sealed record AnnouncementDto(Guid Id, Guid? ProjectId, string? ProjectName, string Title, string Body, string? Link, string Tone, string Status, bool Read);
+public sealed record AnnouncementDto(Guid Id, Guid? ProjectId, string? ProjectName, string Title, string Body, string? Link, string Tone, string Status, bool Read, bool Dismissable = true);
 
 public sealed record AnnouncementInboxDto(int Unread, List<InboxItemDto> Items, List<AnnouncementDto> Announcements);
 
@@ -83,6 +83,33 @@ public sealed class AnnouncementTests(PinmeldApiFactory factory)
         }
 
         await admin.DeleteAsync(new Uri($"/api/orgs/{org.Id}/announcements/{news.Id}", UriKind.Relative)).ExpectAsync(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Announcements_that_cannot_be_dismissed_stay_and_are_never_unread()
+    {
+        using var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        var (ana, _) = await Scenario.AddMemberAsync(factory, admin, org.Id, "Viewer");
+        using var _ana = ana;
+
+        var before = (await InboxAsync(ana)).Unread;
+        var notice = await AnnounceAsync(admin, org.Id, new { title = "Read-only Friday", dismissable = false });
+        Assert.False(notice.Dismissable);
+
+        var inbox = await InboxAsync(ana);
+        Assert.Equal(before, inbox.Unread);
+        Assert.False(inbox.Announcements.Single(a => a.Id == notice.Id).Read);
+
+        await ana.PostJsonAsync("/api/notifications/read", new { ids = new[] { notice.Id } }).ExpectAsync(HttpStatusCode.NoContent);
+        await ana.PostJsonAsync("/api/notifications/read", new { all = true }).ExpectAsync(HttpStatusCode.NoContent);
+        var still = (await InboxAsync(ana)).Announcements.Single(a => a.Id == notice.Id);
+        Assert.False(still.Read);
+        Assert.False(still.Dismissable);
+
+        // Made dismissable again: now Ana can close it.
+        await admin.PatchJsonAsync($"/api/orgs/{org.Id}/announcements/{notice.Id}", new { dismissable = true }).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal(before + 1, (await InboxAsync(ana)).Unread);
     }
 
     [Fact]

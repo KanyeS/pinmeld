@@ -10,6 +10,7 @@ import { isRecorderMessage, type RecorderMessage } from "./lib/recorder-protocol
 import { handleRecorder, recordingDone, watchRecorderTabs } from "./lib/recorder-session";
 import type { RecordingDone, RecordingSignal } from "./lib/recordings";
 import { getSettings, isPaused, updateSettings } from "./lib/settings";
+import { handleSiteMap, isSiteMapRequest } from "./lib/sitemap/requests";
 
 // The unread count on the toolbar icon (not while paused).
 startNotifications();
@@ -95,6 +96,7 @@ function respond(result: Promise<unknown>, sendResponse: (response: Response<unk
 }
 
 async function handle(request: Request): Promise<unknown> {
+  if (isSiteMapRequest(request)) return handleSiteMap(request);
   switch (request.type) {
     case "state":
       return state();

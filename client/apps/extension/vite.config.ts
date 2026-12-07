@@ -1,7 +1,24 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+/** axe-core's script as axe.js, for site maps to inject into the pages they visit (lib/sitemap/tab.ts). MPL-2.0, unmodified. */
+function axeScript(): Plugin {
+  const require = createRequire(import.meta.url);
+  return {
+    name: "pinmeld-axe-core",
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "axe.js",
+        source: readFileSync(require.resolve("axe-core/axe.min.js"), "utf8"),
+      });
+    },
+  };
+}
 
 // Paths are relative to this folder (pnpm runs workspace scripts here).
 // Two builds into dist/:
@@ -40,7 +57,7 @@ export default defineConfig(({ mode }) =>
         },
       }
     : {
-        plugins: [react(), tailwindcss()],
+        plugins: [react(), tailwindcss(), axeScript()],
         resolve,
         publicDir: "public",
         build: {
@@ -57,6 +74,7 @@ export default defineConfig(({ mode }) =>
               sidebar: "sidebar.html",
               player: "player.html",
               improve: "improve.html",
+              sitemap: "sitemap.html",
             },
             output: {
               entryFileNames: "[name].js",

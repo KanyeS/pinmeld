@@ -167,6 +167,58 @@ internal sealed class SiteVersionConfiguration : IEntityTypeConfiguration<SiteVe
     }
 }
 
+internal sealed class SiteMapConfiguration : IEntityTypeConfiguration<SiteMap>
+{
+    public void Configure(EntityTypeBuilder<SiteMap> builder)
+    {
+        builder.HasKey(m => m.DocId);
+        builder.Property(m => m.StartUrl).HasMaxLength(SiteMap.MaxUrlLength);
+        builder.HasIndex(m => m.OrganizationId);
+        builder.HasOne<Doc>().WithOne().HasForeignKey<SiteMap>(m => m.DocId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SiteMapRunConfiguration : IEntityTypeConfiguration<SiteMapRun>
+{
+    public void Configure(EntityTypeBuilder<SiteMapRun> builder)
+    {
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.StartUrl).HasMaxLength(SiteMap.MaxUrlLength);
+        builder.Property(r => r.Status).HasMaxLength(16);
+        builder.Property(r => r.Note).HasMaxLength(SiteMapRun.MaxNoteLength);
+        builder.HasIndex(r => new { r.DocId, r.StartedAt });
+        builder.HasOne<Doc>().WithMany().HasForeignKey(r => r.DocId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SiteMapPageConfiguration : IEntityTypeConfiguration<SiteMapPage>
+{
+    public void Configure(EntityTypeBuilder<SiteMapPage> builder)
+    {
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Url).HasMaxLength(SiteMap.MaxUrlLength);
+        builder.Property(p => p.Route).HasMaxLength(SiteMap.MaxUrlLength);
+        builder.Property(p => p.FinalUrl).HasMaxLength(SiteMap.MaxUrlLength);
+        builder.Property(p => p.Title).HasMaxLength(SiteMapPage.MaxTitleLength);
+        builder.Property(p => p.Error).HasMaxLength(SiteMapPage.MaxErrorLength);
+        builder.Property(p => p.AxeError).HasMaxLength(SiteMapPage.MaxErrorLength);
+        builder.HasIndex(p => new { p.RunId, p.Url }).IsUnique();
+        builder.HasOne<SiteMapRun>().WithMany().HasForeignKey(p => p.RunId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SiteMapAuditConfiguration : IEntityTypeConfiguration<SiteMapAudit>
+{
+    public void Configure(EntityTypeBuilder<SiteMapAudit> builder)
+    {
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Url).HasMaxLength(SiteMap.MaxUrlLength);
+        builder.Property(a => a.Strategy).HasMaxLength(16);
+        builder.HasIndex(a => new { a.DocId, a.Url, a.Strategy, a.CreatedAt });
+        builder.HasOne<Doc>().WithMany().HasForeignKey(a => a.DocId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class KanbanTaskConfiguration : IEntityTypeConfiguration<KanbanTask>
 {
     public void Configure(EntityTypeBuilder<KanbanTask> builder)

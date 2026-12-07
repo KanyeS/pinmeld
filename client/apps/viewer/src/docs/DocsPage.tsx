@@ -19,8 +19,9 @@ import { Sidebar } from "./sidebar/Sidebar";
 const BoardView = lazy(() => import("../boards/BoardView").then((m) => ({ default: m.BoardView })));
 const KanbanView = lazy(() => import("../kanban/KanbanView").then((m) => ({ default: m.KanbanView })));
 const SiteView = lazy(() => import("../sites/SiteView").then((m) => ({ default: m.SiteView })));
+const SiteMapView = lazy(() => import("../sitemaps/SiteMapView").then((m) => ({ default: m.SiteMapView })));
 
-/** What a doc in the tree (or shared with the organisation) is: a doc, a board, a kanban or a hosted site. */
+/** What a doc in the tree (or shared with the organisation) is: a doc, a board, a kanban, a hosted site or a site map. */
 function kindOf(tree: DocTree, docId: string): string | undefined {
   return tree.docs.find((d) => d.id === docId)?.kind ?? tree.shared?.find((d) => d.id === docId)?.kind;
 }
@@ -38,7 +39,6 @@ export function DocsPage({ orgId, docId, deleted }: { orgId: string; docId?: str
   const tree = useQuery({ ...queries.docTree(orgId), refetchInterval: TREE_REFRESH_MS });
   const [tag, setTag] = useState<string | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const { me } = useMe();
   const sidebar = useSidebarLayout();
 
   useEffect(() => {
@@ -82,18 +82,8 @@ export function DocsPage({ orgId, docId, deleted }: { orgId: string; docId?: str
       />
       {deleted ? (
         <DeletedDocs orgId={orgId} canEdit={tree.data.canEdit} />
-      ) : docId && kind === "kanban" ? (
-        <OwnView on={me.features.kanban} off="Kanban boards are turned off on this server.">
-          <KanbanView key={docId} orgId={orgId} docId={docId} tree={tree.data} />
-        </OwnView>
-      ) : docId && kind === "site" ? (
-        <OwnView on={me.features.sites} off="Hosted sites are turned off on this server.">
-          <SiteView key={docId} orgId={orgId} docId={docId} />
-        </OwnView>
-      ) : docId && kind === "board" ? (
-        <OwnView on={me.features.boards} off="Boards are turned off on this server.">
-          <BoardView key={docId} orgId={orgId} docId={docId} tree={tree.data} />
-        </OwnView>
+      ) : docId && kind && OWN_VIEWS.has(kind) ? (
+        <KindView kind={kind} orgId={orgId} docId={docId} tree={tree.data} />
       ) : docId ? (
         <DocView key={docId} orgId={orgId} docId={docId} tree={tree.data} onTag={setTag} />
       ) : (
@@ -102,6 +92,40 @@ export function DocsPage({ orgId, docId, deleted }: { orgId: string; docId?: str
       <QuickSwitcher orgId={orgId} tree={tree.data} open={switcherOpen} onOpenChange={setSwitcherOpen} onTag={setTag} />
     </div>
   );
+}
+
+/** Kinds of doc with a view of their own (anything else is a doc). */
+const OWN_VIEWS = new Set(["kanban", "site", "sitemap", "board"]);
+
+/** The view for a kind of doc in OWN_VIEWS, while its feature is on. */
+function KindView({ kind, orgId, docId, tree }: { kind: string; orgId: string; docId: string; tree: DocTree }) {
+  const { me } = useMe();
+  switch (kind) {
+    case "kanban":
+      return (
+        <OwnView on={me.features.kanban} off="Kanban boards are turned off on this server.">
+          <KanbanView key={docId} orgId={orgId} docId={docId} tree={tree} />
+        </OwnView>
+      );
+    case "site":
+      return (
+        <OwnView on={me.features.sites} off="Hosted sites are turned off on this server.">
+          <SiteView key={docId} orgId={orgId} docId={docId} />
+        </OwnView>
+      );
+    case "sitemap":
+      return (
+        <OwnView on={me.features.siteMaps} off="Site maps are turned off on this server.">
+          <SiteMapView key={docId} orgId={orgId} docId={docId} />
+        </OwnView>
+      );
+    default:
+      return (
+        <OwnView on={me.features.boards} off="Boards are turned off on this server.">
+          <BoardView key={docId} orgId={orgId} docId={docId} tree={tree} />
+        </OwnView>
+      );
+  }
 }
 
 /** A kind of doc with a view of its own, loaded when one is opened; or why it can't open while its feature is off. */

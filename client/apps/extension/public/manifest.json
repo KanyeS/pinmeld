@@ -30,7 +30,7 @@
   "optional_host_permissions": ["<all_urls>", "https://*/*", "http://*/*"],
   "web_accessible_resources": [
     {
-      "resources": ["player.html", "recorder.html"],
+      "resources": ["player.html", "recorder.html", "sitemap.html"],
       "matches": ["https://*/*", "http://*/*"]
     }
   ]

@@ -28,6 +28,8 @@ const ME = {
 export class FakeServer {
   /** The sites the server says have comments; the launcher shows by itself only on these. */
   originsWithComments: string[] = [];
+  /** Answers requests before the built-in answers do (undefined: not handled), with the request's JSON body. */
+  handle: ((method: string, pathname: string, body: unknown) => unknown) | null = null;
   #server: Server | null = null;
 
   get url(): string {
@@ -36,9 +38,16 @@ export class FakeServer {
 
   start(): Promise<void> {
     this.#server = createServer((req, res) => {
-      const body = this.#answer(new URL(req.url ?? "/", "http://localhost").pathname);
-      res.writeHead(body === undefined ? 404 : 200, { "Content-Type": "application/json" });
-      res.end(body === undefined ? "{}" : JSON.stringify(body));
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+        const text = Buffer.concat(chunks).toString("utf8");
+        const sent = text ? (JSON.parse(text) as unknown) : null;
+        const body = this.handle?.(req.method ?? "GET", pathname, sent) ?? this.#answer(pathname);
+        res.writeHead(body === undefined ? 404 : 200, { "Content-Type": "application/json" });
+        res.end(body === undefined ? "{}" : JSON.stringify(body));
+      });
     });
     return new Promise((resolve) => this.#server!.listen(0, "127.0.0.1", () => resolve()));
   }
