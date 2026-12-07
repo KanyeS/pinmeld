@@ -10,6 +10,27 @@ public sealed class SiteMapOptions
 
     /// <summary>A Google API key for PageSpeed Insights. Optional: without one, Google allows only a few audits a day.</summary>
     public string PageSpeedApiKey { get; set; } = "";
+
+    /// <summary>
+    /// The key the crawler service sends (<c>X-Pinmeld-Crawler-Key</c>): at least 32 characters. Usually left empty and
+    /// made by the server, in <see cref="CrawlerKeyFile"/> (docker compose) or, in development, for the crawler it starts.
+    /// Empty with neither: no crawler, so maps run only from the extension.
+    /// </summary>
+    public string CrawlerKey { get; set; } = "";
+
+    /// <summary>
+    /// A file the server keeps the crawler's key in, making it on first start: docker compose shares its folder with the
+    /// crawler's container. Readable by the server's group only.
+    /// </summary>
+    public string CrawlerKeyFile { get; set; } = "";
+
+    /// <summary>In development: start the crawler (client/apps/crawler/dist, once built) alongside the server.</summary>
+    public bool DevCrawler { get; set; } = true;
+
+    /// <summary>In development: more <c>host:port</c> pairs the crawler may visit though they're on this machine (a site you're building).</summary>
+    public string DevCrawlerAllow { get; set; } = "";
+
+    public bool CrawlerEnabled => CrawlerKey.Length >= 32;
 }
 
 /// <summary>Lighthouse's category scores, 0 to 100.</summary>
@@ -94,12 +115,32 @@ internal sealed class PageSpeedClient(IHttpClientFactory http, IOptions<SiteMapO
 
 internal static class SiteMapSetup
 {
-    public static IServiceCollection AddPinmeldSiteMaps(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddPinmeldSiteMaps(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.Configure<SiteMapOptions>(configuration.GetSection(SiteMapOptions.SectionName));
+        // The crawler's key, when it isn't set: from (or into) the shared file, or one of its own for the development crawler.
+        var settings = configuration.GetSection(SiteMapOptions.SectionName).Get<SiteMapOptions>() ?? new SiteMapOptions();
+        var startDevCrawler = settings.CrawlerKey.Length == 0 && settings.CrawlerKeyFile.Length == 0 && settings.DevCrawler && environment.IsDevelopment();
+        var key = settings.CrawlerKey.Length > 0 ? null
+            : settings.CrawlerKeyFile.Length > 0 ? CrawlerKeys.FromFile(settings.CrawlerKeyFile)
+            : startDevCrawler ? CrawlerKeys.Make() : null;
+        if (key is not null)
+        {
+            services.PostConfigure<SiteMapOptions>(o => o.CrawlerKey = key);
+        }
+
+        if (startDevCrawler)
+        {
+            services.AddHostedService<DevCrawler>();
+        }
+
         // Lighthouse runs take a while: up to a minute is normal.
         services.AddHttpClient(PageSpeedClient.ClientName, c => c.Timeout = TimeSpan.FromSeconds(120));
         services.AddSingleton<IPageSpeedClient, PageSpeedClient>();
+        services.AddSingleton<SiteMapSecrets>();
+        services.AddSingleton<SiteCrawlPass>();
+        services.AddSingleton<SiteMapScheduler>();
+        services.AddHostedService(sp => sp.GetRequiredService<SiteMapScheduler>());
         return services;
     }
 }

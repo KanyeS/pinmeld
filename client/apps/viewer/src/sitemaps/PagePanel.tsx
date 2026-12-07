@@ -1,12 +1,20 @@
 import type { SiteMapAuditResponse, SiteMapPageResponse, SiteMapRouteRule } from "@pinmeld/api";
+import { elementOnPageUrl } from "@pinmeld/overlay";
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@pinmeld/ui/components/dropdown-menu";
 import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
 import { Spinner } from "@pinmeld/ui/components/spinner";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Gauge, MessageSquarePlus } from "lucide-react";
-import { useState } from "react";
+import { Crosshair, ExternalLink, Gauge, MessageSquarePlus } from "lucide-react";
+import { useMemo, useState } from "react";
 import { ErrorText } from "@/components/Layout";
 import { formatBytes, timeAgo } from "@/lib/format";
 import { type CommentTarget, IssueCommentDialog } from "./IssueCommentDialog";
@@ -17,6 +25,7 @@ import {
   HEALTH_LABELS,
   lastPart,
   type PageIssue,
+  pageAddresses,
   pageIssues,
   type Route,
   SEVERITY_COLORS,
@@ -30,12 +39,16 @@ export interface PanelContext {
   /** The map's product, where comments go by default; null when the map is in General. */
   projectId: string | null;
   featureId: string | null;
-  /** Commenters and above: they comment, run audits and say which pages are one route. */
+  /** Commenters and above: they comment and say which pages are one route. */
   canComment: boolean;
+  /** Whether they can run the map, and audit its pages (not in the demo). */
+  canRun: boolean;
   /** People's rules for which parts of the site's addresses are slugs. */
   rules: SiteMapRouteRule[];
   /** The routes the run learned are followed by a slug. */
   groups: string[];
+  /** The run's start address, as it was given (with its query, if it had one). */
+  startUrl: string;
 }
 
 /** The chosen route: its page drawn large with its problems, how it loaded, its audits, and where it links. */
@@ -79,6 +92,10 @@ function RoutePanel({
     enabled: !!listed && !listed.skeleton && !listed.error,
   });
   const page = full.data ?? listed;
+  const addresses = useMemo(
+    () => (page ? pageAddresses(page.url, routes.values(), context.startUrl) : []),
+    [page, routes, context.startUrl],
+  );
 
   return (
     <aside className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto pr-1 text-sm">
@@ -102,7 +119,7 @@ function RoutePanel({
         </NativeSelect>
       )}
       {page ? (
-        <PageDetail page={page} loading={full.isLoading} context={context} />
+        <PageDetail page={page} addresses={addresses} loading={full.isLoading} context={context} />
       ) : (
         <p className="text-muted-foreground">
           Linked to, but not opened: the crawl opens a few pages of each route, and stops at its page limit.
@@ -173,10 +190,13 @@ function RouteGrouping({ route, context }: { route: string; context: PanelContex
 
 function PageDetail({
   page,
+  addresses,
   loading,
   context,
 }: {
   page: SiteMapPageResponse;
+  /** The full addresses the page was found at, when links to it had a query. */
+  addresses: string[];
   loading: boolean;
   context: PanelContext;
 }) {
@@ -228,6 +248,8 @@ function PageDetail({
                 issue={issue}
                 selected={selected === issue.key}
                 onSelect={() => setSelected(selected === issue.key ? null : issue.key)}
+                pageUrl={page.finalUrl ?? page.url}
+                addresses={page.finalUrl ? [] : addresses}
                 onComment={
                   context.canComment
                     ? (element) => setCommenting({ page, issue, element, width: page.skeleton?.w ?? 1280 })
@@ -251,11 +273,15 @@ function IssueItem({
   issue,
   selected,
   onSelect,
+  pageUrl,
+  addresses,
   onComment,
 }: {
   issue: PageIssue;
   selected: boolean;
   onSelect: () => void;
+  pageUrl: string;
+  addresses: string[];
   onComment: ((element: number) => void) | null;
 }) {
   const located = issue.elements.some((e) => e.box);
@@ -304,6 +330,7 @@ function IssueItem({
               <code className="min-w-0 flex-1 truncate rounded bg-muted px-1 py-0.5" title={e.text}>
                 {e.selector ?? e.text}
               </code>
+              {e.selector && <GoTo selector={e.selector} pageUrl={pageUrl} addresses={addresses} />}
               {onComment && e.selector && (
                 <Button variant="link" size="xs" onClick={() => onComment(i)}>
                   Comment
@@ -315,6 +342,57 @@ function IssueItem({
       )}
     </li>
   );
+}
+
+const GO_TO_HINT = "Opens the page, scrolled to this element and outlined (with the Pinmeld extension)";
+
+/**
+ * Opens the live page at the element. A page kept without its query but found with one (`/watch?v=…`) is offered at
+ * each address it was found at: the element may be on some of them only.
+ */
+function GoTo({ selector, pageUrl, addresses }: { selector: string; pageUrl: string; addresses: string[] }) {
+  if (addresses.length <= 1) {
+    return (
+      <Button
+        variant="link"
+        size="xs"
+        render={
+          <a href={elementOnPageUrl(addresses[0] ?? pageUrl, selector)} target="_blank" rel="noopener noreferrer" />
+        }
+        title={GO_TO_HINT}
+      >
+        <Crosshair />
+        Go to
+      </Button>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="link" size="xs" title={GO_TO_HINT} />}>
+        <Crosshair />
+        Go to…
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-w-96">
+        <DropdownMenuLabel>Found at {addresses.length} addresses</DropdownMenuLabel>
+        {addresses.map((address) => (
+          <DropdownMenuItem
+            key={address}
+            render={<a href={elementOnPageUrl(address, selector)} target="_blank" rel="noopener noreferrer" />}
+          >
+            <span className="truncate font-mono text-xs" title={address}>
+              {shortAddress(address)}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** An address without its origin: the path and query are what tell a page's addresses apart. */
+function shortAddress(address: string): string {
+  const url = new URL(address);
+  return url.pathname + url.search + url.hash;
 }
 
 function Timing({ page }: { page: SiteMapPageResponse }) {
@@ -377,7 +455,7 @@ function Audits({ page, context }: { page: SiteMapPageResponse; context: PanelCo
       {shown.map((a) => (
         <AuditResult key={a.id} audit={a} />
       ))}
-      {context.canComment ? (
+      {context.canRun ? (
         <div className="flex flex-wrap items-center gap-2">
           {(["mobile", "desktop"] as const).map((s) => (
             <Button key={s} size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate(s)}>

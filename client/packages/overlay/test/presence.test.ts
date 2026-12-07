@@ -5,6 +5,8 @@ import {
   commentToOpen,
   cursorPositionAt,
   decodeMentions,
+  elementOnPageUrl,
+  elementToShow,
   encodeMentions,
   initials,
   openOnPageUrl,
@@ -136,6 +138,17 @@ describe("comment links", () => {
     expect(commentToOpen("https://x.test/a", `https://x.test/a#:~:pinmeld=comment:${id}`)).toBe(id);
     expect(commentToOpen(`https://x.test/a#tab=2:~:pinmeld=comment:${id}`, undefined)).toBe(id);
     expect(commentToOpen("https://x.test/a#:~:text=hello", undefined)).toBeNull();
+  });
+
+  it("shows an element on its page, with any selector, query kept", () => {
+    const selector = 'main > div:nth-of-type(2) a[href="/x?y=1&z=2#q"]';
+    const url = elementOnPageUrl("https://x.test/watch?v=1", selector);
+    expect(url.startsWith("https://x.test/watch?v=1#:~:pinmeld=element:")).toBe(true);
+    expect(elementToShow("https://x.test/watch?v=1", url)).toBe(selector);
+    expect(elementToShow(elementOnPageUrl("https://x.test/#/app", "#save"), undefined)).toBe("#save");
+    expect(commentToOpen(url, undefined)).toBeNull();
+    expect(elementToShow("https://x.test/a#:~:pinmeld=element:%E0%A4%A", undefined)).toBeNull();
+    expect(elementToShow(`https://x.test/a#:~:pinmeld=element:${"a".repeat(1001)}`, undefined)).toBeNull();
   });
 });
 

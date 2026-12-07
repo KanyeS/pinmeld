@@ -40,12 +40,15 @@ internal static partial class DemoSetup
             var path = context.Request.Path.Value ?? "";
             // Looking at a comment's captures is fine: only the sample comments have any.
             var reading = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
-            if (Blocked().IsMatch(path) && !(reading && path.StartsWith("/api/annotations/", StringComparison.OrdinalIgnoreCase)))
+            var refused = Blocked().IsMatch(path) && !(reading && path.StartsWith("/api/annotations/", StringComparison.OrdinalIgnoreCase))
+                ? DemoPolicy.UploadsRefused
+                : !reading && SiteMapRuns().IsMatch(path) ? DemoPolicy.SiteMapsRefused : null;
+            if (refused is not null)
             {
                 var db = context.RequestServices.GetRequiredService<PinmeldDbContext>();
                 if (await DemoCaller.LimitedUserAsync(context, db, context.RequestAborted) is not null)
                 {
-                    await Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: DemoPolicy.UploadsRefused).ExecuteAsync(context);
+                    await Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: refused).ExecuteAsync(context);
                     return;
                 }
             }
@@ -58,6 +61,14 @@ internal static partial class DemoSetup
     /// <summary>Comment media and screenshots, board pictures and link previews (which fetch other sites), and hosted sites.</summary>
     [GeneratedRegex(@"^/api/(annotations/[^/]+/(media/[^/]+|screenshot)|boards/[^/]+/(media|link-preview)|sites(/|$))", RegexOptions.IgnoreCase)]
     private static partial Regex Blocked();
+
+    /// <summary>
+    /// Site maps' crawls (from the extension or the server's crawler, now or on a schedule) and PageSpeed audits, which
+    /// would send browsers, the crawler or Google round other sites. Reading maps, commenting on what they found and
+    /// grouping routes stay open.
+    /// </summary>
+    [GeneratedRegex(@"^/api/docs/[^/]+/sitemap/(runs|server-runs|server|audits)(/|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex SiteMapRuns();
 
     public static IEndpointRouteBuilder MapDemoEndpoints(this IEndpointRouteBuilder app)
     {

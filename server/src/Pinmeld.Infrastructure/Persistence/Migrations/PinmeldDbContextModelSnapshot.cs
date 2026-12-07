@@ -1333,6 +1333,35 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DocId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LoginHeaderName")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LoginHeaderValue")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LoginKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LoginPassword")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LoginTotp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LoginUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LoginUsername")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("NextRunAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("TEXT");
 
@@ -1340,12 +1369,44 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Schedule")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ScheduleDay")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ScheduleMaxPages")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ScheduleMinute")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ScheduleTimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ScheduledByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ServerOrigin")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("StartUrl")
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("VerifyToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("DocId");
+
+                    b.HasIndex("NextRunAt");
 
                     b.HasIndex("OrganizationId");
 
@@ -1477,6 +1538,9 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Capped")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("ClaimedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("DocId")
                         .HasColumnType("TEXT");
 
@@ -1493,6 +1557,9 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("OnServer")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("PageCount")
                         .HasColumnType("INTEGER");
@@ -1517,9 +1584,14 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("StopRequested")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DocId", "StartedAt");
+
+                    b.HasIndex("OnServer", "Status");
 
                     b.ToTable("SiteMapRuns");
                 });

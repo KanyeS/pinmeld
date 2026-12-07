@@ -351,6 +351,58 @@ public sealed class DemoTests(DemoApiFactory factory)
     }
 
     [Fact]
+    public async Task Visitors_look_round_the_sample_site_map_but_cannot_map_sites_or_audit_pages()
+    {
+        var (visitor, _) = await VisitorAsync();
+        using var tree = await visitor.GetAsync(new Uri($"/api/orgs/{DemoPolicy.OrganizationId}/docs", UriKind.Relative));
+        var map = Assert.Single((await tree.ReadAsync<DocTreeDto>()).Docs, d => d.Title == DemoSeeder.ShopMapTitle);
+
+        using var read = await visitor.GetAsync(new Uri($"/api/docs/{map.Id}/sitemap", UriKind.Relative));
+        var info = await read.ReadAsync<SiteMapDto>();
+        Assert.False(info.CanRun);
+        Assert.Equal("https://pinmeld.online/try/shop/", info.StartUrl);
+        Assert.Equal(2, info.Runs.Count);
+        Assert.All(info.Runs, r => Assert.Equal("done", r.Status));
+
+        // The latest run: the real crawl of the shop, with its slugs, its broken link and its problems.
+        using var latest = await visitor.GetAsync(new Uri($"/api/docs/{map.Id}/sitemap/runs/{info.Runs[0].Id}", UriKind.Relative));
+        var detail = await latest.ReadAsync<SiteMapRunDetailDto>();
+        Assert.Equal(16, detail.Pages.Count);
+        Assert.Contains(detail.Pages, p => p.Route == "/try/shop/product/:slug");
+        Assert.Contains(detail.Pages, p => p.Route == "/try/shop/category/:slug");
+        Assert.Equal("https://pinmeld.online/try/shop/warranty/", Assert.Single(detail.Findings, f => f.Kind == "broken").Url);
+        Assert.Contains(detail.Findings, f => f.Kind == "accessibility");
+        Assert.Contains(detail.Pages.SelectMany(p => p.Links), l => l.Opens?.Contains("https://pinmeld.online/try/shop/product/trail-runner-2/?colour=blue") == true);
+        // The earlier run, two days before: no search page yet, and a broken basket.
+        using var earlier = await visitor.GetAsync(new Uri($"/api/docs/{map.Id}/sitemap/runs/{info.Runs[1].Id}", UriKind.Relative));
+        var before = await earlier.ReadAsync<SiteMapRunDetailDto>();
+        Assert.DoesNotContain(before.Pages, p => p.Url.EndsWith("/search/", StringComparison.Ordinal));
+        Assert.Equal(500, before.Pages.Single(p => p.Url.EndsWith("/basket/", StringComparison.Ordinal)).Status);
+
+        // Mapping, the server's crawler and PageSpeed audits stay off, and so do new maps.
+        foreach (var (path, body) in new (string, object)[]
+        {
+            ($"/api/docs/{map.Id}/sitemap/runs", new { startUrl = "https://example.com/" }),
+            ($"/api/docs/{map.Id}/sitemap/server-runs", new { }),
+            ($"/api/docs/{map.Id}/sitemap/audits", new { url = "https://pinmeld.online/try/shop/", strategy = "mobile" }),
+        })
+        {
+            using var refused = await visitor.PostJsonAsync(path, body);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Contains("Mapping sites is turned off", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        await ExpectRefusedAsync(
+            await visitor.PostJsonAsync($"/api/orgs/{DemoPolicy.OrganizationId}/docs", new { title = $"My map {Guid.NewGuid():N}", kind = "sitemap", projectId = DemoPolicy.ProductId }),
+            "Mapping sites is turned off");
+
+        // Grouping routes is open: it only changes how the map is drawn.
+        using var grouped = await visitor.PutJsonAsync($"/api/docs/{map.Id}/sitemap/route-rules",
+            new { rules = new[] { new { parent = "/try/shop/category", group = true }, new { parent = "/try/shop/help", group = false } } });
+        Assert.Equal(HttpStatusCode.OK, grouped.StatusCode);
+    }
+
+    [Fact]
     public async Task The_feature_guide_is_there_to_read_at_fixed_addresses_with_every_link_working()
     {
         var (visitor, _) = await VisitorAsync();

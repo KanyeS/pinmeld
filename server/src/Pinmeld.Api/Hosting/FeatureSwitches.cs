@@ -108,7 +108,7 @@ public sealed class FeatureSwitches(IOptions<FeatureOptions> options, IServiceSc
     /// Off on a demo server whatever administrators chose: they take uploads (screenshots, recordings, sites), reach other
     /// services (AI assistants, issue trackers, public share links) or send visitors' browsers round other sites (site maps).
     /// </summary>
-    public static readonly IReadOnlySet<Feature> OffInDemo = new HashSet<Feature> { Feature.BugContext, Feature.Mcp, Feature.IssueTrackers, Feature.Sharing, Feature.Sites, Feature.SiteMaps };
+    public static readonly IReadOnlySet<Feature> OffInDemo = new HashSet<Feature> { Feature.BugContext, Feature.Mcp, Feature.IssueTrackers, Feature.Sharing, Feature.Sites };
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
     private readonly SemaphoreSlim _loadLock = new(1, 1);

@@ -39,6 +39,10 @@ flowchart LR
 - [Kanbans and tasks](07-kanban.md): columns of tasks with keys, assignees and sub-tasks, plus the Tasks page.
 - [Hosted sites](08-sites.md): upload a built prototype and comment on it like any other page.
 
+## Checking a site
+
+- [Site maps](16-site-maps.md): follow a site's links, map its pages, and find accessibility problems and broken links.
+
 ## Working with others
 
 - [Sharing read-only links](09-sharing.md): links for people without an account.

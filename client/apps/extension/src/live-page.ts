@@ -1,4 +1,4 @@
-import { commentToOpen } from "@pinmeld/overlay";
+import { commentToOpen, elementToShow } from "@pinmeld/overlay";
 import type { LiveInit } from "./lib/live";
 import type { Response } from "./lib/messages";
 import type { RecorderState } from "./lib/recorder-protocol";
@@ -7,6 +7,7 @@ import { call, messageOf } from "./live/call";
 import type { View } from "./live/context";
 import { RecordingEffects } from "./live/recording-effects";
 import { LiveSession } from "./live/session";
+import { showElement } from "./live/showElement";
 import { PresenceClient } from "./presence-page";
 
 /**
@@ -19,8 +20,8 @@ declare global {
   var __pinmeldLive: boolean | undefined;
 }
 
-/** The hidden directive "Open on the page" adds to an address, naming the comment to open. */
-const OPEN_DIRECTIVE = /:~:pinmeld=comment:[^&#]*/;
+/** The hidden directives "Open on the page" and "Go to" add to an address, naming a comment to open or an element to show. */
+const OPEN_DIRECTIVE = /:~:pinmeld=(?:comment|element):[^&#]*/;
 
 let session: LiveSession | null = null;
 let starting: Promise<void> | null = null;
@@ -73,6 +74,16 @@ function commentFromAddress(): string | null {
   const wanted = commentToOpen(location.href, navigation?.name);
   if (wanted && location.href.includes(":~:pinmeld=")) {
     // This browser left the directive in the address: take it out, so the site never sees it.
+    history.replaceState(history.state, "", location.href.replace(OPEN_DIRECTIVE, "").replace(/#$/, ""));
+  }
+  return wanted;
+}
+
+/** "Go to" from a site map's problem: the address carries a hidden directive naming the element to show. */
+function elementFromAddress(): string | null {
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const wanted = elementToShow(location.href, navigation?.name);
+  if (wanted && location.href.includes(":~:pinmeld=")) {
     history.replaceState(history.state, "", location.href.replace(OPEN_DIRECTIVE, "").replace(/#$/, ""));
   }
   return wanted;
@@ -151,6 +162,9 @@ if (!globalThis.__pinmeldLive && window.top === window) {
   listenForPause();
   listenForOpen();
   listenForRecordings();
+
+  const element = elementFromAddress();
+  if (element) void showElement(element).catch(() => undefined);
 
   const wanted = commentFromAddress();
   if (wanted) {

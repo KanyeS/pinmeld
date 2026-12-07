@@ -113,6 +113,43 @@ public sealed class SiteMapTests(PinmeldApiFactory factory)
         Assert.Contains("4 pages, 4 routes", content, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Links_keep_the_addresses_with_a_query_their_page_was_reached_at_and_nothing_else()
+    {
+        var (_, ana, _, _, mapId) = await MapAsync();
+        var run = await StartAsync(ana, mapId);
+        await ana.PostJsonAsync($"/api/docs/{mapId}/sitemap/runs/{run.Id}/pages", new
+        {
+            pages = new object[]
+            {
+                new
+                {
+                    url = Site + "/", route = "/", status = 200, title = "Home", depth = 0,
+                    links = new object[]
+                    {
+                        new
+                        {
+                            url = Site + "/watch", route = "/watch", text = "Video",
+                            opens = new[]
+                            {
+                                Site + "/watch?v=1", Site + "/watch?v=1", Site + "/watch?v=2",
+                                Site + "/other?v=3", "https://elsewhere.example.org/watch?v=4", Site + "/watch", "javascript:alert(1)",
+                                Site + "/watch?v=5", Site + "/watch?v=6", Site + "/watch?v=7", Site + "/watch?v=8",
+                            },
+                        },
+                        new { url = Site + "/about", route = "/about", text = "About", opens = new[] { Site + "/about" } },
+                    },
+                },
+            },
+        }).ExpectAsync(HttpStatusCode.OK);
+
+        var home = Assert.Single((await RunAsync(ana, mapId, run.Id)).Pages);
+        Assert.Equal(
+            [Site + "/watch?v=1", Site + "/watch?v=2", Site + "/watch?v=5", Site + "/watch?v=6", Site + "/watch?v=7"],
+            home.Links.Single(l => l.Url == Site + "/watch").Opens);
+        Assert.Null(home.Links.Single(l => l.Url == Site + "/about").Opens);
+    }
+
     public sealed record RouteRunDto(Guid Id, List<string> Groups);
 
     public sealed record RouteMapDto(List<RouteRunDto> Runs, List<SiteMapRouteRule> RouteRules);

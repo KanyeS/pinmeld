@@ -502,3 +502,33 @@ export function lastPart(route: string): { parent: string; part: string; placeho
     placeholder: part.includes(":"),
   };
 }
+
+/** The most addresses offered for a page. */
+const MAX_ADDRESSES = 10;
+
+/**
+ * The full addresses a page was found at: pages are kept without their query (`/watch`), but links reached them with
+ * one (`/watch?v=1`, `/watch?v=2`), which some pages need to show anything. From every link to the page in the run, and
+ * the map's start address when this is its start page. Empty when no link to it had a query.
+ */
+export function pageAddresses(pageUrl: string, routes: Iterable<Route>, startUrl: string): string[] {
+  const found = new Set<string>();
+  try {
+    const start = new URL(startUrl);
+    if (start.search && start.origin + start.pathname === pageUrl) found.add(start.href);
+  } catch {
+    // Not an address: nothing to add.
+  }
+  for (const route of routes) {
+    for (const page of route.pages) {
+      for (const link of page.links) {
+        if (link.url !== pageUrl || !link.opens) continue;
+        for (const open of link.opens) {
+          if (found.size >= MAX_ADDRESSES) return [...found];
+          found.add(open);
+        }
+      }
+    }
+  }
+  return [...found];
+}

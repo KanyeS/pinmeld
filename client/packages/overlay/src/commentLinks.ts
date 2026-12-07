@@ -124,3 +124,32 @@ export function commentToOpen(locationHref: string, navigationName: string | und
   }
   return null;
 }
+
+const ELEMENT_DIRECTIVE = "pinmeld=element:";
+/** Longer selectors aren't followed. */
+const MAX_SELECTOR_LENGTH = 1000;
+
+/**
+ * The page's address with the directive that tells the extension to show this element: scrolled to and outlined. Like
+ * the comment's, browsers keep it from the site.
+ */
+export function elementOnPageUrl(pageUrl: string, selector: string): string {
+  const url = new URL(pageUrl);
+  return `${url.href}${url.hash ? "" : "#"}:~:${ELEMENT_DIRECTIVE}${encodeURIComponent(selector)}`;
+}
+
+/** The CSS selector of the element a page was opened to show, if any (read as {@link commentToOpen} reads its comment). */
+export function elementToShow(locationHref: string, navigationName: string | undefined): string | null {
+  for (const candidate of [navigationName, locationHref]) {
+    const at = candidate?.indexOf(`:~:${ELEMENT_DIRECTIVE}`) ?? -1;
+    if (at < 0) continue;
+    let value: string;
+    try {
+      value = decodeURIComponent(candidate!.slice(at + 3 + ELEMENT_DIRECTIVE.length).split(/[&#]/)[0]!);
+    } catch {
+      continue;
+    }
+    if (value.trim() && value.length <= MAX_SELECTOR_LENGTH) return value;
+  }
+  return null;
+}

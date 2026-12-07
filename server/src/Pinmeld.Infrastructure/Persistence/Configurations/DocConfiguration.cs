@@ -174,6 +174,16 @@ internal sealed class SiteMapConfiguration : IEntityTypeConfiguration<SiteMap>
         builder.HasKey(m => m.DocId);
         builder.Property(m => m.StartUrl).HasMaxLength(SiteMap.MaxUrlLength);
         builder.HasIndex(m => m.OrganizationId);
+        builder.Property(m => m.VerifyToken).HasMaxLength(64);
+        builder.Property(m => m.ServerOrigin).HasMaxLength(SiteMap.MaxUrlLength);
+        builder.Property(m => m.Schedule).HasMaxLength(16);
+        builder.Property(m => m.ScheduleTimeZone).HasMaxLength(64);
+        builder.Property(m => m.LoginKind).HasMaxLength(16);
+        builder.Property(m => m.LoginUrl).HasMaxLength(SiteMap.MaxUrlLength);
+        builder.Property(m => m.LoginUsername).HasMaxLength(SiteMap.MaxLoginFieldLength);
+        builder.Property(m => m.LoginHeaderName).HasMaxLength(SiteMap.MaxLoginFieldLength);
+        // Scheduled runs are found by when they're due.
+        builder.HasIndex(m => m.NextRunAt);
         builder.HasOne<Doc>().WithOne().HasForeignKey<SiteMap>(m => m.DocId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -187,6 +197,8 @@ internal sealed class SiteMapRunConfiguration : IEntityTypeConfiguration<SiteMap
         builder.Property(r => r.Status).HasMaxLength(16);
         builder.Property(r => r.Note).HasMaxLength(SiteMapRun.MaxNoteLength);
         builder.HasIndex(r => new { r.DocId, r.StartedAt });
+        // The crawler's queue.
+        builder.HasIndex(r => new { r.OnServer, r.Status });
         builder.HasOne<Doc>().WithMany().HasForeignKey(r => r.DocId).OnDelete(DeleteBehavior.Cascade);
     }
 }

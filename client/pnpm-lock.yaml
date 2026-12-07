@@ -35,6 +35,21 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@types/node@26.6.6)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0))
 
+  apps/crawler:
+    dependencies:
+      '@pinmeld/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@pinmeld/sitemap':
+        specifier: workspace:*
+        version: link:../../packages/sitemap
+      axe-core:
+        specifier: ^4.14.1
+        version: 4.14.1
+      playwright-core:
+        specifier: 1.65.1
+        version: 1.65.1
+
   apps/diagrams:
     dependencies:
       dompurify:
@@ -62,6 +77,9 @@ importers:
       '@pinmeld/overlay':
         specifier: workspace:*
         version: link:../../packages/overlay
+      '@pinmeld/sitemap':
+        specifier: workspace:*
+        version: link:../../packages/sitemap
       '@pinmeld/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -374,6 +392,8 @@ importers:
       perfect-freehand:
         specifier: 1.2.3
         version: 1.2.3
+
+  packages/sitemap: {}
 
   packages/ui:
     dependencies:

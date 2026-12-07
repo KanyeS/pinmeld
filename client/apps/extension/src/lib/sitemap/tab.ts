@@ -1,4 +1,4 @@
-import { type CollectedPage, collectPage, runAxe } from "./collect";
+import { type CollectedPage, collectPage, runAxe } from "@pinmeld/sitemap";
 
 /** axe-core's script, copied into the build by vite.config.ts. */
 export const AXE_SCRIPT = "axe.js";

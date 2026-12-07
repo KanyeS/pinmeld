@@ -13,6 +13,9 @@ import { openUrl, pageUrl, RouteLearner, type RouteRule, sameKey } from "./urls"
  */
 
 /** A page as sent to Pinmeld. */
+/** The most full addresses (with a query) kept per link: the ways a page that's kept without its query was reached. */
+export const MAX_OPENS = 5;
+
 export interface PageReport {
   url: string;
   route: string;
@@ -21,7 +24,11 @@ export interface PageReport {
   title: string;
   depth: number;
   error: string | null;
-  links: { url: string; route: string; text: string }[];
+  /**
+   * Where the page links: each page once, kept without its query, with the full addresses (query included) the page's
+   * links to it had when they had one, up to {@link MAX_OPENS}.
+   */
+  links: { url: string; route: string; text: string; opens?: string[] }[];
   clickables: { text: string; element: string }[];
   skeleton: Skeleton | null;
   timing: Timing | null;
@@ -259,18 +266,44 @@ function reportFor(
   if (finalPage && sameKey(finalPage) !== sameKey(item.url)) report.finalUrl = result.url;
   // A page that sends visitors to another site (often a sign-in page): its links aren't this site's.
   if (final.origin !== origin) return { report, opens };
-  const kept = new Map<string, string>();
-  for (const link of result.links) {
-    const url = pageUrl(link.href, result.url, origin);
-    if (!url || kept.has(url) || (scope && !url.startsWith(scope))) continue;
-    kept.set(url, link.text);
-    opens.set(url, openUrl(link.href, result.url, origin) ?? url);
-    learner.observe(url);
-  }
+  const { kept, withQuery } = readLinks(result, origin, scope, learner, opens);
   // Routes after all the page's links are seen: a list of slugs on one page is often what gives them away.
   report.route = learner.route(item.url);
-  for (const [url, text] of kept) report.links.push({ url, route: learner.route(url), text });
+  for (const [url, text] of kept) {
+    const found = withQuery.get(url);
+    report.links.push({ url, route: learner.route(url), text, ...(found ? { opens: [...found] } : {}) });
+  }
   return { report, opens };
+}
+
+/**
+ * A page's links on the site, each once (with its text), and the full addresses with a query each was linked at. Notes
+ * each link's first full address in `opens`, where it'll be opened.
+ */
+function readLinks(
+  result: CollectedPage,
+  origin: string,
+  scope: string | null,
+  learner: RouteLearner,
+  opens: Map<string, string>,
+): { kept: Map<string, string>; withQuery: Map<string, Set<string>> } {
+  const kept = new Map<string, string>();
+  const withQuery = new Map<string, Set<string>>();
+  for (const link of result.links) {
+    const url = pageUrl(link.href, result.url, origin);
+    if (!url || (scope && !url.startsWith(scope))) continue;
+    const open = openUrl(link.href, result.url, origin) ?? url;
+    if (open !== url && new URL(open).search) {
+      const found = withQuery.get(url) ?? new Set<string>();
+      if (found.size < MAX_OPENS) found.add(open);
+      withQuery.set(url, found);
+    }
+    if (kept.has(url)) continue;
+    kept.set(url, link.text);
+    opens.set(url, open);
+    learner.observe(url);
+  }
+  return { kept, withQuery };
 }
 
 async function readRobots(origin: string, deps: CrawlDeps): Promise<Robots> {

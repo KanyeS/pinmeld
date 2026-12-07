@@ -1,0 +1,62 @@
+/* "Go to" from a site map's problem (showElement.ts): the element outlined, and notes. In a shadow root of its own. */
+:host {
+  transition: opacity 0.4s;
+}
+
+:host(.gone) {
+  opacity: 0;
+}
+
+.frame {
+  position: fixed;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  border: 3px solid #e11d48;
+  border-radius: 6px;
+  box-shadow: 0 0 0 4px rgb(225 29 72 / 0.25);
+  animation: pulse 1.2s ease-in-out 3;
+}
+
+.label,
+.note {
+  position: fixed;
+  left: 0;
+  top: 0;
+  font:
+    500 12px / 1.4 system-ui,
+    sans-serif;
+  color: #fff;
+  background: #e11d48;
+  border-radius: 4px;
+  padding: 3px 7px;
+  max-width: 60vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  left: auto;
+  top: auto;
+  right: 16px;
+  bottom: 16px;
+  max-width: 360px;
+  white-space: normal;
+  padding: 10px 12px;
+  background: #18181b;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.3);
+  font-size: 13px;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 10px rgb(225 29 72 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame {
+    animation: none;
+  }
+}

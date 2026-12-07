@@ -28,6 +28,7 @@ The **[feature guide](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-0
 | Organisations, products and access | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de4d) | [13-access.md](server/src/Pinmeld.Api/Demo/Guide/13-access.md) |
 | Look and feel | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de4e) | [14-look.md](server/src/Pinmeld.Api/Demo/Guide/14-look.md) |
 | Administering a server | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de4f) | [15-admin.md](server/src/Pinmeld.Api/Demo/Guide/15-admin.md) |
+| Site maps | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de50) | [16-site-maps.md](server/src/Pinmeld.Api/Demo/Guide/16-site-maps.md) |
 
 ## Components
 

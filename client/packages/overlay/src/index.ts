@@ -19,6 +19,8 @@ export {
   commentParts,
   commentToOpen,
   decodeMentions,
+  elementOnPageUrl,
+  elementToShow,
   encodeMentions,
   MENTION_PATTERN,
   type MentionPerson,

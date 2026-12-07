@@ -9,12 +9,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.SiteMaps;
 
-/// <param name="Status">running, done, stopped (by the person, or it stopped answering) or failed.</param>
+/// <param name="Status">
+/// queued (a server run waiting for the crawler), running, done, stopped (by the person, or it stopped answering) or failed.
+/// </param>
 /// <param name="Capped">Whether it stopped at <paramref name="MaxPages"/> with pages still to visit.</param>
 /// <param name="Groups">The routes whose next part the crawl learned is a slug: <c>/c</c> for <c>/c/:slug</c>.</param>
+/// <param name="OnServer">Crawled by Pinmeld's server, not the extension.</param>
+/// <param name="StopRequested">Someone asked this server run to stop; it stops after the page it's on.</param>
 public sealed record SiteMapRunResponse(
-    Guid Id, string StartUrl, [property: AllowedValues("running", "done", "stopped", "failed")] string Status, bool Capped, int PageCount, int MaxPages,
-    string? Note, DocActor StartedBy, DateTime StartedAt, DateTime? FinishedAt, IReadOnlyList<string> Groups);
+    Guid Id, string StartUrl, [property: AllowedValues("queued", "running", "done", "stopped", "failed")] string Status, bool Capped, int PageCount,
+    int MaxPages, string? Note, DocActor StartedBy, DateTime StartedAt, DateTime? FinishedAt, IReadOnlyList<string> Groups, bool OnServer = false,
+    bool StopRequested = false);
 
 /// <param name="StartUrl">Where the latest run started; empty before the first.</param>
 /// <param name="CanRun">Whether the caller can run it again (Commenter and above).</param>
@@ -151,7 +156,8 @@ internal static class SiteMapEndpoints
             .ToList());
     }
 
-    internal static async Task<IResult> GetAsync(Guid docId, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
+    internal static async Task<IResult> GetAsync(
+        Guid docId, AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo, HttpContext http, TimeProvider clock, CancellationToken ct)
     {
         var (map, denied) = await MapAsync(docId, Permission.View, access, db, ct);
         if (denied is not null)
@@ -159,7 +165,9 @@ internal static class SiteMapEndpoints
             return denied;
         }
 
-        var canRun = (await access.CheckDocAsync(docId, Permission.Comment, ct)).IsAllowed;
+        // Demo visitors look round maps but don't run them (or audit their pages).
+        var canRun = (await access.CheckDocAsync(docId, Permission.Comment, ct)).IsAllowed
+            && !(demo.Enabled && await Demo.DemoCaller.LimitedUserAsync(http, db, ct) is not null);
         var runs = await db.SiteMapRuns.AsNoTracking().Where(r => r.DocId == docId).OrderByDescending(r => r.StartedAt).ToListAsync(ct);
         var responses = await RunResponsesAsync(runs, db, clock, ct);
         return TypedResults.Ok(new SiteMapResponse(map!.StartUrl, canRun, responses, Read<SiteMapRouteRule>(map.RouteRules)));
@@ -235,8 +243,9 @@ internal static class SiteMapEndpoints
         var map = await db.SiteMaps.SingleAsync(m => m.DocId == docId, ct);
         map.StartUrl = Clean(start);
 
-        // One run at a time: an earlier one still marked running has been left behind.
-        foreach (var running in await db.SiteMapRuns.Where(r => r.DocId == docId && r.Status == SiteMapRunStatuses.Running).ToListAsync(ct))
+        // One run at a time from the extension: an earlier one still marked running has been left behind. (The server's runs
+        // are the crawler's to finish.)
+        foreach (var running in await db.SiteMapRuns.Where(r => r.DocId == docId && r.Status == SiteMapRunStatuses.Running && !r.OnServer).ToListAsync(ct))
         {
             running.Status = SiteMapRunStatuses.Stopped;
             running.Note = "A newer run started.";
@@ -246,15 +255,7 @@ internal static class SiteMapEndpoints
         var run = new SiteMapRun { DocId = docId, StartUrl = map.StartUrl, MaxPages = maxPages, StartedByUserId = currentUser.Id!.Value, StartedAt = now };
         db.SiteMapRuns.Add(run);
         await db.SaveChangesAsync(ct);
-
-        // The newest runs are kept.
-        var old = await db.SiteMapRuns.Where(r => r.DocId == docId).OrderByDescending(r => r.StartedAt).Skip(SiteMap.KeepRuns).Select(r => r.Id).ToListAsync(ct);
-        if (old.Count > 0)
-        {
-            await db.SiteMapPages.Where(p => old.Contains(p.RunId)).ExecuteDeleteAsync(ct);
-            await db.SiteMapRuns.Where(r => old.Contains(r.Id)).ExecuteDeleteAsync(ct);
-        }
-
+        await PruneRunsAsync(docId, db, ct);
         return TypedResults.Created($"/api/docs/{docId}/sitemap/runs/{run.Id}", (await RunResponsesAsync([run], db, clock, ct))[0]);
     }
 
@@ -267,12 +268,37 @@ internal static class SiteMapEndpoints
             return denied;
         }
 
+        if (await StorePagesAsync(run!, request, db, clock, ct) is { } problem)
+        {
+            return problem;
+        }
+
+        var tracked = await db.SiteMapRuns.AsNoTracking().SingleAsync(r => r.Id == runId, ct);
+        return TypedResults.Ok((await RunResponsesAsync([tracked], db, clock, ct))[0]);
+    }
+
+    /// <summary>Keeps the newest <see cref="SiteMap.KeepRuns"/> runs of a map; older ones go with their pages.</summary>
+    internal static async Task PruneRunsAsync(Guid docId, PinmeldDbContext db, CancellationToken ct)
+    {
+        var old = await db.SiteMapRuns.Where(r => r.DocId == docId).OrderByDescending(r => r.StartedAt).Skip(SiteMap.KeepRuns).Select(r => r.Id).ToListAsync(ct);
+        if (old.Count > 0)
+        {
+            await db.SiteMapPages.Where(p => old.Contains(p.RunId)).ExecuteDeleteAsync(ct);
+            await db.SiteMapRuns.Where(r => old.Contains(r.Id)).ExecuteDeleteAsync(ct);
+        }
+    }
+
+    /// <summary>Stores a batch of a running run's pages, from the extension or the server's crawler; a problem when it can't.</summary>
+    internal static async Task<IResult?> StorePagesAsync(SiteMapRun run, SiteMapPagesRequest request, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
+    {
         if (request.Pages.Count > MaxPagesPerBatch)
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["pages"] = [$"Send at most {MaxPagesPerBatch} pages at a time."] });
         }
 
-        var start = new Uri(run!.StartUrl);
+        var runId = run.Id;
+        var docId = run.DocId;
+        var start = new Uri(run.StartUrl);
         var now = clock.GetUtcNow().UtcDateTime;
         var incoming = new Dictionary<string, SiteMapPageRequest>(StringComparer.Ordinal);
         foreach (var page in request.Pages)
@@ -310,7 +336,8 @@ internal static class SiteMapEndpoints
             row.Links = JsonSerializer.Serialize(
                 (page.Links ?? [])
                     .Select(l => ParseUrl(l.Url) is { } to && SiteMapFindings.SameSite(start, to)
-                        ? new SiteMapLink(Truncate(Clean(to), SiteMap.MaxUrlLength), Truncate(l.Route ?? "", SiteMap.MaxUrlLength), Truncate(l.Text?.Trim() ?? "", 200))
+                        ? new SiteMapLink(Truncate(Clean(to), SiteMap.MaxUrlLength), Truncate(l.Route ?? "", SiteMap.MaxUrlLength), Truncate(l.Text?.Trim() ?? "", 200),
+                            Opens(Clean(to), l.Opens))
                         : null)
                     .OfType<SiteMapLink>().DistinctBy(l => l.Url, StringComparer.Ordinal).Take(SiteMapPage.MaxLinks),
                 JsonSerializerOptions.Web);
@@ -329,7 +356,7 @@ internal static class SiteMapEndpoints
         tracked.PageCount = await db.SiteMapPages.CountAsync(p => p.RunId == runId, ct);
         AddGroups(tracked, request.Groups);
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok((await RunResponsesAsync([tracked], db, clock, ct))[0]);
+        return null;
     }
 
     internal static async Task<IResult> FinishAsync(
@@ -342,12 +369,27 @@ internal static class SiteMapEndpoints
             return denied;
         }
 
+        if (await FinishRunAsync(run!, request, currentUser.Id!.Value, db, indexer, clock, ct) is { } problem)
+        {
+            return problem;
+        }
+
+        var tracked = await db.SiteMapRuns.AsNoTracking().SingleAsync(r => r.Id == runId, ct);
+        return TypedResults.Ok((await RunResponsesAsync([tracked], db, clock, ct))[0]);
+    }
+
+    /// <summary>Finishes a running run and updates the doc's text; a problem when the status isn't one a run finishes with.</summary>
+    internal static async Task<IResult?> FinishRunAsync(
+        SiteMapRun run, FinishSiteMapRunRequest request, Guid actorUserId, PinmeldDbContext db, DocIndexer indexer, TimeProvider clock, CancellationToken ct)
+    {
         if (request.Status is not (SiteMapRunStatuses.Done or SiteMapRunStatuses.Stopped or SiteMapRunStatuses.Failed))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["A run finishes as done, stopped or failed."] });
         }
 
-        var start = new Uri(run!.StartUrl);
+        var runId = run.Id;
+        var docId = run.DocId;
+        var start = new Uri(run.StartUrl);
         var now = clock.GetUtcNow().UtcDateTime;
         var tracked = await db.SiteMapRuns.SingleAsync(r => r.Id == runId, ct);
         tracked.Status = request.Status;
@@ -369,11 +411,11 @@ internal static class SiteMapEndpoints
         var doc = await db.Docs.SingleAsync(d => d.Id == docId, ct);
         doc.Content = Summary(tracked, routes);
         doc.UpdatedAt = now;
-        doc.UpdatedByUserId = currentUser.Id!.Value;
+        doc.UpdatedByUserId = actorUserId;
         await db.SaveChangesAsync(ct);
         await indexer.IndexDocAsync(doc, ct);
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok((await RunResponsesAsync([tracked], db, clock, ct))[0]);
+        return null;
     }
 
     internal static async Task<IResult> GetPageAsync(Guid docId, Guid runId, string url, AccessService access, PinmeldDbContext db, CancellationToken ct)
@@ -504,7 +546,7 @@ internal static class SiteMapEndpoints
 
     /* ------------------------------------------------------------------ helpers */
 
-    private static async Task<(SiteMap? Map, IResult? Denied)> MapAsync(Guid docId, Permission permission, AccessService access, PinmeldDbContext db, CancellationToken ct)
+    internal static async Task<(SiteMap? Map, IResult? Denied)> MapAsync(Guid docId, Permission permission, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
         var map = await db.SiteMaps.AsNoTracking()
             .Where(m => m.DocId == docId && db.Docs.Any(d => d.Id == docId && d.DeletedAt == null && d.Kind == DocKinds.SiteMap)).SingleOrDefaultAsync(ct);
@@ -528,7 +570,7 @@ internal static class SiteMapEndpoints
         }
 
         var run = await db.SiteMapRuns.AsNoTracking().SingleOrDefaultAsync(r => r.Id == runId && r.DocId == docId, ct);
-        if (run is null || run.StartedByUserId != currentUser.Id)
+        if (run is null || run.StartedByUserId != currentUser.Id || run.OnServer)
         {
             return (null, TypedResults.NotFound());
         }
@@ -538,7 +580,7 @@ internal static class SiteMapEndpoints
             : (null, TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "That run has finished."));
     }
 
-    private static async Task<List<SiteMapRunResponse>> RunResponsesAsync(IReadOnlyList<SiteMapRun> runs, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
+    internal static async Task<List<SiteMapRunResponse>> RunResponsesAsync(IReadOnlyList<SiteMapRun> runs, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var userIds = runs.Select(r => r.StartedByUserId).Distinct().ToList();
         var people = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id))
@@ -549,11 +591,13 @@ internal static class SiteMapEndpoints
         var now = clock.GetUtcNow().UtcDateTime;
         return [.. runs.Select(r =>
         {
-            // A run whose extension went quiet (its tab closed, the computer slept) is shown as stopped.
-            var silent = r.Status == SiteMapRunStatuses.Running && now - (lastPage.TryGetValue(r.Id, out var at) ? at : r.StartedAt) > Silent;
+            // A run whose extension went quiet (its tab closed, the computer slept), or whose crawler did, is shown as stopped.
+            var since = lastPage.TryGetValue(r.Id, out var at) ? at : r.ClaimedAt ?? r.StartedAt;
+            var silent = r.Status == SiteMapRunStatuses.Running && now - since > Silent;
             return new SiteMapRunResponse(r.Id, r.StartUrl, silent ? SiteMapRunStatuses.Stopped : r.Status, r.Capped, r.PageCount, r.MaxPages,
                 silent ? "The crawl stopped answering before it finished." : r.Note,
-                people.GetValueOrDefault(r.StartedByUserId) ?? new DocActor(r.StartedByUserId, "Someone"), r.StartedAt, r.FinishedAt, Read<string>(r.Groups));
+                people.GetValueOrDefault(r.StartedByUserId) ?? new DocActor(r.StartedByUserId, "Someone"), r.StartedAt, r.FinishedAt, Read<string>(r.Groups),
+                r.OnServer, r.StopRequested);
         })];
     }
 
@@ -592,10 +636,11 @@ internal static class SiteMapEndpoints
         run.Groups = JsonSerializer.Serialize(groups, JsonSerializerOptions.Web);
     }
 
-    private static List<T> Read<T>(string json) => JsonSerializer.Deserialize<List<T>>(json, JsonSerializerOptions.Web) ?? [];
+    internal static List<T> Read<T>(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<List<T>>(json, JsonSerializerOptions.Web) ?? [];
 
     private static T? ReadOne<T>(string? json)
-        where T : class => json is null ? null : JsonSerializer.Deserialize<T>(json, JsonSerializerOptions.Web);
+        where T : class => string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<T>(json, JsonSerializerOptions.Web);
 
     /// <summary>A stored page as sent; <paramref name="full"/> false leaves out its skeleton and the elements axe reported.</summary>
     private static SiteMapPageResponse PageResponse(SiteMapPage p, bool full)
@@ -621,4 +666,13 @@ internal static class SiteMapEndpoints
     }
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
+
+    /// <summary>A link's full addresses, kept only where they're the linked page with a query: nowhere else.</summary>
+    private static List<string>? Opens(string url, IReadOnlyList<string>? opens)
+    {
+        var kept = (opens ?? [])
+            .Select(o => ParseUrl(o) is { } uri && uri.Query.Length > 1 && Clean(uri) == url && uri.AbsoluteUri.Length <= SiteMap.MaxUrlLength ? uri.AbsoluteUri : null)
+            .OfType<string>().Distinct(StringComparer.Ordinal).Take(SiteMapLink.MaxOpens).ToList();
+        return kept.Count > 0 ? kept : null;
+    }
 }

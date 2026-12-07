@@ -27,6 +27,9 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>The test server has no client address; a request with this header comes from the address it names.</summary>
     public const string ClientIpHeader = "X-Test-Client-Ip";
 
+    /// <summary>The site map crawler's key, as the crawler service would send it.</summary>
+    public const string CrawlerKey = "test-crawler-key-0123456789abcdef0123456789";
+
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "pinmeld-tests", Guid.NewGuid().ToString("N"));
 
     public string DatabasePath => Path.Combine(_dataDirectory, "pinmeld.db");
@@ -72,6 +75,7 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Pinmeld:Sharing:PublicRequestsPerMinute", "100000");
         builder.UseSetting("Pinmeld:IpData:Enabled", "false");
         builder.UseSetting("Pinmeld:Sites:RetireRepositoryUrl", ""); // tests give the scanner a database of their own
+        builder.UseSetting("Pinmeld:SiteMaps:CrawlerKey", CrawlerKey);
         foreach (var (key, value) in ExtraSettings)
         {
             builder.UseSetting(key, value);

@@ -1,0 +1,359 @@
+/* The practice shop (src/shop/pages.ts). Its own look: it's meant to be some other company's site. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1c1917;
+  background: #fafaf9;
+}
+
+a {
+  color: #9a3412;
+}
+
+main {
+  width: min(1080px, 100% - 32px);
+  margin: 24px auto 64px;
+}
+
+h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  margin: 8px 0 8px;
+}
+
+h2 {
+  font-size: 22px;
+  margin: 40px 0 14px;
+}
+
+.practice-strip {
+  background: #5b21b6;
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+  padding: 6px 12px;
+}
+
+.practice-strip a {
+  color: #fff;
+  font-weight: 600;
+  margin-left: 8px;
+}
+
+.shop-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  align-items: center;
+  justify-content: space-between;
+  width: min(1080px, 100% - 32px);
+  margin: 0 auto;
+  padding: 18px 0;
+  border-bottom: 1px solid #e7e5e4;
+}
+
+.shop-header .logo {
+  font-weight: 700;
+  font-size: 20px;
+  color: #1c1917;
+  text-decoration: none;
+}
+
+.shop-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.shop-header nav a {
+  color: #44403c;
+  text-decoration: none;
+}
+
+.shop-header nav a:hover {
+  text-decoration: underline;
+}
+
+.basket-link {
+  font-weight: 600;
+}
+
+.crumbs {
+  font-size: 14px;
+  color: #78716c;
+}
+
+.lead {
+  color: #57534e;
+  font-size: 18px;
+}
+
+.hero {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.hero img {
+  display: block;
+  width: 100%;
+  height: 320px;
+  object-fit: cover;
+}
+
+.hero-text {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 28px 32px;
+  color: #fff;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.55));
+}
+
+.hero-text h1 {
+  margin: 0;
+}
+
+.button,
+button {
+  display: inline-block;
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 20px;
+  background: #ea580c;
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.category {
+  display: grid;
+  gap: 4px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #e7e5e4;
+  color: inherit;
+  text-decoration: none;
+}
+
+.category span {
+  color: #78716c;
+  font-size: 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #e7e5e4;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.card h3 {
+  font-size: 17px;
+  margin: 10px 0 2px;
+}
+
+.card h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.picture {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  font-size: 56px;
+  text-decoration: none;
+  background: linear-gradient(135deg, var(--a), var(--b));
+}
+
+.picture.big {
+  font-size: 120px;
+  aspect-ratio: 1;
+}
+
+.price {
+  font-weight: 700;
+  font-size: 18px;
+  margin: 0;
+}
+
+/* The old price is too faint to read comfortably (on purpose, for practice). */
+.was {
+  color: #d6d3d1;
+  font-weight: 400;
+  font-size: 15px;
+  margin-left: 6px;
+}
+
+.colours {
+  margin: 6px 0 0;
+  font-size: 0;
+}
+
+.dot,
+.swatch {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  margin-right: 6px;
+  border: 1px solid rgb(0 0 0 / 0.2);
+  vertical-align: middle;
+}
+
+.swatch {
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+}
+
+.swatch.on {
+  outline: 3px solid #1c1917;
+  outline-offset: 2px;
+}
+
+.dot-orange { background: #f97316; }
+.dot-blue { background: #2563eb; }
+.dot-black { background: #1c1917; }
+.dot-white { background: #fff; }
+.dot-green { background: #16a34a; }
+.dot-grey { background: #9ca3af; }
+.dot-yellow { background: #facc15; }
+.dot-brown { background: #92400e; }
+.dot-red { background: #dc2626; }
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 18px 0;
+  color: #57534e;
+}
+
+.toolbar select {
+  font: inherit;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.product {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 36px;
+  margin-top: 16px;
+}
+
+.title {
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+
+.stars {
+  color: #ea580c;
+  margin: 0 0 8px;
+}
+
+.stars span {
+  color: #78716c;
+  font-size: 14px;
+}
+
+.label {
+  margin: 16px 0 6px;
+  font-weight: 600;
+}
+
+.buy {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 20px 0 10px;
+}
+
+.icon-button {
+  padding: 9px;
+  line-height: 0;
+  background: #fff;
+  color: #9a3412;
+  border: 1px solid #e7e5e4;
+}
+
+.icon-button.on path {
+  fill: currentColor;
+}
+
+.note {
+  color: #78716c;
+  font-size: 14px;
+}
+
+.newsletter {
+  margin-top: 48px;
+  padding: 24px 28px;
+  border-radius: 16px;
+  background: #ffedd5;
+}
+
+.newsletter form,
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.newsletter input,
+.search input {
+  font: inherit;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid #d6d3d1;
+  min-width: 260px;
+}
+
+.popular {
+  margin-top: 14px;
+}
+
+.shop-footer {
+  border-top: 1px solid #e7e5e4;
+  padding: 24px 16px 40px;
+  text-align: center;
+  color: #78716c;
+  font-size: 14px;
+}
+
+.shop-footer nav {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 720px) {
+  .product {
+    grid-template-columns: 1fr;
+  }
+}

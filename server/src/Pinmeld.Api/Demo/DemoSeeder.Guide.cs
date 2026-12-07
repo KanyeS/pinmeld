@@ -31,6 +31,7 @@ internal sealed partial class DemoSeeder
         ("13-access.md", GuideId(0x4d), "shield-check", "#16a34a"),
         ("14-look.md", GuideId(0x4e), "palette", "#db2777"),
         ("15-admin.md", GuideId(0x4f), "settings", "#475569"),
+        ("16-site-maps.md", GuideId(0x50), "map", "#ea580c"),
     ];
 
     /// <summary>

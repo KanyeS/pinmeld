@@ -6623,6 +6623,255 @@
           }
         }
       }
+    },
+    "/api/docs/{docId}/sitemap/server": {
+      "get": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "How the map runs on Pinmeld\u0027s server: its schedule, how it signs in, and what the site must publish (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapServerResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Set the map\u0027s schedule and how the server signs in to the site (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSiteMapServerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapServerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/server-runs": {
+      "post": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Run the map on Pinmeld\u0027s server now (Commenter and above). It waits for the crawler, then fills in as it goes.",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartServerSiteMapRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapRunResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/runs/{runId}/stop": {
+      "post": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Stop a server run (Commenter and above): a queued one at once, a running one after the page it\u0027s on",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapRunResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/crawler/claim": {
+      "post": {
+        "tags": [
+          "Crawler"
+        ],
+        "summary": "The crawler takes the next queued run, if any",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrawlerJobResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/crawler/runs/{runId}/pages": {
+      "post": {
+        "tags": [
+          "Crawler"
+        ],
+        "summary": "The crawler sends a batch of the run\u0027s pages; the answer says whether to stop",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteMapPagesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrawlerPagesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/crawler/runs/{runId}/finish": {
+      "post": {
+        "tags": [
+          "Crawler"
+        ],
+        "summary": "The crawler finishes the run",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishSiteMapRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8250,6 +8499,158 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "CrawlerCookie": {
+        "required": [
+          "name",
+          "value",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "CrawlerJobResponse": {
+        "required": [
+          "runId",
+          "docId",
+          "startUrl",
+          "maxPages",
+          "scope",
+          "rules",
+          "verifyToken",
+          "login",
+          "cookies"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "docId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startUrl": {
+            "type": "string"
+          },
+          "maxPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapRouteRule"
+            }
+          },
+          "verifyToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "login": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CrawlerLogin"
+              }
+            ]
+          },
+          "cookies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrawlerCookie"
+            }
+          }
+        }
+      },
+      "CrawlerLogin": {
+        "required": [
+          "kind",
+          "url",
+          "username",
+          "password",
+          "totp",
+          "headerName",
+          "headerValue"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "form",
+              "header"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headerValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CrawlerPagesResponse": {
+        "required": [
+          "stop"
+        ],
+        "type": "object",
+        "properties": {
+          "stop": {
+            "type": "boolean"
           }
         }
       },
@@ -12090,6 +12491,58 @@
           }
         }
       },
+      "SetSiteMapLoginRequest": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "none",
+              "form",
+              "header"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headerValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SetSiteMapRouteRulesRequest": {
         "required": [
           "rules"
@@ -12101,6 +12554,27 @@
             "items": {
               "$ref": "#/components/schemas/SiteMapRouteRule"
             }
+          }
+        }
+      },
+      "SetSiteMapServerRequest": {
+        "required": [
+          "schedule",
+          "login"
+        ],
+        "type": "object",
+        "properties": {
+          "schedule": {
+            "$ref": "#/components/schemas/SiteMapScheduleSettings"
+          },
+          "login": {
+            "$ref": "#/components/schemas/SetSiteMapLoginRequest"
+          },
+          "startUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12594,6 +13068,64 @@
           },
           "text": {
             "type": "string"
+          },
+          "opens": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SiteMapLoginResponse": {
+        "required": [
+          "kind",
+          "url",
+          "username",
+          "hasPassword",
+          "hasTotp",
+          "headerName",
+          "hasHeaderValue"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "none",
+              "form",
+              "header"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "hasTotp": {
+            "type": "boolean"
+          },
+          "headerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasHeaderValue": {
+            "type": "boolean"
           }
         }
       },
@@ -12907,6 +13439,7 @@
           },
           "status": {
             "enum": [
+              "queued",
               "running",
               "done",
               "stopped",
@@ -12950,6 +13483,95 @@
             "items": {
               "type": "string"
             }
+          },
+          "onServer": {
+            "type": "boolean",
+            "default": false
+          },
+          "stopRequested": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SiteMapScheduleSettings": {
+        "required": [
+          "kind",
+          "day",
+          "minute",
+          "timeZone",
+          "maxPages"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "none",
+              "daily",
+              "weekly"
+            ],
+            "type": "string"
+          },
+          "day": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minute": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "maxPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SiteMapServerResponse": {
+        "required": [
+          "available",
+          "startUrl",
+          "hosted",
+          "verifyUrl",
+          "verifyLine",
+          "schedule",
+          "login",
+          "nextRunAt"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "startUrl": {
+            "type": "string"
+          },
+          "hosted": {
+            "type": "boolean"
+          },
+          "verifyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "verifyLine": {
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/SiteMapScheduleSettings"
+          },
+          "login": {
+            "$ref": "#/components/schemas/SiteMapLoginResponse"
+          },
+          "nextRunAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -13234,6 +13856,18 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "StartServerSiteMapRunRequest": {
+        "type": "object",
+        "properties": {
+          "maxPages": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -14893,6 +15527,9 @@
     },
     {
       "name": "Kanban"
+    },
+    {
+      "name": "Crawler"
     }
   ]
 }

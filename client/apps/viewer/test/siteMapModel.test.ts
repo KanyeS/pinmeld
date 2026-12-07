@@ -6,6 +6,7 @@ import {
   compareRuns,
   lastPart,
   layoutRoutes,
+  pageAddresses,
   pageIssues,
   routeEdges,
   tagOf,
@@ -190,5 +191,38 @@ describe("a route's last part", () => {
     expect(lastPart("/@:handle")).toEqual({ parent: "/", part: "@:handle", placeholder: true });
     expect(lastPart("/app#/settings")).toEqual({ parent: "/", part: "app", placeholder: false });
     expect(lastPart("/")).toBeNull();
+  });
+});
+
+describe("the addresses a page was found at", () => {
+  const withOpens = (from: SiteMapPageResponse, opens: string[]) =>
+    ({
+      ...from,
+      links: [...from.links, { url: `${SITE}/watch`, route: "/watch", text: "Video", opens }],
+    }) satisfies SiteMapPageResponse;
+  const routes = buildRoutes(
+    detail([
+      withOpens(page("/", "/", 0), [`${SITE}/watch?v=1`, `${SITE}/watch?v=2`]),
+      withOpens(page("/feed", "/feed", 1), [`${SITE}/watch?v=2`, `${SITE}/watch?v=3`]),
+      page("/watch", "/watch", 1, [["/about", "/about"]]),
+    ]),
+  );
+
+  it("gathers every link's addresses with a query, once each", () => {
+    expect(pageAddresses(`${SITE}/watch`, routes.values(), `${SITE}/`)).toEqual([
+      `${SITE}/watch?v=1`,
+      `${SITE}/watch?v=2`,
+      `${SITE}/watch?v=3`,
+    ]);
+  });
+
+  it("has none for a page no link reached with a query", () => {
+    expect(pageAddresses(`${SITE}/about`, routes.values(), `${SITE}/`)).toEqual([]);
+  });
+
+  it("includes the start address when the start page was given with a query", () => {
+    expect(pageAddresses(`${SITE}/search`, routes.values(), `${SITE}/search?q=shoes`)).toEqual([
+      `${SITE}/search?q=shoes`,
+    ]);
   });
 });

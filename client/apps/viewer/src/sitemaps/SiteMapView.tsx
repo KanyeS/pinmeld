@@ -16,12 +16,14 @@ import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
 import { OpenMapperButton } from "./OpenMapper";
 import { PagePanel, type PanelContext } from "./PagePanel";
+import { ServerRunsButton, StopServerRunButton } from "./ServerRuns";
 import { SiteMapDiagram } from "./SiteMapDiagram";
 import { RunCompare, SiteMapReport } from "./SiteMapReport";
 import { siteMapQueries } from "./siteMapApi";
 import { buildRoutes, countIssues, HEALTH_COLORS, HEALTH_LABELS, type Health, tally } from "./siteMapModel";
 
 const STATUS_LABELS: Record<SiteMapRunResponse["status"], string> = {
+  queued: "waiting for the server",
   running: "running",
   done: "done",
   stopped: "stopped",
@@ -100,6 +102,7 @@ export function SiteMapView({ orgId, docId }: { orgId: string; docId: string }) 
             </p>
           </OpenMapperButton>
         )}
+        {map.data.canRun && map.data.startUrl && <ServerRunsButton docId={docId} />}
         {info.data.canManage && (
           <ConfirmButton
             title={`Delete "${info.data.title}"?`}
@@ -128,13 +131,19 @@ export function SiteMapView({ orgId, docId }: { orgId: string; docId: string }) 
                 <NativeSelectOption key={r.id} value={r.id}>
                   {i === 0 ? "Latest: " : ""}
                   {dateTime(r.startedAt)} · {r.pageCount} pages · {STATUS_LABELS[r.status]}
+                  {r.onServer ? " · on the server" : ""}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
-            {run.data && <RunLine run={run.data.run} />}
+            {run.data && <RunLine run={run.data.run} docId={docId} canStop={map.data.canRun} />}
           </div>
           <ErrorText error={run.error} />
-          {run.data ? (
+          {run.data?.run.status === "queued" ? (
+            <p className="mt-6 text-sm text-muted-foreground">
+              Waiting for the server's crawler to start this run. It maps one site at a time, so it may be finishing
+              another.
+            </p>
+          ) : run.data ? (
             <RunDetail
               key={run.data.run.id}
               detail={run.data}
@@ -146,6 +155,7 @@ export function SiteMapView({ orgId, docId }: { orgId: string; docId: string }) 
                 projectId: info.data.projectId ?? null,
                 featureId: info.data.featureId ?? null,
                 canComment: info.data.canEdit,
+                canRun: map.data.canRun,
                 rules: map.data.routeRules,
               }}
             />
@@ -161,13 +171,16 @@ export function SiteMapView({ orgId, docId }: { orgId: string; docId: string }) 
   );
 }
 
-function RunLine({ run }: { run: SiteMapRunResponse }) {
+function RunLine({ run, docId, canStop }: { run: SiteMapRunResponse; docId: string; canStop: boolean }) {
+  const going = run.status === "running" || run.status === "queued";
   return (
-    <span className="flex items-center gap-2 text-muted-foreground">
-      {run.status === "running" && <Spinner />}
-      by {run.startedBy.displayName}
+    <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+      {going && <Spinner />}
+      {run.onServer ? <>on the server, for {run.startedBy.displayName}</> : <>by {run.startedBy.displayName}</>}
+      {run.onServer && <Badge variant="secondary">server</Badge>}
       {run.capped && <Badge variant="secondary">stopped at {run.maxPages} pages</Badge>}
       {run.note && <span>· {run.note}</span>}
+      {run.onServer && going && canStop && <StopServerRunButton docId={docId} run={run} />}
     </span>
   );
 }
@@ -177,7 +190,7 @@ function HowToRun({ canRun, empty = false }: { canRun: boolean; empty?: boolean 
     <p className={cn("text-sm text-muted-foreground", empty ? "mt-6" : "mt-6 border-t pt-3")}>
       {empty ? "Nothing mapped yet. " : ""}
       {canRun
-        ? "To map the site again, use Run again above, or open the site, click the Pinmeld toolbar button and choose Map this site. Pinmeld follows the site's links in your browser, signed in as you, and the Changes tab compares the runs."
+        ? "To map the site again, use Run again above, or open the site, click the Pinmeld toolbar button and choose Map this site. Pinmeld follows the site's links in your browser, signed in as you, and the Changes tab compares the runs. On the server runs it from Pinmeld's server instead, now or on a schedule."
         : "Someone who can edit this map runs it from the Pinmeld extension."}
     </p>
   );
@@ -192,7 +205,7 @@ function RunDetail({
 }: {
   detail: SiteMapRunDetailResponse;
   runs: SiteMapRunResponse[];
-  context: Omit<PanelContext, "runId" | "groups">;
+  context: Omit<PanelContext, "runId" | "groups" | "startUrl">;
 }) {
   const routes = useMemo(() => buildRoutes(detail), [detail]);
   const counts = tally(routes);
@@ -248,7 +261,7 @@ function RunDetail({
           <PagePanel
             route={selected ? (routes.get(selected) ?? null) : null}
             routes={routes}
-            context={{ ...context, runId: detail.run.id, groups: detail.run.groups }}
+            context={{ ...context, runId: detail.run.id, groups: detail.run.groups, startUrl: detail.run.startUrl }}
             onSelect={jump}
           />
         </div>

@@ -390,9 +390,11 @@ internal static partial class SiteEndpoints
             return TypedResults.Stream(file.Content, type);
         }
 
-        // Pages only for people who can see the site (opened from Pinmeld, the session cookie comes with them). The rest of
-        // the files go by the site's unguessable address alone: the sandboxed page's own requests carry no cookies.
-        if (!(await access.CheckDocAsync(site.DocId, Permission.View, ct)).IsAllowed)
+        // Pages only for people who can see the site (opened from Pinmeld, the session cookie comes with them), or the site
+        // map crawler with its pass for this site. The rest of the files go by the site's unguessable address alone: the
+        // sandboxed page's own requests carry no cookies.
+        if (!http.RequestServices.GetRequiredService<SiteMaps.SiteCrawlPass>().Allows(http.Request, site.DocId)
+            && !(await access.CheckDocAsync(site.DocId, Permission.View, ct)).IsAllowed)
         {
             return TypedResults.NotFound();
         }

@@ -1,0 +1,19 @@
+{
+  "name": "@pinmeld/crawler",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "The site map crawler service: takes runs queued on the Pinmeld server and crawls them in headless Chromium.",
+  "scripts": {
+    "build": "vite build",
+    "start": "node dist/crawler.mjs",
+    "e2e": "vitest run --root ../.. --config apps/crawler/e2e/vitest.config.ts"
+  },
+  "dependencies": {
+    "@pinmeld/api": "workspace:*",
+    "@pinmeld/sitemap": "workspace:*",
+    "axe-core": "^4.14.1",
+    "playwright-core": "1.65.1"
+  }
+}

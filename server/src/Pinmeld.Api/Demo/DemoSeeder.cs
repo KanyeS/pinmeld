@@ -265,6 +265,7 @@ internal sealed partial class DemoSeeder(
             4. Move a card on the [[Demo roadmap]] kanban.
             5. Link a doc to a comment with `[[` and pick one.
             6. See [[Everything a doc can do]], and the docs laid out on the [[Demo map]] board.
+            7. Look round the [[Practice shop site map]]: every page of the practice shop, and what's wrong on each.
 
             How does each feature work? The [[Pinmeld guide]] has a doc for each one.
 
@@ -309,6 +310,7 @@ internal sealed partial class DemoSeeder(
 
         AddBoard(practice, welcome, checkout, roadmap, now);
         var guide = AddGuideDocs(now);
+        await AddShopMapAsync(now, ct);
         await db.SaveChangesAsync(ct);
 
         foreach (var doc in await db.Docs.Where(d => d.OrganizationId == DemoPolicy.OrganizationId).ToListAsync(ct))
@@ -428,13 +430,13 @@ internal sealed partial class DemoSeeder(
         - Link a heading: [[Everything a doc can do#Diagrams]].
         - Tags, like #showcase, collect docs in the sidebar.
         - Type `[[` to pick a doc, or `@` to mention someone.
-        """;
-
 
         Embed a board with `![[Demo map]]`: a picture of it that plays step by step, like the diagrams above, with a
         diagram's buttons (pause, full screen, PNG and GIF). Here are the same docs laid out on one:
 
         ![[Demo map]]
+        """;
+
     /// <summary>
     /// A board showing what boards hold: columns, doc cards (one is the kanban), notes, a link and an animated arrow. Built as the
     /// browser's board would save it (boards/boardModel.ts), as <see cref="BoardEditor"/> writes cards.
@@ -526,9 +528,9 @@ internal sealed partial class DemoSeeder(
             arrowsMap.Insert(write, Guid.NewGuid().ToString(), Input.Map(new Dictionary<string, Input>
             {
                 ["from"] = Input.String(ids["practice"]), ["to"] = Input.String(ids["bugs"]), ["label"] = Input.String("Where the bugs are found"),
+                ["animation"] = Input.String("fast"),
             }));
             write.Commit();
-                ["animation"] = Input.String("fast"),
         }
 
         using var after = ydoc.ReadTransaction();

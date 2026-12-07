@@ -71,6 +71,10 @@ services:
       Pinmeld__Features__Sites: ${PINMELD_FEATURE_SITES:-true}
       Pinmeld__Features__SiteMaps: ${PINMELD_FEATURE_SITE_MAPS:-true}
       Pinmeld__SiteMaps__PageSpeedApiKey: ${PINMELD_SITEMAPS_PAGESPEED_API_KEY:-}
+      # The site map crawler's key, shared with the crawler service below (32 characters or more: openssl rand -hex 32).
+      # Empty: site maps run only from the extension.
+      # The key the crawler signs in with: the server makes it, in a volume only the two share.
+      Pinmeld__SiteMaps__CrawlerKeyFile: /crawler-key/key
       Pinmeld__Sites__WebRiskApiKey: ${PINMELD_SITES_WEB_RISK_API_KEY:-}
       # Checks docs' mermaid diagrams for AI assistants, in the server (about 115 MB for a few minutes after it's used).
       Pinmeld__Diagrams__Enabled: ${PINMELD_DIAGRAMS_CHECK:-true}
@@ -88,8 +92,43 @@ services:
       - "${PINMELD_PORT:-8080}:8080"
     volumes:
       - pinmeld-data:/data
+      - crawler-key:/crawler-key
       # Certificates the server signs in with (AZURE_DEVOPS_CERTIFICATE_PATH=/certs/...). Readable by uid 1654.
       - ./certs:/certs:ro
 
+  # The site map crawler: crawls site maps on this server, by hand or on a schedule, in headless Chromium. The
+  # same image as the server, in a container of its own with no access to the data: pages it opens run code from the sites,
+  # so it gets nothing worth taking. Every page request goes through its filter, which refuses private addresses (this
+  # network, the host, the cloud's metadata service). It only crawls sites that publish the map's line at
+  # /.well-known/pinmeld.txt, and Pinmeld's own hosted sites.
+  # On whenever Site maps are (Admin → Features): nothing to set up. It waits for work at about 60 MB.
+  crawler:
+    image: ${PINMELD_IMAGE:-pinmeld-server:local}
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_started
+    # Starts as root in the server's group, only to read the key file (readable by that group), then runs as a user of its
+    # own (uid 1655) in no group of the server's, so neither Chromium nor anything it runs can read the key.
+    user: "0:1654"
+    entrypoint: ["node", "/app/crawler/crawler.mjs"]
+    environment:
+      PINMELD_URL: http://server:8080
+      PINMELD_CRAWLER_KEY_FILE: /crawler-key/key
+    volumes:
+      - crawler-key:/crawler-key:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    # One page at a time in headless Chromium. Past the cap the page process is killed first: the page is noted as crashed
+    # and the run goes on.
+    mem_limit: 450m
+    memswap_limit: 700m
+
 volumes:
   pinmeld-data:
+  crawler-key:

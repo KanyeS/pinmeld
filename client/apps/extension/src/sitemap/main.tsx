@@ -1,5 +1,6 @@
 import type { FinishSiteMapRunRequest, SiteMapRouteRule, SiteMapSummaryResponse } from "@pinmeld/api";
 import { followColorScheme } from "@pinmeld/overlay";
+import { type CrawlProgress, crawl, hostedScope } from "@pinmeld/sitemap";
 import { Button } from "@pinmeld/ui/components/button";
 import { Input } from "@pinmeld/ui/components/input";
 import { Label } from "@pinmeld/ui/components/label";
@@ -9,9 +10,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { followAccent } from "@/lib/accent";
 import { type SiteMapSpace, send } from "@/lib/messages";
-import { type CrawlProgress, crawl } from "@/lib/sitemap/crawl";
 import { CrawlTab, TabClosedError } from "@/lib/sitemap/tab";
-import { hostedScope } from "@/lib/sitemap/urls";
 import { followStoredTheme } from "@/lib/theme";
 import { ErrorText, Hint } from "@/popup/parts";
 import "../improve/improve.css";

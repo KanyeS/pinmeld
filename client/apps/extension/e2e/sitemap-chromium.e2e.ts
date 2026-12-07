@@ -382,3 +382,21 @@ test("Run again opens the mapper on that map, and ends with what changed", { tim
   assert.ok(sentPages.length > 0);
   await mapper.close();
 });
+
+test("Go to opens a page scrolled to an element drawn late, outlined, and says when it isn't there", {
+  timeout: 60_000,
+}, async () => {
+  const tab = await context.newPage();
+  // As the map's "Go to" links: the page's address (its query kept) with the hidden directive naming the element.
+  await tab.goto(`${site.origin}/slow?v=1#:~:pinmeld=element:${encodeURIComponent("main > h1")}`);
+  await tab.locator("pinmeld-go-to").waitFor({ state: "attached", timeout: 10_000 });
+  await tab.waitForFunction(() => window.scrollY > 1000, undefined, { timeout: 5_000 });
+  const address = await tab.evaluate(() => location.href);
+  assert.ok(!address.includes("pinmeld="), "the directive is kept from the site");
+  assert.ok(address.includes("?v=1"));
+
+  await tab.goto(`${site.origin}/about#:~:pinmeld=element:${encodeURIComponent("#not-here")}`);
+  await tab.locator("pinmeld-go-to").waitFor({ state: "attached", timeout: 25_000 });
+  assert.equal(await tab.evaluate(() => window.scrollY), 0, "nothing to scroll to");
+  await tab.close();
+});

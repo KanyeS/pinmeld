@@ -1,0 +1,246 @@
+import { readFile } from "node:fs/promises";
+import { type CollectedPage, CRAWLER_NAME, collectPage, runAxe } from "@pinmeld/sitemap";
+import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
+
+/** How long a page gets to load before it counts as not loading. */
+const LOAD_TIMEOUT_MS = 20_000;
+/** After loading: the page must stop changing for this long (and at least twice this long passes)… */
+const SETTLE_MS = 1_000;
+/** …or this long passes. */
+const MAX_SETTLE_MS = 10_000;
+/** Reading a loaded page: settling, scrolling through it (6 seconds at most), settling again, then reading it. */
+const READ_TIMEOUT_MS = 2 * MAX_SETTLE_MS + 20_000;
+const AXE_TIMEOUT_MS = 30_000;
+/** A page that sends the browser on after it has loaded is followed this many times. */
+const MAX_HOPS = 3;
+/** The tab is replaced after this many pages, so what pages leave behind in it doesn't build up. */
+const PAGES_PER_TAB = 50;
+/** The size pages are drawn at: a laptop's, as in the extension's window. */
+const VIEWPORT = { width: 1280, height: 900 };
+
+export interface BrowserOptions {
+  /** The filtering proxy's port: the browser's only way out. */
+  proxyPort: number;
+  /** axe-core's script. */
+  axePath: string;
+  /** Chromium to use instead of Playwright's (tests). */
+  executablePath?: string;
+}
+
+/**
+ * Headless Chromium for one run, closed afterwards, so nothing (cookies, a sign-in) carries from one map's run to the
+ * next. Every request it makes goes through the filtering proxy, loopback included (Playwright adds `<-loopback>` to
+ * Chromium's bypass list, so localhost isn't let through either).
+ */
+export async function launchBrowser(options: BrowserOptions): Promise<Browser> {
+  return chromium.launch({
+    headless: true,
+    ...(options.executablePath ? { executablePath: options.executablePath } : {}),
+    proxy: { server: `http://127.0.0.1:${options.proxyPort}` },
+    args: [
+      // The container's /dev/shm is small.
+      "--disable-dev-shm-usage",
+      // WebRTC mustn't go round the proxy with UDP.
+      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+      "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+      "--disable-quic",
+      // Memory: one page at a time, each with a bounded JavaScript heap.
+      "--renderer-process-limit=2",
+      "--js-flags=--max-old-space-size=384",
+      "--disable-gpu",
+      "--mute-audio",
+    ],
+  });
+}
+
+/** A cookie to set before crawling (a hosted site's pass). */
+export interface StartCookie {
+  name: string;
+  value: string;
+  url: string;
+}
+
+/** One run's browsing: a fresh context (no cookies of anyone's), a tab, and the reading of pages. */
+export class CrawlSession {
+  private page: Page;
+  private pagesInTab = 0;
+  private axeSource: string | null = null;
+
+  private constructor(
+    readonly context: BrowserContext,
+    page: Page,
+    private readonly axePath: string,
+    private readonly proxyPort: number,
+  ) {
+    this.page = page;
+  }
+
+  static async open(
+    browser: Browser,
+    options: {
+      axePath: string;
+      proxyPort: number;
+      cookies: StartCookie[];
+      header?: { origin: string; name: string; value: string };
+    },
+  ): Promise<CrawlSession> {
+    const userAgent = `${(await browser.newBrowserCDPSession().then(async (cdp) => (await cdp.send("Browser.getVersion")).userAgent)).replace("HeadlessChrome", "Chrome")} ${CRAWLER_NAME}/1.0`;
+    const context = await browser.newContext({
+      viewport: VIEWPORT,
+      userAgent,
+      acceptDownloads: false,
+      serviceWorkers: "block",
+      proxy: { server: `http://127.0.0.1:${options.proxyPort}` },
+    });
+    if (options.cookies.length > 0) {
+      await context.addCookies(
+        options.cookies.map((c) => {
+          const url = new URL(c.url);
+          return {
+            name: c.name,
+            value: c.value,
+            domain: url.hostname,
+            path: url.pathname,
+            httpOnly: true,
+            secure: url.protocol === "https:",
+            sameSite: "Lax" as const,
+          };
+        }),
+      );
+    }
+    // A sign-in header goes to the site only, never to anything else its pages load.
+    const header = options.header;
+    if (header) {
+      await context.route(
+        (url) => url.origin === header.origin,
+        (route) =>
+          route.continue({ headers: { ...route.request().headers(), [header.name.toLowerCase()]: header.value } }),
+      );
+    }
+    return new CrawlSession(context, await context.newPage(), options.axePath, options.proxyPort);
+  }
+
+  /** The tab, for signing in. */
+  get tab(): Page {
+    return this.page;
+  }
+
+  /** A file on the site (robots.txt, sitemap.xml, pinmeld.txt) through the same proxy; null when there isn't one. */
+  async fetchText(url: string): Promise<string | null> {
+    try {
+      const response = await this.context.request.get(url, {
+        timeout: 15_000,
+        maxRedirects: 3,
+        failOnStatusCode: false,
+      });
+      if (!response.ok()) return null;
+      const text = await response.text();
+      return text.length > 5_000_000 ? text.slice(0, 5_000_000) : text;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Opens `url` and reads it; a sentence saying what went wrong when it can't. A page that sends the browser on after it
+   * has loaded is read where it lands, after at most {@link MAX_HOPS} moves.
+   */
+  async visit(url: string): Promise<CollectedPage | string> {
+    await this.freshTab();
+    try {
+      await this.page.goto(url, { waitUntil: "load", timeout: LOAD_TIMEOUT_MS });
+    } catch (error) {
+      return this.failed(error);
+    }
+    for (let hop = 0; ; hop++) {
+      try {
+        const page = (await within(
+          this.page.evaluate(`(${collectPage.toString()})(${SETTLE_MS}, ${MAX_SETTLE_MS})`),
+          READ_TIMEOUT_MS,
+          "The page took more than 40 seconds to read after it loaded.",
+        )) as CollectedPage;
+        page.axe = await this.audit();
+        return page;
+      } catch (error) {
+        if (!moved(error)) return this.failed(error);
+        if (hop >= MAX_HOPS) return "The page kept sending the browser to other addresses, so Pinmeld didn't read it.";
+        try {
+          await this.page.waitForLoadState("load", { timeout: LOAD_TIMEOUT_MS });
+        } catch (loadError) {
+          return this.failed(loadError);
+        }
+      }
+    }
+  }
+
+  /** Checks the page with axe-core; a sentence when it can't. Evaluated through the DevTools protocol, so a page's CSP doesn't stop it. */
+  private async audit(): Promise<CollectedPage["axe"]> {
+    try {
+      this.axeSource ??= await readFile(this.axePath, "utf8");
+      const result = await within(
+        (async () => {
+          await this.page.evaluate(this.axeSource!);
+          return this.page.evaluate(`(${runAxe.toString()})()`);
+        })(),
+        AXE_TIMEOUT_MS,
+        "axe-core took more than 30 seconds on this page, so it wasn't checked.",
+      );
+      return (result as CollectedPage["axe"]) ?? "axe-core didn't answer.";
+    } catch (error) {
+      if (moved(error)) return "The page went to another address while axe-core checked it.";
+      return error instanceof Error ? error.message.split("\n")[0]! : String(error);
+    }
+  }
+
+  /** What a failed visit is sent as; a crashed tab is replaced before the next. */
+  private failed(error: unknown): string {
+    const message = failure(error);
+    if (message.startsWith("The page crashed")) this.pagesInTab = PAGES_PER_TAB;
+    return message;
+  }
+
+  /** A new tab every so often, and after a page crashed. */
+  private async freshTab(): Promise<void> {
+    if (this.pagesInTab++ < PAGES_PER_TAB && !this.page.isClosed()) return;
+    const old = this.page;
+    this.page = await this.context.newPage();
+    this.pagesInTab = 1;
+    await old.close().catch(() => undefined);
+  }
+
+  async close(): Promise<void> {
+    await this.context.close().catch(() => undefined);
+  }
+
+  /** The proxy's port, for the log. */
+  get proxy(): number {
+    return this.proxyPort;
+  }
+}
+
+function moved(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /Execution context was destroyed|navigat|Cannot find context|frame was detached/i.test(message);
+}
+
+/** What a failed visit is sent as. */
+function failure(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/Target crashed|Page crashed/i.test(message)) return "The page crashed (it may have used too much memory).";
+  if (/Timeout .* exceeded/i.test(message)) return "The page took more than 20 seconds to load.";
+  if (/ERR_TUNNEL_CONNECTION_FAILED|ERR_PROXY|ERR_ACCESS_DENIED/i.test(message))
+    return "The page is at an address Pinmeld's crawler doesn't visit (a private network).";
+  const net = /net::(ERR_[A-Z_]+)/.exec(message);
+  if (net) return `The page didn't load (${net[1]}).`;
+  return message.split("\n")[0]!;
+}
+
+/** `promise`, or an error saying `message` when it takes longer than `ms`. */
+function within<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  promise.catch(() => undefined);
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}

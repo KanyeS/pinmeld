@@ -4,7 +4,14 @@ using Pinmeld.Domain.Projects;
 namespace Pinmeld.Api.Features.SiteMaps;
 
 /// <summary>A link on a crawled page: where it goes, that address as a route, and its text.</summary>
-public sealed record SiteMapLink(string Url, string Route, string Text);
+/// <param name="Opens">
+/// The page's full addresses the links to it had, with their query (<c>/watch?v=…</c>), when they had one: pages are kept
+/// without it. At most <see cref="MaxOpens"/>; null when none had a query.
+/// </param>
+public sealed record SiteMapLink(string Url, string Route, string Text, IReadOnlyList<string>? Opens = null)
+{
+    public const int MaxOpens = 5;
+}
 
 /// <summary>Something on a page that looks clickable but can't be reached with the keyboard.</summary>
 /// <param name="Text">Its text, shortened.</param>

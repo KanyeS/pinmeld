@@ -152,6 +152,31 @@ stopped, so the server carries on without diagram checks for that call. To turn 
 Pinmeld review plugin's, can look at it there. People download diagrams as PNG, animated GIF or SVG with the buttons
 on each one.
 
+## Site maps on the server
+
+Site maps normally run in someone's browser, through the extension. They can also run on the server, from a button or
+on a schedule, signing in to the site with a test account or a sign-in header. A crawler (headless Chromium, in the same
+image as the server) does that, in a container of its own that docker compose starts with the rest. There's nothing to
+set up: the server makes the key the crawler signs in with, in a volume only the two share. Site maps' switch in
+Admin → Features turns server runs off with the rest of site maps.
+
+**What it may crawl.** The crawler opens pages that run the sites' own code, so it's kept apart from everything else:
+
+- Its container has no access to the database, the keys or the server's files. It reaches the server only over the
+  Docker network, with the key, and drops its root rights (and the key) before Chromium starts.
+- Every request a page makes goes through its filter, which refuses private, loopback and link-local addresses (the
+  server, the host, the cloud's metadata service) and ports other than 80 and 443.
+- It only crawls sites that prove they want it: the site serves `/.well-known/pinmeld.txt` with the line the map's
+  **On the server** dialog shows. Pinmeld's own hosted sites don't need the file.
+- Sign-in details are kept encrypted with the server's keys and sent to the crawler only for the run.
+
+**Memory.** Idle, the crawler is a Node process of about 60 MB, waiting for work. During a run Chromium uses 200–400 MB; its container is capped
+at 450 MB (700 MB with swap), and runs take one page at a time. On the 1 GB plan the server is pushed partly into swap
+while a run goes, so schedule runs for quiet hours. A page that uses too much memory crashes on its own and is noted
+in the run; the crawler carries on with the next.
+
+**Image size.** Chromium makes the image about 1.6 GB (363 MB before). Pulls on update take longer; the disk has room.
+
 ## Running it as a public demo
 
 `PINMELD_DEMO=true` in `.env` turns the server into a public demo, as on demo.pinmeld.online. Then:
@@ -286,6 +311,7 @@ Without a keys bucket, you can copy `/data/keys` somewhere safe yourself instead
 free -m
 docker stats --no-stream
 ```
+The crawler idles at about 60 MB and is capped at 450 MB during a run, see [Site maps on the server](#site-maps-on-the-server).
 The server is capped at a 256 MB heap and a 576 MB container limit (the 128 MB above the heap is for the diagram check's engine), which leaves the 1 GB plan about 70 MB for everything else when the server is at its cap; it normally runs far below it. The server isn't allowed to swap (`memswap_limit`): under extreme load it's killed and restarts in about 10 seconds, rather than stalling for minutes while it swaps. If `docker compose ps` shows the server restarting with exit code 137 (killed for running out of memory), or swap use stays high, move to a larger plan: stop the stack (`docker compose stop`), take an instance snapshot, create a new instance from it on the larger plan, and move the static IP over.
 
 ### Disk

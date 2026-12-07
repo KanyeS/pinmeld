@@ -1,4 +1,4 @@
-import type { SiteMapRouteRule } from "@pinmeld/api";
+import type { SetSiteMapServerRequest, SiteMapRouteRule } from "@pinmeld/api";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -14,6 +14,14 @@ export const siteMapApi = {
   /** People's rules for which parts of the site's addresses are slugs: all of them, replacing those before. */
   setRouteRules: (docId: string, rules: SiteMapRouteRule[]) =>
     api.put("/api/docs/{docId}/sitemap/route-rules", { ...map(docId), body: { rules } }),
+  /** How the map runs on Pinmeld's server (Commenter and above). */
+  server: (docId: string) => api.get("/api/docs/{docId}/sitemap/server", map(docId)),
+  setServer: (docId: string, body: SetSiteMapServerRequest) =>
+    api.put("/api/docs/{docId}/sitemap/server", { ...map(docId), body }),
+  runOnServer: (docId: string, maxPages: number) =>
+    api.post("/api/docs/{docId}/sitemap/server-runs", { ...map(docId), body: { maxPages } }),
+  stop: (docId: string, runId: string) =>
+    api.post("/api/docs/{docId}/sitemap/runs/{runId}/stop", { params: { path: { docId, runId } } }),
   audits: (docId: string) => api.get("/api/docs/{docId}/sitemap/audits", map(docId)),
   audit: (docId: string, url: string, strategy: "mobile" | "desktop") =>
     api.post("/api/docs/{docId}/sitemap/audits", { ...map(docId), body: { url, strategy } }),
@@ -27,13 +35,15 @@ export const siteMapQueries = {
     queryOptions({
       queryKey: ["sitemaps", docId],
       queryFn: () => siteMapApi.get(docId),
-      refetchInterval: (q) => (q.state.data?.runs.some((r) => r.status === "running") ? RUNNING_REFRESH_MS : false),
+      refetchInterval: (q) =>
+        q.state.data?.runs.some((r) => r.status === "running" || r.status === "queued") ? RUNNING_REFRESH_MS : false,
     }),
   run: (docId: string, runId: string) =>
     queryOptions({
       queryKey: ["sitemaps", docId, "runs", runId],
       queryFn: () => siteMapApi.run(docId, runId),
-      refetchInterval: (q) => (q.state.data?.run.status === "running" ? RUNNING_REFRESH_MS : false),
+      refetchInterval: (q) =>
+        q.state.data?.run.status === "running" || q.state.data?.run.status === "queued" ? RUNNING_REFRESH_MS : false,
     }),
   page: (docId: string, runId: string, url: string) =>
     queryOptions({
@@ -43,4 +53,6 @@ export const siteMapQueries = {
     }),
   audits: (docId: string) =>
     queryOptions({ queryKey: ["sitemaps", docId, "audits"], queryFn: () => siteMapApi.audits(docId) }),
+  server: (docId: string) =>
+    queryOptions({ queryKey: ["sitemaps", docId, "server"], queryFn: () => siteMapApi.server(docId) }),
 };

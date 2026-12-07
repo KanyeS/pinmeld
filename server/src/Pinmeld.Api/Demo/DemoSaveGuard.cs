@@ -62,6 +62,8 @@ internal sealed class DemoSaveGuard(DemoPolicy policy, IHttpContextAccessor http
             {
                 case StoredObject or AnnotationMedia or AnnotationScreenshot when entry.State == EntityState.Added:
                     throw new DemoRefusedException(DemoPolicy.UploadsRefused);
+                case Doc { Kind: DocKinds.SiteMap } or SiteMapRun or SiteMapAudit when entry.State == EntityState.Added:
+                    throw new DemoRefusedException(DemoPolicy.SiteMapsRefused);
                 case Annotation { Kind: AnnotationKind.Ink } when entry.State == EntityState.Added:
                     throw new DemoRefusedException(DemoPolicy.DrawingRefused);
                 case Annotation a when entry.State == EntityState.Added && !policy.IsPracticePage(a.PageUrl):

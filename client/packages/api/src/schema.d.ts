@@ -6757,6 +6757,276 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/docs/{docId}/sitemap/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the map runs on Pinmeld's server: its schedule, how it signs in, and what the site must publish (Commenter and above) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapServerResponse"];
+                    };
+                };
+            };
+        };
+        /** Set the map's schedule and how the server signs in to the site (Commenter and above) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetSiteMapServerRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapServerResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/server-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the map on Pinmeld's server now (Commenter and above). It waits for the crawler, then fills in as it goes. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartServerSiteMapRunRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapRunResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/runs/{runId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a server run (Commenter and above): a queued one at once, a running one after the page it's on */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapRunResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crawler/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The crawler takes the next queued run, if any */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrawlerJobResponse"];
+                    };
+                };
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crawler/runs/{runId}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The crawler sends a batch of the run's pages; the answer says whether to stop */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteMapPagesRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrawlerPagesResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crawler/runs/{runId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The crawler finishes the run */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FinishSiteMapRunRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7152,6 +7422,38 @@ export interface components {
             folder?: null | string;
             /** Format: uuid */
             projectId?: null | string;
+        };
+        CrawlerCookie: {
+            name: string;
+            value: string;
+            url: string;
+        };
+        CrawlerJobResponse: {
+            /** Format: uuid */
+            runId: string;
+            /** Format: uuid */
+            docId: string;
+            startUrl: string;
+            /** Format: int32 */
+            maxPages: number;
+            scope: null | string;
+            rules: components["schemas"]["SiteMapRouteRule"][];
+            verifyToken: null | string;
+            login: null | components["schemas"]["CrawlerLogin"];
+            cookies: components["schemas"]["CrawlerCookie"][];
+        };
+        CrawlerLogin: {
+            /** @enum {string} */
+            kind: "form" | "header";
+            url: null | string;
+            username: null | string;
+            password: null | string;
+            totp: null | string;
+            headerName: null | string;
+            headerValue: null | string;
+        };
+        CrawlerPagesResponse: {
+            stop: boolean;
         };
         CreateAccessRequest: {
             role?: null | components["schemas"]["Role"];
@@ -8157,8 +8459,23 @@ export interface components {
         SetRoleRequest: {
             role?: null | components["schemas"]["Role"];
         };
+        SetSiteMapLoginRequest: {
+            /** @enum {string} */
+            kind: "none" | "form" | "header";
+            url?: null | string;
+            username?: null | string;
+            password?: null | string;
+            totp?: null | string;
+            headerName?: null | string;
+            headerValue?: null | string;
+        };
         SetSiteMapRouteRulesRequest: {
             rules: components["schemas"]["SiteMapRouteRule"][];
+        };
+        SetSiteMapServerRequest: {
+            schedule: components["schemas"]["SiteMapScheduleSettings"];
+            login: components["schemas"]["SetSiteMapLoginRequest"];
+            startUrl?: null | string;
         };
         ShareDocWithOrganizationRequest: {
             canEdit: boolean;
@@ -8282,6 +8599,17 @@ export interface components {
             url: string;
             route: string;
             text: string;
+            opens?: null | string[];
+        };
+        SiteMapLoginResponse: {
+            /** @enum {string} */
+            kind: "none" | "form" | "header";
+            url: null | string;
+            username: null | string;
+            hasPassword: boolean;
+            hasTotp: boolean;
+            headerName: null | string;
+            hasHeaderValue: boolean;
         };
         SiteMapPageRequest: {
             url: string;
@@ -8341,7 +8669,7 @@ export interface components {
             id: string;
             startUrl: string;
             /** @enum {string} */
-            status: "running" | "done" | "stopped" | "failed";
+            status: "queued" | "running" | "done" | "stopped" | "failed";
             capped: boolean;
             /** Format: int32 */
             pageCount: number;
@@ -8354,6 +8682,32 @@ export interface components {
             /** Format: date-time */
             finishedAt: null | string;
             groups: string[];
+            /** @default false */
+            onServer?: boolean;
+            /** @default false */
+            stopRequested?: boolean;
+        };
+        SiteMapScheduleSettings: {
+            /** @enum {string} */
+            kind: "none" | "daily" | "weekly";
+            /** Format: int32 */
+            day: number;
+            /** Format: int32 */
+            minute: number;
+            timeZone: string;
+            /** Format: int32 */
+            maxPages: number;
+        };
+        SiteMapServerResponse: {
+            available: boolean;
+            startUrl: string;
+            hosted: boolean;
+            verifyUrl: null | string;
+            verifyLine: string;
+            schedule: components["schemas"]["SiteMapScheduleSettings"];
+            login: components["schemas"]["SiteMapLoginResponse"];
+            /** Format: date-time */
+            nextRunAt: null | string;
         };
         SiteMapSkeleton: {
             /** Format: int32 */
@@ -8425,6 +8779,10 @@ export interface components {
             l?: null | number;
             i?: null | string[];
             s?: null | string;
+        };
+        StartServerSiteMapRunRequest: {
+            /** Format: int32 */
+            maxPages?: null | number;
         };
         StartSiteMapAuditRequest: {
             url: string;
@@ -8859,6 +9217,10 @@ export type ConnectKanbanTrackerRequest = components['schemas']['ConnectKanbanTr
 export type ConnectedAppResponse = components['schemas']['ConnectedAppResponse'];
 export type ConsoleEntry = components['schemas']['ConsoleEntry'];
 export type CopyDocRequest = components['schemas']['CopyDocRequest'];
+export type CrawlerCookie = components['schemas']['CrawlerCookie'];
+export type CrawlerJobResponse = components['schemas']['CrawlerJobResponse'];
+export type CrawlerLogin = components['schemas']['CrawlerLogin'];
+export type CrawlerPagesResponse = components['schemas']['CrawlerPagesResponse'];
 export type CreateAccessRequest = components['schemas']['CreateAccessRequest'];
 export type CreateAnnouncementRequest = components['schemas']['CreateAnnouncementRequest'];
 export type CreateDocRequest = components['schemas']['CreateDocRequest'];
@@ -8970,7 +9332,9 @@ export type SetAudienceRequest = components['schemas']['SetAudienceRequest'];
 export type SetCommentFeatureRequest = components['schemas']['SetCommentFeatureRequest'];
 export type SetGrantRequest = components['schemas']['SetGrantRequest'];
 export type SetRoleRequest = components['schemas']['SetRoleRequest'];
+export type SetSiteMapLoginRequest = components['schemas']['SetSiteMapLoginRequest'];
 export type SetSiteMapRouteRulesRequest = components['schemas']['SetSiteMapRouteRulesRequest'];
+export type SetSiteMapServerRequest = components['schemas']['SetSiteMapServerRequest'];
 export type ShareDocWithOrganizationRequest = components['schemas']['ShareDocWithOrganizationRequest'];
 export type ShareResponse = components['schemas']['ShareResponse'];
 export type SharedDocResponse = components['schemas']['SharedDocResponse'];
@@ -8984,6 +9348,7 @@ export type SiteMapAuditResponse = components['schemas']['SiteMapAuditResponse']
 export type SiteMapClickable = components['schemas']['SiteMapClickable'];
 export type SiteMapFindingResponse = components['schemas']['SiteMapFindingResponse'];
 export type SiteMapLink = components['schemas']['SiteMapLink'];
+export type SiteMapLoginResponse = components['schemas']['SiteMapLoginResponse'];
 export type SiteMapPageRequest = components['schemas']['SiteMapPageRequest'];
 export type SiteMapPageResponse = components['schemas']['SiteMapPageResponse'];
 export type SiteMapPagesRequest = components['schemas']['SiteMapPagesRequest'];
@@ -8991,6 +9356,8 @@ export type SiteMapResponse = components['schemas']['SiteMapResponse'];
 export type SiteMapRouteRule = components['schemas']['SiteMapRouteRule'];
 export type SiteMapRunDetailResponse = components['schemas']['SiteMapRunDetailResponse'];
 export type SiteMapRunResponse = components['schemas']['SiteMapRunResponse'];
+export type SiteMapScheduleSettings = components['schemas']['SiteMapScheduleSettings'];
+export type SiteMapServerResponse = components['schemas']['SiteMapServerResponse'];
 export type SiteMapSkeleton = components['schemas']['SiteMapSkeleton'];
 export type SiteMapSummaryResponse = components['schemas']['SiteMapSummaryResponse'];
 export type SiteMapTiming = components['schemas']['SiteMapTiming'];
@@ -8998,6 +9365,7 @@ export type SiteResponse = components['schemas']['SiteResponse'];
 export type SiteUploadResponse = components['schemas']['SiteUploadResponse'];
 export type SiteVersionResponse = components['schemas']['SiteVersionResponse'];
 export type SkeletonBlock = components['schemas']['SkeletonBlock'];
+export type StartServerSiteMapRunRequest = components['schemas']['StartServerSiteMapRunRequest'];
 export type StartSiteMapAuditRequest = components['schemas']['StartSiteMapAuditRequest'];
 export type StartSiteMapRunRequest = components['schemas']['StartSiteMapRunRequest'];
 export type StorageCategoryResponse = components['schemas']['StorageCategoryResponse'];

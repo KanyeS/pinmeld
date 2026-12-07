@@ -28,9 +28,87 @@ public sealed class SiteMap
     /// whatever was learned.
     /// </summary>
     public string RouteRules { get; set; } = "[]";
+
+    /* Runs on Pinmeld's server: the crawler service crawls in headless Chromium, by hand or on a schedule. */
+
+    public const int MaxLoginFieldLength = 500;
+
+    /// <summary>
+    /// What the site must publish at <c>/.well-known/pinmeld.txt</c> before the server crawls it (as the line
+    /// <c>pinmeld-site-map: {token}</c>), so Pinmeld can't be pointed at other people's sites. Made the first time it's asked for.
+    /// Hosted sites (Pinmeld's own) don't need it.
+    /// </summary>
+    public string? VerifyToken { get; set; }
+
+    /// <summary>Pinmeld's own address when someone last set up server runs, to tell a hosted site from another site.</summary>
+    public string? ServerOrigin { get; set; }
+
+    /// <summary>See <see cref="SiteMapSchedules"/>.</summary>
+    public string Schedule { get; set; } = SiteMapSchedules.None;
+
+    /// <summary>For weekly runs: the day, 0 (Sunday) to 6.</summary>
+    public int ScheduleDay { get; set; }
+
+    /// <summary>The time of day, in minutes from midnight in <see cref="ScheduleTimeZone"/>.</summary>
+    public int ScheduleMinute { get; set; }
+
+    /// <summary>An IANA time zone, like Australia/Sydney.</summary>
+    public string ScheduleTimeZone { get; set; } = "UTC";
+
+    public int ScheduleMaxPages { get; set; } = 200;
+
+    /// <summary>Who set the schedule: scheduled runs are started as them.</summary>
+    public Guid? ScheduledByUserId { get; set; }
+
+    /// <summary>When the next scheduled run is queued; null without a schedule.</summary>
+    public DateTime? NextRunAt { get; set; }
+
+    /// <summary>See <see cref="SiteMapLoginKinds"/>.</summary>
+    public string LoginKind { get; set; } = SiteMapLoginKinds.None;
+
+    /// <summary>For a form login: the sign-in page, on the site.</summary>
+    public string? LoginUrl { get; set; }
+
+    public string? LoginUsername { get; set; }
+
+    /// <summary>Encrypted with the server's Data Protection keys, like integrations' secrets.</summary>
+    public string? LoginPassword { get; set; }
+
+    /// <summary>A TOTP secret (base32) for sites that ask for a one-time code, encrypted.</summary>
+    public string? LoginTotp { get; set; }
+
+    /// <summary>For a header login: the header sent with every request to the site, and its value (encrypted).</summary>
+    public string? LoginHeaderName { get; set; }
+
+    public string? LoginHeaderValue { get; set; }
 }
 
-/// <summary>One crawl of a site map's site: started, filled in batches of pages as the extension visits them, then finished.</summary>
+public static class SiteMapSchedules
+{
+    public const string None = "none";
+    public const string Daily = "daily";
+    public const string Weekly = "weekly";
+
+    public static bool IsValid(string? value) => value is None or Daily or Weekly;
+}
+
+public static class SiteMapLoginKinds
+{
+    public const string None = "none";
+
+    /// <summary>A test account: the crawler fills in the site's sign-in form first.</summary>
+    public const string Form = "form";
+
+    /// <summary>A header the site accepts as a sign-in (a test token), sent with every request to it.</summary>
+    public const string Header = "header";
+
+    public static bool IsValid(string? value) => value is None or Form or Header;
+}
+
+/// <summary>
+/// One crawl of a site map's site: started, filled in batches of pages as the extension (or the server's crawler) visits
+/// them, then finished.
+/// </summary>
 public sealed class SiteMapRun
 {
     /// <summary>The most pages one run can hold: what "until it's done" stops at (about 40 MB of pages).</summary>
@@ -77,10 +155,22 @@ public sealed class SiteMapRun
     public DateTime StartedAt { get; init; }
 
     public DateTime? FinishedAt { get; set; }
+
+    /// <summary>Crawled by Pinmeld's server (its crawler service), not the extension.</summary>
+    public bool OnServer { get; init; }
+
+    /// <summary>When the crawler took it from the queue.</summary>
+    public DateTime? ClaimedAt { get; set; }
+
+    /// <summary>Someone asked a server run to stop: the crawler stops when it next sends pages.</summary>
+    public bool StopRequested { get; set; }
 }
 
 public static class SiteMapRunStatuses
 {
+    /// <summary>A server run waiting for the crawler.</summary>
+    public const string Queued = "queued";
+
     public const string Running = "running";
     public const string Done = "done";
 

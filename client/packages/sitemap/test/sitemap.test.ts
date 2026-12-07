@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { CollectedPage } from "../src/lib/sitemap/collect";
-import { type CrawlDeps, crawl, type PageReport } from "../src/lib/sitemap/crawl";
-import { parseRobots, parseSitemap } from "../src/lib/sitemap/robots";
-import { hostedScope, openUrl, pageUrl, RouteLearner, routeOf } from "../src/lib/sitemap/urls";
+import type { CollectedPage } from "../src";
+import {
+  type CrawlDeps,
+  crawl,
+  hostedScope,
+  openUrl,
+  type PageReport,
+  pageUrl,
+  parseRobots,
+  parseSitemap,
+  RouteLearner,
+  routeOf,
+} from "../src";
 
 const SITE = "https://shop.example.com";
 
@@ -251,6 +260,19 @@ describe("the crawl", () => {
     expect(site.opened).toEqual([`${SITE}/`, `${SITE}/watch?v=1`, `${SITE}/results?q=cats`]);
     expect(site.sent.map((p) => p.url)).toEqual([`${SITE}/`, `${SITE}/watch`, `${SITE}/results`]);
     expect(site.sent.find((p) => p.url === `${SITE}/watch`)?.finalUrl).toBeNull();
+    // The home page's link to /watch keeps the addresses it was reached at; a link without a query keeps none.
+    const links = site.sent[0]!.links;
+    expect(links.find((l) => l.url === `${SITE}/watch`)?.opens).toEqual([`${SITE}/watch?v=1`, `${SITE}/watch?v=2`]);
+    expect(links.find((l) => l.url === `${SITE}/results`)?.opens).toEqual([`${SITE}/results?q=cats`]);
+  });
+
+  it("keeps at most a few of a link's addresses with a query", async () => {
+    const videos = Array.from({ length: 9 }, (_, i) => `/watch?v=${i}`);
+    const site = fakeSite({ "/": [...videos, "/about"], "/watch": [], "/about": [] });
+    await crawl({ startUrl: `${SITE}/`, maxPages: 50, delayMs: 0 }, site.deps, () => {}, new AbortController().signal);
+    const links = site.sent[0]!.links;
+    expect(links.find((l) => l.url === `${SITE}/watch`)?.opens).toHaveLength(5);
+    expect(links.find((l) => l.url === `${SITE}/about`)?.opens).toBeUndefined();
   });
 
   it("visits breadth first, records depth, and sends every page", async () => {
