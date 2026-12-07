@@ -12,6 +12,7 @@ using Pinmeld.Infrastructure.Persistence;
 using Microsoft.AspNetCore.SignalR;
 using YDotNet.Document.Cells;
 using Microsoft.EntityFrameworkCore;
+using Pinmeld.Api.Features.SiteMaps;
 
 namespace Pinmeld.Api.Demo;
 
@@ -22,7 +23,7 @@ namespace Pinmeld.Api.Demo;
 /// </summary>
 internal sealed partial class DemoSeeder(
     PinmeldDbContext db, DemoPolicy policy, DocIndexer indexer, KanbanEditor kanbans, DocEditBuffer edits, DemoDocGuard guard,
-    IHubContext<DocsHub> docsHub, Features.Media.IMediaStore media, TimeProvider clock, ILogger<DemoSeeder> logger)
+    IHubContext<DocsHub> docsHub, Features.Media.IMediaStore media, SiteMapSecrets siteMapSecrets, TimeProvider clock, ILogger<DemoSeeder> logger)
 {
     /// <summary>The people the sample comments and docs are by. They have no sign-in, so nobody can be them.</summary>
     private static readonly (Guid Id, string Name)[] SampleAuthors =

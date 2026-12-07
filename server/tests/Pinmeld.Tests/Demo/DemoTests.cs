@@ -367,12 +367,25 @@ public sealed class DemoTests(DemoApiFactory factory)
         // The latest run: the real crawl of the shop, with its slugs, its broken link and its problems.
         using var latest = await visitor.GetAsync(new Uri($"/api/docs/{map.Id}/sitemap/runs/{info.Runs[0].Id}", UriKind.Relative));
         var detail = await latest.ReadAsync<SiteMapRunDetailDto>();
-        Assert.Equal(16, detail.Pages.Count);
+        Assert.Equal(23, detail.Pages.Count);
         Assert.Contains(detail.Pages, p => p.Route == "/try/shop/product/:slug");
+        Assert.Contains(detail.Pages, p => p.Route == "/try/shop/account/orders/:id"); // behind the practice sign-in
         Assert.Contains(detail.Pages, p => p.Route == "/try/shop/category/:slug");
         Assert.Equal("https://pinmeld.online/try/shop/warranty/", Assert.Single(detail.Findings, f => f.Kind == "broken").Url);
         Assert.Contains(detail.Findings, f => f.Kind == "accessibility");
         Assert.Contains(detail.Pages.SelectMany(p => p.Links), l => l.Opens?.Contains("https://pinmeld.online/try/shop/product/trail-runner-2/?colour=blue") == true);
+        // It signs in with the practice account's form, and its token is fixed: pinmeld.online publishes it, every reset.
+        using (var server = await visitor.GetAsync(new Uri($"/api/docs/{map.Id}/sitemap/server", UriKind.Relative)))
+        {
+            using var settings = System.Text.Json.JsonDocument.Parse(await server.Content.ReadAsStringAsync());
+            Assert.Equal($"pinmeld-site-map: {DemoSeeder.ShopVerifyToken}", settings.RootElement.GetProperty("verifyLine").GetString());
+            var login = settings.RootElement.GetProperty("login");
+            Assert.Equal("form", login.GetProperty("kind").GetString());
+            Assert.Equal("practice@pinmeld.online", login.GetProperty("username").GetString());
+            Assert.True(login.GetProperty("hasPassword").GetBoolean());
+            Assert.DoesNotContain("trailhead-practice", settings.RootElement.GetRawText(), StringComparison.Ordinal);
+        }
+
         // The earlier run, two days before: no search page yet, and a broken basket.
         using var earlier = await visitor.GetAsync(new Uri($"/api/docs/{map.Id}/sitemap/runs/{info.Runs[1].Id}", UriKind.Relative));
         var before = await earlier.ReadAsync<SiteMapRunDetailDto>();

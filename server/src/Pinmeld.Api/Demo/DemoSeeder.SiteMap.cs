@@ -8,13 +8,19 @@ namespace Pinmeld.Api.Demo;
 /// <summary>
 /// The sample site map: the practice shop on pinmeld.online (/try/shop/), as the server's crawler mapped it
 /// (Demo/Samples/sitemap-shop.json, a real crawl of the site's build). Visitors can't map sites in the demo, so this shows
-/// what a run finds: routes and slugs, links with a query, a broken link and accessibility problems. An earlier run, from
-/// before the shop had search and while its basket was broken, gives the Changes tab something to compare.
+/// what a run finds: routes and slugs, links with a query, a broken link, accessibility problems, and the account pages
+/// behind the shop's practice sign-in (the map signs in with the practice account's form and one-time code). An earlier
+/// run, from before the shop had search and while its basket was broken, gives the Changes tab something to compare.
+/// The map's verification token is fixed, and published in the site's /.well-known/pinmeld.txt
+/// (client/apps/site/public/.well-known/pinmeld.txt), so it survives the daily reset and the server can run it for real.
 /// </summary>
 internal sealed partial class DemoSeeder
 {
     public const string ShopMapTitle = "Practice shop site map";
     private const string ShopStart = "https://pinmeld.online/try/shop/";
+
+    /// <summary>Published at https://pinmeld.online/.well-known/pinmeld.txt: change both together.</summary>
+    public const string ShopVerifyToken = "9e7a3ca8337eb73e850cc98eb0f53ab6";
 
     private sealed record SampleRun(List<string> Groups, List<SiteMapPageRequest> Pages);
 
@@ -29,6 +35,13 @@ internal sealed partial class DemoSeeder
         {
             DocId = doc.Id, OrganizationId = DemoPolicy.OrganizationId, StartUrl = ShopStart,
             RouteRules = JsonSerializer.Serialize(rules, JsonSerializerOptions.Web),
+            VerifyToken = ShopVerifyToken,
+            // The shop's practice account (its details are on its sign-in page, and in client/apps/site/src/shop/catalog.ts).
+            LoginKind = SiteMapLoginKinds.Form,
+            LoginUrl = ShopStart + "account/sign-in/",
+            LoginUsername = "practice@pinmeld.online",
+            LoginPassword = siteMapSecrets.Protect("trailhead-practice"),
+            LoginTotp = siteMapSecrets.Protect("TRAILHEAD234PRAC"),
         });
         await db.SaveChangesAsync(ct);
 

@@ -6,6 +6,8 @@ only follows links a visitor can see and click, and never guesses addresses, sub
 
 In the demo, open **Practice shop site map** in the Pinmeld tour product: a map of the
 [practice shop](https://pinmeld.online/try/shop/), a pretend outdoor shop with a few problems hidden on purpose.
+It signs in with the shop's practice account, so its account and order pages are mapped too: see how under
+**On the server**.
 Visitors can't map sites in the demo, but everything else on the map is there to try.
 
 ## What a map shows

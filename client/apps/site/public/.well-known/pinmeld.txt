@@ -1,0 +1,4 @@
+# Pinmeld's server crawler maps a site only when the site publishes the map's line here.
+# This line is the demo's "Practice shop site map" (fixed in server/src/Pinmeld.Api/Demo/DemoSeeder.SiteMap.cs), so
+# demo.pinmeld.online can map the practice shop at /try/shop/ on a schedule or when asked. Add a line per map.
+pinmeld-site-map: 9e7a3ca8337eb73e850cc98eb0f53ab6
