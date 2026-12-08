@@ -509,7 +509,10 @@ public sealed partial class McpTests(PinmeldApiFactory factory)
         var page = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"{response.StatusCode}: {page}");
         // No other site may frame the consent page (its "Allow" button could be clickjacked).
-        Assert.Contains("frame-ancestors 'none'", string.Join(';', response.Headers.GetValues("Content-Security-Policy")), StringComparison.Ordinal);
+        var csp = string.Join(';', response.Headers.GetValues("Content-Security-Policy"));
+        Assert.Contains("frame-ancestors 'none'", csp, StringComparison.Ordinal);
+        // "Allow" posts here and is then redirected to the app: browsers check that redirect against form-action too.
+        Assert.Contains("form-action 'self' http://127.0.0.1:33418;", csp, StringComparison.Ordinal);
         Assert.Equal("DENY", Assert.Single(response.Headers.GetValues("X-Frame-Options")));
         return (page, null);
     }
