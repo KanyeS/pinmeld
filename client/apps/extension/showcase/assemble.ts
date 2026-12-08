@@ -88,6 +88,49 @@ function cardHtml(icon: string, title: string, subtitle: string, footer = ""): s
   </div>`;
 }
 
+/** What Pinmeld connects to, listed rather than shown (README.md, "Issue trackers" and "Notifications"). */
+const INTEGRATIONS: { title: string; note: string; items: string[] }[] = [
+  {
+    title: "Issue trackers",
+    note: "Turn comments into issues, link existing ones, sync kanbans",
+    items: ["GitHub", "GitLab", "Jira Cloud", "Linear", "Azure DevOps", "Codeberg · Forgejo · Gitea"],
+  },
+  {
+    title: "Notifications",
+    note: "The events you choose, where your team already is",
+    items: ["Email", "Slack", "Webhooks", "Teams · Discord"],
+  },
+  {
+    title: "AI assistants",
+    note: "Read, reply to and resolve comments over MCP",
+    items: ["Claude Code", "VS Code", "Cursor"],
+  },
+  {
+    title: "Sign-in",
+    note: "No passwords stored: your own provider",
+    items: ["Google", "Okta", "Entra ID", "JumpCloud", "Any OpenID Connect"],
+  },
+];
+
+function integrationsHtml(): string {
+  const groups = INTEGRATIONS.map(
+    (
+      g,
+    ) => `<div style="background:rgb(255 255 255/.05);border:1px solid rgb(167 139 250/.25);border-radius:22px;padding:30px 34px">
+      <div style="font-size:34px;font-weight:700;letter-spacing:-.3px">${g.title}</div>
+      <div style="font-size:21px;color:#a7a3b3;margin:6px 0 20px">${g.note}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">${g.items
+        .map(
+          (i) =>
+            `<span style="padding:8px 16px;border-radius:999px;background:rgb(139 92 246/.18);color:#ede9fe;font-size:22px;font-weight:500">${i}</span>`,
+        )
+        .join("")}</div></div>`,
+  ).join("");
+  return `<div style="position:fixed;inset:0;background:${BACKDROP};display:flex;flex-direction:column;justify-content:center;padding:0 150px;gap:40px">
+    <div style="font-size:56px;font-weight:700;letter-spacing:-1px">Works with the tools you already use</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:26px">${groups}</div></div>`;
+}
+
 /** An ffconcat list that shows each frame until the next one, so the clip keeps the timing it was recorded with. */
 function frameList(clip: Clip, timeOf: (t: number) => number): string {
   const lines = ["ffconcat version 1.0"];
@@ -220,7 +263,7 @@ export async function assemble(clips: Clip[], workDir: string, output: string): 
         cardHtml(
           icon,
           "Feedback that lands on the page itself",
-          "Comments, live cursors and site checks, right in the browser",
+          "Comments, docs, boards and kanbans, together with the site they're about",
         ),
         3.2,
         title,
@@ -230,6 +273,8 @@ export async function assemble(clips: Clip[], workDir: string, output: string): 
       const file = path.join(workDir, `part-${clip.name}.mp4`);
       parts.push({ file, seconds: await renderClip(page, clip, icon, file) });
     }
+    const integrations = path.join(workDir, "part-integrations.mp4");
+    parts.push({ file: integrations, seconds: await renderCard(page, integrationsHtml(), 6, integrations) });
     const end = path.join(workDir, "part-end.mp4");
     parts.push({
       file: end,

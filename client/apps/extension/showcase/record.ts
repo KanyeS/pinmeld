@@ -2,7 +2,9 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import type { BrowserContext, Page } from "playwright-core";
 import { addMusic, assemble } from "./assemble.ts";
-import { addCursor, click, hover, placePointer, type } from "./cursor.ts";
+import { seedContent } from "./content.ts";
+import { addCursor, click, dragTo, hover, placePointer, type } from "./cursor.ts";
+import { connectMcp } from "./mcp.ts";
 import { launchPersona, type Persona, SERVER } from "./persona.ts";
 import { type Clip, Recorder } from "./recorder.ts";
 
@@ -10,8 +12,10 @@ import { type Clip, Recorder } from "./recorder.ts";
  * Records the Pinmeld showcase video, start to finish, against the local stack (showcase/stack.sh up):
  *   1. Maya pins a comment to the practice shop's colour swatches.
  *   2. Sam joins her on the page with live cursors (and, off camera, replies to her comment).
- *   3. Maya maps the shop, and opens the map in the web app.
- *   4. Sam's reply under the bell in the web app, and the comment it's on.
+ *   3. Sam's reply under the bell in the web app, and the comment it's on.
+ *   4-6. A doc with a diagram, a board and a kanban (seeded through MCP).
+ *   7. The shop's site map (mapped off camera).
+ * Then a card listing the integrations, and the end card.
  * Run: node showcase/record.ts [output.mp4], with SHOWCASE_MUSIC=<track.mp3> to lay music under it.
  */
 
@@ -105,7 +109,7 @@ async function main(): Promise<void> {
   const headed = process.env.SHOWCASE_HEADED === "1";
 
   const maya = await launchPersona("Maya Chen", "maya@pinmeld.test", { headed });
-  const { projectId } = await seed(maya);
+  const { orgId, projectId } = await seed(maya);
   const sam = await launchPersona("Sam Ortiz", "sam@pinmeld.test", { headed });
   // Signing in added Sam to the organisation (the invitation); now give him the project too.
   const samId = (await sam.api<{ id: string }>("GET", "/api/me")).id;
@@ -126,6 +130,9 @@ async function main(): Promise<void> {
     await commentOn(samHome, "h1", "Can we make the headline bigger on phones?", false);
     await samHome.waitForTimeout(1000);
     await samHome.close();
+    // The docs, board and kanban, written through MCP as an assistant would. After Sam's comment: Maya's browser
+    // remembers which sites have comments for a few minutes, from the first page it opens (the MCP sign-in).
+    const content = await seedContent(await connectMcp(maya), orgId, projectId, samId);
 
     // 1. Maya pins a comment to the colour swatches.
     const page = await maya.context.newPage();
@@ -175,56 +182,86 @@ async function main(): Promise<void> {
     await samPage.waitForTimeout(1500);
     await samPage.close();
 
-    // 3. Maya maps the shop.
-    const mapper = await maya.context.newPage();
-    await mapper.goto(`${EXTENSION}/sitemap.html?url=${encodeURIComponent(SHOP)}`);
-    await mapper.waitForTimeout(800);
-    await mapper.getByLabel("Title").fill("Trailhead Outfitters");
-    await placePointer(mapper, 900, 600);
-    const three = new Recorder(mapper, WORK, "3-sitemap", "Pinmeld · Map this site");
-    await three.start();
-    three.caption("Map the whole site in one go");
-    await page.waitForTimeout(600);
-    await click(mapper, mapper.getByRole("button", { name: "Start mapping" }));
-    await mapper.bringToFront();
-    three.fast(10);
-    // The crawl opens pages in a window of its own; this page shows its progress, then a summary.
-    const openMap = mapper.getByRole("button", { name: "Open the map in Pinmeld" });
-    await openMap.waitFor({ timeout: 300_000 });
-    three.normal();
-    await mapper.bringToFront();
-    three.caption("Broken links and accessibility problems, page by page");
-    await mapper.waitForTimeout(1500);
-    const [map] = await Promise.all([maya.context.waitForEvent("page"), click(mapper, openMap)]);
-    clips.push(await three.stop());
-
-    await map.waitForLoadState("domcontentloaded");
-    await map.waitForTimeout(2500);
-    await placePointer(map, 900, 500);
-    const mapClip = new Recorder(map, WORK, "3b-map", APP_ADDRESS);
-    await mapClip.start();
-    mapClip.caption("Every page, with what's wrong on it");
-    await map.waitForTimeout(1200);
-    await map.mouse.wheel(0, 300);
-    await map.waitForTimeout(3500);
-    clips.push(await mapClip.stop());
-
-    // 4. The bell in the web app, and the comment there.
+    // 3. Sam's reply under the bell in the web app, and the comment it's on.
     const web = await maya.context.newPage();
     await web.goto(`${SERVER}/comments`);
     await web.waitForTimeout(2000);
     await placePointer(web, 1000, 400);
-    const four = new Recorder(web, WORK, "4-web", APP_ADDRESS);
-    await four.start();
-    four.caption("Every comment and reply, in one place");
+    const three = new Recorder(web, WORK, "3-web", APP_ADDRESS);
+    await three.start();
+    three.caption("Every comment and reply, in one place");
     await web.waitForTimeout(1500);
     await click(web, web.getByRole("button", { name: /notifications/i }).first());
     await web.waitForTimeout(1200);
     await click(web, web.getByText("Sam Ortiz").first());
     await web.waitForTimeout(1500);
-    four.caption("With the screenshot, the page and the whole thread");
+    three.caption("With the screenshot, the page and the whole thread");
     await web.waitForTimeout(3500);
+    clips.push(await three.stop());
+
+    // 4. The doc, with its diagram drawn from the text.
+    const docUrl = (id: string) => `${SERVER}/orgs/${orgId}/docs/${id}`;
+    await web.goto(docUrl(content.docId));
+    await web.waitForTimeout(1500);
+    await placePointer(web, 1100, 300);
+    const four = new Recorder(web, WORK, "4-doc", APP_ADDRESS);
+    await four.start();
+    four.caption("Docs for the team, next to the feedback");
+    await web.waitForTimeout(1800);
+    await web.mouse.wheel(0, 360);
+    four.caption("Diagrams drawn from plain text");
+    await web.waitForTimeout(4000);
     clips.push(await four.stop());
+
+    // 5. The board that plans it out.
+    await web.goto(docUrl(content.boardId));
+    await web.waitForTimeout(2500);
+    await placePointer(web, 1000, 250);
+    const five = new Recorder(web, WORK, "5-board", APP_ADDRESS);
+    await five.start();
+    five.caption("Boards to plan it out");
+    await web.waitForTimeout(1200);
+    await hover(web, web.getByText("Goal: a checkout anyone").first(), { ms: 900 });
+    await web.waitForTimeout(700);
+    await hover(web, web.getByText("Launch: 14 January").first(), { ms: 1200 });
+    await web.waitForTimeout(1800);
+    clips.push(await five.stop());
+
+    // 6. The kanban: a task moves along.
+    await web.goto(docUrl(content.kanbanId));
+    await web.waitForTimeout(2500);
+    await placePointer(web, 1000, 250);
+    const six = new Recorder(web, WORK, "6-kanban", APP_ADDRESS);
+    await six.start();
+    six.caption("Kanban boards for the work itself");
+    await web.waitForTimeout(1200);
+    await dragTo(
+      web,
+      web.getByText("Fix the broken sizing help link").first(),
+      web.getByText("Make the colour swatches").first(),
+    );
+    await web.waitForTimeout(2500);
+    clips.push(await six.stop());
+
+    // 7. The shop's site map, mapped off camera, in the web app.
+    const mapper = await maya.context.newPage();
+    await mapper.goto(`${EXTENSION}/sitemap.html?url=${encodeURIComponent(SHOP)}`);
+    await mapper.waitForTimeout(800);
+    await mapper.getByLabel("Title").fill("Trailhead Outfitters");
+    await mapper.getByRole("button", { name: "Start mapping" }).click();
+    const openMap = mapper.getByRole("button", { name: "Open the map in Pinmeld" });
+    await openMap.waitFor({ timeout: 300_000 });
+    const [map] = await Promise.all([maya.context.waitForEvent("page"), openMap.click()]);
+    await map.waitForLoadState("domcontentloaded");
+    await map.waitForTimeout(3000);
+    await placePointer(map, 900, 500);
+    const seven = new Recorder(map, WORK, "7-map", APP_ADDRESS);
+    await seven.start();
+    seven.caption("Map the whole site: broken links and accessibility problems");
+    await map.waitForTimeout(1500);
+    await map.mouse.wheel(0, 300);
+    await map.waitForTimeout(3500);
+    clips.push(await seven.stop());
   } catch (error) {
     // Every open page as it was, to see where it went wrong.
     let n = 0;

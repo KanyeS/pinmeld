@@ -94,3 +94,19 @@ export async function placePointer(page: Page, x: number, y: number): Promise<vo
   await page.mouse.move(x, y);
   positions.set(page, { x, y });
 }
+
+/** Drags one element onto another, gliding like a person would (for kanban cards and the like). */
+export async function dragTo(page: Page, source: Locator, target: Locator): Promise<void> {
+  await hover(page, source, { ms: 800 });
+  await page.waitForTimeout(250);
+  await page.mouse.down();
+  const from = positions.get(page)!;
+  // A small first move, so drag-and-drop libraries notice the drag starting.
+  await page.mouse.move(from.x + 6, from.y + 4, { steps: 3 });
+  positions.set(page, { x: from.x + 6, y: from.y + 4 });
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`Not on screen: ${target}`);
+  await glide(page, box.x + box.width / 2, box.y + box.height + 30, 1100);
+  await page.waitForTimeout(250);
+  await page.mouse.up();
+}

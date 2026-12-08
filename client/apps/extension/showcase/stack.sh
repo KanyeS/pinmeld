@@ -54,6 +54,7 @@ up() {
     Pinmeld__Auth__Oidc__0__ClientSecret=showcase-client-secret \
     "Pinmeld__Auth__Oidc__0__Scopes=openid email profile" \
     Pinmeld__Auth__BootstrapAdmins=maya@pinmeld.test \
+    Pinmeld__Auth__AuthRequestsPerMinute=1000 \
     "Pinmeld__Auth__ExtensionRedirectUris=https://$EXTENSION_ID.chromiumapp.org/" \
     "Pinmeld__SiteMaps__DevCrawlerAllow=localhost:5181,127.0.0.1:5181" \
     setsid dotnet run --project "$ROOT/server/src/Pinmeld.Api" --no-launch-profile >"$WORK/server.log" 2>&1 &
