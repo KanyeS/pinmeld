@@ -1,0 +1,31 @@
+# Dex for the showcase video: two made-up people the recording signs in as. Local only, nothing here is secret.
+issuer: http://localhost:5557/dex
+
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+
+oauth2:
+  skipApprovalScreen: true
+
+staticClients:
+  - id: pinmeld
+    name: Pinmeld
+    secret: showcase-client-secret
+    redirectURIs:
+      - http://localhost:5058/auth/callback/dex
+
+enablePasswordDB: true
+
+# Both passwords are "showcase-password".
+staticPasswords:
+  - email: maya@pinmeld.test
+    username: Maya Chen
+    hash: "$2b$10$wcz2IhPyEo3QNCuXUptQTeAByLD2IoG2iXNOqHFFOFP7AdFH2r5Cq"
+    userID: 5b0c9f0e-6a43-4a0e-9a1e-2f4c1d7a0001
+  - email: sam@pinmeld.test
+    username: Sam Ortiz
+    hash: "$2b$10$wcz2IhPyEo3QNCuXUptQTeAByLD2IoG2iXNOqHFFOFP7AdFH2r5Cq"
+    userID: 5b0c9f0e-6a43-4a0e-9a1e-2f4c1d7a0002
