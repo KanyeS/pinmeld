@@ -38,6 +38,9 @@ function startSession(load: () => Promise<LiveInit | null>, open: boolean, view:
     if (open) session.open(view);
     return Promise.resolve();
   }
+  // A quiet check is under way (the page has only just loaded): once it's done, open the session it started, or
+  // start one that opens if it found nothing to show. Joining it as it is would start the session closed.
+  if (starting && open) return starting.then(() => startSession(load, open, view));
   starting ??= (async () => {
     const init = await load();
     if (!init || paused) return;
