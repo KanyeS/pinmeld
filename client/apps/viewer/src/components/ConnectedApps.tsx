@@ -1,3 +1,4 @@
+import { publicOrigin } from "@pinmeld/docs/host";
 import { Button } from "@pinmeld/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pinmeld/ui/components/tabs";
 import { useQuery } from "@tanstack/react-query";
@@ -23,7 +24,7 @@ export function ConnectedApps() {
   const { me } = useMe();
   const apps = useQuery(queries.connectedApps());
   const action = useAction();
-  const mcpUrl = `${location.origin}/api/mcp`;
+  const mcpUrl = `${publicOrigin()}/api/mcp`;
 
   const disconnect = (clientId: string) =>
     action.run(() => api.delete("/api/me/apps/{clientId}", { params: { path: { clientId } } }));
@@ -147,7 +148,7 @@ function Step({ text, children }: { text: string; children: ReactNode }) {
  * offered whether or not AI assistants are on.
  */
 export function BrowserReviews() {
-  const install = `claude plugin marketplace add KanyeS/pinmeld && claude plugin install pinmeld@pinmeld --config server_url=${location.origin}`;
+  const install = `claude plugin marketplace add KanyeS/pinmeld && claude plugin install pinmeld@pinmeld --config server_url=${publicOrigin()}`;
   const browser = "npx -y playwright-core@1.65.1 install chromium";
   return (
     <section>

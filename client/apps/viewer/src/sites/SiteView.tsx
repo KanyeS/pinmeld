@@ -1,3 +1,4 @@
+import { publicOrigin } from "@pinmeld/docs/host";
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
 import { Textarea } from "@pinmeld/ui/components/textarea";
@@ -117,7 +118,7 @@ export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
         )}
         {live && me.features.siteMaps && (
           <MapSiteButton
-            siteUrl={new URL(site.data.url, window.location.origin).href}
+            siteUrl={new URL(site.data.url, publicOrigin()).href}
             title={info.data.title}
             orgId={orgId}
             projectId={info.data.projectId ?? null}

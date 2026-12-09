@@ -1,4 +1,5 @@
 import type { AnnotationContextResponse, AuthorSummary } from "@pinmeld/api";
+import { publicOrigin } from "@pinmeld/docs/host";
 import { commentParts, openOnPageUrl } from "@pinmeld/overlay";
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
@@ -91,7 +92,7 @@ export function CommentPage({ commentId }: { commentId: string }) {
     );
 
   const copy = async () => {
-    await navigator.clipboard.writeText(`${location.origin}/comments/${c.id}`);
+    await navigator.clipboard.writeText(`${publicOrigin()}/comments/${c.id}`);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   };

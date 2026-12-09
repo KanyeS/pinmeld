@@ -7,6 +7,7 @@ import {
   mentionedNames,
   planDocImport,
 } from "@pinmeld/docs/docImport";
+import { publicOrigin } from "@pinmeld/docs/host";
 import { unzip } from "@pinmeld/docs/unzip";
 import {
   type BoardImportResult,
@@ -141,7 +142,7 @@ async function importDocs(
   const people = await peopleByName(orgId, [...new Set(plan.docs.flatMap((d) => mentionedNames(d.text)))]);
   let tooBig = 0;
   const context: ImportContext = {
-    origin: window.location.origin,
+    origin: publicOrigin(),
     docById: (id) => byId.get(id) ?? null,
     file: (path) => byPath.get(path) ?? null,
     image: (path) => {

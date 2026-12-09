@@ -1,4 +1,5 @@
 import type { ExportContext } from "@pinmeld/docs/docExport";
+import { publicOrigin } from "@pinmeld/docs/host";
 import type * as Y from "yjs";
 import { exportContext, save } from "@/docs/doc-view/docExports";
 import { type DocTree, docPath } from "@/docs/docsApi";
@@ -290,7 +291,7 @@ async function exportData(
   const descriptions = new Map(tasks.map((t) => [t.id, t.description?.toString() ?? ""]));
   const context: ExportContext = await exportContext(orgId, tree, [...descriptions.values()].join("\n\n"), people);
   const { portableMarkdown } = await import("@pinmeld/docs/docExport");
-  const origin = window.location.origin;
+  const origin = publicOrigin();
   return {
     title,
     columns,

@@ -1,5 +1,6 @@
 import type { ExportContext } from "@pinmeld/docs/docExport";
 import { extractLinks } from "@pinmeld/docs/docMarkdown";
+import { publicOrigin } from "@pinmeld/docs/host";
 import type { DocSession } from "../collab";
 import { type DocInfo, type DocTree, docPath } from "../docsApi";
 import { resolveLink } from "../links";
@@ -19,7 +20,7 @@ export async function exportContext(
   text: string,
   people: Map<string, string>,
 ): Promise<ExportContext> {
-  const origin = window.location.origin;
+  const origin = publicOrigin();
   const links = extractLinks(text);
   const comments = new Map<string, string>();
   const tasks = new Map<string, { title: string; url: string } | null>();
