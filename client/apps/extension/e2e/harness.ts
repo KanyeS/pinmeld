@@ -31,9 +31,22 @@ export class Harness {
   async signIn(): Promise<void> {
     await this.popupRequest("signOut").catch(() => undefined);
     const tokens = { accessToken: "e2e", refreshToken: null, expiresAt: Date.now() + 3_600_000 };
-    await this.#driver
-      .extension()
-      .evaluate(`chrome.storage.local.set(${JSON.stringify({ serverUrl: this.#server.url, tokens })})`);
+    // Firefox in CI sometimes refuses this write just after a sign-out ("An unexpected error occurred"), and takes it
+    // a moment later: try a few times, and say so, to see whether it's only a moment.
+    const write = `chrome.storage.local.set(${JSON.stringify({ serverUrl: this.#server.url, tokens })})`;
+    for (let tries = 1; ; tries++) {
+      try {
+        await this.#driver.extension().evaluate(write);
+        if (tries > 1) process.stderr.write(`signIn: the storage write took ${tries} tries.\n`);
+        break;
+      } catch (error) {
+        if (tries === 10) throw error;
+        console.log(
+          `signIn: the storage write failed (try ${tries}): ${error instanceof Error ? error.message : error}`,
+        );
+        await sleep(300);
+      }
+    }
     const state = await this.popupRequest<{ signedIn: boolean }>("state");
     assert.equal(state.signedIn, true);
     // The state request registers the page scripts without waiting for it: wait here.
