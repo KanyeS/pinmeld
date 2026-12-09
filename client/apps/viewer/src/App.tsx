@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, lazy, type ReactNode, Suspense, useContext } from "react";
 import { AnnouncementBanners } from "./components/Announcements";
+import { GlobalShortcuts } from "./components/GlobalShortcuts";
 import { Layout, Loading, Page, PageTitle } from "./components/Layout";
 import { StorageWarnings } from "./components/StorageWarnings";
 import { ApiError, type Me } from "./lib/api";
@@ -69,6 +70,7 @@ function SignedInApp({ path }: { path: string }) {
 
   return (
     <MeContext.Provider value={{ me }}>
+      <GlobalShortcuts />
       <CurrentOrgLook path={path}>
         <Layout wide={isWide(path)}>
           <AnnouncementBanners />

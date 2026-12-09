@@ -6,6 +6,7 @@ import { applyRememberedAccent } from "./lib/appearance";
 import { rememberLastPageOnDesktop } from "./lib/lastPage";
 import { queryClient } from "./lib/query";
 import { followTheme } from "./lib/theme";
+import { applyRememberedZoom } from "./lib/zoom";
 import "./styles.css";
 
 // Light, dark or the system's, as chosen in the account menu; the theme's dark palette applies under the .dark class.
@@ -15,6 +16,7 @@ applyRememberedAccent();
 
 // In the desktop app: back to the page the person was last on, before the first render.
 rememberLastPageOnDesktop();
+applyRememberedZoom();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -5,6 +5,7 @@ import { ErrorText } from "@/components/Layout";
 import { useProductFilter } from "@/lib/orgs";
 import { useAction } from "@/lib/query";
 import { Link, navigate } from "@/lib/router";
+import { formatKeys, useShortcuts } from "@/lib/shortcuts";
 import { DocIcon } from "../docIcons";
 import {
   type DocSpace,
@@ -139,6 +140,25 @@ export function Sidebar({
   );
   /** With only General to show (no products, or none picked), the tree looks as it did before spaces: no headings. */
   const single = spaces.length === 1 ? spaces[0] : null;
+
+  // C: a new doc, named in the sidebar, in the first space you can add to.
+  const createIn = spaces.find((x) => x.canEdit);
+  useShortcuts(
+    createIn
+      ? [
+          {
+            id: "new-doc",
+            keys: ["c"],
+            title: "New doc",
+            group: "Docs",
+            run: () => {
+              layout.setCollapsed(false);
+              setEditing({ space: createIn.projectId ?? null, draft: { kind: "doc", parent: "" } });
+            },
+          },
+        ]
+      : [],
+  );
   // Templates from every space: a new doc can start from any of them, wherever it goes.
   const templates = useMemo(() => tree.docs.filter((d) => d.isTemplate), [tree]);
 
@@ -272,7 +292,7 @@ export function Sidebar({
             {orgName}
           </Link>
           <div className="flex shrink-0 items-center">
-            <IconButton title="Search (Ctrl K)" onClick={onSearch}>
+            <IconButton title={`Find a doc (${formatKeys("/")})`} onClick={onSearch}>
               <Search />
             </IconButton>
             <IconButton title="Graph of links" onClick={() => navigate(`/orgs/${orgId}/graph`)}>
@@ -288,7 +308,7 @@ export function Sidebar({
               />
             )}
             <span className="hidden md:contents">
-              <IconButton title="Hide sidebar (Ctrl \)" onClick={() => layout.setCollapsed(true)}>
+              <IconButton title={`Hide sidebar (${formatKeys("Mod+\\")})`} onClick={() => layout.setCollapsed(true)}>
                 <PanelLeftClose />
               </IconButton>
             </span>

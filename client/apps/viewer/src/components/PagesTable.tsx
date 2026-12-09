@@ -131,7 +131,7 @@ export function PagesTable({ pages, showProject }: { pages: LivePageSummary[]; s
         </TableHeader>
         <TableBody>
           {shown.map((p) => (
-            <TableRow key={`${p.projectId}:${p.pageUrl}`}>
+            <TableRow key={`${p.projectId}:${p.pageUrl}`} data-list-item>
               <TableCell className="truncate" title={p.pageUrl}>
                 <a
                   className="text-primary hover:underline dark:text-violet-300"

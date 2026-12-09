@@ -7,7 +7,7 @@ interface Server {
   name: string;
 }
 
-const list = document.getElementById("servers") as HTMLUListElement;
+const list = document.getElementById("servers") as HTMLDivElement;
 const empty = document.getElementById("empty") as HTMLParagraphElement;
 const form = document.getElementById("add") as HTMLFormElement;
 const address = document.getElementById("address") as HTMLInputElement;
@@ -21,7 +21,7 @@ let selected = 0;
 function render(): void {
   list.replaceChildren(
     ...servers.map((server, i) => {
-      const item = document.createElement("li");
+      const item = document.createElement("div");
       item.role = "option";
       item.id = `server-${server.id}`;
       item.setAttribute("aria-selected", String(i === selected));
@@ -37,7 +37,8 @@ function render(): void {
       return item;
     }),
   );
-  list.setAttribute("aria-activedescendant", servers[selected] ? `server-${servers[selected].id}` : "");
+  const current = servers[selected];
+  list.setAttribute("aria-activedescendant", current ? `server-${current.id}` : "");
   empty.hidden = servers.length > 0;
 }
 

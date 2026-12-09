@@ -15,7 +15,7 @@ export function LinkCards({ items }: { items: CardItem[] }) {
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
       {items.map((item) => (
-        <li key={item.key}>
+        <li key={item.key} data-list-item>
           <Link
             to={item.to}
             className="group block rounded-4xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"

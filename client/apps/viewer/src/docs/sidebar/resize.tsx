@@ -1,6 +1,7 @@
 import { Button } from "@pinmeld/ui/components/button";
 import { PanelLeftOpen } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useCallback, useState } from "react";
+import { useShortcuts } from "@/lib/shortcuts";
 
 /** The sidebar's width in pixels: the default, and the range dragging keeps it in. */
 const DEFAULT_WIDTH = 260;
@@ -48,19 +49,19 @@ export function useSidebarLayout(): SidebarLayout {
     localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
-        e.preventDefault();
+  useShortcuts([
+    {
+      id: "toggle-sidebar",
+      keys: ["Mod+\\"],
+      title: "Show or hide the sidebar",
+      group: "Docs",
+      run: () =>
         setCollapsedState((c) => {
           localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1");
           return !c;
-        });
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+        }),
+    },
+  ]);
 
   return {
     width,

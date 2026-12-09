@@ -88,7 +88,7 @@ export function AppHeader({ wide }: { wide?: boolean }) {
 }
 
 /** Which part of the top bar a page belongs to, to show it as the current one. */
-function sectionOf(path: string): string | null {
+export function sectionOf(path: string): string | null {
   return path === "/" || /^\/orgs\/[^/]+\/graph/.test(path)
     ? "home"
     : path.startsWith("/pages") || path.startsWith("/comments")
@@ -105,6 +105,18 @@ function sectionOf(path: string): string | null {
 }
 
 type Org = ReturnType<typeof useMe>["me"]["organizations"][number];
+
+/**
+ * Switches to another organisation (from the menu, or g then its number): docs, products and Home go to the same place
+ * there; elsewhere the page stays and follows it.
+ */
+export function switchOrg(orgId: string, section: string | null, docsOn: boolean): void {
+  setLastOrg(orgId);
+  if (section === "docs") navigate(`/orgs/${orgId}/docs`);
+  else if (section === "products") navigate(`/orgs/${orgId}`);
+  else if (section === "home" && window.location.pathname !== "/") navigate(homeGraph(docsOn, orgId) ?? "/");
+  else if (section === "comments" || section === "sites") setOrgScope({ kind: "current" });
+}
 
 function NavLink({
   to,
@@ -146,13 +158,7 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
   const choices = (projects.data ?? []).filter((p) => p.myRole && !p.isArchived);
   const picked = choices.filter((p) => products.ids.includes(p.id));
 
-  /** Docs and products go to the same place in the other organisation; elsewhere, the page stays and follows it. */
-  const go = (orgId: string) => {
-    setLastOrg(orgId);
-    if (section === "docs") navigate(`/orgs/${orgId}/docs`);
-    else if (section === "products") navigate(`/orgs/${orgId}`);
-    else if (section === "comments" || section === "sites") setOrgScope({ kind: "current" });
-  };
+  const go = (orgId: string) => switchOrg(orgId, section, me.features.docs);
 
   const toggle = (projectId: string) =>
     products.set(

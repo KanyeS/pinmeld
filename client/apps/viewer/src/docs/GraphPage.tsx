@@ -10,6 +10,7 @@ import { ErrorText, Loading } from "@/components/Layout";
 import { useDocLook } from "@/lib/appearance";
 import { queries } from "@/lib/queries";
 import { Link, navigate } from "@/lib/router";
+import { useShortcuts } from "@/lib/shortcuts";
 import { type DocSearchResult, docsApi } from "./docsApi";
 import { GraphCanvas, type GraphFocus } from "./graph/GraphCanvas";
 import { buildGraph, type Node } from "./graph/graphModel";
@@ -171,20 +172,19 @@ function GraphSearchBox({ search }: { search: GraphSearch }) {
   const input = useRef<HTMLInputElement>(null);
   const shown = hits.slice(0, MAX_RESULTS);
 
-  // "/" or Ctrl/Cmd+K from anywhere on the page goes to the search.
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable=true]");
-      const slash = e.key === "/" && !typing;
-      const k = e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey);
-      if (!slash && !k) return;
-      e.preventDefault();
-      input.current?.focus();
-      input.current?.select();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // "/" from anywhere on the page goes to the search.
+  useShortcuts([
+    {
+      id: "graph-search",
+      keys: ["/"],
+      title: "Search the graph",
+      group: "Graph",
+      run: () => {
+        input.current?.focus();
+        input.current?.select();
+      },
+    },
+  ]);
 
   const open = (hit: GraphHit | undefined, newTab: boolean) => {
     const href = hit?.node.href;

@@ -66,7 +66,7 @@ export function TaskGroups({ tasks }: { tasks: readonly TaskSummary[] }) {
             </h3>
             <ul className="divide-y rounded-xl border">
               {[...list].sort(byDue).map((t) => (
-                <li key={`${t.kanbanId}/${t.taskId}`}>
+                <li key={`${t.kanbanId}/${t.taskId}`} data-list-item>
                   <Link
                     to={`${docPath(t.organizationId, t.kanbanId)}?task=${encodeURIComponent(t.key)}`}
                     className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50"
