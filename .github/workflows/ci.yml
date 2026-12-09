@@ -111,11 +111,11 @@ jobs:
           E2E_FIREFOX_MOZLOG: "1"
       # Firefox's own output (e2e/firefox.ts keeps it): add-on API errors only say what went wrong there.
       - name: Show Firefox's log
-        if: failure()
+        if: always()
         run: |
           tail -n 300 apps/extension/e2e-work/screens/firefox-*.log || true
           ls -la apps/extension/e2e-work/screens/ || true
-          grep -h -i -E 'error|fail|abort|clear|evict|quota|purge|bounce' apps/extension/e2e-work/screens/mozlog-* | tail -n 300 || true
+          cat apps/extension/e2e-work/screens/mozlog-* | tail -n 300 || true
       - name: Keep failure screenshots
         if: failure()
         uses: actions/upload-artifact@v7

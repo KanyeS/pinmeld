@@ -86,7 +86,7 @@ function startFirefox(profile: string): Promise<{ process: ChildProcess; url: st
       // Firefox's storage and quota logging (CI's add-on storage stops answering for a while): set E2E_FIREFOX_MOZLOG.
       ...(process.env.E2E_FIREFOX_MOZLOG
         ? {
-            MOZ_LOG: "timestamp,QuotaManager:4,IndexedDB:4,DOMQuota:4,BounceTrackingProtection:4,ExtensionStorageIDB:4",
+            MOZ_LOG: "timestamp,QuotaManager:2,IndexedDB:2,DOMQuota:2,BounceTrackingProtection:2,ExtensionStorageIDB:2",
             MOZ_LOG_FILE: path.join(LOG_DIR, `mozlog-${path.basename(profile)}`),
           }
         : {}),
