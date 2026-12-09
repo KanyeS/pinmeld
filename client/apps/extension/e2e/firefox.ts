@@ -80,7 +80,17 @@ function startFirefox(profile: string): Promise<{ process: ChildProcess; url: st
   // Some Firefox versions take the environment variable rather than the flag: give both.
   const firefox = spawn(process.env.FIREFOX_BIN ?? "firefox", args, {
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" },
+    env: {
+      ...process.env,
+      MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1",
+      // Firefox's storage and quota logging (CI's add-on storage stops answering for a while): set E2E_FIREFOX_MOZLOG.
+      ...(process.env.E2E_FIREFOX_MOZLOG
+        ? {
+            MOZ_LOG: "timestamp,QuotaManager:4,IndexedDB:4,DOMQuota:4,BounceTrackingProtection:4,ExtensionStorageIDB:4",
+            MOZ_LOG_FILE: path.join(LOG_DIR, `mozlog-${path.basename(profile)}`),
+          }
+        : {}),
+    },
   });
   return new Promise((resolve, reject) => {
     let output = "";
