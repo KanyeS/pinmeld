@@ -83,6 +83,8 @@ export class Stage {
   #hideTimer = 0;
   #inCard = false;
   #selected: string | null = null;
+  /** The marks the cards layer last had positions for (see #onOverlay). */
+  #placed = "";
 
   constructor(
     readonly root: HTMLElement,
@@ -203,9 +205,17 @@ export class Stage {
 
   #onOverlay(message: OverlayMessage): void {
     switch (message.type) {
-      case "marks":
+      case "marks": {
         this.cards.setPositions(message.positions);
+        // The cards layer only builds cards for marks it has a position for, and a new mark's position arrives a frame
+        // after the comment is added: build the cards again when a mark gets its first position.
+        const placed = Object.keys(message.positions).sort().join(" ");
+        if (placed !== this.#placed) {
+          this.#placed = placed;
+          this.#renderCards();
+        }
         break;
+      }
       case "hover":
         clearTimeout(this.#hideTimer);
         if (message.id) {

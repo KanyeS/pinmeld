@@ -12,14 +12,14 @@
   gtag('js', new Date());
 </script>
 <title>Pinmeld: comment on any web page, right on the page</title>
-<meta name="description" content="Open-source, self-hosted web page annotation for designers, developers and QA. Pin comments, highlight text and draw on any website with the Chrome or Firefox extension, with live cursors, bug context, issue trackers and Claude (MCP).">
+<meta name="description" content="Open-source, self-hosted web page annotation for designers, developers and QA. Pin comments, highlight text, draw and record on any website with the Chrome or Firefox extension, then plan the fixes in docs, boards and kanbans. Live cursors, bug context, six issue trackers, site maps with accessibility checks, and Claude (MCP).">
 <link rel="canonical" href="https://pinmeld.online/">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#5b21b6">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pinmeld.online/">
 <meta property="og:title" content="Pinmeld: comment on any web page, right on the page">
-<meta property="og:description" content="Open-source, self-hosted page annotation with live cursors, bug context, issue trackers and Claude (MCP).">
+<meta property="og:description" content="Open-source, self-hosted page annotation with recordings, docs, boards, kanbans, site maps, issue trackers and Claude (MCP).">
 <meta property="og:image" content="https://pinmeld.online/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <!-- The theme's dark palette applies under .dark; set it before anything paints. -->
@@ -32,21 +32,22 @@
   <div class="wrap">
     <a class="brand" href="#top"><img src="assets/icon.svg" alt="">Pinmeld</a>
     <nav class="nav-links" aria-label="Features">
-      <a href="#tools">Tools</a>
-      <a href="#presence">Live cursors</a>
+      <a href="#tools">Comment</a>
       <a href="#bug-context">Bug context</a>
-      <a href="#threads">Mentions</a>
       <a href="#issues">Issues</a>
       <a href="#docs">Docs</a>
+      <a href="#boards">Boards</a>
+      <a href="#kanban">Kanban</a>
+      <a href="#site-maps">Site maps</a>
       <a href="#mcp">Claude</a>
-      <a href="#security">Security</a>
+      <a href="#access">Access</a>
       <a href="#self-host">Self-host</a>
     </nav>
     <div class="nav-right">
       <label class="toggle" title="Show or hide the pretend teammates on this page">
         <span class="faces-mini" aria-hidden="true"><i style="--c:var(--john)"></i><i style="--c:var(--michael)"></i><i style="--c:var(--rosie)"></i><i style="--c:var(--leo)"></i></span>
         <span class="label">Demo people</span>
-        <input type="checkbox" id="people-toggle" checked>
+        <input type="checkbox" id="people-toggle" aria-label="Demo people" checked>
       </label>
       <a class="btn sm" href="https://github.com/KanyeS/pinmeld" aria-label="Pinmeld on GitHub">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
@@ -65,7 +66,7 @@
     <div class="copy">
       <span class="eyebrow">Open source · Self-hosted · Apache-2.0</span>
       <h1 id="hero-title">Comment on <span class="ink">any web page</span>, right on the page.</h1>
-      <p class="lede">Pinmeld is a browser extension and a small server for designers, developers and QA. Pin comments, highlight text and draw on any website. Your team sees them in place, live, with everything a developer needs to fix it.</p>
+      <p class="lede">Pinmeld is a browser extension and a small server for designers, developers and QA. Pin comments, highlight, draw and record on any website, then plan the fixes in docs, boards and kanbans beside them. Your team sees it all in place, live, with everything a developer needs.</p>
       <div class="cta">
         <a class="btn primary" id="dl-chrome" href="https://github.com/KanyeS/pinmeld/releases/latest">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="M21.17 8H12M3.95 6.06 8.54 14M10.88 21.94 15.46 14"/></svg>
@@ -77,7 +78,7 @@
         </a>
         <a class="btn" href="#self-host">Run your server</a>
       </div>
-      <p class="fineprint" id="dl-note">Chrome, Edge, Brave and Firefox. The extension connects to your own Pinmeld server.</p>
+      <p class="fineprint" id="dl-note">Chrome, Edge and Brave from the Chrome Web Store; Firefox from the latest release. The extension connects to your own Pinmeld server.</p>
     </div>
 
     <div class="hero-stage stage" id="hero-stage">
@@ -258,13 +259,13 @@
     <div class="copy reveal">
       <span class="eyebrow">Bug context</span>
       <h2>Every comment comes with what a developer needs to fix it.</h2>
-      <p>When someone saves a comment, the extension attaches a screenshot of the area, the browser, OS, window size and pixel ratio, the element's selector and HTML (anything typed into forms left out), and the page's last console errors and failed requests. Nothing leaves the page until someone saves.</p>
+      <p>When someone saves a comment, the extension attaches a screenshot of the area, the browser, OS, window size and pixel ratio, the element's selector and HTML (anything typed into forms left out), and the page's last console errors and failed requests. Add a full-page screenshot or a recording of the tab when a picture isn't enough. Nothing leaves the page until someone saves.</p>
       <span class="try"><i data-lucide="bug"></i>The <b>Place order</b> button below is genuinely broken. Click it, then check the console, or comment on it with the extension.</span>
     </div>
     <div class="bug-grid reveal">
       <div class="card checkout" id="checkout-card">
         <form id="checkout" onsubmit="return false">
-          <h4>Checkout</h4>
+          <h4 role="presentation">Checkout</h4>
           <label for="co-name">Name on card</label>
           <input id="co-name" autocomplete="off" value="Alex Rivera">
           <label for="co-card">Card number</label>
@@ -279,16 +280,108 @@
         </form>
       </div>
       <div class="card details" id="details">
-        <h5>Screenshot</h5>
+        <h5 role="presentation">Screenshot</h5>
         <div class="shot" id="details-shot"><div class="flash"></div></div>
-        <h5>Environment <span class="placeholder" style="text-transform:none;letter-spacing:0">(yours, right now)</span></h5>
+        <h5 role="presentation">Environment <span class="placeholder" style="text-transform:none;letter-spacing:0">(yours, right now)</span></h5>
         <dl id="env"></dl>
-        <h5>Element</h5>
+        <h5 role="presentation">Element</h5>
         <pre id="el-info">form#checkout &gt; button#place-order
 &lt;button class="place-order" id="place-order" type="button"&gt;Place order&lt;/button&gt;
 &lt;input id="co-card" value="[removed]"&gt;</pre>
-        <h5>Console and network</h5>
+        <h5 role="presentation">Console and network</h5>
         <ul class="log" id="log"><li class="placeholder">Nothing yet. Click Place order.</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RECORD ============ -->
+<section class="feature" id="record" data-scene="record">
+  <div class="wrap feature-grid flip">
+    <div class="copy reveal">
+      <span class="eyebrow">Recordings and full-page screenshots</span>
+      <h2>Show the bug happening, not just where it is.</h2>
+      <p>Choose <b>Record the tab</b> in the comment box and go through the steps. A bar at the bottom of the page has <b>Stop</b> and <b>Draw</b>, clicks get rings, and the pen fades as you go. Move to another page and the recording, and your half-written comment, come with you.</p>
+      <ul class="ticks">
+        <li>Up to a minute of video, attached to the comment</li>
+        <li>A <b>full-page screenshot</b> takes the whole page, not just what's on screen</li>
+        <li>Plays under the comment, on its page in the web app, and as stills in the issue</li>
+      </ul>
+      <a class="more" href="https://github.com/KanyeS/pinmeld/blob/main/server/src/Pinmeld.Api/Demo/Guide/02-captures.md">How captures work <i data-lucide="arrow-right"></i></a>
+    </div>
+    <div class="stage reveal">
+      <div class="browser rec-stage" id="rec-stage">
+        <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url" id="rec-url">shop.example/cart</div><div class="ext"><img src="assets/icon.svg" alt=""></div></div>
+        <div class="rec-page" id="rec-page">
+          <div class="rec-view" id="rec-cart">
+            <h4 role="presentation">Your basket</h4>
+            <div class="rec-line"><span class="rec-thumb" style="--g:linear-gradient(135deg,#fde68a,#f97316)"></span><span><b>Trail Runner 2</b><small>Size 10</small></span><span>$129.00</span></div>
+            <div class="rec-line"><span class="rec-thumb" style="--g:linear-gradient(135deg,#a7f3d0,#059669)"></span><span><b>Ridge 30L Pack</b><small>Moss</small></span><span>$89.00</span></div>
+            <div class="rec-coupon" id="rec-coupon"><span>SUMMER15 <small>−15%</small></span><span class="rec-remove" id="rec-remove">Remove</span></div>
+            <div class="rec-total"><span>Total</span><b id="rec-total">$185.30</b></div>
+            <span class="rec-go" id="rec-checkout">Checkout</span>
+          </div>
+          <div class="rec-view" id="rec-pay" hidden>
+            <h4 role="presentation">Checkout</h4>
+            <div class="rec-field"><small>Email</small><span>alex@example.com</span></div>
+            <div class="rec-field"><small>Delivery</small><span>Standard, 3–5 days</span></div>
+            <div class="rec-total"><span>To pay</span><b id="rec-pay-total">$185.30</b></div>
+            <span class="rec-go">Pay now</span>
+          </div>
+          <svg class="rec-ink" id="rec-ink" aria-hidden="true"></svg>
+          <div class="rec-bar" id="rec-bar">
+            <span class="rec-dot"></span><span class="rec-time" id="rec-time">0:00 / 1:00</span>
+            <span class="rec-btn" id="rec-draw"><i data-lucide="pen-line"></i>Draw</span>
+            <span class="rec-btn stop" id="rec-stop"><i data-lucide="square"></i>Stop</span>
+          </div>
+          <div class="xpanel rec-comment" id="rec-comment" hidden>
+            <div class="meta"><span class="badge" style="--c:var(--leo)">5</span><b>Leo</b><span>· just now</span></div>
+            <p class="body">Total doesn't update after removing a coupon, and checkout still charges the discounted price.</p>
+            <div class="rec-video" id="rec-video"><span class="rec-play"><i data-lucide="play"></i></span><span class="rec-len">0:14</span><span class="rec-progress" id="rec-progress"></span></div>
+            <div class="rec-chips"><span><i data-lucide="image"></i>Screenshot</span><span><i data-lucide="scroll-text"></i>Full page</span><span><i data-lucide="video"></i>Recording</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ IMPROVE ============ -->
+<section class="feature" id="improve" data-scene="improve">
+  <div class="wrap feature-grid">
+    <div class="copy reveal">
+      <span class="eyebrow">Improve with Claude</span>
+      <h2>Write “button broke”. Save something a developer can act on.</h2>
+      <p>The <b>Improve</b> button rewrites a rough draft into a clear comment, reading the page around it. It keeps your meaning, <code>@mentions</code>, <code>[[links]]</code> and <code>#tags</code>.</p>
+      <ul class="ticks">
+        <li>Runs on the Claude Code signed in on your own computer, on your own Claude plan</li>
+        <li>Nothing reaches the Pinmeld server until you save</li>
+        <li>Each rewrite shows the model, tokens, cost and time. <b>Undo</b> puts your words back</li>
+      </ul>
+      <span class="try"><i data-lucide="sparkles"></i>When it's done, click <b>Undo</b> and <b>Improve</b> to compare.</span>
+    </div>
+    <div class="stage reveal">
+      <div class="improve-stage" id="improve-stage">
+        <div class="card improve-page" id="improve-page">
+          <div class="crumbs">Checkout › Payment</div>
+          <span class="mock-label">Promo code</span>
+          <div class="improve-promo"><span class="improve-input" id="improve-code">SUMMER15</span><span class="improve-apply" id="improve-apply">Apply</span></div>
+          <div class="improve-sum"><span>Total</span><b>$218.00</b></div>
+          <p class="improve-fine">No message appears, and the total stays the same.</p>
+        </div>
+        <div class="xpanel improve-panel" id="improve-panel">
+          <div class="header"><div class="tabs"><span class="tab active">Comments</span><span class="tab">Activity</span></div></div>
+          <div class="draft">
+            <div class="improve-area" id="improve-area">
+              <div class="improve-text">
+                <div class="improve-sizer" aria-hidden="true"></div>
+                <div class="compose" id="improve-ta" data-placeholder="Add a comment…"></div>
+              </div>
+            </div>
+            <p class="improve-note" id="improve-note"></p>
+            <div class="row"><span class="pbtn primary" id="improve-save">Comment</span><button type="button" class="pbtn improve-btn" id="improve-btn">Improve</button><span class="pbtn">Cancel</span></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -370,7 +463,13 @@
     <div class="copy reveal">
       <span class="eyebrow">Issue trackers</span>
       <h2>One click from comment to ticket. Closed in one, closed in both.</h2>
-      <p>Connect GitHub (including Enterprise), Jira Cloud or Linear to a project. <b>Create issue</b> files the comment, its replies, the page address, a link back and the page details. Resolve the comment and its issues close; close the issue in the tracker and the comment resolves, with a reply saying so.</p>
+      <p>Connect GitHub, GitLab, Codeberg, Forgejo or Gitea, Jira Cloud, Linear or Azure DevOps to a product. <b>Create issue</b> files the comment, its replies, the page address, a link back and the page details, or <b>Link existing issue</b> attaches one you already have. Comments on the issue show in the thread, and replies go back. Resolve the comment and its issues close; close the issue in the tracker and the comment resolves, with a reply saying so.</p>
+      <ul class="ticks two">
+        <li>Connect your own tracker account, so what you do shows as you</li>
+        <li>Choose the issue type, and a parent issue</li>
+        <li>Pull requests list the Pinmeld comments linked to them</li>
+        <li>Self-managed GitHub Enterprise and GitLab work too</li>
+      </ul>
     </div>
     <div class="issue-stage reveal">
       <div class="xpanel" id="issue-panel">
@@ -387,7 +486,7 @@
       </div>
       <div class="sync" id="sync"><i data-lucide="arrow-left-right"></i></div>
       <div>
-        <div class="tracker-tabs" id="tracker-tabs"><span data-t="github" class="on">GitHub</span><span data-t="jira">Jira</span><span data-t="linear">Linear</span></div>
+        <div class="tracker-tabs" id="tracker-tabs"><span data-t="github" class="on">GitHub</span><span data-t="gitlab">GitLab</span><span data-t="jira">Jira</span><span data-t="linear">Linear</span><span data-t="forgejo">Forgejo</span><span data-t="azure">Azure DevOps</span></div>
         <div class="card issue empty" id="issue-card">No issue yet</div>
       </div>
     </div>
@@ -464,7 +563,13 @@
     <div class="copy reveal">
       <span class="eyebrow">Docs</span>
       <h2>A knowledge base that links to the comments it's about.</h2>
-      <p>Write specs, QA notes and decisions next to the work. Edit together live, link docs and comments with <code>[[double brackets]]</code>, tag them, and see how everything connects in the graph. Checkboxes, tables, diagrams and maths too. This is the real editor: go ahead and type in it.</p>
+      <p>Write specs, QA notes and decisions next to the work. Edit together live, link docs and comments with <code>[[double brackets]]</code>, tag them, and see how everything connects in the graph. Docs open in read mode, diagrams play step by step, and boards show as pictures. This is the real editor: go ahead and type in it.</p>
+      <ul class="ticks two">
+        <li>Lock a doc, duplicate it, or make it a template</li>
+        <li>Share a doc with another organisation you belong to</li>
+        <li>Import Markdown; export Markdown, a web page or a PDF</li>
+        <li>Deleted docs come back to where they were</li>
+      </ul>
     </div>
     <div class="docs-app reveal" id="docs-app">
       <aside class="card docs-side" id="docs-side" aria-label="Notes and tags"></aside>
@@ -497,15 +602,156 @@
   </div>
 </section>
 
+<!-- ============ BOARDS ============ -->
+<section class="feature" id="boards" data-scene="boards">
+  <div class="wrap feature-grid stack">
+    <div class="copy reveal">
+      <span class="eyebrow">Boards</span>
+      <h2>Lay it all out on a canvas, together.</h2>
+      <p>A board holds doc cards, sticky notes, pictures, links, task cards and whole kanbans, joined by arrows. It's live like a doc: everyone sees cards move as they're dragged, and who has what selected. <code>[[Links]]</code> between docs on the board draw their own arrows.</p>
+      <ul class="ticks two">
+        <li>Turn a Mermaid flowchart into a board in one click</li>
+        <li>Show a board in a doc with <code>![[Board title]]</code>, playing step by step</li>
+        <li>Export SVG, PNG, an animated GIF or PDF</li>
+        <li>History keeps every version of the board</li>
+      </ul>
+      <span class="try"><i data-lucide="move"></i><b>Drag the cards</b> yourself: the arrows follow.</span>
+    </div>
+    <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls sideways, so keyboard users need to focus it to scroll -->
+    <section class="board-scroll reveal" tabindex="0" aria-label="Board demo">
+      <div class="board" id="board">
+        <div class="board-tools" aria-hidden="true"><i data-lucide="file-text"></i><i data-lucide="sticky-note"></i><i data-lucide="columns-3"></i><i data-lucide="link"></i><i data-lucide="image"></i><b></b><i data-lucide="workflow"></i><b></b><i data-lucide="undo-2"></i><i data-lucide="redo-2"></i></div>
+        <svg class="board-edges" id="board-edges" aria-hidden="true"></svg>
+        <div class="board-col" data-id="col-start" style="left:40px;top:70px;width:270px;height:370px"><h5 role="presentation">Start here</h5></div>
+        <div class="board-col" data-id="col-checkout" style="left:350px;top:70px;width:270px;height:370px"><h5 role="presentation">Checkout</h5></div>
+        <div class="board-card doc" data-id="spec" style="left:52px;top:110px;width:246px"><div class="bc-head"><span class="bc-icon" style="--c:#7c3aed"><i data-lucide="sparkles"></i></span>Summer sale spec</div><p>What's on sale, when it ends, and the banner copy. Links to <u>Checkout bugs</u>.</p></div>
+        <div class="board-card note yellow" data-id="n1" style="left:52px;top:252px;width:246px"><p>Sale ends Sunday 23:59. Banner comes down Monday morning.</p></div>
+        <div class="board-card doc" data-id="bugs" style="left:362px;top:110px;width:246px"><div class="bc-head"><span class="bc-icon" style="--c:#dc2626"><i data-lucide="bug"></i></span>Checkout bugs</div><p>Notes from testing checkout on phones. 2 open comments.</p></div>
+        <div class="board-card kanban" data-id="kb" style="left:362px;top:240px;width:246px"><div class="bc-head"><span class="bc-icon" style="--c:#2563eb"><i data-lucide="kanban"></i></span>Northwind roadmap</div><div class="bc-mini"><span><i></i><i></i></span><span><i></i></span><span><i></i><i></i><i></i></span></div></div>
+        <div class="board-card link" data-id="page" style="left:790px;top:120px;width:250px"><b>Checkout page</b><p>Pin comments on it with the extension.</p><small><i data-lucide="external-link"></i>shop.example/checkout</small></div>
+        <div class="board-card note pink" data-id="n2" style="left:800px;top:320px;width:220px"><p>Who signs off the banner copy?</p></div>
+      </div>
+    </section>
+  </div>
+</section>
+
+<!-- ============ KANBAN ============ -->
+<section class="feature" id="kanban" data-scene="kanban">
+  <div class="wrap feature-grid stack">
+    <div class="copy reveal">
+      <span class="eyebrow">Kanbans and tasks</span>
+      <h2>Plan the fixes right next to the bugs.</h2>
+      <p>A kanban is a board of columns and tasks, kept with your docs. Each task has a key, a type, a priority, assignees, a due date, sub-tasks and links, and a description with <code>[[links]]</code> and <code>@mentions</code>. Drag a card and everyone sees it move. A kanban can follow a Jira project, with its statuses mapped to columns.</p>
+      <ul class="ticks two">
+        <li><b>Tasks</b> in the top bar: yours by due date, and everything unassigned</li>
+        <li>Link a task from any doc with <code>[[task:NW-14]]</code></li>
+        <li>Import a CSV from Jira, Linear or Trello</li>
+        <li>Export CSV, Markdown, a web page or PDF</li>
+      </ul>
+      <span class="try"><i data-lucide="mouse-pointer-click"></i><b>Drag a card</b> to another column, or click one to open it.</span>
+    </div>
+    <div class="kanban-app reveal" id="kanban-app">
+      <div class="kb-bar">
+        <span class="kb-title"><span class="bc-icon" style="--c:#2563eb"><i data-lucide="kanban"></i></span>Northwind roadmap</span>
+        <span class="kb-search"><i data-lucide="search"></i>Search tasks</span>
+        <span class="kb-chip">Only my tasks</span>
+        <span class="kb-chip">Any type ▾</span>
+        <span class="kb-sync" id="kb-sync"><i data-lucide="refresh-cw"></i><span id="kb-sync-text">Follows Jira · NW</span></span>
+      </div>
+      <div class="kb-body">
+        <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls sideways, so keyboard users need to focus it to scroll -->
+        <section class="kb-cols" id="kb-cols" tabindex="0" aria-label="Kanban demo">
+          <div class="kb-col" data-col="todo"><h6 role="presentation">To do <span></span></h6><div class="kb-list"></div></div>
+          <div class="kb-col" data-col="doing"><h6 role="presentation">In progress <span></span></h6><div class="kb-list"></div></div>
+          <div class="kb-col" data-col="done"><h6 role="presentation">Done <span></span></h6><div class="kb-list"></div></div>
+        </section>
+        <aside class="kb-panel" id="kb-panel" aria-hidden="true"></aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SITE MAPS ============ -->
+<section class="feature" id="site-maps" data-scene="sitemaps">
+  <div class="wrap feature-grid stack">
+    <div class="copy reveal">
+      <span class="eyebrow">Site maps</span>
+      <h2>Map every page, and find what's broken before your users do.</h2>
+      <p><b>Map this site</b> follows a site's links from the extension, in your own browser, so pages behind sign-in work too. Or run it on the server, now or on a schedule. Each route becomes a card with the page's skeleton, laid out by clicks from the start, with its problems outlined.</p>
+      <ul class="ticks two">
+        <li>Accessibility checked with axe-core against WCAG 2.2 A and AA</li>
+        <li>Broken links, buried pages and things only a mouse can click</li>
+        <li><b>Comment</b> on a problem, or <b>Go to</b> it on the live page</li>
+        <li>Compare runs: what's newly broken, and what's fixed</li>
+      </ul>
+      <a class="more" href="https://github.com/KanyeS/pinmeld/blob/main/server/src/Pinmeld.Api/Demo/Guide/16-site-maps.md">How site maps work <i data-lucide="arrow-right"></i></a>
+    </div>
+    <div class="map-app reveal" id="map-app">
+      <div class="map-bar">
+        <span class="map-title"><i data-lucide="network"></i>Northwind shop</span>
+        <span class="map-status" id="map-status"></span>
+        <span class="map-tabs"><span class="on">Map</span><span>Report</span><span>Changes</span></span>
+      </div>
+      <div class="map-body">
+        <div class="map-canvas" id="map-canvas"><svg class="map-edges" id="map-edges" aria-hidden="true"></svg></div>
+        <aside class="map-panel" id="map-panel"><p class="map-empty">Click a page to see its problems.</p></aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOSTED SITES ============ -->
+<section class="feature" id="sites" data-scene="sites">
+  <div class="wrap feature-grid flip">
+    <div class="copy reveal">
+      <span class="eyebrow">Hosted sites</span>
+      <h2>Put a prototype online and comment on it, in one upload.</h2>
+      <p>Upload a built prototype, like a Vite app's <code>dist</code> folder, as a zip. Pinmeld checks the files, makes it the live version and serves it to your organisation. Then everyone comments on it with the extension, like any other page. Claude can publish one for you, too.</p>
+      <ul class="ticks">
+        <li>Every upload is kept as a version, with what the checks found</li>
+        <li>Sandboxed: it can't reach Pinmeld, your session or anything else on the server</li>
+        <li>A warning before it opens, asked again for each new version</li>
+      </ul>
+    </div>
+    <div class="stage reveal">
+      <div class="sites-stage" id="sites-stage">
+        <div class="card sites-upload" id="sites-upload">
+          <div class="su-head"><span class="bc-icon" style="--c:#0d9488"><i data-lucide="globe"></i></span><b>Onboarding prototype</b><span class="su-live" id="su-live">v2 live</span></div>
+          <div class="su-drop" id="su-drop"><i data-lucide="upload"></i><span id="su-drop-text">Drop the built site here, as a zip</span></div>
+          <ul class="su-checks" id="su-checks"></ul>
+          <ol class="su-versions" id="su-versions"></ol>
+        </div>
+        <div class="browser sites-browser">
+          <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url" id="sites-url">pinmeld.your-company.com/sites/onboarding/</div><div class="ext"><img src="assets/icon.svg" alt=""></div></div>
+          <div class="sites-view" id="sites-view">
+            <div class="sites-warn" id="sites-warn">
+              <i data-lucide="shield-alert"></i>
+              <h5 role="presentation">This site isn't part of Pinmeld</h5>
+              <p>It was uploaded by someone in Northwind. Pinmeld can't vouch for what it does.</p>
+              <span class="pbtn primary" id="sites-continue">Open the site</span>
+            </div>
+            <div class="sites-proto" id="sites-proto" hidden>
+              <div class="sp-steps"><i class="on"></i><i class="on"></i><i></i></div>
+              <h4 id="sp-title" role="presentation">Pick your first trail</h4>
+              <div class="sp-opts"><span class="sel">Coastal, 8 km</span><span>Ridge loop, 14 km</span><span>Summit, 22 km</span></div>
+              <span class="sp-next" id="sp-next">Continue</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ============ MCP ============ -->
 <section class="feature" id="mcp" data-scene="mcp">
   <div class="wrap feature-grid stack">
     <div class="copy reveal">
       <span class="eyebrow">Claude and MCP</span>
       <h2>Let your AI assistant read the comments and fix the bugs.</h2>
-      <p>Pinmeld is an MCP server. Connect Claude Code, Claude Desktop or claude.ai, sign in as yourself, and the assistant can do what your role allows: read open comments with their screenshots and page details, reply, resolve, file issues, and read or write docs.</p>
+      <p>Pinmeld is an MCP server. Connect Claude Code, Claude Desktop, claude.ai, VS Code or Cursor, sign in as yourself, and the assistant can do what your role allows: read open comments with their screenshots and page details, reply, resolve and file issues, read and write docs, build boards and kanbans, read site maps, and publish hosted sites.</p>
       <div class="mcp-tools">
-        <code>list_open_comments</code><code>get_comment_screenshot</code><code>reply_to_comment</code><code>set_comment_status</code><code>create_issue_from_comment</code><code>search_docs</code><code>edit_doc</code><code>edit_board</code><code>recent_activity</code>
+        <code>list_open_comments</code><code>get_comment_screenshot</code><code>reply_to_comment</code><code>set_comment_status</code><code>create_issue_from_comment</code><code>link_pull_request_to_comment</code><code>search_docs</code><code>edit_doc</code><code>create_board</code><code>create_task</code><code>update_task</code><code>run_site_map</code><code>read_site_map</code><code>create_site</code><code>recent_activity</code>
       </div>
     </div>
     <div class="mcp-stage reveal">
@@ -521,16 +767,90 @@
   </div>
 </section>
 
+<!-- ============ REVIEW ============ -->
+<section class="feature" id="review" data-scene="review">
+  <div class="wrap feature-grid stack">
+    <div class="copy reveal">
+      <span class="eyebrow">Reviews by Claude</span>
+      <h2>Ask Claude to try the feature. It comments like a teammate.</h2>
+      <p>With Pinmeld's Claude Code plugin, Claude opens the page in a real browser, clicks through it, and leaves a Pinmeld comment on each thing it finds, as you. Each one is pinned to the element it's about, with a screenshot, the page's details and, when Claude recorded the steps, a video.</p>
+      <div class="mcp-tools">
+        <code>open_page</code><code>page_outline</code><code>click</code><code>fill</code><code>press</code><code>screenshot</code><code>start_recording</code><code>comment</code><code>sign_in_to_site</code>
+      </div>
+    </div>
+    <div class="review-stage reveal">
+      <div class="term fixed"><div class="tbar"><i></i><i></i><i></i><span>~/northwind-shop</span></div><div class="out" id="review-term"></div></div>
+      <div class="browser review-browser" id="review-browser">
+        <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">staging.northwind.example/settings</div><div class="ext"><img src="assets/icon.svg" alt=""><b id="review-badge" hidden>1</b></div></div>
+        <div class="review-page" id="review-page">
+          <h4 role="presentation">Account settings</h4>
+          <span class="mock-label">Display name</span>
+          <span class="rv-input" id="rv-name"></span>
+          <span class="mock-label">Email notifications</span>
+          <span class="rv-toggle on" id="rv-toggle"><i></i></span>
+          <div class="rv-row"><span class="rv-save" id="rv-save">Save changes</span><span class="rv-msg" id="rv-msg"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ACCESS ============ -->
+<section class="feature" id="access" data-scene="access">
+  <div class="wrap feature-grid stack">
+    <div class="copy reveal">
+      <span class="eyebrow">Products, features and teams</span>
+      <h2>Everyone sees what they need, and nothing they shouldn't.</h2>
+      <p>Comments and docs belong to products. A product's <b>features</b> are the page addresses they cover, so new comments land in the right place, and a feature can be restricted to the people given it. Give access to a person or a whole team, and see who can reach what, and why.</p>
+      <ul class="ticks two">
+        <li><b>Request access</b>, granted by the product's managers in one click</li>
+        <li>The access map draws it all, and previews what someone else would see</li>
+        <li>Docs in each product's own space, and General for everyone</li>
+        <li>Share a doc with another organisation, read-only or to edit</li>
+      </ul>
+    </div>
+    <div class="access-stage reveal" id="access-stage">
+      <div class="card access-tab">
+        <div class="ac-crumbs">Northwind › <b>Shop</b> <span class="ac-role">Admin</span></div>
+        <div class="ac-tabs"><span>Pages</span><span>Features</span><span class="on">Access</span><span>Settings</span></div>
+        <div class="ac-give">
+          <span class="ac-select" id="ac-who">Choose a team or person… ▾</span>
+          <span class="ac-select" id="ac-role">Viewer ▾</span>
+          <span class="pbtn primary" id="ac-give">Give access</span>
+        </div>
+        <table class="ac-table">
+          <thead><tr><th>Team or person</th><th>Role</th></tr></thead>
+          <tbody id="ac-grants"></tbody>
+        </table>
+        <h6 role="presentation">Who can see this</h6>
+        <table class="ac-table">
+          <thead><tr><th>Person</th><th>Role</th><th>Why</th></tr></thead>
+          <tbody id="ac-people"></tbody>
+        </table>
+      </div>
+      <div class="access-side">
+        <div class="card ac-features">
+          <h6 role="presentation">Features</h6>
+          <div class="ac-feature"><b>Checkout</b><code>shop.example/checkout/*</code><span class="ac-lock"><i data-lucide="lock"></i>Restricted</span></div>
+          <div class="ac-feature"><b>Product pages</b><code>shop.example/products/*</code></div>
+          <div class="ac-feature"><b>Journal</b><code>shop.example/journal/*</code></div>
+        </div>
+        <div class="card toast ac-request" id="ac-request"><span class="face" style="--c:#0ea5e9">S</span><div><b>Sam</b> asked for access to <i>Shop</i><p>Contractor · asked 2 minutes ago</p><div class="row"><span class="pbtn primary" id="ac-grant">Give Commenter</span><span class="pbtn">Not now</span></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ============ SECURITY ============ -->
 <section class="feature" id="security">
   <div class="wrap feature-grid stack">
     <div class="copy reveal">
       <span class="eyebrow">Sign-in and security</span>
       <h2>Your server, your sign-in, your rules.</h2>
-      <p>Pinmeld stores no passwords. People sign in with Google or your own single sign-on, and roles decide what they can do in each organisation and project.</p>
+      <p>Pinmeld stores no passwords. People sign in with Google or your own single sign-on, and roles decide what they can do in each organisation and product.</p>
     </div>
     <div class="sec-grid reveal">
-      <div class="card sec"><div class="ic"><i data-lucide="log-in"></i></div><h4>Single sign-on only</h4><p>Google, or any OpenID Connect provider. Verified domains let a whole company join automatically.</p><div class="chips"><span>Google</span><span>JumpCloud</span><span>Okta</span><span>Entra ID</span><span>Any OIDC</span></div></div>
+      <div class="card sec"><div class="ic"><i data-lucide="log-in"></i></div><h4>Single sign-on only</h4><p>Google, or any OpenID Connect provider, added in Admin with no restart. Running it alone? A small Dex server comes with Pinmeld. Verified domains let a whole company join automatically.</p><div class="chips"><span>Google</span><span>Okta</span><span>Entra ID</span><span>JumpCloud</span><span>Keycloak</span><span>Authentik</span><span>Auth0</span><span>Dex</span></div></div>
       <div class="card sec"><div class="ic"><i data-lucide="lock"></i></div><h4>Sealed off from the page</h4><p>The overlay and panel live in closed shadow roots, so a site's CSS and scripts can't restyle or read them. The page never sees a token.</p></div>
       <div class="card sec"><div class="ic"><i data-lucide="shield"></i></div><h4>Behind your VPN</h4><p>Optionally limit the whole server to your networks. Lockout protection stops an admin from shutting themselves out.</p></div>
       <div class="card sec"><div class="ic"><i data-lucide="refresh-cw"></i></div><h4>Short-lived tokens</h4><p>The extension uses short bearer tokens with rotating refresh tokens; the web app an HttpOnly cookie with CSRF checks.</p></div>
@@ -539,9 +859,9 @@
     </div>
     <div class="ladder reveal">
       <div style="--i:0"><b>Viewer</b><span>Sees comments, no tools</span></div>
-      <div style="--i:1"><b>Commenter</b><span>Annotates, replies, resolves</span></div>
+      <div style="--i:1"><b>Commenter</b><span>Annotates, replies, resolves, writes docs</span></div>
       <div style="--i:2"><b>Editor</b><span>Same as Commenter, for compatibility</span></div>
-      <div style="--i:3"><b>Admin</b><span>Members, projects, integrations</span></div>
+      <div style="--i:3"><b>Admin</b><span>Members, products, teams, integrations</span></div>
       <div style="--i:4"><b>Owner</b><span>Everything in the organisation</span></div>
     </div>
   </div>
@@ -553,18 +873,26 @@
     <div class="copy reveal">
       <span class="eyebrow">Administration</span>
       <h2>Everything an administrator needs, in one place.</h2>
-      <p>The web app manages organisations, members, projects and their commented pages. Instance administrators also get:</p>
+      <p>The web app manages organisations, members, products and teams. Instance administrators also get:</p>
     </div>
-    <div class="admin-list reveal">
-      <div class="admin-item"><h4>Users</h4><p>Every account on the server. Disable someone or sign them out everywhere.</p></div>
-      <div class="admin-item"><h4>Features</h4><p>Turn Docs, Live cursors, AI assistants (MCP), Bug context, Issue trackers and Sharing on or off for everyone, instantly. Nothing is deleted.</p></div>
-      <div class="admin-item"><h4>Network access</h4><p>An allow list of addresses and CIDR ranges, IPv4 or IPv6, with your own address shown and protected.</p></div>
-      <div class="admin-item"><h4>Shared links</h4><p>Every working read-only link on the server, with view counts, and a switch to turn each off.</p></div>
-      <div class="admin-item"><h4>Activity log</h4><p>Comments and sign-ins, plus refused sign-ins and server errors (never query strings or bodies), kept 30 days.</p></div>
-      <div class="admin-item"><h4>Organisations and roles</h4><p>Invitations, allowed email domains with a default role, and per-project role changes.</p></div>
-      <div class="admin-item"><h4>Integrations</h4><p>Email, Slack and signed webhooks per organisation, with the last delivery error shown.</p></div>
-      <div class="admin-item"><h4>Issue trackers</h4><p>GitHub, Jira Cloud and Linear per project. Credentials checked before saving, stored encrypted.</p></div>
-      <div class="admin-item"><h4>Connected apps</h4><p>MCP clients each person has allowed, and a button to disconnect them.</p></div>
+    <div class="admin-wrap reveal">
+      <div class="admin-list">
+        <div class="admin-item"><h4>Users</h4><p>Every account on the server. Disable someone and they're signed out everywhere at once.</p></div>
+        <div class="admin-item"><h4>Sign-in providers</h4><p>Add Google or any OpenID Connect provider, with no restart.</p></div>
+        <div class="admin-item"><h4>Features</h4><p>Turn Docs, Boards, Kanbans, Hosted sites, Site maps, Live cursors, AI assistants, Bug context, Issue trackers and Sharing on or off for everyone, instantly. Nothing is deleted.</p></div>
+        <div class="admin-item"><h4>Announcements</h4><p>Admins and product Managers schedule banners for the top of the app and under the bell.</p></div>
+        <div class="admin-item"><h4>Storage</h4><p>Caps on screenshots, recordings and uploads, a page to see and free what takes space, and backup cleanup.</p></div>
+        <div class="admin-item"><h4>Performance</h4><p>Where the server's time goes, by request and by query.</p></div>
+        <div class="admin-item"><h4>Network access</h4><p>An allow list of addresses and CIDR ranges, IPv4 or IPv6, with your own address shown and protected.</p></div>
+        <div class="admin-item"><h4>Tracker apps</h4><p>OAuth apps so people connect their own GitHub, GitLab, Jira, Linear or Azure DevOps accounts. Secrets stored encrypted.</p></div>
+        <div class="admin-item"><h4>Shared links and activity</h4><p>Every working read-only link, to turn off, and a log of sign-ins, refusals and server errors.</p></div>
+      </div>
+      <div class="card appearance" id="appearance">
+        <h4>Appearance</h4>
+        <p>Pick the accent colour for the web app and the extension. Organisations choose their own docs look: icon colours, and a default icon for docs, boards, kanbans and sites.</p>
+        <div class="accents" id="accents" role="radiogroup" aria-label="Accent colour for this page"></div>
+        <p class="appearance-note">Try it: this page changes too. People choose light, dark or their system's theme.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -575,16 +903,17 @@
     <div class="copy reveal">
       <span class="eyebrow">Self-host</span>
       <h2>One container. One SQLite file. Yours.</h2>
-      <p>The server is ASP.NET Core with a SQLite database on a single volume. Put a TLS reverse proxy in front and you're done.</p>
+      <p>The server is ASP.NET Core with a SQLite database on a single volume. Put a TLS reverse proxy in front and you're done. Storage caps, backups and a Performance page keep a small box happy.</p>
     </div>
     <div class="host-grid reveal">
-      <pre class="code"><span class="c"># Run the server</span>
+      <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls sideways on phones, so keyboard users need to focus it -->
+      <pre class="code" tabindex="0"><span class="c"># Run the server</span>
 <span class="p">$</span> git clone https://github.com/KanyeS/pinmeld
 <span class="p">$</span> cd pinmeld/deploy
 <span class="p">$</span> docker compose up -d
 <span class="c">  → http://localhost:8080</span>
 
-<span class="c"># .env: Google, or your own SSO</span>
+<span class="c"># .env: Google, your own SSO, or the Dex that comes with it</span>
 GOOGLE_CLIENT_ID=…
 GOOGLE_CLIENT_SECRET=…
 PINMELD_BOOTSTRAP_ADMINS=you@company.com
@@ -622,6 +951,7 @@ PINMELD_BOOTSTRAP_ADMINS=you@company.com
     <nav>
       <a href="https://github.com/KanyeS/pinmeld">GitHub</a>
       <a href="https://github.com/KanyeS/pinmeld/releases">Releases</a>
+      <a href="https://github.com/KanyeS/pinmeld/blob/main/server/src/Pinmeld.Api/Demo/Guide/00-pinmeld-guide.md">Feature guide</a>
       <a href="https://github.com/KanyeS/pinmeld/blob/main/docs/sso-oidc.md">SSO setup</a>
       <a href="https://github.com/KanyeS/pinmeld/blob/main/docs/deploy-aws-lightsail.md">Deploy guide</a>
       <a href="https://github.com/KanyeS/pinmeld/blob/main/LICENSE">Licence</a>

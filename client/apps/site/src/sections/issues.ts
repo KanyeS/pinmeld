@@ -1,6 +1,6 @@
 /**
  * Issue trackers: Rosie creates an issue from her comment; Michael closes it in the tracker, which resolves the comment
- * with a reply saying so. Each loop uses the next tracker: GitHub, Jira, Linear.
+ * with a reply saying so. Each loop uses the next tracker: GitHub, GitLab, Jira, Linear, Forgejo, Azure DevOps.
  */
 import { ArrowUpRight, createElement } from "lucide";
 import { $, $$, h, replay } from "../lib/dom";
@@ -29,6 +29,15 @@ const TRACKERS: Tracker[] = [
     createdBy: "Rosie opened this via Pinmeld",
   },
   {
+    id: "gitlab",
+    name: "GitLab",
+    key: "#57",
+    open: "Open",
+    closed: "Closed",
+    closeLabel: "Close issue",
+    createdBy: "Rosie created this issue via Pinmeld",
+  },
+  {
     id: "jira",
     name: "Jira",
     key: "NW-118",
@@ -45,6 +54,24 @@ const TRACKERS: Tracker[] = [
     closed: "Done",
     closeLabel: "Mark as Done",
     createdBy: "Created by Rosie via Pinmeld",
+  },
+  {
+    id: "forgejo",
+    name: "Forgejo",
+    key: "#19",
+    open: "Open",
+    closed: "Closed",
+    closeLabel: "Close",
+    createdBy: "Rosie opened this via Pinmeld",
+  },
+  {
+    id: "azure",
+    name: "Azure DevOps",
+    key: "Bug 1042",
+    open: "New",
+    closed: "Closed",
+    closeLabel: "Set State: Closed",
+    createdBy: "Created by Rosie via Pinmeld · Area: Shop",
   },
 ];
 
