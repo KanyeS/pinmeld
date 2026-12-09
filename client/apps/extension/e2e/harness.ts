@@ -41,9 +41,8 @@ export class Harness {
         break;
       } catch (error) {
         if (tries === 10) throw error;
-        console.log(
-          `signIn: the storage write failed (try ${tries}): ${error instanceof Error ? error.message : error}`,
-        );
+        const why = error instanceof Error ? error.message : String(error);
+        process.stderr.write(`signIn: the storage write failed (try ${tries}): ${why}\n`);
         await sleep(300);
       }
     }
