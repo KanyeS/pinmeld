@@ -13,6 +13,10 @@ pub struct Server {
     pub origin: String,
     /// What the launcher shows: the host, unless renamed.
     pub name: String,
+    /// The server's viewer draws the window's title bar itself, so its window has no native one. Set the first time the
+    /// viewer says so: an older viewer doesn't, and its window keeps the native bar (otherwise it couldn't be moved).
+    #[serde(default)]
+    pub own_title_bar: bool,
 }
 
 impl Server {
@@ -25,6 +29,7 @@ impl Server {
             id: id_for(&origin),
             origin,
             name,
+            own_title_bar: false,
         }
     }
 
@@ -124,6 +129,19 @@ impl ServerStore {
             self.stored.last = None;
         }
         self.save()
+    }
+
+    /// Remembers that the server's viewer draws its own title bar. True if that's new.
+    pub fn set_own_title_bar(&mut self, id: &str) -> Result<bool> {
+        let Some(server) = self.stored.servers.iter_mut().find(|s| s.id == id) else {
+            return Ok(false);
+        };
+        if server.own_title_bar {
+            return Ok(false);
+        }
+        server.own_title_bar = true;
+        self.save()?;
+        Ok(true)
     }
 
     pub fn set_last(&mut self, id: &str) -> Result<()> {

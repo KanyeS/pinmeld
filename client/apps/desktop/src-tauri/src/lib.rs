@@ -109,6 +109,25 @@ async fn open_server(
     Ok(())
 }
 
+/// The server's viewer has drawn the window's title bar: from now on its window has no native one.
+#[tauri::command]
+async fn use_own_title_bar(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Arc<AppState>>,
+) -> CommandResult<()> {
+    let mut servers = state.servers.lock().await;
+    let Some(server) = servers.by_label(window.label()) else {
+        return Ok(());
+    };
+    if servers
+        .set_own_title_bar(&server.id)
+        .map_err(|e| e.to_string())?
+    {
+        windows::use_own_title_bar(&window).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Opens the server used last, or the launcher.
 fn open_start(app: &AppHandle) -> anyhow::Result<()> {
     let state = app.state::<Arc<AppState>>().inner().clone();
@@ -144,7 +163,8 @@ pub fn run() {
             list_servers,
             add_server,
             remove_server,
-            open_server
+            open_server,
+            use_own_title_bar
         ])
         .setup(|app| {
             let http = reqwest::Client::builder()

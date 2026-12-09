@@ -4,6 +4,7 @@ import { AnnouncementBanners } from "./components/Announcements";
 import { GlobalShortcuts } from "./components/GlobalShortcuts";
 import { Layout, Loading, Page, PageTitle } from "./components/Layout";
 import { StorageWarnings } from "./components/StorageWarnings";
+import { DesktopTitleBar } from "./components/WindowControls";
 import { ApiError, type Me } from "./lib/api";
 import { AccentColor, DocLookProvider } from "./lib/appearance";
 import { useCurrentOrg } from "./lib/orgs";
@@ -42,6 +43,7 @@ export function App() {
       <AccentColor />
       {share ? (
         <Suspense fallback={null}>
+          <DesktopTitleBar />
           <SharePage token={share.token!} />
         </Suspense>
       ) : (
@@ -54,16 +56,25 @@ export function App() {
 function SignedInApp({ path }: { path: string }) {
   const { data: me, error, isPending } = useQuery(queries.me());
 
+  // Without the app's top bar, the desktop app's window still needs a title bar.
   if (isPending)
     return (
       <div className="grid min-h-svh place-items-center">
+        <DesktopTitleBar />
         <Loading />
       </div>
     );
-  if (error instanceof ApiError && error.status === 401) return <SignInPage />;
+  if (error instanceof ApiError && error.status === 401)
+    return (
+      <>
+        <DesktopTitleBar />
+        <SignInPage />
+      </>
+    );
   if (error || !me)
     return (
       <div className="grid min-h-svh place-items-center p-6 text-destructive">
+        <DesktopTitleBar />
         Couldn't reach the server: {error?.message}
       </div>
     );

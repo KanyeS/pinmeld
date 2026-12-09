@@ -32,6 +32,7 @@ import { api } from "@/lib/api";
 import { homeGraph, setLastOrg, setOrgScope, useCurrentOrg, useProductFilter } from "@/lib/orgs";
 import { queries } from "@/lib/queries";
 import { Link, navigate, usePath } from "@/lib/router";
+import { dragRegion, trafficLightRoom, WindowControls } from "./WindowControls";
 
 /**
  * The bar across the top: the organisation you're in (switch it, or manage its products, members and settings, from
@@ -48,8 +49,15 @@ export function AppHeader({ wide }: { wide?: boolean }) {
   const section = sectionOf(path);
 
   return (
-    <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-      <div className={cn("mx-auto flex h-14 items-center gap-2 px-5", !wide && "max-w-6xl")}>
+    // In the desktop app this is also the window's title bar: drag it by its empty space; its buttons sit at the end.
+    <header
+      {...dragRegion()}
+      className={cn("sticky top-0 z-10 flex border-b bg-background/80 backdrop-blur", trafficLightRoom())}
+    >
+      <div
+        {...dragRegion()}
+        className={cn("mx-auto flex h-14 min-w-0 flex-1 items-center gap-2 px-5", !wide && "max-w-6xl")}
+      >
         <Link to={home} className="mr-1 font-heading text-lg font-bold tracking-tight">
           Pinmeld
         </Link>
@@ -83,6 +91,7 @@ export function AppHeader({ wide }: { wide?: boolean }) {
           <AccountMenu />
         </div>
       </div>
+      <WindowControls />
     </header>
   );
 }

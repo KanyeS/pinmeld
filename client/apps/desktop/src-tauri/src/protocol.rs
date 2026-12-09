@@ -136,6 +136,21 @@ async fn respond(
         return proxy(&state, &server, request, true).await;
     }
     match path.as_str() {
+        "/__desktop/minimize" | "/__desktop/maximize" | "/__desktop/close" => {
+            if let Some(window) = app.get_webview_window(label) {
+                let _ = match path.as_str() {
+                    "/__desktop/minimize" => window.minimize(),
+                    "/__desktop/maximize" if window.is_maximized().unwrap_or(false) => {
+                        window.unmaximize()
+                    }
+                    "/__desktop/maximize" => window.maximize(),
+                    _ => window.close(),
+                };
+            }
+            return Ok(Response::builder()
+                .status(StatusCode::NO_CONTENT)
+                .body(Vec::new())?);
+        }
         "/auth/login" => return Ok(sign_in(app, &state, &server, label, &query)),
         "/auth/logout" => {
             state.auth.sign_out(&server.origin).await;
@@ -260,6 +275,7 @@ fn sign_in(
     let (app, state, server, label) =
         (app.clone(), state.clone(), server.clone(), label.to_owned());
     let name = server.name.clone();
+    let bar = title_bar(&server);
     tauri::async_runtime::spawn(async move {
         let opener = app.clone();
         let open = move |url: &str| -> Result<()> {
@@ -286,7 +302,7 @@ fn sign_in(
         }
     });
     let body = format!(
-        r#"<!doctype html><meta charset=utf-8><title>Signing in</title><style>{STYLE}</style><main>
+        r#"<!doctype html><meta charset=utf-8><title>Signing in</title><style>{STYLE}</style>{bar}<main>
 <h1>Finish signing in in your browser</h1>
 <p>Your browser opened {name}'s sign-in page. Once you've signed in there, you'll be brought back here.</p>
 <p id=status role=status></p>
@@ -299,11 +315,12 @@ fn sign_in(
 
 fn offline_page(server: &Server, error: &anyhow::Error) -> Response<Vec<u8>> {
     let body = format!(
-        r#"<!doctype html><meta charset=utf-8><title>Can't reach {name}</title><style>{STYLE}</style><main>
+        r#"<!doctype html><meta charset=utf-8><title>Can't reach {name}</title><style>{STYLE}</style>{bar}<main>
 <h1>Can't reach {name}</h1><p>The app hasn't opened this server before, so it needs to load it once while online.</p>
 <p><small>{error}</small></p><p><a href="/" autofocus>Try again</a></p></main>"#,
         name = escape(&server.name),
         error = escape(&format!("{error:#}")),
+        bar = title_bar(server),
     );
     text(
         StatusCode::SERVICE_UNAVAILABLE,
@@ -312,7 +329,32 @@ fn offline_page(server: &Server, error: &anyhow::Error) -> Response<Vec<u8>> {
     )
 }
 
-const STYLE: &str = "body{font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;color:#1d1d1f}@media(prefers-color-scheme:dark){body{background:#161618;color:#ececf0}a{color:#9db4ff}}main{max-width:32rem;padding:2rem}";
+/// The app's own pages' title bar, when the window has no native one: something to drag it by, and (except on a Mac,
+/// which keeps its traffic lights) minimise, maximise and close.
+fn title_bar(server: &Server) -> String {
+    if !server.own_title_bar {
+        return String::new();
+    }
+    let buttons = if cfg!(target_os = "macos") {
+        String::new()
+    } else {
+        ["minimize:–:Minimise", "maximize:▢:Maximise", "close:✕:Close"]
+            .iter()
+            .map(|b| {
+                let mut parts = b.split(':');
+                let (action, glyph, title) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+                format!(r#"<button title="{title}" aria-label="{title}" onclick="fetch('/__desktop/{action}')">{glyph}</button>"#)
+            })
+            .collect()
+    };
+    format!(
+        r#"<header class=bar style="padding-left:{pad}px" data-tauri-drag-region><span data-tauri-drag-region>{name} — Pinmeld</span><span>{buttons}</span></header>"#,
+        name = escape(&server.name),
+        pad = if cfg!(target_os = "macos") { 84 } else { 16 }
+    )
+}
+
+const STYLE: &str = "body{font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;color:#1d1d1f}@media(prefers-color-scheme:dark){body{background:#161618;color:#ececf0}a{color:#9db4ff}}main{max-width:32rem;padding:2rem}.bar{position:fixed;inset:0 0 auto;height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 0 0 16px;font-size:13px;opacity:.8;user-select:none}.bar button{font:inherit;width:44px;height:40px;border:0;background:none;color:inherit;cursor:pointer}.bar button:hover{background:#8883}.bar button:last-child:hover{background:#d4442e;color:#fff}";
 
 fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -332,6 +374,9 @@ fn text(status: StatusCode, content_type: &str, body: String) -> Response<Vec<u8
 
 /// The viewer's CSP, plus a connect-src that lets it open the live-editing WebSocket straight to the server (the one
 /// connection that can't go through this protocol).
+/// Where Tauri's IPC goes (the viewer's window buttons use it): a scheme of its own, or http://ipc.localhost on Windows.
+const IPC: &str = "ipc: http://ipc.localhost";
+
 pub fn desktop_csp(csp: &str, server_origin: &str) -> String {
     let socket = server_origin
         .replacen("https://", "wss://", 1)
@@ -345,8 +390,8 @@ pub fn desktop_csp(csp: &str, server_origin: &str) -> String {
         .iter_mut()
         .find(|d| d.split_whitespace().next() == Some("connect-src"))
     {
-        Some(connect) => connect.push_str(&format!(" {socket}")),
-        None => directives.push(format!("connect-src 'self' {socket}")),
+        Some(connect) => connect.push_str(&format!(" {socket} {IPC}")),
+        None => directives.push(format!("connect-src 'self' {socket} {IPC}")),
     }
     directives.join("; ")
 }
@@ -360,11 +405,11 @@ mod tests {
         let csp = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'";
         assert_eq!(
             desktop_csp(csp, "https://p.example"),
-            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; connect-src 'self' wss://p.example"
+            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; connect-src 'self' wss://p.example ipc: http://ipc.localhost"
         );
         assert_eq!(
             desktop_csp("connect-src 'self';", "http://localhost:8080"),
-            "connect-src 'self' ws://localhost:8080"
+            "connect-src 'self' ws://localhost:8080 ipc: http://ipc.localhost"
         );
     }
 

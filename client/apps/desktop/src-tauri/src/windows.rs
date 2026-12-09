@@ -148,6 +148,10 @@ pub fn open_server(app: &AppHandle, server: &Server, path: Option<&str>) -> Resu
             true
         });
 
+    if server.own_title_bar {
+        builder = own_title_bar(builder);
+    }
+
     // Each server's localStorage, IndexedDB and cache kept apart.
     #[cfg(not(target_os = "macos"))]
     {
@@ -167,6 +171,37 @@ pub fn open_server(app: &AppHandle, server: &Server, path: Option<&str>) -> Resu
         builder = builder.data_store_identifier(id);
     }
     builder.build()?;
+    Ok(())
+}
+
+/// Where the viewer's top bar is the title bar. On a Mac the window keeps its traffic lights, over the bar's left end
+/// (the viewer leaves room); elsewhere the window has no frame at all and the viewer draws minimise, maximise and close.
+fn own_title_bar<'a>(
+    builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
+) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    #[cfg(target_os = "macos")]
+    {
+        builder
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            // In the middle of the viewer's 56px bar.
+            .traffic_light_position(tauri::LogicalPosition::new(18.0, 22.0))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        builder.decorations(false)
+    }
+}
+
+/// The same, for a window that's already open (the first time its viewer draws the bar).
+pub fn use_own_title_bar(window: &tauri::WebviewWindow) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        window.set_title_bar_style(tauri::TitleBarStyle::Overlay)?;
+        window.set_title("")?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    window.set_decorations(false)?;
     Ok(())
 }
 
