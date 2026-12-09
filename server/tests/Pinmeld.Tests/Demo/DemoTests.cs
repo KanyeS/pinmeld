@@ -141,7 +141,7 @@ public sealed class DemoTests(DemoApiFactory factory)
         Assert.Equal(Practice, demo.GetProperty("practicePages")[0].GetString());
         Assert.True(demo.GetProperty("limited").GetBoolean());
 
-        using var created = await visitor.PostJsonAsync($"/api/orgs/{DemoPolicy.OrganizationId}/docs", new { title = $"Board {Guid.NewGuid():N}", kind = "board" });
+        using var created = await visitor.PostJsonAsync($"/api/orgs/{DemoPolicy.OrganizationId}/docs", new { title = "Practice board", kind = "board" });
         var board = await created.ReadAsync<DocSummaryDto>(HttpStatusCode.Created);
         using var upload = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47]);
         upload.Headers.ContentType = new("image/png");
@@ -227,7 +227,7 @@ public sealed class DemoTests(DemoApiFactory factory)
     public async Task Live_doc_edits_that_add_blocked_words_pictures_or_links_are_refused()
     {
         var (visitor, _) = await VisitorAsync();
-        using var created = await visitor.PostJsonAsync($"/api/orgs/{DemoPolicy.OrganizationId}/docs", new { title = $"Notes {Guid.NewGuid():N}" });
+        using var created = await visitor.PostJsonAsync($"/api/orgs/{DemoPolicy.OrganizationId}/docs", new { title = "Practice notes" });
         var doc = await created.ReadAsync<DocSummaryDto>(HttpStatusCode.Created);
 
         await using var probe = await DocsProbe.ConnectAsync(factory, visitor);
@@ -406,7 +406,7 @@ public sealed class DemoTests(DemoApiFactory factory)
         }
 
         await ExpectRefusedAsync(
-            await visitor.PostJsonAsync($"/api/orgs/{DemoPolicy.OrganizationId}/docs", new { title = $"My map {Guid.NewGuid():N}", kind = "sitemap", projectId = DemoPolicy.ProductId }),
+            await visitor.PostJsonAsync($"/api/orgs/{DemoPolicy.OrganizationId}/docs", new { title = "My map", kind = "sitemap", projectId = DemoPolicy.ProductId }),
             "Mapping sites is turned off");
 
         // Grouping routes is open: it only changes how the map is drawn.
