@@ -4,7 +4,7 @@ import { AnnouncementBanners } from "./components/Announcements";
 import { GlobalShortcuts } from "./components/GlobalShortcuts";
 import { Layout, Loading, Page, PageTitle } from "./components/Layout";
 import { StorageWarnings } from "./components/StorageWarnings";
-import { DesktopTitleBar } from "./components/WindowControls";
+import { DesktopTitleBar, WindowFrame } from "./components/WindowControls";
 import { ApiError, type Me } from "./lib/api";
 import { AccentColor, DocLookProvider } from "./lib/appearance";
 import { useCurrentOrg } from "./lib/orgs";
@@ -41,6 +41,7 @@ export function App() {
   return (
     <>
       <AccentColor />
+      <WindowFrame />
       {share ? (
         <Suspense fallback={null}>
           <DesktopTitleBar />

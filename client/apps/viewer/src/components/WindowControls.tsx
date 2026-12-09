@@ -33,15 +33,12 @@ export const dragRegion = (): { "data-tauri-drag-region"?: true } =>
 /** Room on the left for a Mac's traffic lights, in the bar. */
 export const trafficLightRoom = (): string => (desktopHost()?.platform === "macos" ? "pl-[84px]" : "");
 
-/** Minimise, maximise and close, for the right end of the bar (not on a Mac, nor in a browser). */
-export function WindowControls({ className }: { className?: string }) {
+/** Whether the desktop app's window is maximised, kept up to date (always false elsewhere, and on a Mac). */
+function useMaximized(): boolean {
   const host = desktopHost();
   const [maximized, setMaximized] = useState(false);
-
   useEffect(() => {
-    if (!host) return;
-    announceOwnTitleBar();
-    if (host.platform === "macos") return;
+    if (!host || host.platform === "macos") return;
     let stop: (() => void) | undefined;
     let gone = false;
     void tauriWindow().then(async (win) => {
@@ -55,9 +52,22 @@ export function WindowControls({ className }: { className?: string }) {
       stop?.();
     };
   }, [host]);
+  return maximized;
+}
+
+/** Minimise, maximise and close, for the right end of the bar (not on a Mac, nor in a browser). */
+export function WindowControls({ className }: { className?: string }) {
+  const host = desktopHost();
+  const maximized = useMaximized();
+
+  useEffect(() => {
+    if (host) announceOwnTitleBar();
+  }, [host]);
 
   if (!host || host.platform === "macos") return null;
-  const button = "grid h-full w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground";
+  // No focus ring after a click (the button keeps focus); a background for keyboard focus instead.
+  const button =
+    "grid h-full w-11 place-items-center text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground";
   return (
     <div className={cn("flex shrink-0 self-stretch", className)}>
       <button
@@ -89,6 +99,17 @@ export function WindowControls({ className }: { className?: string }) {
       </button>
     </div>
   );
+}
+
+/**
+ * A thin line around the frameless window, so its edges don't run into what's behind it, as a native frame's would.
+ * Not while maximised (no edges to show), nor on a Mac (which keeps its frame), nor in a browser.
+ */
+export function WindowFrame() {
+  const host = desktopHost();
+  const maximized = useMaximized();
+  if (!host || host.platform === "macos" || maximized) return null;
+  return <div aria-hidden className="pointer-events-none fixed inset-0 z-[100] border border-foreground/20" />;
 }
 
 /**
