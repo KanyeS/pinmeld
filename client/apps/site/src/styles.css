@@ -1012,6 +1012,7 @@ section.feature:nth-of-type(even) {
 }
 .mini-site {
   position: relative;
+  overflow: hidden;
   border-radius: 14px;
   border: 1px solid var(--border);
   padding: 16px;
@@ -1094,6 +1095,11 @@ section.feature:nth-of-type(even) {
 .mini-site.alt {
   padding: 26px 20px;
 }
+/* A hidden copy measured for the tallest layout (sections/anchors.ts): no transitions, so it measures its end state. */
+.mini-site.measuring,
+.mini-site.measuring * {
+  transition: none !important;
+}
 .mini-site.alt .grid {
   grid-template-columns: 1.5fr 1fr;
 }
@@ -1132,11 +1138,15 @@ section.feature:nth-of-type(even) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Two equal cells, so a button's label changing ("Change it back") never wraps the row and resizes the card. */
 .anchor-controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
   gap: 8px;
   margin-top: 14px;
-  flex-wrap: wrap;
+}
+.anchor-controls .btn {
+  white-space: nowrap;
 }
 
 /* ---------- Presence ---------- */
@@ -3105,4 +3115,67 @@ body {
 #doc-edit .doc-bar {
   padding-right: 132px;
   min-height: 34px;
+}
+
+/* ---------- Fixed heights for the older demos (issue #22) ----------
+   Each of these grows while its demo plays (a draft opens, a reply or a log line arrives); reserving the height it
+   reaches keeps the section, and everything below it, from moving. */
+#tools-panel {
+  height: 600px;
+}
+#tool-list {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+.issue {
+  min-height: 360px;
+}
+#issue-panel {
+  min-height: 222px;
+}
+.timeline {
+  min-height: 450px;
+}
+#conflict {
+  min-height: 290px;
+}
+.xpanel.activity {
+  min-height: 298px;
+}
+#thread-panel {
+  min-height: 380px;
+}
+#toasts {
+  min-height: 170px;
+  align-content: start;
+}
+#log {
+  min-height: 108px;
+}
+.sites-upload {
+  min-height: 340px;
+}
+@media (max-width: 720px) {
+  /* Narrow screens wrap these demos' text onto more lines, so they reach taller. */
+  .map-status {
+    order: 3;
+    flex-basis: 100%;
+    min-height: 20px;
+  }
+  .map-tabs {
+    margin-left: 0;
+  }
+  #toasts {
+    min-height: 245px;
+  }
+  .timeline {
+    min-height: 470px;
+  }
+  #conflict {
+    min-height: 352px;
+  }
+  .issue {
+    min-height: 380px;
+  }
 }

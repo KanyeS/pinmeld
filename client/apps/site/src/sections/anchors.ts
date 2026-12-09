@@ -2,6 +2,9 @@
  * Marks stay put: four comments on a small page whose layout keeps changing. The overlay re-finds each mark's element
  * from its anchor; the readout shows the selected comment's real anchor and how well it matched. Removing the banner
  * takes it out of the page for real, so its mark becomes orphaned and is shown where it was.
+ *
+ * The card keeps one height throughout (issue #22): the mini site is given the height of its tallest layout, measured
+ * on hidden copies, and the readout always has its five rows, so nothing around the card moves while the demo plays.
  */
 import type { AnchorQuality } from "@pinmeld/overlay";
 import { $, h } from "../lib/dom";
@@ -15,6 +18,44 @@ const QUALITY: Record<AnchorQuality, string> = {
   orphaned: "element gone: shown where it was, flagged as moved",
 };
 
+const EMPTY = ["css", "xpath", "text", "saved at", "now"];
+const row = (term: string, value: string) => [
+  h("dt", { textContent: term }),
+  h("dd", { textContent: value, title: value }),
+];
+
+/**
+ * Gives the mini site the height of its tallest layout (with the banner), so changing layout doesn't resize the card.
+ * It's a fixed height, not a minimum, so a moment mid-transition that runs taller is clipped rather than pushing.
+ */
+function reserveHeight(site: HTMLElement): void {
+  const measure = () => {
+    const width = site.getBoundingClientRect().width;
+    if (!width) return;
+    let tallest = 0;
+    for (const alternate of [false, true]) {
+      const copy = site.cloneNode(true) as HTMLElement;
+      copy.removeAttribute("id");
+      for (const el of copy.querySelectorAll("[id]")) el.removeAttribute("id");
+      copy.classList.toggle("alt", alternate);
+      copy.classList.add("measuring");
+      Object.assign(copy.style, { position: "absolute", visibility: "hidden", width: `${width}px`, height: "auto" });
+      site.parentElement!.append(copy);
+      tallest = Math.max(tallest, copy.getBoundingClientRect().height);
+      copy.remove();
+    }
+    site.style.height = `${Math.ceil(tallest)}px`;
+  };
+  let lastWidth = 0;
+  new ResizeObserver(([entry]) => {
+    const width = Math.round(entry!.contentRect.width);
+    if (width === lastWidth) return;
+    lastWidth = width;
+    measure();
+  }).observe(site.parentElement!);
+  void document.fonts.ready.then(measure);
+}
+
 export function anchors(): void {
   const site = $("#mini");
   const promo = $("#mini-promo");
@@ -22,6 +63,7 @@ export function anchors(): void {
   const readout = $("#anchor-readout");
   const layoutButton = $("#relayout");
   const bannerButton = $("#remove-promo");
+  reserveHeight(site);
 
   let quality: Record<string, AnchorQuality> = {};
   let shown: Comment | null = null;
@@ -36,12 +78,8 @@ export function anchors(): void {
   /** The selected comment's anchor, as saved: what the overlay uses to find its element again. */
   const showAnchor = (c: Comment | null) => {
     shown = c;
-    if (!c) return readout.replaceChildren();
+    if (!c) return readout.replaceChildren(...EMPTY.flatMap((term) => row(term, "–")));
     const { path, xpath, text, box } = c.anchor.element;
-    const row = (term: string, value: string) => [
-      h("dt", { textContent: term }),
-      h("dd", { textContent: value, title: value }),
-    ];
     readout.replaceChildren(
       ...row("css", path.join(" ⟩ ")),
       ...row("xpath", xpath ?? "none"),
@@ -70,6 +108,7 @@ export function anchors(): void {
     if (!present) promo.remove();
     bannerButton.textContent = present ? "Remove the banner" : "Bring the banner back";
   };
+  showAnchor(null);
   layoutButton.addEventListener("click", () => setLayout(!site.classList.contains("alt")));
   bannerButton.addEventListener("click", () => setBanner(!promo.isConnected));
 
@@ -77,6 +116,7 @@ export function anchors(): void {
     $("#anchors"),
     async (ctx) => {
       stage.clear();
+      showAnchor(null);
       setLayout(false);
       setBanner(true);
       const buy = stage.add(MICHAEL, marks.pin($("#mini-buy")), "Buy buttons should say “Add to cart”.");
