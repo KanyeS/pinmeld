@@ -125,6 +125,31 @@ public sealed partial class ReviewClientTests(PinmeldApiFactory factory)
         browser.Dispose();
     }
 
+    [Fact]
+    public async Task Desktop_app_gets_api_tokens_once_the_person_allows_it()
+    {
+        const string desktop = "pinmeld-desktop";
+        const string redirect = "http://127.0.0.1:47831/callback";
+        var (browser, me) = await NewMemberAsync();
+        var verifier = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
+
+        using var consent = await browser.GetAsync(AuthorizeUrl(verifier, redirect, desktop));
+        var page = await consent.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, consent.StatusCode);
+        Assert.Contains("Pinmeld desktop app", page, StringComparison.Ordinal);
+
+        using var allowed = await browser.PostAsync(new Uri("/connect/authorize", UriKind.Relative), ConsentForm(page, "allow"));
+        var tokens = await RedeemAsync(allowed, verifier, redirect, desktop);
+        using var api = Bearer(tokens.AccessToken);
+        Assert.Equal(me.Id, (await (await api.GetAsync(Me)).ReadAsync<MeDto>()).Id);
+        Assert.False(string.IsNullOrEmpty(tokens.RefreshToken));
+
+        // Not the review helper's addresses, nor any other.
+        using var other = await browser.GetAsync(AuthorizeUrl(verifier, Redirect, desktop));
+        Assert.Equal(HttpStatusCode.BadRequest, other.StatusCode);
+        browser.Dispose();
+    }
+
     private async Task<(HttpClient Browser, MeDto Me)> NewMemberAsync()
     {
         using var admin = await factory.SignInAsAdminAsync();
@@ -132,10 +157,10 @@ public sealed partial class ReviewClientTests(PinmeldApiFactory factory)
         return await Scenario.AddMemberAsync(factory, admin, org.Id, "Commenter");
     }
 
-    private static Uri AuthorizeUrl(string verifier, string redirectUri = Redirect) =>
+    private static Uri AuthorizeUrl(string verifier, string redirectUri = Redirect, string clientId = ClientId) =>
         new(QueryHelpers.AddQueryString("/connect/authorize", new Dictionary<string, string?>
         {
-            ["client_id"] = ClientId,
+            ["client_id"] = clientId,
             ["redirect_uri"] = redirectUri,
             ["response_type"] = "code",
             ["scope"] = "openid profile offline_access",
@@ -144,18 +169,18 @@ public sealed partial class ReviewClientTests(PinmeldApiFactory factory)
             ["state"] = "s1",
         }), UriKind.Relative);
 
-    private async Task<TokenDto> RedeemAsync(HttpResponseMessage allowed, string verifier)
+    private async Task<TokenDto> RedeemAsync(HttpResponseMessage allowed, string verifier, string redirectUri = Redirect, string clientId = ClientId)
     {
         Assert.Equal(HttpStatusCode.Redirect, allowed.StatusCode);
         var location = allowed.Headers.Location!;
-        Assert.StartsWith(Redirect, location.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith(redirectUri, location.ToString(), StringComparison.Ordinal);
         using var client = factory.CreateClient();
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",
             ["code"] = QueryHelpers.ParseQuery(location.Query)["code"].ToString(),
-            ["redirect_uri"] = Redirect,
-            ["client_id"] = ClientId,
+            ["redirect_uri"] = redirectUri,
+            ["client_id"] = clientId,
             ["code_verifier"] = verifier,
         });
         using var token = await client.PostAsync(new Uri("/connect/token", UriKind.Relative), form);
