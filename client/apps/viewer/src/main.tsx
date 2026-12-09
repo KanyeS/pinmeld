@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { applyRememberedAccent } from "./lib/appearance";
+import { rememberLastPageOnDesktop } from "./lib/lastPage";
 import { queryClient } from "./lib/query";
 import { followTheme } from "./lib/theme";
 import "./styles.css";
@@ -11,6 +12,9 @@ import "./styles.css";
 followTheme();
 // The instance's accent colour from the last visit, before the first paint (the app checks for a newer one).
 applyRememberedAccent();
+
+// In the desktop app: back to the page the person was last on, before the first render.
+rememberLastPageOnDesktop();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
