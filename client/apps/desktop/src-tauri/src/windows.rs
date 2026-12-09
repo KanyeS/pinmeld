@@ -200,8 +200,17 @@ pub fn use_own_title_bar(window: &tauri::WebviewWindow) -> Result<()> {
         window.set_title_bar_style(tauri::TitleBarStyle::Overlay)?;
         window.set_title("")?;
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     window.set_decorations(false)?;
+    // GTK only tells a Wayland compositor (KWin, for one) about decorations when the window is mapped: hide it, drop
+    // them, show it again. Once per server; after that the window opens without them.
+    #[cfg(all(not(target_os = "macos"), not(windows)))]
+    {
+        window.hide()?;
+        window.set_decorations(false)?;
+        window.show()?;
+        window.set_focus()?;
+    }
     Ok(())
 }
 
