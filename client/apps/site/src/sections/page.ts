@@ -53,7 +53,10 @@ function navProgress(): void {
   update();
 }
 
-/** Points the download buttons at the latest release's zips. They already link to the release page if this fails. */
+/**
+ * Points the Firefox button at the latest release's zip (Chrome's is the Chrome Web Store, see store-links.ts). It
+ * already links to the release page if this fails.
+ */
 async function latestReleaseLinks(): Promise<void> {
   try {
     const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
@@ -66,13 +69,11 @@ async function latestReleaseLinks(): Promise<void> {
     };
     const zip = (browser: string) =>
       release.assets?.find((a) => a.name.includes(`extension-${browser}`))?.browser_download_url;
-    const chrome = zip("chrome");
     const firefox = zip("firefox");
-    if (chrome) $<HTMLAnchorElement>("#dl-chrome").href = chrome;
-    if (firefox) $<HTMLAnchorElement>("#dl-firefox").href = firefox;
-    if (chrome || firefox) {
+    if (firefox) {
+      $<HTMLAnchorElement>("#dl-firefox").href = firefox;
       const note = $("#dl-note");
-      note.textContent = `${release.tag_name} · Chrome, Edge, Brave and Firefox. Unzip and load it, then connect it to your own Pinmeld server. `;
+      note.textContent = `${release.tag_name} · Chrome, Edge and Brave from the Chrome Web Store; for Firefox, unzip and load it. Then connect it to your own Pinmeld server. `;
       const how = document.createElement("a");
       how.href = `https://github.com/${REPO}#browser-extension`;
       how.textContent = "How to install";

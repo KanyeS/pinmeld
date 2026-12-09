@@ -3,6 +3,7 @@
  * Marks, cursors and comment cards are the extension's own code (@pinmeld/overlay); see lib/stage.ts.
  */
 import "./styles.css";
+import "./store-links";
 import outfit from "@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2?url";
 import {
   ArrowLeftRight,
