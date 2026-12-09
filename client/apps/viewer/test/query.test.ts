@@ -1,7 +1,7 @@
-import { MutationObserver, QueryObserver } from "@tanstack/react-query";
+import { focusManager, MutationObserver, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/lib/api";
-import { createQueryClient, shouldRetry } from "../src/lib/query";
+import { createQueryClient, refetchOnWindowFocus, shouldRetry } from "../src/lib/query";
 
 describe("shouldRetry", () => {
   it("doesn't retry requests the server refused", () => {
@@ -32,5 +32,26 @@ describe("after a change", () => {
     await failed.mutate().catch(() => undefined);
     expect(fetches).toBe(3);
     stop();
+  });
+});
+
+describe("refetchOnWindowFocus (desktop app)", () => {
+  it("counts coming back to the window as focus, not only the page becoming visible", () => {
+    const hasFocus = vi.spyOn(document, "hasFocus");
+    refetchOnWindowFocus();
+
+    hasFocus.mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    expect(focusManager.isFocused()).toBe(false);
+
+    hasFocus.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    expect(focusManager.isFocused()).toBe(true);
+
+    hasFocus.mockRestore();
+    focusManager.setEventListener((setFocused) => {
+      setFocused(undefined);
+      return () => {};
+    });
   });
 });

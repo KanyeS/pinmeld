@@ -1,0 +1,118 @@
+// The launcher: choose a Pinmeld server, add one, or remove one, all from the keyboard.
+import { invoke } from "@tauri-apps/api/core";
+
+interface Server {
+  id: string;
+  origin: string;
+  name: string;
+}
+
+const list = document.getElementById("servers") as HTMLUListElement;
+const empty = document.getElementById("empty") as HTMLParagraphElement;
+const form = document.getElementById("add") as HTMLFormElement;
+const address = document.getElementById("address") as HTMLInputElement;
+const error = document.getElementById("error") as HTMLParagraphElement;
+const isMac = navigator.platform.startsWith("Mac");
+(document.getElementById("mod-n") as HTMLElement).textContent = isMac ? "⌘N" : "Ctrl N";
+
+let servers: Server[] = [];
+let selected = 0;
+
+function render(): void {
+  list.replaceChildren(
+    ...servers.map((server, i) => {
+      const item = document.createElement("li");
+      item.role = "option";
+      item.id = `server-${server.id}`;
+      item.setAttribute("aria-selected", String(i === selected));
+      const name = document.createElement("span");
+      name.textContent = server.name;
+      const origin = document.createElement("small");
+      origin.textContent = server.origin;
+      item.append(name, origin);
+      item.addEventListener("click", () => {
+        selected = i;
+        void open();
+      });
+      return item;
+    }),
+  );
+  list.setAttribute("aria-activedescendant", servers[selected] ? `server-${servers[selected].id}` : "");
+  empty.hidden = servers.length > 0;
+}
+
+async function load(): Promise<void> {
+  servers = await invoke<Server[]>("list_servers");
+  selected = Math.min(selected, Math.max(0, servers.length - 1));
+  render();
+  (servers.length ? list : address).focus();
+}
+
+async function open(): Promise<void> {
+  const server = servers[selected];
+  if (server) await invoke("open_server", { id: server.id }).catch(showError);
+}
+
+function showError(e: unknown): void {
+  error.textContent = String(e);
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  error.textContent = "";
+  const button = form.querySelector("button") as HTMLButtonElement;
+  button.disabled = true;
+  try {
+    const server = await invoke<Server>("add_server", { address: address.value });
+    address.value = "";
+    await load();
+    selected = servers.findIndex((s) => s.id === server.id);
+    await open();
+  } catch (e) {
+    showError(e);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+list.addEventListener("keydown", async (event) => {
+  if (event.key === "ArrowDown" || event.key === "j") selected = Math.min(selected + 1, servers.length - 1);
+  else if (event.key === "ArrowUp" || event.key === "k") selected = Math.max(selected - 1, 0);
+  else if (event.key === "Home") selected = 0;
+  else if (event.key === "End") selected = servers.length - 1;
+  else if (event.key === "Enter") return void open();
+  else if (event.key === "Delete" || event.key === "Backspace") {
+    const server = servers[selected];
+    if (server && confirmRemove(server)) {
+      await invoke("remove_server", { id: server.id }).catch(showError);
+      await load();
+    }
+    return;
+  } else return;
+  event.preventDefault();
+  render();
+});
+
+/** Asks inline, without a blocking dialog: press Delete again within 3 seconds. */
+let pendingRemove: { id: string; until: number } | null = null;
+function confirmRemove(server: Server): boolean {
+  if (pendingRemove?.id === server.id && Date.now() < pendingRemove.until) {
+    pendingRemove = null;
+    error.textContent = "";
+    return true;
+  }
+  pendingRemove = { id: server.id, until: Date.now() + 3000 };
+  error.textContent = `Press Delete again to remove ${server.name} and sign out of it.`;
+  return false;
+}
+
+document.addEventListener("keydown", (event) => {
+  if ((isMac ? event.metaKey : event.ctrlKey) && event.key.toLowerCase() === "n") {
+    event.preventDefault();
+    address.focus();
+  } else if (event.key === "Escape" && document.activeElement === address && servers.length) {
+    list.focus();
+  }
+});
+
+void load();

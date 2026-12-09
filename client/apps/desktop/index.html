@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pinmeld</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/launcher.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/favicon.svg" alt="" width="32" height="32" />
+        <h1>Pinmeld</h1>
+      </header>
+      <section aria-labelledby="servers-heading">
+        <h2 id="servers-heading">Servers</h2>
+        <ul id="servers" role="listbox" aria-label="Servers" tabindex="0"></ul>
+        <p id="empty" hidden>Add the address of your Pinmeld server to start.</p>
+      </section>
+      <form id="add">
+        <label for="address">Add a server</label>
+        <div class="row">
+          <input id="address" name="address" placeholder="pinmeld.example.com" autocomplete="url" spellcheck="false" required />
+          <button type="submit">Add</button>
+        </div>
+        <p id="error" role="alert"></p>
+      </form>
+      <footer>
+        <kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> open · <kbd id="mod-n">Ctrl N</kbd> add · <kbd>Del</kbd> remove
+      </footer>
+    </main>
+    <script type="module" src="/src/launcher.ts"></script>
+  </body>
+</html>

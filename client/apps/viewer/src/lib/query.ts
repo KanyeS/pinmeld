@@ -1,4 +1,5 @@
-import { MutationCache, QueryClient, useMutation } from "@tanstack/react-query";
+import { isDesktop } from "@pinmeld/docs/host";
+import { focusManager, MutationCache, QueryClient, useMutation } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { ApiError } from "./api";
 
@@ -28,6 +29,28 @@ export function createQueryClient(): QueryClient {
 }
 
 export const queryClient = createQueryClient();
+
+/**
+ * In the desktop app, coming back to the window counts as regaining focus too. TanStack Query only watches the page's
+ * visibility, which switching tabs changes but switching between desktop windows doesn't, so without this the app would
+ * keep showing what it loaded until something else refetched. (Browsers keep the default: a window focus there also
+ * fires after closing a dialog or file picker.)
+ */
+export function refetchOnWindowFocus(): void {
+  focusManager.setEventListener((setFocused) => {
+    const changed = () => setFocused(document.visibilityState === "visible" && document.hasFocus());
+    window.addEventListener("focus", changed);
+    window.addEventListener("blur", changed);
+    document.addEventListener("visibilitychange", changed);
+    return () => {
+      window.removeEventListener("focus", changed);
+      window.removeEventListener("blur", changed);
+      document.removeEventListener("visibilitychange", changed);
+    };
+  });
+}
+
+if (isDesktop()) refetchOnWindowFocus();
 
 /** Refreshes what's on screen after a change made outside `useAction` (by code that handles its own errors). */
 export const refreshAll = () => queryClient.invalidateQueries();
