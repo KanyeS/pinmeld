@@ -12,6 +12,36 @@ export class Harness {
     this.#server = server;
   }
 
+  /** What still works in the extension's page when its storage write fails, and whether a fresh page can write. */
+  async #probe(write: string): Promise<void> {
+    const page = this.#driver.extension();
+    const checks: Record<string, string> = {
+      href: "location.href",
+      manifest: "chrome.runtime.getManifest().version",
+      storageGet: "chrome.storage.local.get('serverUrl').then((v) => JSON.stringify(v))",
+      storageSession: "chrome.storage.session.get(null).then((v) => Object.keys(v).length)",
+      sendMessage: "chrome.runtime.sendMessage({ type: 'state' }).then((r) => JSON.stringify(r).slice(0, 120))",
+      browserStorageSet: write.replace("chrome.storage", "browser.storage").concat(".then(() => 'ok')"),
+    };
+    let href = "";
+    for (const [name, expression] of Object.entries(checks)) {
+      const result = await page.evaluate<unknown>(expression).then(
+        (v) => `ok ${JSON.stringify(v)}`,
+        (e: unknown) => `FAILED ${e instanceof Error ? e.message : String(e)}`,
+      );
+      if (name === "href" && result.startsWith("ok")) href = JSON.parse(result.slice(3)) as string;
+      process.stderr.write(`signIn probe: ${name}: ${result}\n`);
+    }
+    if (!href) return;
+    const fresh = await this.#driver.open(href);
+    const result = await fresh.evaluate(`${write}.then(() => 'ok')`).then(
+      (v) => `ok ${JSON.stringify(v)}`,
+      (e: unknown) => `FAILED ${e instanceof Error ? e.message : String(e)}`,
+    );
+    process.stderr.write(`signIn probe: write from a fresh extension tab: ${result}\n`);
+    await fresh.close();
+  }
+
   /** Sends a popup request to the background, as the popup does. */
   async popupRequest<T>(type: string, extra: Record<string, unknown> = {}): Promise<T> {
     const response = await this.#driver
@@ -29,7 +59,9 @@ export class Harness {
    * the page scripts again.
    */
   async signIn(): Promise<void> {
-    await this.popupRequest("signOut").catch(() => undefined);
+    await this.popupRequest("signOut").catch((e: unknown) => {
+      process.stderr.write(`signIn: signing out failed: ${e instanceof Error ? e.message : String(e)}\n`);
+    });
     const tokens = { accessToken: "e2e", refreshToken: null, expiresAt: Date.now() + 3_600_000 };
     // Firefox in CI sometimes refuses this write just after a sign-out ("An unexpected error occurred"), and takes it
     // a moment later: try a few times, and say so, to see whether it's only a moment.
@@ -40,6 +72,7 @@ export class Harness {
         if (tries > 1) process.stderr.write(`signIn: the storage write took ${tries} tries.\n`);
         break;
       } catch (error) {
+        if (tries === 3) await this.#probe(write);
         if (tries === 10) throw error;
         const why = error instanceof Error ? error.message : String(error);
         process.stderr.write(`signIn: the storage write failed (try ${tries}): ${why}\n`);
