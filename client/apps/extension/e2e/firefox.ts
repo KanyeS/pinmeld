@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { asJson, type Driver, inTime, NAVIGATION_TIMEOUT_MS, type Tab, withSiteAccess, workDir } from "./driver.ts";
 
@@ -60,6 +61,9 @@ class Bidi {
   }
 }
 
+/** Where Firefox's output is kept (CI uploads the folder when a test fails). */
+const LOG_DIR = path.resolve(import.meta.dirname, "../e2e-work/screens");
+
 /** Starts Firefox with BiDi on a free port, and waits for it to say where. */
 function startFirefox(profile: string): Promise<{ process: ChildProcess; url: string }> {
   // System access lets a test run code in the add-on's own pages, not only in web pages.
@@ -90,6 +94,14 @@ function startFirefox(profile: string): Promise<{ process: ChildProcess; url: st
     };
     firefox.stdout!.on("data", look);
     firefox.stderr!.on("data", look);
+    // Everything Firefox prints (with the console prefs below, its add-on and console errors too), kept next to the
+    // failure screenshots: an add-on API's "An unexpected error occurred" only says what went wrong there.
+    void mkdir(LOG_DIR, { recursive: true }).then(() => {
+      const log = createWriteStream(path.join(LOG_DIR, `firefox-${path.basename(profile)}.log`));
+      log.write(output);
+      firefox.stdout!.pipe(log);
+      firefox.stderr!.pipe(log);
+    });
     firefox.on("exit", (code) => reject(new Error(`Firefox exited (${code}):\n${output}`)));
   });
 }
@@ -131,6 +143,10 @@ export async function launchFirefox(): Promise<Driver> {
     "browser.startup.homepage_override.mstone": "ignore",
     "datareporting.policy.dataSubmissionEnabled": false,
     "toolkit.telemetry.reportingpolicy.firstRun": false,
+    // Errors from add-ons and their pages go to Firefox's output, and so to its log (startFirefox).
+    "devtools.console.stdout.chrome": true,
+    "devtools.console.stdout.content": true,
+    "extensions.logging.enabled": true,
   };
   await writeFile(
     path.join(profile, "user.js"),
