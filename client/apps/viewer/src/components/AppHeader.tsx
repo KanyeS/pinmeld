@@ -30,6 +30,7 @@ import { useMe } from "@/App";
 import { NotificationBell } from "@/components/NotificationBell";
 import { api } from "@/lib/api";
 import { homeGraph, setLastOrg, setOrgScope, useCurrentOrg, useProductFilter } from "@/lib/orgs";
+import { forgetCache } from "@/lib/persistCache";
 import { queries } from "@/lib/queries";
 import { Link, navigate, usePath } from "@/lib/router";
 import { dragRegion, trafficLightRoom, WindowControls } from "./WindowControls";
@@ -254,6 +255,7 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
 function AccountMenu() {
   const { me } = useMe();
   const signOut = async () => {
+    await forgetCache();
     await api.post("/auth/logout");
     window.location.href = "/";
   };

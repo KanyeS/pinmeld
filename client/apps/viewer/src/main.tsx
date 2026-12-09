@@ -1,9 +1,12 @@
+import { isDesktop } from "@pinmeld/docs/host";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { applyRememberedAccent } from "./lib/appearance";
 import { rememberLastPageOnDesktop } from "./lib/lastPage";
+import { keepCache, restoreCache } from "./lib/persistCache";
+import { prefetchPages, reloadWhenPagesAreGone } from "./lib/prefetch";
 import { queryClient } from "./lib/query";
 import { followTheme } from "./lib/theme";
 import { applyRememberedZoom } from "./lib/zoom";
@@ -18,10 +21,25 @@ applyRememberedAccent();
 rememberLastPageOnDesktop();
 applyRememberedZoom();
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </StrictMode>,
-);
+reloadWhenPagesAreGone();
+
+function render() {
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+  void prefetchPages();
+}
+
+// In the desktop app, the data from last time first (a moment at most), so the app opens onto it.
+if (isDesktop()) {
+  void restoreCache(queryClient).then(() => {
+    keepCache(queryClient);
+    render();
+  });
+} else {
+  render();
+}

@@ -1,7 +1,7 @@
 //! Each server's own build of the viewer, kept on disk so the app opens without waiting for the network and keeps working
 //! offline. Files under /assets/ have content hashes in their names and never change, so once fetched they are used for
 //! good. Everything else (index.html, favicon…) is served from disk at once and checked with the server in the
-//! background by ETag; a newer version is used from the next load. That way the viewer always matches the server it
+//! background by ETag; a newer version is used from the next load, and the window is told it's there. That way the viewer always matches the server it
 //! talks to, whatever version a self-hosted server runs.
 
 use anyhow::{Result, bail};
@@ -111,12 +111,13 @@ impl AssetCache {
     }
 
     /// The file from disk if there, otherwise from the server. Unless `immutable`, a file from disk is checked with the
-    /// server in the background.
+    /// server in the background, and `changed` is called if the server has a different one.
     pub async fn get(
         self: &std::sync::Arc<Self>,
         server: &Server,
         path: &str,
         immutable: bool,
+        changed: impl FnOnce() + Send + 'static,
     ) -> Result<Result<Cached, u16>> {
         if let Some(cached) = self.read(server, path) {
             if !immutable {
@@ -126,9 +127,16 @@ impl AssetCache {
                     path.to_owned(),
                     cached.meta.etag.clone(),
                 );
+                let old = Sha256::digest(&cached.body);
                 tokio::spawn(async move {
-                    if let Err(e) = this.fetch(&server, &path, etag.as_deref()).await {
-                        log::debug!("cache: couldn't check {path}: {e:#}");
+                    match this.fetch(&server, &path, etag.as_deref()).await {
+                        // Some servers send no ETag, or a new one for the same file: only a different file counts.
+                        Ok(Fetched::Fresh(new)) if Sha256::digest(&new.body) != old => {
+                            log::info!("cache: {path} changed on {}", server.origin);
+                            changed();
+                        }
+                        Ok(_) => {}
+                        Err(e) => log::debug!("cache: couldn't check {path}: {e:#}"),
                     }
                 });
             }

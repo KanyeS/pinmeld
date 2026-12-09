@@ -36,22 +36,21 @@ describe("after a change", () => {
 });
 
 describe("refetchOnWindowFocus (desktop app)", () => {
-  it("counts coming back to the window as focus, not only the page becoming visible", () => {
-    const hasFocus = vi.spyOn(document, "hasFocus");
-    refetchOnWindowFocus();
+  it("refreshes what's on screen when the window comes back, and keeps polling while it's only unfocused", async () => {
+    const client = createQueryClient();
+    let fetches = 0;
+    const observer = new QueryObserver(client, { queryKey: ["x"], queryFn: () => ++fetches, staleTime: 0 });
+    const stop = observer.subscribe(() => {});
+    await vi.waitFor(() => expect(observer.getCurrentResult().status).toBe("success"));
+    const forget = refetchOnWindowFocus(client);
 
-    hasFocus.mockReturnValue(false);
     window.dispatchEvent(new Event("blur"));
-    expect(focusManager.isFocused()).toBe(false);
-
-    hasFocus.mockReturnValue(true);
-    window.dispatchEvent(new Event("focus"));
     expect(focusManager.isFocused()).toBe(true);
 
-    hasFocus.mockRestore();
-    focusManager.setEventListener((setFocused) => {
-      setFocused(undefined);
-      return () => {};
-    });
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(fetches).toBe(2));
+
+    forget();
+    stop();
   });
 });

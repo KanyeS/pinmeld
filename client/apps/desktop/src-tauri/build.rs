@@ -8,6 +8,7 @@ fn main() {
             "remove_server",
             "open_server",
             "use_own_title_bar",
+            "viewer_updated",
         ]),
     ))
     .expect("failed to run tauri-build");

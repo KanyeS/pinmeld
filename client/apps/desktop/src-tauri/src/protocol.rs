@@ -5,7 +5,7 @@
 use anyhow::Result;
 use std::sync::Arc;
 use tauri::http::{Request, Response, StatusCode, header};
-use tauri::{AppHandle, Manager, UriSchemeResponder};
+use tauri::{AppHandle, Emitter, Manager, UriSchemeResponder};
 
 use crate::AppState;
 use crate::servers::Server;
@@ -175,7 +175,25 @@ async fn respond(
         }
     };
     let is_file = file != "/index.html";
-    let cached = match state.cache.get(&server, file, immutable).await {
+    let file_is_page = !is_file;
+    // A newer viewer on the server: the window offers to load it. A page loading now is the newest one known.
+    if file_is_page && let Ok(mut updated) = state.updated.lock() {
+        updated.remove(label);
+    }
+    let (update_app, update_label, update_state) = (app.clone(), label.to_owned(), state.clone());
+    let changed = move || {
+        if file_is_page {
+            if let Ok(mut updated) = update_state.updated.lock() {
+                updated.insert(update_label.clone());
+            }
+            let _ = update_app.emit_to(
+                tauri::EventTarget::webview_window(&update_label),
+                "pinmeld://viewer-updated",
+                (),
+            );
+        }
+    };
+    let cached = match state.cache.get(&server, file, immutable, changed).await {
         Ok(Ok(cached)) => cached,
         Ok(Err(status)) => {
             return Ok(text(

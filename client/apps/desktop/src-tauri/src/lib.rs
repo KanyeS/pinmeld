@@ -19,6 +19,8 @@ pub struct AppState {
     pub auth: Arc<auth::Auth>,
     pub cache: Arc<cache::AssetCache>,
     pub http: reqwest::Client,
+    /// Windows whose server has a newer viewer than the one they have open (by label).
+    pub updated: std::sync::Mutex<std::collections::HashSet<String>>,
 }
 
 type CommandResult<T> = Result<T, String>;
@@ -128,6 +130,16 @@ async fn use_own_title_bar(
     Ok(())
 }
 
+/// Whether the server has a newer viewer than the one in this window. Asked by the viewer once it listens for the
+/// news, which may have come before it was ready to hear it.
+#[tauri::command]
+fn viewer_updated(window: tauri::WebviewWindow, state: tauri::State<'_, Arc<AppState>>) -> bool {
+    state
+        .updated
+        .lock()
+        .is_ok_and(|updated| updated.contains(window.label()))
+}
+
 /// Opens the server used last, or the launcher.
 fn open_start(app: &AppHandle) -> anyhow::Result<()> {
     let state = app.state::<Arc<AppState>>().inner().clone();
@@ -156,6 +168,17 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        // Each window opens where and how big it was last time. Not whether it's shown (server windows appear once
+        // their page has loaded) or its decorations (set by whether the viewer draws its own title bar).
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        )
         .register_asynchronous_uri_scheme_protocol(protocol::SCHEME, |ctx, request, responder| {
             protocol::handle(ctx.app_handle(), ctx.webview_label(), request, responder);
         })
@@ -164,7 +187,8 @@ pub fn run() {
             add_server,
             remove_server,
             open_server,
-            use_own_title_bar
+            use_own_title_bar,
+            viewer_updated
         ])
         .setup(|app| {
             let http = reqwest::Client::builder()
@@ -183,6 +207,7 @@ pub fn run() {
                     http.clone(),
                 )),
                 http,
+                updated: Default::default(),
             });
             app.manage(state);
             open_start(app.handle())?;
