@@ -67,9 +67,9 @@ export function WindowControls({ className }: { className?: string }) {
   if (!host || host.platform === "macos") return null;
   // No focus ring after a click (the button keeps focus); a background for keyboard focus instead.
   const button =
-    "grid h-full w-11 place-items-center text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground";
+    "grid h-8 w-10 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground";
   return (
-    <div className={cn("flex shrink-0 self-stretch", className)}>
+    <div className={cn("flex shrink-0 items-center gap-0.5 px-1.5", className)}>
       <button
         type="button"
         className={cn(button, "hover:bg-muted")}
