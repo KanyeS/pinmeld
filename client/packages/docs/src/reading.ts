@@ -37,7 +37,8 @@ export interface LinkResolver {
 
 let currentResolver: LinkResolver | null = null;
 
-const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
+// breaks: a line break in the text is one in the doc, as it looks in the editor (not joined into the line above).
+const md = new MarkdownIt({ html: false, linkify: true, typographer: false, breaks: true });
 
 md.validateLink = (url: string) => safeUrl(url, /^data:image\//i.test(url.trim())) !== null;
 
