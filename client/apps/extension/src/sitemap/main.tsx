@@ -216,6 +216,7 @@ function SiteMapper() {
   }, [phase.name]);
 
   const target = (): Target | null => {
+    if (!choice) return null; // not decided yet: the maps to run again are still being looked up
     if (choice.startsWith("map:")) {
       const map = maps.find((m) => `map:${m.docId}` === choice);
       return map ? { kind: "map", map } : null;
@@ -374,7 +375,8 @@ function SiteMapper() {
             to what the site's robots.txt allows. Keep this tab and that window open until it's done, and don't minimise
             the window: pages that aren't on screen often don't draw their content.
           </Hint>
-          <Button size="lg" disabled={!origin || spaces === null} onClick={() => void start()}>
+          {/* Not until it's chosen where the map goes: before the existing maps are found, it would make a new one. */}
+          <Button size="lg" disabled={!origin || spaces === null || !choice} onClick={() => void start()}>
             Start mapping
           </Button>
         </>
