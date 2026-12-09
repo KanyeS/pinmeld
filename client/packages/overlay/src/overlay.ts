@@ -12,6 +12,9 @@ const MAX_SHADOW_DEPTH = 32;
 const RETRY_FIRST_MS = 2000;
 const RETRY_MAX_MS = 30_000;
 
+/** With `within`, how far past the element's edges marks are still drawn (a pin's badge on the edge sticks out). */
+const WITHIN_MARGIN = 24;
+
 interface Resolved {
   key: string;
   element: Element | null;
@@ -24,7 +27,8 @@ export interface OverlayOptions {
   ignoreEventsFrom?: Element[];
   /**
    * Draw inside this element, and take tool input only there, instead of across the whole page. It must be positioned
-   * (e.g. `position: relative`) and should clip its content. Annotations and drafts still use document coordinates.
+   * (e.g. `position: relative`). The layer covers only the element, a little past its edges. Annotations and drafts still
+   * use document coordinates.
    */
   within?: HTMLElement;
 }
@@ -218,15 +222,22 @@ export class Overlay {
     }
     this.#surface.style.width = "0";
     this.#surface.style.height = "0";
-    const width = Math.max(root.scrollWidth, this.#doc.body?.scrollWidth ?? 0);
-    const height = Math.max(root.scrollHeight, this.#doc.body?.scrollHeight ?? 0);
+    // Inside an element, the layer reaches only to that element's far corner (and a little past, for marks on its edge),
+    // not to the end of the document. Sized to the document, it would hang below the element to the page's end: with
+    // several on a page, each would hold the page open for the others, below where its content ends.
+    const origin = this.#within ? innerOrigin(this.#within) : null;
+    const width = origin
+      ? origin.x + (this.#within?.scrollWidth ?? 0) + WITHIN_MARGIN
+      : Math.max(root.scrollWidth, this.#doc.body?.scrollWidth ?? 0);
+    const height = origin
+      ? origin.y + (this.#within?.scrollHeight ?? 0) + WITHIN_MARGIN
+      : Math.max(root.scrollHeight, this.#doc.body?.scrollHeight ?? 0);
     this.#svg.setAttribute("width", String(width));
     this.#svg.setAttribute("height", String(height));
     this.#surface.style.width = `${width}px`;
     this.#surface.style.height = `${height}px`;
-    if (this.#within) {
+    if (this.#within && origin) {
       // Shift the layer so its document coordinates line up inside the element, and let the tools capture only its area.
-      const origin = innerOrigin(this.#within);
       this.#host.style.transform = `translate(${-origin.x}px, ${-origin.y}px)`;
       Object.assign(this.#surface.style, {
         left: `${origin.x}px`,
