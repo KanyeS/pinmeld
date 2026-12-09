@@ -27,6 +27,45 @@ pub fn is_app_url(url: &url::Url) -> bool {
         || (url.scheme() == "http" && url.host_str() == Some("pinmeld-app.localhost"))
 }
 
+/// What a path at the app's origin is.
+#[derive(Debug, PartialEq, Eq)]
+enum Served {
+    /// One of the viewer's built files: /assets/<name>, never changing.
+    Asset,
+    /// A file at the top of the viewer's build: /favicon.svg, /third-party-notices.txt.
+    RootFile,
+    /// One of the viewer's own pages (its routes have no dots): index.html.
+    Page,
+    /// Nothing the app serves. Above all hosted sites (/sites/…): their untrusted code must never run at the app's
+    /// origin, where /api carries the person's token. Links to them open in the browser instead (see windows.rs).
+    Refused,
+}
+
+/// Only the viewer's own files are fetched from the server and served as the app's; no other server path is.
+fn served_as(path: &str) -> Served {
+    let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    if segments
+        .iter()
+        .any(|s| *s == ".." || *s == "." || s.contains('\\'))
+    {
+        return Served::Refused;
+    }
+    match segments.as_slice() {
+        ["assets", name] if !name.is_empty() => Served::Asset,
+        [first, ..]
+            if matches!(
+                *first,
+                "sites" | "connect" | ".well-known" | "health" | "openapi" | "assets"
+            ) =>
+        {
+            Served::Refused
+        }
+        [name] if name.contains('.') => Served::RootFile,
+        _ if segments.last().is_some_and(|last| last.contains('.')) => Served::Refused,
+        _ => Served::Page,
+    }
+}
+
 /// Request headers passed on to the server. Not cookies, Origin or the Sec-Fetch-* headers: the proxy is a client of its
 /// own, with its own credentials.
 fn forwards_request_header(name: &str) -> bool {
@@ -108,18 +147,19 @@ async fn respond(
         _ => {}
     }
 
-    let immutable = path.starts_with("/assets/");
-    let is_file = immutable
-        || path
-            .rsplit('/')
-            .next()
-            .is_some_and(|last| last.contains('.'));
-    // Any other path is one of the viewer's own routes: its index.html.
-    let file = if is_file {
-        path.as_str()
-    } else {
-        "/index.html"
+    let (file, immutable) = match served_as(&path) {
+        Served::Asset => (path.as_str(), true),
+        Served::RootFile => (path.as_str(), false),
+        Served::Page => ("/index.html", false),
+        Served::Refused => {
+            return Ok(text(
+                StatusCode::NOT_FOUND,
+                "text/plain",
+                "Not found.".into(),
+            ));
+        }
     };
+    let is_file = file != "/index.html";
     let cached = match state.cache.get(&server, file, immutable).await {
         Ok(Ok(cached)) => cached,
         Ok(Err(status)) => {
@@ -351,6 +391,27 @@ mod tests {
         }
         assert!(!forwards_response_header("set-cookie"));
         assert!(forwards_response_header("retry-after"));
+    }
+
+    #[test]
+    fn serves_only_the_viewers_own_files_never_a_hosted_site() {
+        assert_eq!(served_as("/assets/App-1.js"), Served::Asset);
+        assert_eq!(served_as("/favicon.svg"), Served::RootFile);
+        assert_eq!(served_as("/"), Served::Page);
+        assert_eq!(served_as("/orgs/1/docs/2"), Served::Page);
+        assert_eq!(served_as("/sites/evil/index.html"), Served::Refused);
+        assert_eq!(served_as("/sites/evil/"), Served::Refused);
+        assert_eq!(served_as("/sites/evil/app.js"), Served::Refused);
+        assert_eq!(
+            served_as("/assets/x/../../sites/evil/index.html"),
+            Served::Refused
+        );
+        assert_eq!(served_as("/assets/nested/file.js"), Served::Refused);
+        assert_eq!(served_as("/orgs/1/evil.html"), Served::Refused);
+        assert_eq!(
+            served_as("/.well-known/openid-configuration"),
+            Served::Refused
+        );
     }
 
     #[test]

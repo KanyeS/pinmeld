@@ -32,14 +32,31 @@ pub enum Destination {
     Stay,
     /// A page on the server itself: shown in the app, at this path.
     InApp(String),
-    /// Anywhere else: the person's browser.
-    Browser,
+    /// Anywhere else: the person's browser, at this address.
+    Browser(String),
 }
 
 /// The server's API, auth and hosted sites stay in the browser even though they're on the server: they're not the
 /// viewer's pages, and hosted sites must never run inside the app.
 pub fn destination(url: &url::Url, server: &Server) -> Destination {
-    if is_app_url(url) || matches!(url.scheme(), "blob" | "data" | "about") {
+    if is_app_url(url) {
+        // A relative link to a hosted site (or the server's API) resolves to the app's origin: send it to the server,
+        // in the browser, where the site's sandbox applies. The protocol refuses these paths too.
+        let path = url.path();
+        let server_only = ["/sites", "/api", "/connect", "/.well-known"]
+            .iter()
+            .any(|p| path == *p || path.starts_with(&format!("{p}/")));
+        if server_only {
+            let mut on_server = format!("{}{path}", server.origin);
+            if let Some(q) = url.query() {
+                on_server.push('?');
+                on_server.push_str(q);
+            }
+            return Destination::Browser(on_server);
+        }
+        return Destination::Stay;
+    }
+    if matches!(url.scheme(), "blob" | "data" | "about") {
         return Destination::Stay;
     }
     if url.origin().ascii_serialization() == server.origin {
@@ -60,7 +77,7 @@ pub fn destination(url: &url::Url, server: &Server) -> Destination {
             return Destination::InApp(in_app);
         }
     }
-    Destination::Browser
+    Destination::Browser(url.to_string())
 }
 
 /// What runs in the page before the viewer's own scripts (@pinmeld/docs/host reads it).
@@ -166,8 +183,8 @@ fn follow(app: &AppHandle, server: &Server, label: &str, url: &url::Url) -> bool
             }
             false
         }
-        Destination::Browser => {
-            if let Err(e) = app.opener().open_url(url.as_str(), None::<&str>) {
+        Destination::Browser(target) => {
+            if let Err(e) = app.opener().open_url(&target, None::<&str>) {
                 log::warn!("couldn't open {url}: {e}");
             }
             false
@@ -214,21 +231,42 @@ mod tests {
     #[test]
     fn viewer_links_on_the_server_open_in_the_app_and_the_rest_in_the_browser() {
         assert_eq!(d("pinmeld-app://localhost/orgs/1"), Destination::Stay);
+        // Hosted sites never open in the app, even by a relative link.
+        assert_eq!(
+            d("pinmeld-app://localhost/sites/evil/index.html"),
+            Destination::Browser("https://p.example/sites/evil/index.html".into())
+        );
+        assert_eq!(
+            d("http://pinmeld-app.localhost/sites/evil/?x=1"),
+            Destination::Browser("https://p.example/sites/evil/?x=1".into())
+        );
         assert_eq!(d("blob:pinmeld-app://localhost/123"), Destination::Stay);
         assert_eq!(
             d("https://p.example/orgs/1/docs/2?x=1#h"),
             Destination::InApp("/orgs/1/docs/2?x=1#h".into())
         );
         assert_eq!(d("https://p.example/"), Destination::InApp("/".into()));
-        assert_eq!(d("https://p.example/sites/demo/"), Destination::Browser);
-        assert_eq!(d("https://p.example/api/files/1"), Destination::Browser);
-        assert_eq!(d("https://p.example/auth/login"), Destination::Browser);
-        assert_eq!(
+        assert!(matches!(
+            d("https://p.example/sites/demo/"),
+            Destination::Browser(_)
+        ));
+        assert!(matches!(
+            d("https://p.example/api/files/1"),
+            Destination::Browser(_)
+        ));
+        assert!(matches!(
+            d("https://p.example/auth/login"),
+            Destination::Browser(_)
+        ));
+        assert!(matches!(
             d("https://p.example.evil.example/orgs/1"),
-            Destination::Browser
-        );
-        assert_eq!(d("http://p.example/orgs/1"), Destination::Browser);
-        assert_eq!(d("https://github.com/x"), Destination::Browser);
+            Destination::Browser(_)
+        ));
+        assert!(matches!(
+            d("http://p.example/orgs/1"),
+            Destination::Browser(_)
+        ));
+        assert!(matches!(d("https://github.com/x"), Destination::Browser(_)));
     }
 
     #[test]
