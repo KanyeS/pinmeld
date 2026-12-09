@@ -59,7 +59,6 @@ export const theme = EditorView.theme({
     gap: "4px",
     maxWidth: "28em",
     overflow: "hidden",
-    textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     verticalAlign: "bottom",
     padding: "0 8px",
@@ -75,7 +74,6 @@ export const theme = EditorView.theme({
     gap: "6px",
     maxWidth: "28em",
     overflow: "hidden",
-    textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     verticalAlign: "bottom",
     padding: "0 8px",
@@ -85,8 +83,15 @@ export const theme = EditorView.theme({
     backgroundColor: "color-mix(in oklab, #0ea5e9 10%, transparent)",
     border: "1px solid color-mix(in oklab, #0ea5e9 30%, transparent)",
   },
-  ".cm-task-chip-key": { fontFamily: "var(--font-mono, monospace)", fontSize: "0.85em", color: "#0284c7" },
-  ".cm-comment-chip-icon": { display: "inline-flex", color: "var(--primary)" },
+  // A flex box draws no ellipsis itself: the label is the part that shrinks and ends in "…".
+  ".cm-chip-text": { minWidth: "0", overflow: "hidden", textOverflow: "ellipsis" },
+  ".cm-task-chip-key": {
+    flexShrink: "0",
+    fontFamily: "var(--font-mono, monospace)",
+    fontSize: "0.85em",
+    color: "#0284c7",
+  },
+  ".cm-comment-chip-icon": { display: "inline-flex", flexShrink: "0", color: "var(--primary)" },
   ".cm-comment-chip-icon svg": { width: "0.95em", height: "0.95em" },
   ".cm-mention": {
     color: "var(--primary)",

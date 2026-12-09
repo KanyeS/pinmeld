@@ -135,6 +135,7 @@ class CommentChip extends WidgetType {
     icon.className = "cm-comment-chip-icon";
     icon.append(createIcon(MessageSquare));
     const text = document.createElement("span");
+    text.className = "cm-chip-text";
     text.textContent = this.label;
     chip.append(icon, text);
     chip.addEventListener("mousedown", (e) => {
@@ -188,6 +189,7 @@ class TaskChip extends WidgetType {
     chip.append(key);
     if (this.label) {
       const text = document.createElement("span");
+      text.className = "cm-chip-text";
       text.textContent = this.label;
       chip.append(text);
     }
