@@ -107,6 +107,15 @@ jobs:
       - run: google-chrome --version && firefox --version
       # On a page the test serves itself: no internet needed. The real-site sweep (e2e:sites) stays a manual run.
       - run: pnpm --filter @pinmeld/extension e2e
+        env:
+          E2E_FIREFOX_MOZLOG: "1"
+      # Firefox's own output (e2e/firefox.ts keeps it): add-on API errors only say what went wrong there.
+      - name: Show Firefox's log
+        if: always()
+        run: |
+          tail -n 300 apps/extension/e2e-work/screens/firefox-*.log || true
+          ls -la apps/extension/e2e-work/screens/ || true
+          cat apps/extension/e2e-work/screens/mozlog-* | tail -n 300 || true
       - name: Keep failure screenshots
         if: failure()
         uses: actions/upload-artifact@v7
