@@ -1,6 +1,7 @@
 # Pinmeld: self-hosted stack.
 #   cp .env.example .env    (optional, then edit the values)
 #   docker compose up -d
+#   docker compose --profile updates up -d   (also the updater, which installs new releases: see below)
 # Put a TLS reverse proxy in front of it (see Caddyfile.example).
 #
 # Storage is a SQLite database on the `pinmeld-data` volume.
@@ -86,6 +87,12 @@ services:
       Pinmeld__Smtp__Username: ${PINMELD_SMTP_USERNAME:-}
       Pinmeld__Smtp__Password: ${PINMELD_SMTP_PASSWORD:-}
       Pinmeld__Smtp__From: ${PINMELD_SMTP_FROM:-}
+      # Updates of Pinmeld (Admin → Updates): the server asks GitHub for new releases twice a day and tells admins. false: never.
+      Pinmeld__Updates__Check: ${PINMELD_UPDATE_CHECK:-true}
+      # With automatic updates on, the hour they install in (server time: UTC unless TZ is set).
+      Pinmeld__Updates__InstallHour: ${PINMELD_UPDATE_HOUR:-3}
+      # The key the updater signs in with: the server makes it, in a volume only the two share.
+      Pinmeld__Updates__UpdaterKeyFile: /updater-key/key
       # Plain-HTTP local trial only. Remove when serving through HTTPS.
       Pinmeld__Auth__AllowInsecureHttp: ${PINMELD_ALLOW_INSECURE_HTTP:-false}
     ports:
@@ -93,6 +100,7 @@ services:
     volumes:
       - pinmeld-data:/data
       - crawler-key:/crawler-key
+      - updater-key:/updater-key
       # Certificates the server signs in with (AZURE_DEVOPS_CERTIFICATE_PATH=/certs/...). Readable by uid 1654.
       - ./certs:/certs:ro
 
@@ -129,6 +137,32 @@ services:
     mem_limit: 450m
     memswap_limit: 700m
 
+  # The updater: installs new releases of Pinmeld when an admin turns automatic updates on (or clicks Install now) in
+  # Admin → Updates. Off unless asked for: docker compose --profile updates up -d.
+  # It needs the server's image from the registry (PINMELD_IMAGE=ghcr.io/kanyes/pinmeld-server:<version>), not one built
+  # here. Before an update the server backs up its database (in the data volume, under backups/); if the new version doesn't
+  # come up healthy, the updater puts the old one back. Admins are emailed either way.
+  # It has the Docker socket, which is root on this machine: it's a small script (updater/updater.sh) that only pulls
+  # Pinmeld's image and restarts this project's services. Leave the profile off if you'd rather update by hand.
+  updater:
+    profiles: [updates]
+    image: docker:29-cli
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_started
+    entrypoint: ["/bin/sh", "/project/updater/updater.sh"]
+    environment:
+      PINMELD_URL: http://server:8080
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # This folder (compose file, .env, the script): the updater changes PINMELD_IMAGE in .env.
+      - .:/project
+      - updater-key:/updater-key:ro
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+
 volumes:
   pinmeld-data:
   crawler-key:
+  updater-key:

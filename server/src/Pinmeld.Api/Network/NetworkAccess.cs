@@ -88,11 +88,13 @@ public sealed class NetworkAccess(IOptions<NetworkOptions> options, IServiceScop
 
     /// <summary>
     /// Health checks and the machine itself are always allowed, so container health checks and local tools keep working; so is
-    /// the site map crawler's API, which comes from its own container and needs its key (SiteMapServerEndpoints).
+    /// the site map crawler's API, which comes from its own container and needs its key (SiteMapServerEndpoints), and the
+    /// updater's, likewise (UpdateEndpoints).
     /// </summary>
     public static bool IsAlwaysAllowed(HttpContext context) =>
         context.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal)
         || context.Request.Path.StartsWithSegments("/api/crawler", StringComparison.Ordinal)
+        || context.Request.Path.StartsWithSegments("/api/updater", StringComparison.Ordinal)
         || (context.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip));
 }
 

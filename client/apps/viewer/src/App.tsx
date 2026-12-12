@@ -4,6 +4,7 @@ import { AnnouncementBanners } from "./components/Announcements";
 import { GlobalShortcuts } from "./components/GlobalShortcuts";
 import { Layout, Loading, Page, PageTitle } from "./components/Layout";
 import { StorageWarnings } from "./components/StorageWarnings";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { DesktopTitleBar, WindowFrame } from "./components/WindowControls";
 import { ApiError, type Me } from "./lib/api";
@@ -88,6 +89,7 @@ function SignedInApp({ path }: { path: string }) {
       <CurrentOrgLook path={path}>
         <Layout wide={isWide(path)}>
           <AnnouncementBanners />
+          <UpdateBanner enabled={me.isSystemAdmin} />
           <StorageWarnings
             enabled={me.isSystemAdmin || me.organizations.some((o) => o.role === "Admin" || o.role === "Owner")}
           />

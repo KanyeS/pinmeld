@@ -14,6 +14,7 @@ import {
   Network,
   Paintbrush,
   PlugZap,
+  RefreshCw,
   ToggleRight,
   Users,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import { AdminSharesSection } from "@/components/Shares";
 import { SignInProvidersSection } from "@/components/SignInProvidersSection";
 import { StorageSection } from "@/components/StorageSection";
 import { TrackerAppsSection } from "@/components/TrackerAppsSection";
+import { UpdatesSection } from "@/components/UpdatesSection";
 import { type AdminUser, api, type Me } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { queries } from "@/lib/queries";
@@ -69,6 +71,7 @@ function adminGroups(me: Me): NavGroup[] {
         { id: "email", label: "Email", icon: Mail, render: () => <EmailSetupSection /> },
         { id: "storage", label: "Storage", icon: HardDrive, render: () => <StorageSection scope={{}} /> },
         { id: "performance", label: "Performance", icon: Gauge, render: () => <PerformanceSection /> },
+        { id: "updates", label: "Updates", icon: RefreshCw, render: () => <UpdatesSection /> },
       ],
     },
   ];

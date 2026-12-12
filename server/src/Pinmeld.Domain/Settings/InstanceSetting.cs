@@ -27,6 +27,9 @@ public sealed class InstanceSetting
     /// <summary>Set once the demo organisation's sample data is all in, and removed when a reset wipes it: without it, the demo is only partly built.</summary>
     public const string DemoBuilt = "demo.built";
 
+    /// <summary>Updates of Pinmeld itself, as JSON: whether they install automatically, the newest release seen, and the last install (see <c>UpdateService</c>).</summary>
+    public const string Updates = "updates";
+
     public required string Key { get; init; }
 
     public required string Value { get; set; }

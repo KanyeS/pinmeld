@@ -60,6 +60,14 @@ Once you can sign in, administrators can add more providers under **Admin → Si
 
 All data (a SQLite database) lives on the `pinmeld-data` volume. Run a single replica on local disk, and put a TLS reverse proxy in front (see `deploy/Caddyfile.example`).
 
+**Updates.** The server checks GitHub for new releases twice a day and tells its administrators by email (when email is set up) and in the app; **Admin → Updates** shows what's running and what's new. To have releases install themselves, run the registry's image (`PINMELD_IMAGE=ghcr.io/kanyes/pinmeld-server:<version>` in `deploy/.env`) and start the stack with the updater:
+
+```bash
+docker compose --profile updates up -d
+```
+
+Then turn on **Install updates automatically** in Admin → Updates (releases install at 03:00 server time), or click **Install now** for one release. Before each update the server copies its database to `backups/` on the data volume; if the new version doesn't come up healthy, the updater puts the old one back. Administrators are emailed how it went either way. The updater has the Docker socket (root on the machine), so it's off unless you ask for it; without it, update by changing `PINMELD_IMAGE` and running `docker compose up -d`. `PINMELD_UPDATE_CHECK=false` stops the server contacting GitHub at all.
+
 **Production on AWS for about $7/month:** see [docs/deploy-aws-lightsail.md](docs/deploy-aws-lightsail.md). It covers Lightsail with Caddy HTTPS and Litestream backups to S3. To find out how much load that box can take, see [docs/load-testing.md](docs/load-testing.md).
 
 ## Development

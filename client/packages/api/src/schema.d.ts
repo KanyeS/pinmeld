@@ -2586,6 +2586,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This server's version, the newest release, automatic updates, and the updater */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UpdatesResponse"];
+                    };
+                };
+            };
+        };
+        /** Turn automatic updates on or off. They install at the install hour, when the updater is running. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateUpdatesRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UpdatesResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask GitHub for the newest release now */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UpdatesResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/updates/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have the updater install the newest release within a few minutes */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UpdatesResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/sign-in-providers": {
         parameters: {
             query?: never;
@@ -9299,6 +9431,14 @@ export interface components {
             sites?: null | boolean;
             siteMaps?: null | boolean;
         };
+        UpdateInstall: {
+            from: string;
+            to: string;
+            ok: boolean;
+            message: string;
+            /** Format: date-time */
+            at: string;
+        };
         UpdateIntegrationRequest: {
             name?: null | string;
             enabled?: null | boolean;
@@ -9332,6 +9472,12 @@ export interface components {
             name?: null | string;
             isArchived?: null | boolean;
         };
+        UpdateRelease: {
+            version: string;
+            url: string;
+            /** Format: date-time */
+            publishedAt: null | string;
+        };
         UpdateReplyRequest: {
             /** Format: int32 */
             version: number;
@@ -9355,6 +9501,30 @@ export interface components {
             closeIssueOnResolve?: null | boolean;
             postRepliesToIssue?: null | boolean;
             removeToken?: null | boolean;
+        };
+        UpdateUpdatesRequest: {
+            auto: boolean;
+        };
+        UpdaterStatus: {
+            connected: boolean;
+            /** Format: date-time */
+            seenAt: null | string;
+            image: null | string;
+            problem: null | string;
+        };
+        UpdatesResponse: {
+            current: string;
+            checksOff: null | string;
+            latest: null | components["schemas"]["UpdateRelease"];
+            updateAvailable: boolean;
+            /** Format: date-time */
+            checkedAt: null | string;
+            auto: boolean;
+            /** Format: int32 */
+            installHour: number;
+            updater: components["schemas"]["UpdaterStatus"];
+            installRequested: null | string;
+            lastInstall: null | components["schemas"]["UpdateInstall"];
         };
         VersionResponse: {
             version: string;
@@ -9594,6 +9764,7 @@ export type UpdateDocRequest = components['schemas']['UpdateDocRequest'];
 export type UpdateDocThemeRequest = components['schemas']['UpdateDocThemeRequest'];
 export type UpdateFeatureRequest = components['schemas']['UpdateFeatureRequest'];
 export type UpdateFeaturesRequest = components['schemas']['UpdateFeaturesRequest'];
+export type UpdateInstall = components['schemas']['UpdateInstall'];
 export type UpdateIntegrationRequest = components['schemas']['UpdateIntegrationRequest'];
 export type UpdateKanbanSettingsRequest = components['schemas']['UpdateKanbanSettingsRequest'];
 export type UpdateMeRequest = components['schemas']['UpdateMeRequest'];
@@ -9601,9 +9772,13 @@ export type UpdateNetworkAccessRequest = components['schemas']['UpdateNetworkAcc
 export type UpdateOrganizationRequest = components['schemas']['UpdateOrganizationRequest'];
 export type UpdateOrganizationStorageLimitRequest = components['schemas']['UpdateOrganizationStorageLimitRequest'];
 export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest'];
+export type UpdateRelease = components['schemas']['UpdateRelease'];
 export type UpdateReplyRequest = components['schemas']['UpdateReplyRequest'];
 export type UpdateStorageLimitsRequest = components['schemas']['UpdateStorageLimitsRequest'];
 export type UpdateTrackerRequest = components['schemas']['UpdateTrackerRequest'];
+export type UpdateUpdatesRequest = components['schemas']['UpdateUpdatesRequest'];
+export type UpdaterStatus = components['schemas']['UpdaterStatus'];
+export type UpdatesResponse = components['schemas']['UpdatesResponse'];
 export type VersionResponse = components['schemas']['VersionResponse'];
 export type $defs = Record<string, never>;
 export interface operations {

@@ -2458,6 +2458,94 @@
         }
       }
     },
+    "/api/admin/updates": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "This server\u0027s version, the newest release, automatic updates, and the updater",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Turn automatic updates on or off. They install at the install hour, when the updater is running.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUpdatesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/updates/check": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Ask GitHub for the newest release now",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/updates/install": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Have the updater install the newest release within a few minutes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/sign-in-providers": {
       "get": {
         "tags": [
@@ -15487,6 +15575,34 @@
           }
         }
       },
+      "UpdateInstall": {
+        "required": [
+          "from",
+          "to",
+          "ok",
+          "message",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "UpdateIntegrationRequest": {
         "type": "object",
         "properties": {
@@ -15635,6 +15751,29 @@
           }
         }
       },
+      "UpdateRelease": {
+        "required": [
+          "version",
+          "url",
+          "publishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "UpdateReplyRequest": {
         "required": [
           "version"
@@ -15722,6 +15861,122 @@
             "type": [
               "null",
               "boolean"
+            ]
+          }
+        }
+      },
+      "UpdateUpdatesRequest": {
+        "required": [
+          "auto"
+        ],
+        "type": "object",
+        "properties": {
+          "auto": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdaterStatus": {
+        "required": [
+          "connected",
+          "seenAt",
+          "image",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "seenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "image": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdatesResponse": {
+        "required": [
+          "current",
+          "checksOff",
+          "latest",
+          "updateAvailable",
+          "checkedAt",
+          "auto",
+          "installHour",
+          "updater",
+          "installRequested",
+          "lastInstall"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "checksOff": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UpdateRelease"
+              }
+            ]
+          },
+          "updateAvailable": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "auto": {
+            "type": "boolean"
+          },
+          "installHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updater": {
+            "$ref": "#/components/schemas/UpdaterStatus"
+          },
+          "installRequested": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastInstall": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UpdateInstall"
+              }
             ]
           }
         }

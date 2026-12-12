@@ -185,6 +185,8 @@ export const queries = {
         refetchInterval: 30_000,
       }),
     email: () => queryOptions({ queryKey: ["admin", "email"], queryFn: () => api.get("/api/admin/email") }),
+    /** Pinmeld's own updates: the running version, the newest release, automatic installs and the updater. */
+    updates: () => queryOptions({ queryKey: ["admin", "updates"], queryFn: () => api.get("/api/admin/updates") }),
     signInProviders: () =>
       queryOptions({
         queryKey: ["admin", "sign-in-providers"],

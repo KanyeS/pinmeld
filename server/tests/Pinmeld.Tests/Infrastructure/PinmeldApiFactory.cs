@@ -30,6 +30,12 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>The site map crawler's key, as the crawler service would send it.</summary>
     public const string CrawlerKey = "test-crawler-key-0123456789abcdef0123456789";
 
+    /// <summary>The updater's key, as the updater service would send it.</summary>
+    public const string UpdaterKey = "test-updater-key-0123456789abcdef0123456789";
+
+    /// <summary>Where the server asks for Pinmeld's newest release (answered by <see cref="Outbound"/>).</summary>
+    public const string ReleasesApi = "https://api.github-releases.test";
+
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "pinmeld-tests", Guid.NewGuid().ToString("N"));
 
     public string DatabasePath => Path.Combine(_dataDirectory, "pinmeld.db");
@@ -76,6 +82,8 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Pinmeld:IpData:Enabled", "false");
         builder.UseSetting("Pinmeld:Sites:RetireRepositoryUrl", ""); // tests give the scanner a database of their own
         builder.UseSetting("Pinmeld:SiteMaps:CrawlerKey", CrawlerKey);
+        builder.UseSetting("Pinmeld:Updates:UpdaterKey", UpdaterKey);
+        builder.UseSetting("Pinmeld:Updates:ApiUrl", ReleasesApi);
         foreach (var (key, value) in ExtraSettings)
         {
             builder.UseSetting(key, value);
@@ -125,6 +133,7 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<Pinmeld.Api.Features.SiteMaps.IPageSpeedClient>(PageSpeed);
             services.AddSingleton<Pinmeld.Api.Features.Annotations.INetworkLookup, FakeNetworkLookup>();
             services.AddHttpClient(Pinmeld.Api.Features.Notifications.NotificationDispatcher.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+            services.AddHttpClient(Pinmeld.Api.Features.Updates.UpdateService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         });
     }
 

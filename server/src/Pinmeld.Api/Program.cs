@@ -41,6 +41,7 @@ try
     Pinmeld.Api.Demo.DemoSetup.AddPinmeldDemo(builder.Services, builder.Configuration);
     builder.Services.AddPinmeldMedia(builder.Configuration);
     builder.Services.AddPinmeldStorage();
+    Pinmeld.Api.Features.Updates.UpdateSetup.AddPinmeldUpdates(builder.Services, builder.Configuration);
     builder.Services.AddPinmeldNetworkLookup(builder.Configuration);
     builder.Services.AddPinmeldAuth(builder.Configuration, builder.Environment);
     builder.Services.AddPinmeldPresence(builder.Configuration);
@@ -81,6 +82,7 @@ try
     app.MapAccessRequestEndpoints();
     app.MapAccessMapEndpoints();
     app.MapAdminEndpoints();
+    Pinmeld.Api.Features.Updates.UpdateEndpoints.MapUpdaterEndpoints(app);
     Pinmeld.Api.Demo.DemoSetup.MapDemoEndpoints(app);
     app.MapAnnotationEndpoints();
     app.MapContextEndpoints();
