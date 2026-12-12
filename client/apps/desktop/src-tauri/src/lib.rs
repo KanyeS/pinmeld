@@ -7,6 +7,7 @@ mod links;
 mod protocol;
 mod servers;
 mod tray;
+mod updates;
 mod windows;
 
 use std::sync::Arc;
@@ -30,6 +31,12 @@ pub struct AppState {
     pub pending_link: std::sync::Mutex<Option<links::Pending>>,
     /// Exported pages waiting in print windows (by label).
     pub prints: std::sync::Mutex<std::collections::HashMap<String, String>>,
+    /// A newer version of the app, once one is found (see [updates]).
+    pub update: std::sync::Mutex<Option<updates::Ready>>,
+}
+
+pub(crate) fn state(app: &AppHandle) -> Arc<AppState> {
+    app.state::<Arc<AppState>>().inner().clone()
 }
 
 type CommandResult<T> = Result<T, String>;
@@ -256,6 +263,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         // Each window opens where and how big it was last time. Not whether it's shown (server windows appear once
         // their page has loaded) or its decorations (set by whether the viewer draws its own title bar).
         .plugin(
@@ -300,6 +309,7 @@ pub fn run() {
                 updated: Default::default(),
                 pending_link: Default::default(),
                 prints: Default::default(),
+                update: Default::default(),
             });
             app.manage(state);
 
@@ -314,6 +324,7 @@ pub fn run() {
             if let Err(e) = tray::create(app.handle(), &servers) {
                 log::warn!("no tray icon, so closing the last window quits: {e:#}");
             }
+            updates::watch(app.handle().clone());
             // Brings Pinmeld forward from any app. Where the desktop doesn't let apps take keys (Wayland), its own
             // shortcut settings can run the app instead, which does the same.
             if let Err(e) = app.global_shortcut().register(SUMMON) {

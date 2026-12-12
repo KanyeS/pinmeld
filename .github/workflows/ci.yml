@@ -86,6 +86,39 @@ jobs:
           name: pinmeld-extension
           path: client/apps/extension/dist
 
+  desktop:
+    name: Desktop app — clippy, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: client/apps/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: client/.nvmrc
+      - run: npm install -g "pnpm@$(node -p 'require("../../package.json").engines.pnpm')"
+      - run: pnpm install --frozen-lockfile
+      - name: Linux build dependencies (WebKitGTK, tray)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client/apps/desktop/src-tauri
+      # The app embeds the launcher page, so it's built first.
+      - run: pnpm build:launcher
+      - run: cargo fmt --check
+        working-directory: client/apps/desktop/src-tauri
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: client/apps/desktop/src-tauri
+      - run: cargo test --locked
+        working-directory: client/apps/desktop/src-tauri
+
   extension-e2e:
     name: Extension — end-to-end in Chromium and Firefox
     runs-on: ubuntu-latest

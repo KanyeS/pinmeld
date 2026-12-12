@@ -1,0 +1,106 @@
+name: Release desktop app
+
+# Builds the desktop app (client/apps/desktop) for Linux, macOS and Windows and attaches the installers to the GitHub
+# Release for the tag, with the signed update files (latest.json) the installed apps check for updates:
+#   Linux    Pinmeld_<version>_amd64.deb, Pinmeld-<version>-1.x86_64.rpm, Pinmeld_<version>_amd64.AppImage
+#   macOS    Pinmeld_<version>_universal.dmg (Apple silicon and Intel)
+#   Windows  Pinmeld_<version>_x64-setup.exe, Pinmeld_<version>_x64_en-US.msi
+#   git tag v0.6.0 && git push origin v0.6.0   ->  the same Release as the server image and the extension
+#   Manual run from the Actions tab             ->  the installers as workflow artifacts only, no release
+#
+# The installers aren't code-signed yet: macOS asks to confirm the first opening (right-click, Open), Windows shows
+# SmartScreen ("More info", "Run anyway"). Updates are signed with the project's update key: the
+# TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets. Its public half is in tauri.conf.json; a
+# release signed with another key is refused by every installed app.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release for the tag
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Shared with the server image and the extension (release-extension.yml makes it the same way, if it's first).
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
+  build:
+    name: Desktop app — ${{ matrix.name }}
+    needs: release
+    # Manual runs have no release to wait for.
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported Ubuntu, so the .deb and AppImage run on older systems too (glibc).
+          - name: Linux
+            os: ubuntu-22.04
+            args: ""
+          - name: macOS
+            os: macos-latest
+            args: --target universal-apple-darwin
+          - name: Windows
+            os: windows-latest
+            args: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: client/.nvmrc
+      - run: npm install -g "pnpm@$(node -p 'require("./client/package.json").engines.pnpm')"
+        shell: bash
+      - run: pnpm install --frozen-lockfile
+        working-directory: client
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client/apps/desktop/src-tauri
+      - name: Linux build dependencies (WebKitGTK, tray, AppImage)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        working-directory: client/apps/desktop/src-tauri
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          node -e 'const fs=require("fs");const c=JSON.parse(fs.readFileSync("tauri.conf.json","utf8"));c.version=process.argv[1];fs.writeFileSync("tauri.conf.json",JSON.stringify(c,null,2)+"\n")' "$version"
+          perl -0pi -e "s/^version = \"[^\"]*\"/version = \"$version\"/m" Cargo.toml
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: client/apps/desktop
+          tauriScript: pnpm tauri
+          args: ${{ matrix.args }}
+          # On a tag: uploaded to its release, with latest.json for the updater. Manually: built only.
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          releaseName: ${{ github.ref_name }}
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pinmeld-desktop-${{ matrix.name }}
+          path: |
+            client/apps/desktop/src-tauri/target/release/bundle/
+            client/apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/
+          if-no-files-found: ignore

@@ -15,6 +15,7 @@ pub const TRAY: &str = "pinmeld";
 const SERVER: &str = "server:";
 const LAUNCHER: &str = "launcher";
 const QUIT: &str = "quit";
+const UPDATE: &str = "update";
 
 pub fn create(app: &AppHandle, servers: &[Server]) -> Result<()> {
     let mut tray = TrayIconBuilder::with_id(TRAY)
@@ -51,6 +52,18 @@ pub fn refresh(app: &AppHandle, servers: &[Server]) {
 
 fn menu(app: &AppHandle, servers: &[Server]) -> Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
+    let update = crate::state(app).update.lock().ok().and_then(|u| {
+        u.as_ref().map(|ready| match ready {
+            crate::updates::Ready::Install(..) => {
+                format!("Restart to update to {}", ready.version())
+            }
+            crate::updates::Ready::Download(..) => format!("Download Pinmeld {}…", ready.version()),
+        })
+    });
+    if let Some(label) = update {
+        menu.append(&MenuItem::with_id(app, UPDATE, label, true, None::<&str>)?)?;
+        menu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
     for server in servers {
         menu.append(&MenuItem::with_id(
             app,
@@ -85,6 +98,8 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
     let id = event.id().as_ref();
     if id == QUIT {
         app.exit(0);
+    } else if id == UPDATE {
+        crate::updates::apply(app);
     } else if id == LAUNCHER {
         if let Err(e) = windows::show_launcher(app) {
             log::error!("{e:#}");
