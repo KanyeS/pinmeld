@@ -1,7 +1,7 @@
-import { MutationObserver, QueryObserver } from "@tanstack/react-query";
+import { focusManager, MutationObserver, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/lib/api";
-import { createQueryClient, shouldRetry } from "../src/lib/query";
+import { createQueryClient, refetchOnWindowFocus, shouldRetry } from "../src/lib/query";
 
 describe("shouldRetry", () => {
   it("doesn't retry requests the server refused", () => {
@@ -31,6 +31,26 @@ describe("after a change", () => {
     const failed = new MutationObserver(client, { mutationFn: () => Promise.reject(new Error("conflict")) });
     await failed.mutate().catch(() => undefined);
     expect(fetches).toBe(3);
+    stop();
+  });
+});
+
+describe("refetchOnWindowFocus (desktop app)", () => {
+  it("refreshes what's on screen when the window comes back, and keeps polling while it's only unfocused", async () => {
+    const client = createQueryClient();
+    let fetches = 0;
+    const observer = new QueryObserver(client, { queryKey: ["x"], queryFn: () => ++fetches, staleTime: 0 });
+    const stop = observer.subscribe(() => {});
+    await vi.waitFor(() => expect(observer.getCurrentResult().status).toBe("success"));
+    const forget = refetchOnWindowFocus(client);
+
+    window.dispatchEvent(new Event("blur"));
+    expect(focusManager.isFocused()).toBe(true);
+
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(fetches).toBe(2));
+
+    forget();
     stop();
   });
 });

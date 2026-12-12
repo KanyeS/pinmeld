@@ -8,6 +8,8 @@
  * Nothing in fenced code blocks or inline code counts.
  */
 
+import { publicOrigin } from "./host";
+
 export interface WikiLink {
   /** The doc as written, e.g. "Roadmap" or "Research/Interviews". Null for comment and task links. */
   target: string | null;
@@ -218,7 +220,7 @@ export function textEdit(before: string, after: string): { from: number; to: num
 }
 
 /** The address of a page comment in the viewer, which is also what "Copy link" in the extension copies. */
-export const commentUrlPattern = () => new RegExp(`^${escapeRegExp(location.origin)}/comments/([0-9a-f-]{36})/?$`, "i");
+export const commentUrlPattern = () => new RegExp(`^${escapeRegExp(publicOrigin())}/comments/([0-9a-f-]{36})/?$`, "i");
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

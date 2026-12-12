@@ -30,8 +30,10 @@ import { useMe } from "@/App";
 import { NotificationBell } from "@/components/NotificationBell";
 import { api } from "@/lib/api";
 import { homeGraph, setLastOrg, setOrgScope, useCurrentOrg, useProductFilter } from "@/lib/orgs";
+import { forgetCache } from "@/lib/persistCache";
 import { queries } from "@/lib/queries";
 import { Link, navigate, usePath } from "@/lib/router";
+import { dragRegion, trafficLightRoom, WindowControls } from "./WindowControls";
 
 /**
  * The bar across the top: the organisation you're in (switch it, or manage its products, members and settings, from
@@ -48,8 +50,15 @@ export function AppHeader({ wide }: { wide?: boolean }) {
   const section = sectionOf(path);
 
   return (
-    <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-      <div className={cn("mx-auto flex h-14 items-center gap-2 px-5", !wide && "max-w-6xl")}>
+    // In the desktop app this is also the window's title bar: drag it by its empty space; its buttons sit at the end.
+    <header
+      {...dragRegion()}
+      className={cn("sticky top-0 z-10 flex border-b bg-background/80 backdrop-blur", trafficLightRoom())}
+    >
+      <div
+        {...dragRegion()}
+        className={cn("mx-auto flex h-14 min-w-0 flex-1 items-center gap-2 px-5", !wide && "max-w-6xl")}
+      >
         <Link to={home} className="mr-1 font-heading text-lg font-bold tracking-tight">
           Pinmeld
         </Link>
@@ -83,12 +92,13 @@ export function AppHeader({ wide }: { wide?: boolean }) {
           <AccountMenu />
         </div>
       </div>
+      <WindowControls />
     </header>
   );
 }
 
 /** Which part of the top bar a page belongs to, to show it as the current one. */
-function sectionOf(path: string): string | null {
+export function sectionOf(path: string): string | null {
   return path === "/" || /^\/orgs\/[^/]+\/graph/.test(path)
     ? "home"
     : path.startsWith("/pages") || path.startsWith("/comments")
@@ -105,6 +115,18 @@ function sectionOf(path: string): string | null {
 }
 
 type Org = ReturnType<typeof useMe>["me"]["organizations"][number];
+
+/**
+ * Switches to another organisation (from the menu, or g then its number): docs, products and Home go to the same place
+ * there; elsewhere the page stays and follows it.
+ */
+export function switchOrg(orgId: string, section: string | null, docsOn: boolean): void {
+  setLastOrg(orgId);
+  if (section === "docs") navigate(`/orgs/${orgId}/docs`);
+  else if (section === "products") navigate(`/orgs/${orgId}`);
+  else if (section === "home" && window.location.pathname !== "/") navigate(homeGraph(docsOn, orgId) ?? "/");
+  else if (section === "comments" || section === "sites") setOrgScope({ kind: "current" });
+}
 
 function NavLink({
   to,
@@ -146,13 +168,7 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
   const choices = (projects.data ?? []).filter((p) => p.myRole && !p.isArchived);
   const picked = choices.filter((p) => products.ids.includes(p.id));
 
-  /** Docs and products go to the same place in the other organisation; elsewhere, the page stays and follows it. */
-  const go = (orgId: string) => {
-    setLastOrg(orgId);
-    if (section === "docs") navigate(`/orgs/${orgId}/docs`);
-    else if (section === "products") navigate(`/orgs/${orgId}`);
-    else if (section === "comments" || section === "sites") setOrgScope({ kind: "current" });
-  };
+  const go = (orgId: string) => switchOrg(orgId, section, me.features.docs);
 
   const toggle = (projectId: string) =>
     products.set(
@@ -239,6 +255,7 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
 function AccountMenu() {
   const { me } = useMe();
   const signOut = async () => {
+    await forgetCache();
     await api.post("/auth/logout");
     window.location.href = "/";
   };

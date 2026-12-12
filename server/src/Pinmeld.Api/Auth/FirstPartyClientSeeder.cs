@@ -14,6 +14,8 @@ namespace Pinmeld.Api.Auth;
 /// browser and leave comments with screenshots and recordings. It signs in through the browser to a loopback address
 /// (<see cref="ReviewRedirectUris"/>). Any program on that computer could use the same client ID, so the person
 /// allows it once on the consent page, and can disconnect it under "Connected apps".</item>
+/// <item>The desktop app (client/apps/desktop), which shows the viewer in its own window. It signs in the same way, to
+/// its own loopback addresses (<see cref="DesktopRedirectUris"/>), and for the same reason the person allows it once.</item>
 /// </list>
 /// Unlike apps that register themselves (MCP clients), whose tokens only work on the MCP endpoint, these clients' tokens
 /// work on the API.
@@ -24,6 +26,7 @@ internal sealed class FirstPartyClientSeeder(
 {
     public const string ExtensionClientId = "pinmeld-extension";
     public const string ReviewClientId = "pinmeld-review";
+    public const string DesktopClientId = "pinmeld-desktop";
 
     /// <summary>The review helper listens on the first of these ports that's free while signing in.</summary>
     public static readonly IReadOnlyList<Uri> ReviewRedirectUris =
@@ -31,6 +34,14 @@ internal sealed class FirstPartyClientSeeder(
         new("http://127.0.0.1:47821/callback"),
         new("http://127.0.0.1:47822/callback"),
         new("http://127.0.0.1:47823/callback"),
+    ];
+
+    /// <summary>The desktop app listens on the first of these ports that's free while signing in.</summary>
+    public static readonly IReadOnlyList<Uri> DesktopRedirectUris =
+    [
+        new("http://127.0.0.1:47831/callback"),
+        new("http://127.0.0.1:47832/callback"),
+        new("http://127.0.0.1:47833/callback"),
     ];
 
     /// <summary>What comments made with a client's tokens say they came "via": the review helper's are Claude Code's.</summary>
@@ -43,6 +54,7 @@ internal sealed class FirstPartyClientSeeder(
 
         await SaveAsync(manager, Client(ExtensionClientId, "Pinmeld browser extension", ConsentTypes.Implicit, options.Value.ExtensionRedirectUriList), cancellationToken);
         await SaveAsync(manager, Client(ReviewClientId, "Pinmeld review helper (Claude Code)", ConsentTypes.Explicit, ReviewRedirectUris), cancellationToken);
+        await SaveAsync(manager, Client(DesktopClientId, "Pinmeld desktop app", ConsentTypes.Explicit, DesktopRedirectUris), cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

@@ -2,11 +2,12 @@ import { Button } from "@pinmeld/ui/components/button";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 import { useMe } from "@/App";
 import { ErrorText, Loading } from "@/components/Layout";
 import { queries } from "@/lib/queries";
 import { Link } from "@/lib/router";
+import { useShortcuts } from "@/lib/shortcuts";
 import { DeletedDocs } from "./DeletedDocs";
 import { DocView } from "./DocView";
 import { DocIcon } from "./docIcons";
@@ -31,7 +32,7 @@ const TREE_REFRESH_MS = 30_000;
 
 /**
  * The docs area of an organisation, laid out like Obsidian: folders and tags on the left, the doc in the middle, its
- * links and history on the right. Ctrl/Cmd+K opens the quick switcher.
+ * links and history on the right. / opens the quick switcher.
  */
 export function DocsPage({ orgId, docId, deleted }: { orgId: string; docId?: string; deleted?: boolean }) {
   const org = useQuery(queries.org(orgId));
@@ -41,16 +42,15 @@ export function DocsPage({ orgId, docId, deleted }: { orgId: string; docId?: str
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const sidebar = useSidebarLayout();
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setSwitcherOpen(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useShortcuts([
+    {
+      id: "find-doc",
+      keys: ["/"],
+      title: "Find a doc (titles, words in docs, #tags), or create one",
+      group: "Docs",
+      run: () => setSwitcherOpen(true),
+    },
+  ]);
 
   if (tree.error)
     return (

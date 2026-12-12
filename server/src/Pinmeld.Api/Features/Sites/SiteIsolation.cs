@@ -11,6 +11,12 @@ namespace Pinmeld.Api.Features.Sites;
 /// <para>Let through: requests with an <c>Authorization</c> header (a page can't attach someone's token), requests from the
 /// browser extension (an <c>Origin</c> of its own, which pages can't send), and the issue trackers' sign-in callbacks, which
 /// arrive as navigations from the tracker's site and are protected by their state parameter.</para>
+/// <para>Also let through: the desktop app's connections to the live hubs. The app shows the viewer from its own origin
+/// (<c>pinmeld-app://</c>, or <c>http://pinmeld-app.localhost</c> on Windows) and calls the API through its own process
+/// with a bearer token, but a WebSocket can't go that way or carry a header, so it connects straight from the page. The
+/// hubs accept nothing but a single-use ticket, never the session cookie, and getting a ticket takes a request that passes
+/// this check, so letting these through gives no other site anything. Only the hub paths are let through, nothing else
+/// under <c>/api</c>.</para>
 /// </summary>
 internal static class SiteIsolation
 {
@@ -50,6 +56,11 @@ internal static class SiteIsolation
             return true;
         }
 
+        if (IsDesktopHub(request, origin))
+        {
+            return false;
+        }
+
         var site = request.Headers["Sec-Fetch-Site"].ToString();
         if (site is not ("cross-site" or "same-site"))
         {
@@ -58,6 +69,15 @@ internal static class SiteIsolation
 
         return !IsTrackerCallback(request);
     }
+
+    /// <summary>The desktop app's origins: its own URL scheme, which WebView2 on Windows shows as a .localhost host.</summary>
+    internal static readonly string[] DesktopOrigins = ["pinmeld-app://localhost", "http://pinmeld-app.localhost", "https://pinmeld-app.localhost"];
+
+    /// <summary>A connection to /api/docs/hub or /api/presence/hub from the desktop app.</summary>
+    private static bool IsDesktopHub(HttpRequest request, string origin) =>
+        DesktopOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase)
+        && (request.Path.Equals(Presence.PresenceEndpoints.DocsHubPath, StringComparison.OrdinalIgnoreCase)
+            || request.Path.Equals(Presence.PresenceEndpoints.HubPath, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>GET /api/me/tracker-accounts/{kind}/callback as a navigation.</summary>
     private static bool IsTrackerCallback(HttpRequest request)

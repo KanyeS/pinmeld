@@ -453,6 +453,20 @@ public sealed class SiteTests(PinmeldApiFactory factory)
         Assert.True(SiteIsolation.Refuses(Request("GET", "/api/me/tracker-accounts/github/callback", ("Sec-Fetch-Site", "cross-site"), ("Sec-Fetch-Mode", "cors"))));
         Assert.False(SiteIsolation.Refuses(Request("GET", "/sites/abc/", ("Origin", "null"))));
         Assert.False(SiteIsolation.Refuses(Request("GET", "/auth/callback/google", ("Sec-Fetch-Site", "cross-site"))));
+
+        // The desktop app's live connections, from its own origin; nothing else it could ask for without a token.
+        foreach (var origin in new[] { "pinmeld-app://localhost", "http://pinmeld-app.localhost" })
+        {
+            Assert.False(SiteIsolation.Refuses(Request("GET", "/api/docs/hub", ("Origin", origin), ("Sec-Fetch-Site", "cross-site"))));
+            Assert.False(SiteIsolation.Refuses(Request("GET", "/api/presence/hub", ("Origin", origin), ("Sec-Fetch-Site", "cross-site"))));
+            Assert.True(SiteIsolation.Refuses(Request("GET", "/api/me", ("Origin", origin), ("Sec-Fetch-Site", "cross-site"))));
+            Assert.True(SiteIsolation.Refuses(Request("POST", "/api/presence/ticket", ("Origin", origin), ("Sec-Fetch-Site", "cross-site"))));
+        }
+
+        // A hosted site (opaque origin) or any other site still can't reach the hubs.
+        Assert.True(SiteIsolation.Refuses(Request("GET", "/api/docs/hub", ("Origin", "null"))));
+        Assert.True(SiteIsolation.Refuses(Request("GET", "/api/docs/hub", ("Origin", "https://evil.example"), ("Sec-Fetch-Site", "cross-site"))));
+        Assert.True(SiteIsolation.Refuses(Request("GET", "/api/docs/hub", ("Origin", "pinmeld-app://evil.example"), ("Sec-Fetch-Site", "cross-site"))));
         await Task.CompletedTask;
 
         static Microsoft.AspNetCore.Http.HttpRequest Request(string method, string path, params (string Name, string Value)[] headers)

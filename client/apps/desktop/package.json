@@ -1,0 +1,20 @@
+{
+  "name": "@pinmeld/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Pinmeld for the desktop (Tauri): each server's viewer and docs in its own window. The launcher page is here; the app itself is src-tauri.",
+  "scripts": {
+    "build:launcher": "vite build",
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

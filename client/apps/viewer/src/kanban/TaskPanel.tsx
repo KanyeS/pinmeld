@@ -1,4 +1,5 @@
 import { createEditor, type DocEditor, type EditorHooks } from "@pinmeld/docs/editor";
+import { publicOrigin } from "@pinmeld/docs/host";
 import { Button } from "@pinmeld/ui/components/button";
 import { DatePicker } from "@pinmeld/ui/components/date-picker";
 import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
@@ -63,7 +64,7 @@ export function TaskPanel({ task, state, onClose }: { task: Task; state: KanbanS
   };
 
   const copyLink = () => {
-    const url = `${window.location.origin}${docPath(orgId, kanbanId)}?task=${encodeURIComponent(task.key)}`;
+    const url = `${publicOrigin()}${docPath(orgId, kanbanId)}?task=${encodeURIComponent(task.key)}`;
     void navigator.clipboard?.writeText(url);
   };
 

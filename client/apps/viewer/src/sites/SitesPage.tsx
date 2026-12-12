@@ -169,7 +169,7 @@ function SitesTable({ sites }: { sites: SiteSummary[] }) {
 
 function SiteRow({ site: s, showOrg }: { site: SiteSummary; showOrg: boolean }) {
   return (
-    <TableRow>
+    <TableRow data-list-item>
       <TableCell className="align-top whitespace-normal">
         <Link
           to={docPath(s.organizationId, s.docId)}

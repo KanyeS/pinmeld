@@ -35,6 +35,7 @@ import { type DocTree, docsApi } from "@/docs/docsApi";
 import { spaceOf, summaryDocs } from "@/docs/links";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
+import { useShortcuts } from "@/lib/shortcuts";
 import { type GroupBy, KanbanColumns } from "./KanbanColumns";
 import { KanbanHistory } from "./KanbanHistory";
 import { KanbanSettingsDialog } from "./KanbanSettings";
@@ -330,29 +331,29 @@ function KanbanBody({
   );
 
   // Keys: C creates a task (in the first column), / searches, Esc closes the open task.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target.closest("input,textarea,select,[contenteditable=true],.cm-editor") ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey
-      )
-        return;
-      if (e.key === "c" && canEdit) {
-        e.preventDefault();
-        document.querySelector<HTMLButtonElement>("[data-quick-add]")?.click();
-      } else if (e.key === "/") {
-        e.preventDefault();
-        search.current?.focus();
-      } else if (e.key === "Escape" && openKey) {
-        openTask(null);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [canEdit, openKey, openTask]);
+  useShortcuts([
+    ...(canEdit
+      ? [
+          {
+            id: "new-task",
+            keys: ["c"],
+            title: "New task",
+            group: "Kanban" as const,
+            run: () => document.querySelector<HTMLButtonElement>("[data-quick-add]")?.click(),
+          },
+        ]
+      : []),
+    { id: "kanban-search", keys: ["/"], title: "Search tasks", group: "Kanban", run: () => search.current?.focus() },
+    {
+      id: "close-task",
+      keys: ["Escape"],
+      title: "Close the open task",
+      group: "Kanban",
+      notInPalette: true,
+      when: () => !!openKey,
+      run: () => openTask(null),
+    },
+  ]);
 
   const visible = useCallback(
     (task: Task) => {

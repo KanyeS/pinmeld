@@ -185,6 +185,7 @@ export function DocRow({
   return (
     <Link
       to={docPath(orgId, doc.id)}
+      data-list-item
       draggable={draggable}
       onDragStart={(e) => e.dataTransfer.setData(DRAG_DOC, doc.id)}
       className={cn(

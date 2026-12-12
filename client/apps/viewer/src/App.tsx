@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, lazy, type ReactNode, Suspense, useContext } from "react";
 import { AnnouncementBanners } from "./components/Announcements";
+import { GlobalShortcuts } from "./components/GlobalShortcuts";
 import { Layout, Loading, Page, PageTitle } from "./components/Layout";
 import { StorageWarnings } from "./components/StorageWarnings";
+import { UpdateNotice } from "./components/UpdateNotice";
+import { DesktopTitleBar, WindowFrame } from "./components/WindowControls";
 import { ApiError, type Me } from "./lib/api";
 import { AccentColor, DocLookProvider } from "./lib/appearance";
 import { useCurrentOrg } from "./lib/orgs";
@@ -39,8 +42,11 @@ export function App() {
   return (
     <>
       <AccentColor />
+      <WindowFrame />
+      <UpdateNotice />
       {share ? (
         <Suspense fallback={null}>
+          <DesktopTitleBar />
           <SharePage token={share.token!} />
         </Suspense>
       ) : (
@@ -53,22 +59,32 @@ export function App() {
 function SignedInApp({ path }: { path: string }) {
   const { data: me, error, isPending } = useQuery(queries.me());
 
+  // Without the app's top bar, the desktop app's window still needs a title bar.
   if (isPending)
     return (
       <div className="grid min-h-svh place-items-center">
+        <DesktopTitleBar />
         <Loading />
       </div>
     );
-  if (error instanceof ApiError && error.status === 401) return <SignInPage />;
+  if (error instanceof ApiError && error.status === 401)
+    return (
+      <>
+        <DesktopTitleBar />
+        <SignInPage />
+      </>
+    );
   if (error || !me)
     return (
       <div className="grid min-h-svh place-items-center p-6 text-destructive">
+        <DesktopTitleBar />
         Couldn't reach the server: {error?.message}
       </div>
     );
 
   return (
     <MeContext.Provider value={{ me }}>
+      <GlobalShortcuts />
       <CurrentOrgLook path={path}>
         <Layout wide={isWide(path)}>
           <AnnouncementBanners />

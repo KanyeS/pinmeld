@@ -5,6 +5,7 @@ import {
   HubConnectionState,
   LogLevel,
 } from "@microsoft/signalr";
+import { isDesktop, publicOrigin } from "@pinmeld/docs/host";
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from "y-protocols/awareness";
 import * as Y from "yjs";
 import { api } from "@/lib/api";
@@ -92,7 +93,8 @@ class DocsHubConnection {
 
   async #start(): Promise<HubConnection> {
     const hub = new HubConnectionBuilder()
-      .withUrl("/api/docs/hub", {
+      // In the desktop app the page's own origin only proxies plain requests, so the socket goes straight to the server.
+      .withUrl(isDesktop() ? `${publicOrigin()}/api/docs/hub` : "/api/docs/hub", {
         transport: HttpTransportType.WebSockets,
         skipNegotiation: true,
         // A fresh single-use ticket for every attempt, bought with the session cookie.

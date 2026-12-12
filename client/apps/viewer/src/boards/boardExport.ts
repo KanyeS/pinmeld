@@ -1,3 +1,4 @@
+import { publicOrigin } from "@pinmeld/docs/host";
 import type * as Y from "yjs";
 import { save } from "@/docs/doc-view/docExports";
 import { taskHref } from "@/docs/doc-view/taskLinks";
@@ -485,7 +486,7 @@ export async function gatherBoard(options: {
   onScreen?: boolean;
 }): Promise<BoardExportData> {
   const { orgId, boardId, doc } = options;
-  const origin = window.location.origin;
+  const origin = publicOrigin();
   const cards = readCards(doc);
   const byId = new Map(cards.map((c) => [c.id, c]));
   const sizes = options.onScreen === false ? new Map<string, { w: number; h: number }>() : drawnSizes();
