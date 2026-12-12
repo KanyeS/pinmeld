@@ -3,5 +3,12 @@
   "identifier": "launcher",
   "description": "The launcher window: list, add, remove and open servers. Servers' own windows get no capabilities: their pages are the servers' code.",
   "windows": ["launcher"],
-  "permissions": ["core:default", "allow-list-servers", "allow-add-server", "allow-remove-server", "allow-open-server"]
+  "permissions": [
+    "core:default",
+    "allow-list-servers",
+    "allow-add-server",
+    "allow-remove-server",
+    "allow-open-server",
+    "allow-take-pending-link"
+  ]
 }

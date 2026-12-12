@@ -18,6 +18,17 @@
         <div id="servers" role="listbox" aria-label="Servers" tabindex="0"></div>
         <p id="empty" hidden>Add the address of your Pinmeld server to start.</p>
       </section>
+      <section id="link" hidden aria-labelledby="link-heading">
+        <h2 id="link-heading">Open a link?</h2>
+        <p>
+          A link asks to open a page on <strong id="link-origin"></strong>, which isn't one of your servers. Add it only
+          if you know it: you'll be asked to sign in there.
+        </p>
+        <div class="row">
+          <button type="button" id="link-add">Add and open</button>
+          <button type="button" id="link-cancel" class="secondary">Cancel</button>
+        </div>
+      </section>
       <form id="add">
         <label for="address">Add a server</label>
         <div class="row">

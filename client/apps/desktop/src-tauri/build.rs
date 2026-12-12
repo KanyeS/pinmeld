@@ -9,6 +9,7 @@ fn main() {
             "open_server",
             "use_own_title_bar",
             "viewer_updated",
+            "take_pending_link",
         ]),
     ))
     .expect("failed to run tauri-build");

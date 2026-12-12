@@ -108,6 +108,27 @@ button {
   color: #fff;
   cursor: pointer;
 }
+button.secondary {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--line);
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#link {
+  margin-bottom: 1.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#link p {
+  margin: 0.3rem 0 0.8rem;
+}
+#link strong {
+  word-break: break-all;
+}
 button:disabled {
   opacity: 0.6;
 }

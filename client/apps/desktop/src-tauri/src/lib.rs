@@ -1,15 +1,18 @@
 //! Pinmeld for the desktop: each Pinmeld server's viewer and docs in a window of its own, signed in once, opening at
-//! once from a local copy. See the modules for the parts: [servers], [auth], [cache], [protocol], [windows].
+//! once from a local copy. See the modules for the parts: [servers], [auth], [cache], [protocol], [windows], [links].
 
 mod auth;
 mod cache;
+mod links;
 mod protocol;
 mod servers;
 mod windows;
 
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Mutex;
 
 use servers::{Server, ServerStore};
@@ -21,6 +24,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     /// Windows whose server has a newer viewer than the one they have open (by label).
     pub updated: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// A link to a server that hasn't been added, until the launcher shows it.
+    pub pending_link: std::sync::Mutex<Option<links::Pending>>,
 }
 
 type CommandResult<T> = Result<T, String>;
@@ -86,11 +91,13 @@ async fn remove_server(
         .map_err(|e| e.to_string())
 }
 
+/// Opens a server's window; at `path` when the launcher adds a server from a link.
 #[tauri::command]
 async fn open_server(
     app: AppHandle,
     state: tauri::State<'_, Arc<AppState>>,
     id: String,
+    path: Option<String>,
 ) -> CommandResult<()> {
     let server = state
         .servers
@@ -104,7 +111,19 @@ async fn open_server(
         .await
         .set_last(&id)
         .map_err(|e| e.to_string())?;
-    windows::open_server(&app, &server, None).map_err(|e| e.to_string())?;
+    // The path came from a link: it goes where a click on it in the server's window would.
+    let page = path
+        .filter(|p| p.starts_with('/') && !p.starts_with("//"))
+        .and_then(|p| url::Url::parse(&format!("{}{p}", server.origin)).ok());
+    let path = match page.map(|page| windows::destination(&page, &server)) {
+        Some(windows::Destination::InApp(path)) => Some(path),
+        Some(windows::Destination::Browser(address)) => {
+            let _ = app.opener().open_url(address, None::<&str>);
+            None
+        }
+        _ => None,
+    };
+    windows::open_server(&app, &server, path.as_deref()).map_err(|e| e.to_string())?;
     if let Some(launcher) = app.get_webview_window(windows::LAUNCHER) {
         let _ = launcher.close();
     }
@@ -140,6 +159,46 @@ fn viewer_updated(window: tauri::WebviewWindow, state: tauri::State<'_, Arc<AppS
         .is_ok_and(|updated| updated.contains(window.label()))
 }
 
+/// The link to a server that hasn't been added, for the launcher to ask about (once).
+#[tauri::command]
+fn take_pending_link(state: tauri::State<'_, Arc<AppState>>) -> Option<links::Pending> {
+    state.pending_link.lock().ok()?.take()
+}
+
+/// Opens a `pinmeld://` link (see [links]).
+async fn open_link(app: AppHandle, link: String) {
+    let Some(page) = links::target(&link) else {
+        log::warn!("not a link the app opens: {link}");
+        return;
+    };
+    let state = app.state::<Arc<AppState>>().inner().clone();
+    let servers = state.servers.lock().await.list();
+    let action = links::action(&page, &servers);
+    log::info!("link: {action:?}");
+    let result = match action {
+        links::Action::Open(server, path) => {
+            let _ = state.servers.lock().await.set_last(&server.id);
+            windows::open_server(&app, &server, Some(&path))
+        }
+        links::Action::Browser(address) => app
+            .opener()
+            .open_url(address, None::<&str>)
+            .map_err(Into::into),
+        links::Action::Ask(pending) => {
+            if let Ok(mut slot) = state.pending_link.lock() {
+                *slot = Some(pending.clone());
+            }
+            let shown = windows::show_launcher(&app);
+            // An open launcher hears about it; a new one asks for it when it loads.
+            let _ = app.emit_to(windows::LAUNCHER, "pinmeld://pending-link", ());
+            shown
+        }
+    };
+    if let Err(e) = result {
+        log::error!("{e:#}");
+    }
+}
+
 /// Opens the server used last, or the launcher.
 fn open_start(app: &AppHandle) -> anyhow::Result<()> {
     let state = app.state::<Arc<AppState>>().inner().clone();
@@ -157,7 +216,14 @@ pub fn run() {
     .init();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // Launched again for a link: the deep-link plugin passes it on (to `open_link`).
+            if args
+                .iter()
+                .any(|a| a.starts_with(&format!("{}:", links::SCHEME)))
+            {
+                return;
+            }
             // Launched again: bring this one forward.
             if let Some(window) = app.webview_windows().values().next() {
                 let _ = window.unminimize();
@@ -167,6 +233,7 @@ pub fn run() {
                 log::error!("{e:#}");
             }
         }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         // Each window opens where and how big it was last time. Not whether it's shown (server windows appear once
         // their page has loaded) or its decorations (set by whether the viewer draws its own title bar).
@@ -188,7 +255,8 @@ pub fn run() {
             remove_server,
             open_server,
             use_own_title_bar,
-            viewer_updated
+            viewer_updated,
+            take_pending_link
         ])
         .setup(|app| {
             let http = reqwest::Client::builder()
@@ -208,9 +276,32 @@ pub fn run() {
                 )),
                 http,
                 updated: Default::default(),
+                pending_link: Default::default(),
             });
             app.manage(state);
-            open_start(app.handle())?;
+
+            // Installers register pinmeld:// links; a build run from elsewhere (an AppImage, `cargo run`) does it here.
+            #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
+            if let Err(e) = app.deep_link().register_all() {
+                log::warn!("couldn't register pinmeld:// links: {e}");
+            }
+            let handle = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                for url in event.urls() {
+                    tauri::async_runtime::spawn(open_link(handle.clone(), url.to_string()));
+                }
+            });
+            match app.deep_link().get_current().ok().flatten() {
+                Some(urls) if !urls.is_empty() => {
+                    for url in urls {
+                        tauri::async_runtime::spawn(open_link(
+                            app.handle().clone(),
+                            url.to_string(),
+                        ));
+                    }
+                }
+                _ => open_start(app.handle())?,
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
