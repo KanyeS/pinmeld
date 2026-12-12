@@ -39,7 +39,7 @@ export function Setup({ state, onDone }: { state: StateResponse; onDone: () => P
           <Input
             id="server-url"
             type="url"
-            placeholder="https://pinmeld.example.com"
+            placeholder="https://demo.pinmeld.online"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             required
