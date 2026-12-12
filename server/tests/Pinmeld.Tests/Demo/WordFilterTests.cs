@@ -53,4 +53,17 @@ public sealed class WordFilterTests
         Assert.NotNull(new WordFilter(minSeverity: 1).FirstMatch("damn"));
         Assert.Null(new WordFilter(minSeverity: 4).FirstMatch("shit"));
     }
+
+    [Fact]
+    public void Long_text_is_checked_quickly_even_one_letter_over_and_over()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var letter in "abcdefghijklmnopqrstuvwxyz")
+        {
+            Assert.NotEqual(WordFilter.Unchecked, Filter.FirstMatch(new string(letter, 20_000)));
+        }
+
+        Assert.Equal(2, Filter.Count(string.Concat(Enumerable.Repeat("a perfectly ordinary sentence about the checkout page. ", 2_000)) + " shit shit"));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"Took {watch.Elapsed}");
+    }
 }

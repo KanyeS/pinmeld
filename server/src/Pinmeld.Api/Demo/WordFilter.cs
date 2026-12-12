@@ -39,6 +39,15 @@ public sealed partial class WordFilter
         ("òóôõöøōŏőǒȍȏọỏốồổỗộớờởỡợ", 'o'), ("ŕŗř", 'r'), ("śŝşšș", 's'), ("ţťŧț", 't'), ("ùúûüũūŭůűųǔȕȗụủứừửữự", 'u'),
         ("ŵ", 'w'), ("ýÿŷỳỵỷỹ", 'y'), ("źżž", 'z'), ("ß", 's'));
 
+    /// <summary>
+    /// How long one pattern may take over one piece of text. The patterns are plain words (a letter may repeat, nothing
+    /// nested), so they take microseconds; this only guards against one that's slow on some text nobody foresaw.
+    /// </summary>
+    internal static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>What a match that ran out of time counts as: a blocked word, so text that can't be checked isn't let through.</summary>
+    internal const string Unchecked = "(couldn't be checked)";
+
     private static readonly Lazy<IReadOnlyList<ListEntry>> BundledList = new(LoadBundledList);
 
     private readonly List<Rule> _rules;
@@ -84,7 +93,13 @@ public sealed partial class WordFilter
         var normalized = $" {JoinSpelledOut(Normalize(text))} ";
         foreach (var rule in _rules)
         {
-            foreach (Match m in rule.Pattern.Matches(normalized))
+            if (Find(rule.Pattern, normalized) is not { } found)
+            {
+                yield return Unchecked;
+                continue;
+            }
+
+            foreach (var m in found)
             {
                 if (!rule.IsException(normalized, m.Index, m.Value))
                 {
@@ -125,6 +140,19 @@ public sealed partial class WordFilter
         }
 
         return Spaces().Replace(result.ToString(), " ").Trim();
+    }
+
+    /// <summary>Where <paramref name="pattern"/> matches <paramref name="text"/>; null if it ran out of time.</summary>
+    private static List<Match>? Find(Regex pattern, string text)
+    {
+        try
+        {
+            return pattern.Matches(text).ToList();
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
     }
 
     private static Dictionary<char, char> BuildAccents(params (string Letters, char Plain)[] groups) =>
@@ -177,7 +205,10 @@ public sealed partial class WordFilter
             var body = Translate(match);
             // Whole-word entries need a word boundary each side; text is padded with spaces, so a space marks one.
             var pattern = partial ? body : $"(?<= ){body}(?= )";
-            return new Rule(id, new Regex(pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking), [.. exceptions.Select(e => e.ToLowerInvariant())]);
+            // Not RegexOptions.NonBacktracking: it guarantees linear time, but builds tables for each of the ~770 patterns,
+            // about 180 MB in all, which is most of a small server's heap (a demo reset once ran out of memory for it).
+            // These patterns can't backtrack badly anyway, and MatchTimeout covers one that might.
+            return new Rule(id, new Regex(pattern, RegexOptions.CultureInvariant, MatchTimeout), [.. exceptions.Select(e => e.ToLowerInvariant())]);
         }
 
         /// <summary>

@@ -7,6 +7,7 @@ using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Organizations;
 using Pinmeld.Domain.Projects;
+using Pinmeld.Domain.Settings;
 using Pinmeld.Domain.Users;
 using Pinmeld.Infrastructure.Persistence;
 using Microsoft.AspNetCore.SignalR;
@@ -32,6 +33,9 @@ internal sealed partial class DemoSeeder(
         (Guid.Parse("0193d000-0000-7000-8000-00000000de11"), "Riley (sample)"),
     ];
 
+    /// <summary>One build or reset at a time: the daily one, a retry, and an administrator's could otherwise meet.</summary>
+    private static readonly SemaphoreSlim Building = new(1, 1);
+
     private static Guid Team => SampleAuthors[0].Id;
 
     private static Guid Riley => SampleAuthors[1].Id;
@@ -56,28 +60,46 @@ internal sealed partial class DemoSeeder(
         }
     }
 
-    /// <summary>Builds the demo organisation if it doesn't exist yet. Returns true if it did.</summary>
-    public async Task<bool> EnsureAsync(CancellationToken ct)
+    /// <summary>
+    /// Builds the demo organisation unless it was built, to the end, at <paramref name="since"/> or later. One that's
+    /// missing is built; one that's older, or that a failed build left without some of its samples, is wiped and built afresh.
+    /// </summary>
+    /// <returns>Whether it was built now.</returns>
+    public async Task<bool> EnsureAsync(DateTime since, CancellationToken ct)
     {
-        if (await db.Organizations.AnyAsync(o => o.Id == DemoPolicy.OrganizationId, ct))
+        await Building.WaitAsync(ct);
+        try
         {
-            // Sample docs from before their text was put in the editor's state open empty: build them again.
-            if (await db.Docs.AnyAsync(d => d.OrganizationId == DemoPolicy.OrganizationId && d.CreatedByUserId == Team && d.Kind == DocKinds.Doc
-                    && d.State == null && d.LastSeq == 0, ct))
+            var exists = await db.Organizations.AnyAsync(o => o.Id == DemoPolicy.OrganizationId, ct);
+            if (exists && await db.InstanceSettings.AnyAsync(s => s.Key == InstanceSetting.DemoBuilt && s.UpdatedAt >= since, ct))
             {
-                await ResetAsync(ct);
-                return true;
+                return false;
             }
 
-            return false;
+            await (exists ? WipeAndSeedAsync(ct) : SeedAsync(ct));
+            return true;
         }
-
-        await SeedAsync(ct);
-        return true;
+        finally
+        {
+            Building.Release();
+        }
     }
 
     /// <summary>Wipes the demo organisation (comments, docs, kanbans, boards, files) and builds it afresh.</summary>
     public async Task ResetAsync(CancellationToken ct)
+    {
+        await Building.WaitAsync(ct);
+        try
+        {
+            await WipeAndSeedAsync(ct);
+        }
+        finally
+        {
+            Building.Release();
+        }
+    }
+
+    private async Task WipeAndSeedAsync(CancellationToken ct)
     {
         await edits.FlushAsync(ct);
         var docIds = await db.Docs.Where(d => d.OrganizationId == DemoPolicy.OrganizationId).Select(d => d.Id).ToListAsync(ct);
@@ -85,6 +107,7 @@ internal sealed partial class DemoSeeder(
 
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
+            await ForgetBuiltAsync(ct);
             await db.StoredObjects.Where(o => o.OrganizationId == DemoPolicy.OrganizationId).ExecuteDeleteAsync(ct);
             await db.Organizations.Where(o => o.Id == DemoPolicy.OrganizationId).ExecuteDeleteAsync(ct); // the rest cascades
             await ForgetAsync(ct);
@@ -150,9 +173,13 @@ internal sealed partial class DemoSeeder(
         }
     }
 
+    private Task<int> ForgetBuiltAsync(CancellationToken ct) =>
+        db.InstanceSettings.Where(s => s.Key == InstanceSetting.DemoBuilt).ExecuteDeleteAsync(ct);
+
     private async Task SeedAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
+        await ForgetBuiltAsync(ct);
         var options = policy.Options;
         await MakeGuestsAsync(ct);
 
@@ -192,6 +219,11 @@ internal sealed partial class DemoSeeder(
         await db.SaveChangesAsync(ct);
         await SeedCommentsAsync(now, ct);
         await SeedDocsAsync(now, ct);
+
+        // Last: everything above is in. If any of it fails, this is missing, and a retry or the next start builds it again.
+        var builtAt = clock.GetUtcNow().UtcDateTime;
+        db.InstanceSettings.Add(new InstanceSetting { Key = InstanceSetting.DemoBuilt, Value = "true", UpdatedAt = builtAt });
+        await db.SaveChangesAsync(ct);
         var next = policy.NextReset(now);
         LogBuilt(people.Count, next);
     }

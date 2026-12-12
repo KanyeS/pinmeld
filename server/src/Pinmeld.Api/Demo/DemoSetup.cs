@@ -84,7 +84,8 @@ internal static partial class DemoSetup
                     return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "This server isn't a demo (Pinmeld:Demo:Enabled is off).");
                 }
 
-                await seeder.ResetAsync(ct);
+                // To the end, even if whoever asked closes the page: stopping halfway would leave the demo without its samples.
+                await seeder.ResetAsync(CancellationToken.None);
                 return Results.NoContent();
             })
             .RequireAuthorization()
@@ -111,9 +112,15 @@ internal static partial class DemoSetup
     private static partial Regex GuidePicture();
 }
 
-/// <summary>Builds the demo organisation when the server starts (if it isn't there), then resets it every day at the set time.</summary>
+/// <summary>
+/// Builds the demo organisation when the server starts (if it isn't there, or was only partly built), then resets it every
+/// day at the set time. One that fails is tried again a few times, so the demo isn't left empty until the next day.
+/// </summary>
 internal sealed partial class DemoResetService(DemoPolicy policy, IServiceScopeFactory scopes, TimeProvider clock, ILogger<DemoResetService> logger) : BackgroundService
 {
+    /// <summary>How long to wait before each retry: long enough for whatever used up the server's memory to be done.</summary>
+    internal static readonly TimeSpan[] RetryAfter = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)];
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!policy.Enabled)
@@ -121,44 +128,53 @@ internal sealed partial class DemoResetService(DemoPolicy policy, IServiceScopeF
             return;
         }
 
-        await RunAsync(ensureOnly: true, stoppingToken);
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            var wait = policy.NextReset() - clock.GetUtcNow().UtcDateTime;
-            try
-            {
-                await Task.Delay(wait > TimeSpan.Zero ? wait : TimeSpan.Zero, clock, stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-
-            await RunAsync(ensureOnly: false, stoppingToken);
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "The demo reset failed")]
-    private partial void LogFailed(Exception exception);
-
-    private async Task RunAsync(bool ensureOnly, CancellationToken ct)
-    {
         try
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var seeder = scope.ServiceProvider.GetRequiredService<DemoSeeder>();
-            if (ensureOnly)
+            await BuildAsync(DateTime.MinValue, stoppingToken);
+            while (true)
             {
-                await seeder.EnsureAsync(ct);
-            }
-            else
-            {
-                await seeder.ResetAsync(ct);
+                var wait = policy.NextReset() - clock.GetUtcNow().UtcDateTime;
+                await Task.Delay(wait > TimeSpan.Zero ? wait : TimeSpan.Zero, clock, stoppingToken);
+                await BuildAsync(clock.GetUtcNow().UtcDateTime, stoppingToken);
             }
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            LogFailed(e);
         }
     }
+
+    /// <summary>
+    /// Makes sure the demo was built at <paramref name="since"/> or later, trying again if that fails. (If an administrator
+    /// reset it between tries, there's nothing left to do.)
+    /// </summary>
+    internal async Task BuildAsync(DateTime since, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<DemoSeeder>().EnsureAsync(since, ct);
+                return;
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                if (attempt == RetryAfter.Length)
+                {
+                    LogGaveUp(e, attempt + 1);
+                    return;
+                }
+
+                LogFailed(e, RetryAfter[attempt]);
+            }
+
+            await Task.Delay(RetryAfter[attempt], clock, ct);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The demo reset failed; trying again in {Delay}")]
+    private partial void LogFailed(Exception exception, TimeSpan delay);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The demo reset failed {Attempts} times, so the demo may be missing its samples until the next reset or restart")]
+    private partial void LogGaveUp(Exception exception, int attempts);
 }

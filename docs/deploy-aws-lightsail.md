@@ -208,7 +208,8 @@ in the run; the crawler carries on with the next.
   docs, kanbans, boards and their files) and puts the sample comments, docs and kanban back. Everyone stays a member,
   and the limits start again. The reset also deletes visitors who haven't signed in for
   `Pinmeld__Demo__ForgetVisitorsAfterDays` (30), and audit entries older than `Pinmeld__Demo__KeepAuditDays` (30).
-  An instance administrator can reset it now with `POST /api/admin/demo/reset`.
+  An instance administrator can reset it now with `POST /api/admin/demo/reset`. A reset that fails is tried again after
+  1, 5 and 15 minutes, and a demo that's only partly built is built again when the server starts.
 - **Privacy**: the site's [privacy policy](https://pinmeld.online/privacy.html#demo) describes the demo; keep it in
   step if you change these settings (and with Litestream's backup retention, 8 days).
 

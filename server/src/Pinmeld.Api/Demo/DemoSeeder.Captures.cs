@@ -15,14 +15,21 @@ internal sealed partial class DemoSeeder
 {
     private static readonly JsonSerializerOptions CaptureJson = new(JsonSerializerDefaults.Web);
 
-    /// <summary>A sample capture's bytes, from Demo/Samples.</summary>
-    private static byte[] Sample(string name)
-    {
-        using var stream = typeof(DemoSeeder).Assembly.GetManifestResourceStream($"Pinmeld.Api.Demo.Samples.{name}")
+    /// <summary>
+    /// A sample from Demo/Samples. It's read straight from the loaded assembly, so it takes no room in the server's small
+    /// heap: copying the recording into memory is where a daily reset once ran out of it.
+    /// </summary>
+    private static Stream OpenSample(string name) =>
+        typeof(DemoSeeder).Assembly.GetManifestResourceStream($"Pinmeld.Api.Demo.Samples.{name}")
             ?? throw new InvalidOperationException($"The demo sample {name} is missing from the build.");
-        using var copy = new MemoryStream();
-        stream.CopyTo(copy);
-        return copy.ToArray();
+
+    /// <summary>A small sample's bytes, for the ones kept in the database.</summary>
+    private static byte[] SampleBytes(string name)
+    {
+        using var stream = OpenSample(name);
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
     }
 
     /// <summary>
@@ -52,7 +59,7 @@ internal sealed partial class DemoSeeder
 
     private static AnnotationScreenshot Screenshot(Annotation a, string file, int width, int height) => new()
     {
-        AnnotationId = a.Id, ContentType = "image/jpeg", Bytes = Sample(file), Width = width, Height = height, CreatedAt = a.CreatedAt,
+        AnnotationId = a.Id, ContentType = "image/jpeg", Bytes = SampleBytes(file), Width = width, Height = height, CreatedAt = a.CreatedAt,
     };
 
     private static AnnotationContext Context(Annotation a, string selector, string html, List<ConsoleEntry> console, List<NetworkEntry> network) => new()
@@ -68,21 +75,19 @@ internal sealed partial class DemoSeeder
     /// <summary>A full-page screenshot or recording, in the media store as an upload would be (so the reset deletes it).</summary>
     private async Task AddMediaAsync(Annotation a, string kind, string file, string type, int width, int height, CancellationToken ct)
     {
-        var bytes = Sample(file);
+        await using var content = OpenSample(file);
+        var size = content.Length;
         var key = $"{a.Id}/{kind}-{Guid.CreateVersion7()}.{PublicMediaEndpoints.Extension(type)}";
-        using (var content = new MemoryStream(bytes))
-        {
-            await media.PutAsync(key, content, type, ct);
-        }
+        await media.PutAsync(key, content, type, ct);
 
         db.StoredObjects.Add(new StoredObject
         {
-            StorageKey = key, Kind = StoredObjectKinds.ForComment(kind), Size = bytes.Length, ContentType = type,
+            StorageKey = key, Kind = StoredObjectKinds.ForComment(kind), Size = size, ContentType = type,
             OrganizationId = a.OrganizationId, ProjectId = a.ProjectId, AnnotationId = a.Id, UploadedByUserId = a.AuthorUserId, CreatedAt = a.CreatedAt,
         });
         db.AnnotationMedia.Add(new AnnotationMedia
         {
-            AnnotationId = a.Id, Kind = kind, ContentType = type, StorageKey = key, Size = bytes.Length, Width = width, Height = height, CreatedAt = a.CreatedAt,
+            AnnotationId = a.Id, Kind = kind, ContentType = type, StorageKey = key, Size = size, Width = width, Height = height, CreatedAt = a.CreatedAt,
         });
     }
 }

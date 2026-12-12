@@ -24,6 +24,9 @@ public sealed class InstanceSetting
     /// <summary>Set once every file already in the media store has a <c>StoredObject</c> row.</summary>
     public const string StorageBackfilled = "storage.backfilled";
 
+    /// <summary>Set once the demo organisation's sample data is all in, and removed when a reset wipes it: without it, the demo is only partly built.</summary>
+    public const string DemoBuilt = "demo.built";
+
     public required string Key { get; init; }
 
     public required string Value { get; set; }

@@ -48,6 +48,7 @@ public sealed partial class DemoPolicy
 
     private readonly TimeProvider _clock;
     private readonly string[] _allowedHosts;
+    private readonly Lazy<WordFilter> _words;
 
     public DemoPolicy(IOptions<DemoOptions> options, TimeProvider clock)
     {
@@ -60,10 +61,10 @@ public sealed partial class DemoPolicy
             .. PracticePages.Select(p => Uri.TryCreate(p, UriKind.Absolute, out var u) ? u.Host.ToLowerInvariant() : "").Where(h => h.Length > 0),
         ];
         ResetAt = TimeOnly.TryParseExact(Options.ResetAtUtc, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : TimeOnly.MinValue;
-        Words = new WordFilter(
+        _words = new Lazy<WordFilter>(() => new WordFilter(
             Options.MinSeverity,
             Options.AllowedWords is { } allowed ? PinmeldAuthOptions.Split(allowed) : null,
-            PinmeldAuthOptions.Split(Options.ExtraBlockedWords));
+            PinmeldAuthOptions.Split(Options.ExtraBlockedWords)));
     }
 
     public DemoOptions Options { get; }
@@ -74,7 +75,8 @@ public sealed partial class DemoPolicy
 
     public TimeOnly ResetAt { get; }
 
-    public WordFilter Words { get; }
+    /// <summary>Built the first time it's needed, so a server that isn't a demo never loads the word list.</summary>
+    public WordFilter Words => _words.Value;
 
     /// <summary>Whether a comment may go on this page: it starts with one of the <see cref="PracticePages"/>.</summary>
     public bool IsPracticePage(string? url) =>
@@ -124,7 +126,7 @@ public sealed partial class DemoPolicy
     /// <summary>Throws if <paramref name="text"/> has more blocked words or pictures than <paramref name="before"/>.</summary>
     public void CheckText(string? text, string? before = null)
     {
-        if (!string.IsNullOrEmpty(text) && Measure(text).RefusalComparedTo(Measure(before), Words.FirstMatch(text)) is { } refusal)
+        if (!string.IsNullOrEmpty(text) && Measure(text).RefusalComparedTo(Measure(before), Words.FirstMatch(text) is var word && word != WordFilter.Unchecked ? word : null) is { } refusal)
         {
             throw new DemoRefusedException(refusal);
         }

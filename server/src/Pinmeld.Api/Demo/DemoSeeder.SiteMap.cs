@@ -26,7 +26,8 @@ internal sealed partial class DemoSeeder
 
     private async Task AddShopMapAsync(DateTime now, CancellationToken ct)
     {
-        var sample = JsonSerializer.Deserialize<SampleRun>(Sample("sitemap-shop.json"), JsonSerializerOptions.Web)
+        await using var json = OpenSample("sitemap-shop.json");
+        var sample = await JsonSerializer.DeserializeAsync<SampleRun>(json, JsonSerializerOptions.Web, ct)
             ?? throw new InvalidOperationException("The demo's sample site map is empty.");
         var doc = AddDoc(DemoPolicy.ProductId, "", ShopMapTitle, now, "", DocKinds.SiteMap, icon: "map", color: "#ea580c");
         // Categories and help topics are only three pages each, too few to tell they're slugs: the map's rules say so.

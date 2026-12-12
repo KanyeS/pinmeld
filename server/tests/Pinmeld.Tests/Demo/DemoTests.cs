@@ -1,10 +1,15 @@
 using System.Net;
 using System.Text.Json;
 using Pinmeld.Api.Demo;
+using Pinmeld.Api.Features.Media;
+using Pinmeld.Domain.Settings;
 using Pinmeld.Tests.Features;
 using Pinmeld.Tests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Pinmeld.Tests.Demo;
 
@@ -24,6 +29,59 @@ public sealed class DemoApiFactory : PinmeldApiFactory
         ["Pinmeld:Demo:CommentsPerDay"] = "3",
         ["Pinmeld:Demo:DocsPerDay"] = "3",
     };
+
+    /// <summary>How many of the next files stored fail, as if the server had run out of memory.</summary>
+    internal FailingMediaStore.Switch Media { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.ConfigureTestServices(services => services.AddSingleton<IMediaStore>(sp =>
+            new FailingMediaStore(ActivatorUtilities.CreateInstance<DiskMediaStore>(sp), Media)));
+    }
+}
+
+/// <summary>The disk store, except that storing a file can be made to fail.</summary>
+internal sealed class FailingMediaStore(IMediaStore inner, FailingMediaStore.Switch fail) : IMediaStore
+{
+    internal sealed class Switch
+    {
+        public int Failures { get; set; }
+    }
+
+    public Task PutAsync(string key, Stream content, string contentType, CancellationToken ct)
+    {
+        if (fail.Failures > 0)
+        {
+            fail.Failures--;
+            throw new InsufficientMemoryException("No memory left (a test).");
+        }
+
+        return inner.PutAsync(key, content, contentType, ct);
+    }
+
+    public Task<MediaFile?> GetAsync(string key, long? from, long? to, CancellationToken ct) => inner.GetAsync(key, from, to, ct);
+
+    public Task DeleteAsync(string key, CancellationToken ct) => inner.DeleteAsync(key, ct);
+
+    public IAsyncEnumerable<(string Key, long Size, DateTime Modified)> ListAsync(string prefix, CancellationToken ct) => inner.ListAsync(prefix, ct);
+}
+
+/// <summary>The real time, but waits end at once; <see cref="Waits"/> has how long they'd have been.</summary>
+internal sealed class ImpatientClock : TimeProvider
+{
+    public List<TimeSpan> Waits { get; } = [];
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        if (dueTime != Timeout.InfiniteTimeSpan)
+        {
+            Waits.Add(dueTime);
+            dueTime = TimeSpan.Zero;
+        }
+
+        return base.CreateTimer(callback, state, dueTime, period);
+    }
 }
 
 [CollectionDefinition(Name, DisableParallelization = true)] // its own server: two starting at once trip over the shared bootstrap logger
@@ -280,6 +338,56 @@ public sealed class DemoTests(DemoApiFactory factory)
         var tree = await docs.ReadAsync<DocTreeDto>();
         Assert.Contains(tree.Docs, d => d.Title == "Welcome to the Pinmeld demo");
         Assert.Contains(tree.Docs, d => d.Title == "Demo roadmap" && d.Kind == "kanban");
+    }
+
+    [Fact]
+    public async Task A_reset_that_fails_partway_is_tried_again_until_the_samples_are_back()
+    {
+        await DemoReadyAsync();
+        var (service, clock) = ResetService();
+        factory.Media.Failures = 2;
+
+        await service.BuildAsync(DateTime.UtcNow, CancellationToken.None);
+
+        Assert.Equal(DemoResetService.RetryAfter[..2], clock.Waits);
+        Assert.Equal((4, true, true), await SamplesAsync());
+    }
+
+    [Fact]
+    public async Task A_demo_left_partly_built_is_built_again_at_the_next_start_and_a_whole_one_is_left_alone()
+    {
+        await DemoReadyAsync();
+        var (service, clock) = ResetService();
+        factory.Media.Failures = 1 + DemoResetService.RetryAfter.Length;
+        await service.BuildAsync(DateTime.UtcNow, CancellationToken.None);
+        Assert.Equal(DemoResetService.RetryAfter, clock.Waits);
+        Assert.Equal((4, false, false), await SamplesAsync()); // the organisation and comments are there, but no docs
+
+        await service.BuildAsync(DateTime.MinValue, CancellationToken.None); // as when the server starts
+        Assert.Equal((4, true, true), await SamplesAsync());
+
+        var (visitor, _) = await VisitorAsync();
+        using var created = await CommentAsync(visitor, Practice, "Still here after a restart");
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        await service.BuildAsync(DateTime.MinValue, CancellationToken.None);
+        Assert.Equal((5, true, true), await SamplesAsync());
+    }
+
+    private (DemoResetService Service, ImpatientClock Clock) ResetService()
+    {
+        var clock = new ImpatientClock();
+        return (new DemoResetService(factory.Services.GetRequiredService<DemoPolicy>(), factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            clock, NullLogger<DemoResetService>.Instance), clock);
+    }
+
+    /// <summary>What the demo holds now: its comments, whether the sample docs are there, and whether it's marked as built.</summary>
+    private async Task<(int Comments, bool Docs, bool Built)> SamplesAsync()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<Pinmeld.Infrastructure.Persistence.PinmeldDbContext>();
+        return (db.Annotations.Count(a => a.OrganizationId == DemoPolicy.OrganizationId),
+            db.Docs.Any(d => d.OrganizationId == DemoPolicy.OrganizationId && d.Title == "Welcome to the Pinmeld demo"),
+            db.InstanceSettings.Any(s => s.Key == InstanceSetting.DemoBuilt));
     }
 
     [Fact]
@@ -575,7 +683,7 @@ public sealed class DemoTests(DemoApiFactory factory)
         {
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<Pinmeld.Infrastructure.Persistence.PinmeldDbContext>();
-            if (db.Docs.Any(d => d.OrganizationId == DemoPolicy.OrganizationId && d.Title == "Demo roadmap"))
+            if (db.InstanceSettings.Any(s => s.Key == InstanceSetting.DemoBuilt))
             {
                 return;
             }
