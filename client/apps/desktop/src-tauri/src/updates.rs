@@ -31,8 +31,15 @@ impl Ready {
 }
 
 /// Whether this install can replace itself.
+#[cfg(target_os = "linux")]
 fn self_updating(app: &AppHandle) -> bool {
-    !cfg!(target_os = "linux") || app.env().appimage.is_some()
+    app.env().appimage.is_some()
+}
+
+/// Whether this install can replace itself.
+#[cfg(not(target_os = "linux"))]
+fn self_updating(_app: &AppHandle) -> bool {
+    true
 }
 
 pub fn watch(app: AppHandle) {

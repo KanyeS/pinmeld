@@ -259,7 +259,7 @@ pub fn open_server(app: &AppHandle, server: &Server, path: Option<&str>) -> Resu
         for (i, b) in server.id.bytes().take(16).enumerate() {
             id[i] = b;
         }
-        builder = builder.data_store_identifier(id);
+        builder = builder.profile_identifier(id);
     }
     builder.build()?;
     Ok(())
