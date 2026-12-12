@@ -44,7 +44,7 @@ RUN dotnet publish server/src/Pinmeld.Api/Pinmeld.Api.csproj \
       -c Release --no-restore -a $TARGETARCH --no-self-contained -o /app \
       -p:Version=${VERSION} -p:InformationalVersion=${VERSION}
 # The data directory is prepared here, to be copied in owned by the server's user.
-RUN mkdir -p /data-root/data /data-root/crawler-key
+RUN mkdir -p /data-root/data /data-root/crawler-key /data-root/updater-key
 
 # Ubuntu 24.04 with the ASP.NET runtime. Not the chiseled image, because the site map crawler needs Chromium and its system
 # libraries. The server runs as a non-root user (uid 1654, "app"). One image, two containers: the server (the default
@@ -68,6 +68,8 @@ COPY --from=build /app .
 COPY --from=build --chown=1654:1654 /data-root/data /data
 # /crawler-key holds the key the crawler container signs in with: the server writes it, readable by its group only.
 COPY --from=build --chown=1654:1654 --chmod=750 /data-root/crawler-key /crawler-key
+# /updater-key likewise, for the updater (an opt-in container, docker compose --profile updates), which reads it as root.
+COPY --from=build --chown=1654:1654 --chmod=750 /data-root/updater-key /updater-key
 # Workstation GC + conserve-memory keep the footprint small (the server targets 512 MB hosts).
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     ConnectionStrings__Database="Data Source=/data/pinmeld.db" \

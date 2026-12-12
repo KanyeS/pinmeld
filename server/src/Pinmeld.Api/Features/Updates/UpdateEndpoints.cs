@@ -54,8 +54,16 @@ public static class UpdateSetup
         var settings = configuration.GetSection(UpdateOptions.SectionName).Get<UpdateOptions>() ?? new UpdateOptions();
         if (settings.UpdaterKey.Length == 0 && settings.UpdaterKeyFile.Length > 0)
         {
-            var key = CrawlerKeys.FromFile(settings.UpdaterKeyFile);
-            services.PostConfigure<UpdateOptions>(o => o.UpdaterKey = key);
+            // A folder the server can't write to (a volume made before the image had it) means no updater, not no server.
+            try
+            {
+                var key = CrawlerKeys.FromFile(settings.UpdaterKeyFile);
+                services.PostConfigure<UpdateOptions>(o => o.UpdaterKey = key);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Updates: couldn't keep the updater's key in {settings.UpdaterKeyFile} ({e.Message}), so the updater can't sign in.");
+            }
         }
 
         services.AddHttpClient(UpdateService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));

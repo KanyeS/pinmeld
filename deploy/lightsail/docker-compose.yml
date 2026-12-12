@@ -34,6 +34,7 @@ services:
     volumes:
       - pinmeld-data:/data
       - crawler-key:/crawler-key
+      - updater-key:/updater-key
 
   restore:
     <<: *litestream
@@ -112,6 +113,8 @@ services:
       # Empty: site maps run only from the extension.
       # The key the crawler signs in with: the server makes it, in a volume only the two share.
       Pinmeld__SiteMaps__CrawlerKeyFile: /crawler-key/key
+      # Updates (Admin → Updates): the key the updater signs in with, in a volume only the two share.
+      Pinmeld__Updates__UpdaterKeyFile: /updater-key/key
       # A public demo server (docs/deploy-aws-lightsail.md, "Running it as a public demo"). Off unless PINMELD_DEMO=true.
       Pinmeld__Demo__Enabled: ${PINMELD_DEMO:-false}
       Pinmeld__Demo__PracticePages: ${PINMELD_DEMO_PRACTICE_PAGES:-https://pinmeld.online/try/}
@@ -131,6 +134,7 @@ services:
     volumes:
       - pinmeld-data:/data
       - crawler-key:/crawler-key
+      - updater-key:/updater-key
       # Certificates the server signs in with (AZURE_DEVOPS_CERTIFICATE_PATH=/certs/...). Readable by uid 1654.
       - ./certs:/certs:ro
     expose:
@@ -246,8 +250,32 @@ services:
     mem_limit: 64m
     logging: *logging
 
+  # Installs new releases of Pinmeld when an admin turns automatic updates on (or clicks Install now) in Admin → Updates:
+  # backs up the database through the server, pulls the release's image, sets PINMELD_IMAGE in .env, restarts the stack,
+  # and goes back if the new version isn't healthy. Off unless asked for: docker compose --profile updates up -d. Needs
+  # PINMELD_IMAGE to be a version tag (ghcr.io/kanyes/pinmeld-server:0.6.0), not a digest. Has the Docker socket.
+  updater:
+    profiles: [updates]
+    image: docker:29-cli
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_started
+    entrypoint: ["/bin/sh", "/project/updater/updater.sh"]
+    environment:
+      PINMELD_URL: http://server:8080
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # This folder (compose file, .env, updater/updater.sh): the updater changes PINMELD_IMAGE in .env.
+      - .:/project
+      - updater-key:/updater-key:ro
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    logging: *logging
+
 volumes:
   pinmeld-data:
   crawler-key:
+  updater-key:
   caddy-data:
   caddy-config:
