@@ -6,12 +6,14 @@ mod cache;
 mod links;
 mod protocol;
 mod servers;
+mod tray;
 mod windows;
 
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Mutex;
 
@@ -26,6 +28,8 @@ pub struct AppState {
     pub updated: std::sync::Mutex<std::collections::HashSet<String>>,
     /// A link to a server that hasn't been added, until the launcher shows it.
     pub pending_link: std::sync::Mutex<Option<links::Pending>>,
+    /// Exported pages waiting in print windows (by label).
+    pub prints: std::sync::Mutex<std::collections::HashMap<String, String>>,
 }
 
 type CommandResult<T> = Result<T, String>;
@@ -38,6 +42,7 @@ async fn list_servers(state: tauri::State<'_, Arc<AppState>>) -> CommandResult<V
 /// Adds a server once it has checked that the address is a Pinmeld server.
 #[tauri::command]
 async fn add_server(
+    app: AppHandle,
     state: tauri::State<'_, Arc<AppState>>,
     address: String,
 ) -> CommandResult<Server> {
@@ -61,12 +66,12 @@ async fn add_server(
     if !authorizes {
         return Err(format!("{origin} doesn't look like a Pinmeld server."));
     }
-    state
-        .servers
-        .lock()
-        .await
+    let mut servers = state.servers.lock().await;
+    let server = servers
         .add(Server::new(origin))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    tray::refresh(&app, &servers.list());
+    Ok(server)
 }
 
 #[tauri::command]
@@ -83,12 +88,10 @@ async fn remove_server(
     }
     state.auth.sign_out(&server.origin).await;
     state.cache.clear(&server);
-    state
-        .servers
-        .lock()
-        .await
-        .remove(&id)
-        .map_err(|e| e.to_string())
+    let mut servers = state.servers.lock().await;
+    servers.remove(&id).map_err(|e| e.to_string())?;
+    tray::refresh(&app, &servers.list());
+    Ok(())
 }
 
 /// Opens a server's window; at `path` when the launcher adds a server from a link.
@@ -159,6 +162,21 @@ fn viewer_updated(window: tauri::WebviewWindow, state: tauri::State<'_, Arc<AppS
         .is_ok_and(|updated| updated.contains(window.label()))
 }
 
+/// Brings Pinmeld forward from any app.
+const SUMMON: &str = "CommandOrControl+Alt+P";
+
+/// The largest exported page the app prints (pictures are inside it, as data).
+const MAX_PRINT: usize = 64 * 1024 * 1024;
+
+/// Prints an exported page for a server's window, on macOS (see [windows::print_page]).
+#[tauri::command]
+fn print_html(app: AppHandle, title: String, html: String) -> CommandResult<()> {
+    if html.len() > MAX_PRINT {
+        return Err("That's too big to print.".into());
+    }
+    windows::print_page(&app, &title, html).map_err(|e| e.to_string())
+}
+
 /// The link to a server that hasn't been added, for the launcher to ask about (once).
 #[tauri::command]
 fn take_pending_link(state: tauri::State<'_, Arc<AppState>>) -> Option<links::Pending> {
@@ -200,7 +218,7 @@ async fn open_link(app: AppHandle, link: String) {
 }
 
 /// Opens the server used last, or the launcher.
-fn open_start(app: &AppHandle) -> anyhow::Result<()> {
+pub(crate) fn open_start(app: &AppHandle) -> anyhow::Result<()> {
     let state = app.state::<Arc<AppState>>().inner().clone();
     let last = tauri::async_runtime::block_on(async { state.servers.lock().await.last() });
     match last {
@@ -224,15 +242,18 @@ pub fn run() {
             {
                 return;
             }
-            // Launched again: bring this one forward.
-            if let Some(window) = app.webview_windows().values().next() {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            } else if let Err(e) = open_start(app) {
-                log::error!("{e:#}");
-            }
+            // Launched again (from the menu, a dock, or a desktop's own shortcut for it): bring this one forward.
+            windows::bring_forward(app);
         }))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        windows::bring_forward(app);
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         // Each window opens where and how big it was last time. Not whether it's shown (server windows appear once
@@ -256,7 +277,8 @@ pub fn run() {
             open_server,
             use_own_title_bar,
             viewer_updated,
-            take_pending_link
+            take_pending_link,
+            print_html
         ])
         .setup(|app| {
             let http = reqwest::Client::builder()
@@ -277,6 +299,7 @@ pub fn run() {
                 http,
                 updated: Default::default(),
                 pending_link: Default::default(),
+                prints: Default::default(),
             });
             app.manage(state);
 
@@ -284,6 +307,17 @@ pub fn run() {
             #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
             if let Err(e) = app.deep_link().register_all() {
                 log::warn!("couldn't register pinmeld:// links: {e}");
+            }
+            let servers = tauri::async_runtime::block_on(async {
+                app.state::<Arc<AppState>>().servers.lock().await.list()
+            });
+            if let Err(e) = tray::create(app.handle(), &servers) {
+                log::warn!("no tray icon, so closing the last window quits: {e:#}");
+            }
+            // Brings Pinmeld forward from any app. Where the desktop doesn't let apps take keys (Wayland), its own
+            // shortcut settings can run the app instead, which does the same.
+            if let Err(e) = app.global_shortcut().register(SUMMON) {
+                log::warn!("couldn't take {SUMMON}: {e}");
             }
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
@@ -306,5 +340,15 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building the app")
-        .run(|_app, _event| {});
+        .run(|app, event| {
+            // Closing the last window leaves the app in the tray (Quit there ends it). Without a tray to come back
+            // to, closing it quits.
+            if let tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } = &event
+                && app.tray_by_id(tray::TRAY).is_some()
+            {
+                api.prevent_exit();
+            }
+        });
 }

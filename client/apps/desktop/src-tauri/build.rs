@@ -10,6 +10,7 @@ fn main() {
             "use_own_title_bar",
             "viewer_updated",
             "take_pending_link",
+            "print_html",
         ]),
     ))
     .expect("failed to run tauri-build");

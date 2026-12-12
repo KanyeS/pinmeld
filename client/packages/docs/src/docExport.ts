@@ -12,6 +12,7 @@ import { lightTokens, renderDiagram } from "./diagrams";
 import { codeRanges, LINK_PATTERN, parseLink, type WikiLink } from "./docMarkdown";
 /// <reference types="vite/client" />
 import exportPageCss from "./export.css?raw";
+import { hostPrinter } from "./host";
 import { renderMarkdown } from "./reading";
 import readingCss from "./reading.css?raw";
 
@@ -233,6 +234,8 @@ export async function docHtml(title: string, text: string, context: ExportContex
  * The page around it (the app, its theme) doesn't come into it.
  */
 export async function printHtml(title: string, html: string): Promise<void> {
+  const print = hostPrinter();
+  if (print) return print(title, html);
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";

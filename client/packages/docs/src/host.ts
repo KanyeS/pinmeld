@@ -24,3 +24,14 @@ export const isDesktop = (): boolean => desktopHost() !== undefined;
  * at the server, and connections the desktop app can't proxy (WebSockets). Same as location.origin in a browser.
  */
 export const publicOrigin = (): string => desktopHost()?.serverOrigin ?? globalThis.location?.origin ?? "";
+
+/** Prints an exported page where a hidden frame can't: the desktop app on macOS, where WebKit ignores print(). */
+export type Printer = (title: string, html: string) => Promise<void>;
+let printer: Printer | undefined;
+
+/** Set by the viewer when the desktop app prints for it. */
+export function setPrinter(print: Printer | undefined): void {
+  printer = print;
+}
+
+export const hostPrinter = (): Printer | undefined => printer;

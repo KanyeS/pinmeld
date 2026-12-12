@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "server-windows",
-  "description": "Servers' windows run the server's own viewer, so they get only what drawing the title bar needs: move, minimise, maximise and close their own window, and hear that the server has a newer viewer. Nothing to do with servers, files or anything else.",
+  "description": "Servers' windows run the server's own viewer, so they get only what drawing the title bar needs: move, minimise, maximise and close their own window, hear that the server has a newer viewer, and print an export (macOS). Nothing to do with servers, files or anything else.",
   "windows": ["server-*"],
   "permissions": [
     "core:window:allow-start-dragging",
@@ -13,6 +13,7 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-use-own-title-bar",
-    "allow-viewer-updated"
+    "allow-viewer-updated",
+    "allow-print-html"
   ]
 }

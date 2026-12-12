@@ -25,6 +25,85 @@ pub fn show_launcher(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
+/// Brings the app forward: the window of the server used last, any window, or the start (launched again, the tray,
+/// the global shortcut).
+pub fn bring_forward(app: &AppHandle) {
+    let state = app
+        .state::<std::sync::Arc<crate::AppState>>()
+        .inner()
+        .clone();
+    let last = tauri::async_runtime::block_on(async { state.servers.lock().await.last() });
+    let window = last
+        .and_then(|server| app.get_webview_window(&server.label()))
+        .or_else(|| app.webview_windows().into_values().next());
+    match window {
+        Some(window) => {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        None => {
+            if let Err(e) = crate::open_start(app) {
+                log::error!("{e:#}");
+            }
+        }
+    }
+}
+
+/// Prints an exported page (a doc, board or kanban as PDF) in a window of its own, for macOS, where WebKit won't print
+/// from the hidden frame the viewer uses. The page is the viewer's, served by the protocol without scripts (see
+/// [crate::protocol]), and the window can do nothing but show it: links go to the browser.
+pub fn print_page(app: &AppHandle, title: &str, html: String) -> Result<()> {
+    let label = format!("print-{:016x}", rand::random::<u64>());
+    let state = app
+        .state::<std::sync::Arc<crate::AppState>>()
+        .inner()
+        .clone();
+    state
+        .prints
+        .lock()
+        .map_err(|_| anyhow::anyhow!("poisoned"))?
+        .insert(label.clone(), html);
+    let title: String = title
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(120)
+        .collect();
+    let nav_app = app.clone();
+    let window = WebviewWindowBuilder::new(
+        app,
+        &label,
+        WebviewUrl::CustomProtocol(format!("{}/__desktop/print", app_base()).parse()?),
+    )
+    .title(format!("{title} — Print"))
+    .inner_size(820.0, 1000.0)
+    .on_navigation(move |url| {
+        if is_app_url(url) {
+            return true;
+        }
+        if matches!(url.scheme(), "https" | "http" | "mailto") {
+            let _ = nav_app.opener().open_url(url.as_str(), None::<&str>);
+        }
+        false
+    })
+    .on_new_window(|_, _| NewWindowResponse::Deny)
+    .on_page_load(|window, payload| {
+        if payload.event() == PageLoadEvent::Finished {
+            let _ = window.print();
+        }
+    })
+    .build()?;
+    let forget = state.clone();
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::Destroyed = event
+            && let Ok(mut prints) = forget.prints.lock()
+        {
+            prints.remove(&label);
+        }
+    });
+    Ok(())
+}
+
 /// Where a link from a server's page goes.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Destination {
@@ -120,9 +199,21 @@ pub fn open_server(app: &AppHandle, server: &Server, path: Option<&str>) -> Resu
         .initialization_script(host_script(server))
         .on_navigation(move |url| follow(&nav_app, &nav_server, &nav_label, url))
         .on_new_window(move |url, _| {
-            follow(&new_app, &new_server, &new_label, &url);
+            if is_app_url(&url) && destination(&url, &new_server) == Destination::Stay {
+                // Ctrl/Cmd+click (or Shift+click) on one of the viewer's links: that page in the browser, on the
+                // server, as a browser would open it in a new tab.
+                let page = format!("{}{}", new_server.origin, crate::links::path_of(&url));
+                if let Err(e) = new_app.opener().open_url(&page, None::<&str>) {
+                    log::warn!("couldn't open {page}: {e}");
+                }
+            } else {
+                follow(&new_app, &new_server, &new_label, &url);
+            }
             NewWindowResponse::Deny
         })
+        // Files dropped on the page reach it (Tauri's own handler would take them on Windows); the app has no use for
+        // them itself.
+        .disable_drag_drop_handler()
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished && !window.is_visible().unwrap_or(true) {
                 let _ = window.show();

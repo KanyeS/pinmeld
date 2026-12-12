@@ -122,6 +122,9 @@ async fn respond(
     request: Request<Vec<u8>>,
 ) -> Result<Response<Vec<u8>>> {
     let state = app.state::<Arc<AppState>>().inner().clone();
+    if label.starts_with("print-") {
+        return Ok(print_page(&state, label, request.uri().path()));
+    }
     let Some(server) = state.servers.lock().await.by_label(label) else {
         return Ok(text(
             StatusCode::NOT_FOUND,
@@ -331,6 +334,24 @@ fn sign_in(
     text(StatusCode::OK, "text/html; charset=utf-8", body)
 }
 
+/// Exported pages shown in a print window (see [crate::windows::print_page]): only that page, and no script of any
+/// kind runs in it, whatever the export holds.
+const PRINT_CSP: &str = "default-src 'none'; img-src data: blob: https: http:; style-src 'unsafe-inline'; font-src data:; media-src data:; form-action 'none'; base-uri 'none'";
+
+fn print_page(state: &AppState, label: &str, path: &str) -> Response<Vec<u8>> {
+    let html = (path == "/__desktop/print")
+        .then(|| state.prints.lock().ok()?.get(label).cloned())
+        .flatten();
+    match html {
+        Some(html) => Response::builder()
+            .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+            .header("content-security-policy", PRINT_CSP)
+            .body(html.into_bytes())
+            .unwrap_or_default(),
+        None => text(StatusCode::NOT_FOUND, "text/plain", "Not found.".into()),
+    }
+}
+
 fn offline_page(server: &Server, error: &anyhow::Error) -> Response<Vec<u8>> {
     let body = format!(
         r#"<!doctype html><meta charset=utf-8><title>Can't reach {name}</title><style>{STYLE}</style>{bar}<main>
@@ -475,6 +496,14 @@ mod tests {
             served_as("/.well-known/openid-configuration"),
             Served::Refused
         );
+    }
+
+    #[test]
+    fn print_windows_never_run_scripts() {
+        assert!(PRINT_CSP.starts_with("default-src 'none';"));
+        assert!(!PRINT_CSP.contains("script-src"));
+        assert!(!PRINT_CSP.contains("connect-src"));
+        assert!(!PRINT_CSP.contains("unsafe-eval"));
     }
 
     #[test]
