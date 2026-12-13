@@ -8459,6 +8459,12 @@ export interface components {
         };
         /** @enum {unknown} */
         ColumnType: "Time" | "Number" | "Text";
+        ConnectedAppResponse: {
+            clientId: string;
+            name: string;
+            /** Format: date-time */
+            authorizedAt: null | string;
+        };
         ConnectKanbanTrackerRequest: {
             /** Format: uuid */
             connectionId: string;
@@ -8474,12 +8480,6 @@ export interface components {
             addColumns?: boolean;
             /** @default false */
             pushExisting?: boolean;
-        };
-        ConnectedAppResponse: {
-            clientId: string;
-            name: string;
-            /** Format: date-time */
-            authorizedAt: null | string;
         };
         ConsoleEntry: {
             level: string;
@@ -8788,6 +8788,11 @@ export interface components {
         DocLockRequest: {
             locked: boolean;
         };
+        DocOrganizationResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         DocOrgShareResponse: {
             /** Format: uuid */
             organizationId: string;
@@ -8796,11 +8801,6 @@ export interface components {
             /** Format: date-time */
             sharedAt: string;
             sharedBy: components["schemas"]["DocActor"];
-        };
-        DocOrganizationResponse: {
-            /** Format: uuid */
-            id: string;
-            name: string;
         };
         DocResponse: {
             /** Format: uuid */
@@ -9287,19 +9287,6 @@ export interface components {
             /** @default false */
             all?: boolean;
         };
-        MeResponse: {
-            /** Format: uuid */
-            id: string;
-            email: string;
-            displayName: string;
-            avatarUrl: null | string;
-            isSystemAdmin: boolean;
-            organizations: components["schemas"]["MyOrganization"][];
-            features: components["schemas"]["FeaturesResponse"];
-            fullName: string;
-            preferredName: null | string;
-            emailNotifications: boolean;
-        };
         MediaResponse: {
             kind: string;
             contentType: string;
@@ -9320,6 +9307,19 @@ export interface components {
             /** Format: date-time */
             joinedAt: string;
             fullName?: null | string;
+        };
+        MeResponse: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            displayName: string;
+            avatarUrl: null | string;
+            isSystemAdmin: boolean;
+            organizations: components["schemas"]["MyOrganization"][];
+            features: components["schemas"]["FeaturesResponse"];
+            fullName: string;
+            preferredName: null | string;
+            emailNotifications: boolean;
         };
         MetricResponse: {
             /** Format: uuid */
@@ -9645,19 +9645,19 @@ export interface components {
             canEdit: boolean;
             canDelete: boolean;
         };
-        ReserveKeysRequest: {
-            /**
-             * Format: int32
-             * @default 1
-             */
-            count?: number;
-        };
         ReservedKeysResponse: {
             prefix: string;
             /** Format: int64 */
             first: number;
             /** Format: int32 */
             count: number;
+        };
+        ReserveKeysRequest: {
+            /**
+             * Format: int32
+             * @default 1
+             */
+            count?: number;
         };
         ResultColumnResponse: {
             name: string;
@@ -9738,6 +9738,22 @@ export interface components {
             help: null | string;
             multiline: boolean;
         };
+        SharedDocResponse: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+            from: components["schemas"]["DocOrganizationResponse"];
+            canEdit: boolean;
+            icon?: null | string;
+            color?: null | string;
+            /**
+             * @default doc
+             * @enum {string}
+             */
+            kind?: "doc" | "board" | "kanban" | "site" | "sitemap";
+        };
         ShareDocWithOrganizationRequest: {
             canEdit: boolean;
         };
@@ -9770,22 +9786,6 @@ export interface components {
             canRevoke: boolean;
             /** @default false */
             existing?: boolean;
-        };
-        SharedDocResponse: {
-            /** Format: uuid */
-            id: string;
-            title: string;
-            /** Format: date-time */
-            updatedAt: string;
-            from: components["schemas"]["DocOrganizationResponse"];
-            canEdit: boolean;
-            icon?: null | string;
-            color?: null | string;
-            /**
-             * @default doc
-             * @enum {string}
-             */
-            kind?: "doc" | "board" | "kanban" | "site" | "sitemap";
         };
         SignInProvider: {
             id: string;
@@ -10084,15 +10084,15 @@ export interface components {
             count: number;
             deletable: boolean;
         };
-        StorageDeleteRequest: {
-            itemIds: string[];
-            confirmToken: string;
-        };
         StorageDeletedResponse: {
             /** Format: int32 */
             deleted: number;
             /** Format: int64 */
             bytesFreed: number;
+        };
+        StorageDeleteRequest: {
+            itemIds: string[];
+            confirmToken: string;
         };
         StorageItemResponse: {
             id: string;
@@ -10469,6 +10469,27 @@ export interface components {
             version: number;
             body?: null | string;
         };
+        UpdaterStatus: {
+            connected: boolean;
+            /** Format: date-time */
+            seenAt: null | string;
+            image: null | string;
+            problem: null | string;
+        };
+        UpdatesResponse: {
+            current: string;
+            checksOff: null | string;
+            latest: null | components["schemas"]["UpdateRelease"];
+            updateAvailable: boolean;
+            /** Format: date-time */
+            checkedAt: null | string;
+            auto: boolean;
+            /** Format: int32 */
+            installHour: number;
+            updater: components["schemas"]["UpdaterStatus"];
+            installRequested: null | string;
+            lastInstall: null | components["schemas"]["UpdateInstall"];
+        };
         UpdateStorageLimitsRequest: {
             /** Format: int64 */
             totalBytes?: null | number;
@@ -10490,27 +10511,6 @@ export interface components {
         };
         UpdateUpdatesRequest: {
             auto: boolean;
-        };
-        UpdaterStatus: {
-            connected: boolean;
-            /** Format: date-time */
-            seenAt: null | string;
-            image: null | string;
-            problem: null | string;
-        };
-        UpdatesResponse: {
-            current: string;
-            checksOff: null | string;
-            latest: null | components["schemas"]["UpdateRelease"];
-            updateAvailable: boolean;
-            /** Format: date-time */
-            checkedAt: null | string;
-            auto: boolean;
-            /** Format: int32 */
-            installHour: number;
-            updater: components["schemas"]["UpdaterStatus"];
-            installRequested: null | string;
-            lastInstall: null | components["schemas"]["UpdateInstall"];
         };
         UsableDataSourceResponse: {
             /** Format: uuid */
@@ -10568,8 +10568,8 @@ export type BoardStateResponse = components['schemas']['BoardStateResponse'];
 export type CatalogEntry = components['schemas']['CatalogEntry'];
 export type CatalogResponse = components['schemas']['CatalogResponse'];
 export type ColumnType = components['schemas']['ColumnType'];
-export type ConnectKanbanTrackerRequest = components['schemas']['ConnectKanbanTrackerRequest'];
 export type ConnectedAppResponse = components['schemas']['ConnectedAppResponse'];
+export type ConnectKanbanTrackerRequest = components['schemas']['ConnectKanbanTrackerRequest'];
 export type ConsoleEntry = components['schemas']['ConsoleEntry'];
 export type CopyDocRequest = components['schemas']['CopyDocRequest'];
 export type CrawlerCookie = components['schemas']['CrawlerCookie'];
@@ -10609,8 +10609,8 @@ export type DocGraphNode = components['schemas']['DocGraphNode'];
 export type DocGraphResponse = components['schemas']['DocGraphResponse'];
 export type DocLinkResponse = components['schemas']['DocLinkResponse'];
 export type DocLockRequest = components['schemas']['DocLockRequest'];
-export type DocOrgShareResponse = components['schemas']['DocOrgShareResponse'];
 export type DocOrganizationResponse = components['schemas']['DocOrganizationResponse'];
+export type DocOrgShareResponse = components['schemas']['DocOrgShareResponse'];
 export type DocResponse = components['schemas']['DocResponse'];
 export type DocRevisionContentResponse = components['schemas']['DocRevisionContentResponse'];
 export type DocRevisionResponse = components['schemas']['DocRevisionResponse'];
@@ -10658,9 +10658,9 @@ export type LivePageAnnotationsResponse = components['schemas']['LivePageAnnotat
 export type LivePageSummaryResponse = components['schemas']['LivePageSummaryResponse'];
 export type LiveProjectResponse = components['schemas']['LiveProjectResponse'];
 export type MarkReadRequest = components['schemas']['MarkReadRequest'];
-export type MeResponse = components['schemas']['MeResponse'];
 export type MediaResponse = components['schemas']['MediaResponse'];
 export type MemberResponse = components['schemas']['MemberResponse'];
+export type MeResponse = components['schemas']['MeResponse'];
 export type MetricResponse = components['schemas']['MetricResponse'];
 export type MetricSnapshotResponse = components['schemas']['MetricSnapshotResponse'];
 export type MoveDocSpaceRequest = components['schemas']['MoveDocSpaceRequest'];
@@ -10694,8 +10694,8 @@ export type PullRequestPageResponse = components['schemas']['PullRequestPageResp
 export type QueryResultResponse = components['schemas']['QueryResultResponse'];
 export type RangeRequest = components['schemas']['RangeRequest'];
 export type ReplyResponse = components['schemas']['ReplyResponse'];
-export type ReserveKeysRequest = components['schemas']['ReserveKeysRequest'];
 export type ReservedKeysResponse = components['schemas']['ReservedKeysResponse'];
+export type ReserveKeysRequest = components['schemas']['ReserveKeysRequest'];
 export type ResultColumnResponse = components['schemas']['ResultColumnResponse'];
 export type ResultMarker = components['schemas']['ResultMarker'];
 export type Role = components['schemas']['Role'];
@@ -10710,9 +10710,9 @@ export type SetSiteMapLoginRequest = components['schemas']['SetSiteMapLoginReque
 export type SetSiteMapRouteRulesRequest = components['schemas']['SetSiteMapRouteRulesRequest'];
 export type SetSiteMapServerRequest = components['schemas']['SetSiteMapServerRequest'];
 export type SettingFieldResponse = components['schemas']['SettingFieldResponse'];
+export type SharedDocResponse = components['schemas']['SharedDocResponse'];
 export type ShareDocWithOrganizationRequest = components['schemas']['ShareDocWithOrganizationRequest'];
 export type ShareResponse = components['schemas']['ShareResponse'];
-export type SharedDocResponse = components['schemas']['SharedDocResponse'];
 export type SignInProvider = components['schemas']['SignInProvider'];
 export type SignInProviderResponse = components['schemas']['SignInProviderResponse'];
 export type SignInProviderSource = components['schemas']['SignInProviderSource'];
@@ -10745,8 +10745,8 @@ export type StartServerSiteMapRunRequest = components['schemas']['StartServerSit
 export type StartSiteMapAuditRequest = components['schemas']['StartSiteMapAuditRequest'];
 export type StartSiteMapRunRequest = components['schemas']['StartSiteMapRunRequest'];
 export type StorageCategoryResponse = components['schemas']['StorageCategoryResponse'];
-export type StorageDeleteRequest = components['schemas']['StorageDeleteRequest'];
 export type StorageDeletedResponse = components['schemas']['StorageDeletedResponse'];
+export type StorageDeleteRequest = components['schemas']['StorageDeleteRequest'];
 export type StorageItemResponse = components['schemas']['StorageItemResponse'];
 export type StorageItemsResponse = components['schemas']['StorageItemsResponse'];
 export type StorageLimitsResponse = components['schemas']['StorageLimitsResponse'];
@@ -10792,11 +10792,11 @@ export type UpdateOrganizationStorageLimitRequest = components['schemas']['Updat
 export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest'];
 export type UpdateRelease = components['schemas']['UpdateRelease'];
 export type UpdateReplyRequest = components['schemas']['UpdateReplyRequest'];
+export type UpdaterStatus = components['schemas']['UpdaterStatus'];
+export type UpdatesResponse = components['schemas']['UpdatesResponse'];
 export type UpdateStorageLimitsRequest = components['schemas']['UpdateStorageLimitsRequest'];
 export type UpdateTrackerRequest = components['schemas']['UpdateTrackerRequest'];
 export type UpdateUpdatesRequest = components['schemas']['UpdateUpdatesRequest'];
-export type UpdaterStatus = components['schemas']['UpdaterStatus'];
-export type UpdatesResponse = components['schemas']['UpdatesResponse'];
 export type UsableDataSourceResponse = components['schemas']['UsableDataSourceResponse'];
 export type VersionResponse = components['schemas']['VersionResponse'];
 export type $defs = Record<string, never>;

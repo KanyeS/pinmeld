@@ -187,10 +187,10 @@ public sealed class KanbanTests(PinmeldApiFactory factory)
         var (admin, _, ana, _, ben, benId, kanbanId) = await KanbanAsync();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         await SaveAsync(ana, kanbanId, State(
-            new KanbanDoc.Task { Id = "a", Key = "WP-1", Title = "Due today", Assignees = [benId.ToString()], Due = today.ToString("yyyy-MM-dd") },
-            new KanbanDoc.Task { Id = "b", Key = "WP-2", Title = "Late", Assignees = [benId.ToString()], Due = today.AddDays(-3).ToString("yyyy-MM-dd") },
-            new KanbanDoc.Task { Id = "c", Key = "WP-3", Title = "Late but done", Assignees = [benId.ToString()], Due = today.AddDays(-3).ToString("yyyy-MM-dd"), Column = "Done" },
-            new KanbanDoc.Task { Id = "d", Key = "WP-4", Title = "Later", Assignees = [benId.ToString()], Due = today.AddDays(3).ToString("yyyy-MM-dd") }));
+            new KanbanDoc.Task { Id = "a", Key = "WP-1", Title = "Due today", Assignees = [benId.ToString()], Due = today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) },
+            new KanbanDoc.Task { Id = "b", Key = "WP-2", Title = "Late", Assignees = [benId.ToString()], Due = today.AddDays(-3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) },
+            new KanbanDoc.Task { Id = "c", Key = "WP-3", Title = "Late but done", Assignees = [benId.ToString()], Due = today.AddDays(-3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), Column = "Done" },
+            new KanbanDoc.Task { Id = "d", Key = "WP-4", Title = "Later", Assignees = [benId.ToString()], Due = today.AddDays(3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) }));
 
         var service = factory.Services.GetRequiredService<TaskDueService>();
         Assert.True(await service.RunAsync(default) >= 2);

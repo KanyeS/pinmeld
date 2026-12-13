@@ -42,7 +42,11 @@ public sealed record SchemaRelation(
 }
 
 /// <summary>A source's tables and how they relate: what a schema map shows. Structure only, never the data.</summary>
-public sealed record SchemaModel(IReadOnlyList<SchemaTable> Tables, IReadOnlyList<SchemaRelation> Relations);
+public sealed record SchemaModel(IReadOnlyList<SchemaTable> Tables, IReadOnlyList<SchemaRelation> Relations)
+{
+    /// <summary>Set when the source has more tables than a map keeps: an Admin then chooses which schemas to show.</summary>
+    public bool Truncated { get; init; }
+}
 
 /// <summary>A kind of data source whose structure can be read: databases' catalogs, Power BI's model.</summary>
 internal interface ISchemaSource

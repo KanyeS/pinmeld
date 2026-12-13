@@ -10,6 +10,7 @@ import type { ChartKind } from "./chartModel";
 import { HttpJsonFields, PlausibleFields, PostHogFields, UmamiFields } from "./fields/AnalyticsFields";
 import type { KindFieldProps } from "./fields/common";
 import { PowerBiFields } from "./fields/PowerBiFields";
+import { SqlFields } from "./fields/SqlFields";
 import { type Draft, EMPTY, EXPR_TYPES, grafanaQueries } from "./metricDraft";
 import { metricQueries, type Space } from "./metricsApi";
 
@@ -99,6 +100,9 @@ const KIND_FIELDS: Record<string, (props: KindFieldProps) => JSX.Element> = {
   plausible: PlausibleFields,
   umami: UmamiFields,
   "http-json": HttpJsonFields,
+  postgres: SqlFields,
+  mysql: SqlFields,
+  sqlserver: SqlFields,
 };
 
 /** The query's fields for the source's kind. */

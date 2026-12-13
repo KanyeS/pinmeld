@@ -1,4 +1,5 @@
 using Pinmeld.Api.Features.DataSources.Adapters;
+using Pinmeld.Api.Features.DataSources.Adapters.Sql;
 
 namespace Pinmeld.Api.Features.DataSources;
 
@@ -17,6 +18,9 @@ internal static class DataSourceSetup
         services.AddSingleton<IDataSourceAdapter, PlausibleAdapter>();
         services.AddSingleton<IDataSourceAdapter, UmamiAdapter>();
         services.AddSingleton<IDataSourceAdapter, HttpJsonAdapter>();
+        services.AddSingleton<IDataSourceAdapter, PostgresAdapter>();
+        services.AddSingleton<IDataSourceAdapter, MySqlAdapter>();
+        services.AddSingleton<IDataSourceAdapter, SqlServerAdapter>();
         services.AddSingleton<IDataSourceAdapter, SampleAdapter>();
         services.AddSingleton<MetricQueryService>();
         MetricQueryService.AddHttpClient(services);

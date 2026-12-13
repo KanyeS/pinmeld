@@ -50,7 +50,22 @@ export const OTHER_KINDS: Record<string, (q: Record<string, unknown>) => boolean
   plausible: (q) => metricsReady(q),
   umami: (q) => metricsReady(q),
   "http-json": (q) => typeof q.path === "string" || typeof q.rows === "string",
+  postgres: (q) => sqlReady(q),
+  mysql: (q) => sqlReady(q),
+  sqlserver: (q) => sqlReady(q),
 };
+
+/** Hand-written SQL, or a table with something to measure (and a date column, over time). */
+function sqlReady(q: Record<string, unknown>) {
+  if (typeof q.sql === "string") return q.sql.trim().length > 0;
+  const n = Array.isArray(q.measures) ? q.measures.length : 0;
+  return (
+    typeof q.table === "string" &&
+    !!q.table &&
+    n > 0 &&
+    (q.over === "total" || (typeof q.date === "string" && !!q.date))
+  );
+}
 
 /** A builder query of metrics: one to five, and one when broken down over time. */
 function metricsReady(q: Record<string, unknown>) {

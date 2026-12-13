@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using Pinmeld.Domain.Annotations;
@@ -186,15 +187,15 @@ internal sealed partial class IssueService
             var firstLine = Plain(comment.Body.Split('\n')[0].Trim());
             var text = firstLine.Length == 0 ? "(no text)" : Clip(firstLine, 120);
             var state = comment.Status == AnnotationStatus.Resolved ? "✅ Resolved" : "🔵 Open";
-            body.Append($"- {state}: **{text}** by {Plain(names.GetValueOrDefault(comment.AuthorUserId, "someone"))} on [{Plain(Shorten(comment.PageUrl))}]({comment.PageUrl})");
+            body.Append(CultureInfo.InvariantCulture, $"- {state}: **{text}** by {Plain(names.GetValueOrDefault(comment.AuthorUserId, "someone"))} on [{Plain(Shorten(comment.PageUrl))}]({comment.PageUrl})");
             if (origin.Length > 0)
             {
-                body.Append($" · [Open in Pinmeld]({origin}/comments/{comment.Id})");
+                body.Append(CultureInfo.InvariantCulture, $" · [Open in Pinmeld]({origin}/comments/{comment.Id})");
             }
 
             foreach (var issue in issues.Where(i => i.AnnotationId == comment.Id))
             {
-                body.Append($" · [{TrackerKinds.Name(issue.Kind)} {Plain(issue.Key)}]({issue.Url}){(issue.State == IssueStates.Open ? "" : " (closed)")}");
+                body.Append(CultureInfo.InvariantCulture, $" · [{TrackerKinds.Name(issue.Kind)} {Plain(issue.Key)}]({issue.Url}){(issue.State == IssueStates.Open ? "" : " (closed)")}");
             }
 
             body.Append('\n');

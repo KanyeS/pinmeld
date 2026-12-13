@@ -29,7 +29,7 @@ internal static class ObservabilityExtensions
 
             if (isDevelopment)
             {
-                logger.WriteTo.Console();
+                logger.WriteTo.Console(formatProvider: System.Globalization.CultureInfo.InvariantCulture);
             }
             else
             {

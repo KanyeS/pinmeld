@@ -9536,6 +9536,29 @@
           "Text"
         ]
       },
+      "ConnectedAppResponse": {
+        "required": [
+          "clientId",
+          "name",
+          "authorizedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "authorizedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ConnectKanbanTrackerRequest": {
         "required": [
           "connectionId"
@@ -9570,29 +9593,6 @@
           "pushExisting": {
             "type": "boolean",
             "default": false
-          }
-        }
-      },
-      "ConnectedAppResponse": {
-        "required": [
-          "clientId",
-          "name",
-          "authorizedAt"
-        ],
-        "type": "object",
-        "properties": {
-          "clientId": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "authorizedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
           }
         }
       },
@@ -10903,6 +10903,22 @@
           }
         }
       },
+      "DocOrganizationResponse": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "DocOrgShareResponse": {
         "required": [
           "organizationId",
@@ -10929,22 +10945,6 @@
           },
           "sharedBy": {
             "$ref": "#/components/schemas/DocActor"
-          }
-        }
-      },
-      "DocOrganizationResponse": {
-        "required": [
-          "id",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
           }
         }
       },
@@ -12768,63 +12768,6 @@
           }
         }
       },
-      "MeResponse": {
-        "required": [
-          "id",
-          "email",
-          "displayName",
-          "avatarUrl",
-          "isSystemAdmin",
-          "organizations",
-          "features",
-          "fullName",
-          "preferredName",
-          "emailNotifications"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "email": {
-            "type": "string"
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "avatarUrl": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "isSystemAdmin": {
-            "type": "boolean"
-          },
-          "organizations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MyOrganization"
-            }
-          },
-          "features": {
-            "$ref": "#/components/schemas/FeaturesResponse"
-          },
-          "fullName": {
-            "type": "string"
-          },
-          "preferredName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "emailNotifications": {
-            "type": "boolean"
-          }
-        }
-      },
       "MediaResponse": {
         "required": [
           "kind",
@@ -12894,6 +12837,63 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "MeResponse": {
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "avatarUrl",
+          "isSystemAdmin",
+          "organizations",
+          "features",
+          "fullName",
+          "preferredName",
+          "emailNotifications"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isSystemAdmin": {
+            "type": "boolean"
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyOrganization"
+            }
+          },
+          "features": {
+            "$ref": "#/components/schemas/FeaturesResponse"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "preferredName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "emailNotifications": {
+            "type": "boolean"
           }
         }
       },
@@ -14073,16 +14073,6 @@
           }
         }
       },
-      "ReserveKeysRequest": {
-        "type": "object",
-        "properties": {
-          "count": {
-            "type": "integer",
-            "format": "int32",
-            "default": 1
-          }
-        }
-      },
       "ReservedKeysResponse": {
         "required": [
           "prefix",
@@ -14101,6 +14091,16 @@
           "count": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ReserveKeysRequest": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "default": 1
           }
         }
       },
@@ -14475,6 +14475,58 @@
           }
         }
       },
+      "SharedDocResponse": {
+        "required": [
+          "id",
+          "title",
+          "updatedAt",
+          "from",
+          "canEdit"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "$ref": "#/components/schemas/DocOrganizationResponse"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "doc",
+              "board",
+              "kanban",
+              "site",
+              "sitemap"
+            ],
+            "type": "string",
+            "default": "doc"
+          }
+        }
+      },
       "ShareDocWithOrganizationRequest": {
         "required": [
           "canEdit"
@@ -14596,58 +14648,6 @@
           "existing": {
             "type": "boolean",
             "default": false
-          }
-        }
-      },
-      "SharedDocResponse": {
-        "required": [
-          "id",
-          "title",
-          "updatedAt",
-          "from",
-          "canEdit"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "from": {
-            "$ref": "#/components/schemas/DocOrganizationResponse"
-          },
-          "canEdit": {
-            "type": "boolean"
-          },
-          "icon": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "color": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "kind": {
-            "enum": [
-              "doc",
-              "board",
-              "kanban",
-              "site",
-              "sitemap"
-            ],
-            "type": "string",
-            "default": "doc"
           }
         }
       },
@@ -15898,6 +15898,23 @@
           }
         }
       },
+      "StorageDeletedResponse": {
+        "required": [
+          "deleted",
+          "bytesFreed"
+        ],
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytesFreed": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "StorageDeleteRequest": {
         "required": [
           "itemIds",
@@ -15913,23 +15930,6 @@
           },
           "confirmToken": {
             "type": "string"
-          }
-        }
-      },
-      "StorageDeletedResponse": {
-        "required": [
-          "deleted",
-          "bytesFreed"
-        ],
-        "type": "object",
-        "properties": {
-          "deleted": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "bytesFreed": {
-            "type": "integer",
-            "format": "int64"
           }
         }
       },
@@ -17512,86 +17512,6 @@
           }
         }
       },
-      "UpdateStorageLimitsRequest": {
-        "type": "object",
-        "properties": {
-          "totalBytes": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int64"
-          },
-          "defaultOrgBytes": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int64"
-          },
-          "warnPercent": {
-            "type": "integer",
-            "format": "int32",
-            "default": 80
-          }
-        }
-      },
-      "UpdateTrackerRequest": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "token": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "settings": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/TrackerSettings"
-              }
-            ]
-          },
-          "closeIssueOnResolve": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          },
-          "postRepliesToIssue": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          },
-          "removeToken": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          }
-        }
-      },
-      "UpdateUpdatesRequest": {
-        "required": [
-          "auto"
-        ],
-        "type": "object",
-        "properties": {
-          "auto": {
-            "type": "boolean"
-          }
-        }
-      },
       "UpdaterStatus": {
         "required": [
           "connected",
@@ -17694,6 +17614,86 @@
                 "$ref": "#/components/schemas/UpdateInstall"
               }
             ]
+          }
+        }
+      },
+      "UpdateStorageLimitsRequest": {
+        "type": "object",
+        "properties": {
+          "totalBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "defaultOrgBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "warnPercent": {
+            "type": "integer",
+            "format": "int32",
+            "default": 80
+          }
+        }
+      },
+      "UpdateTrackerRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "settings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TrackerSettings"
+              }
+            ]
+          },
+          "closeIssueOnResolve": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "postRepliesToIssue": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "removeToken": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "UpdateUpdatesRequest": {
+        "required": [
+          "auto"
+        ],
+        "type": "object",
+        "properties": {
+          "auto": {
+            "type": "boolean"
           }
         }
       },

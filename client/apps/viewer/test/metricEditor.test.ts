@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { columnKey, columnRef } from "../src/metrics/fields/PowerBiFields";
+import { measureKey, measureOf, measureOptions } from "../src/metrics/fields/SqlFields";
 import { fromQuery, ready, toQuery } from "../src/metrics/metricDraft";
 
 describe("the chart editor's Grafana queries", () => {
@@ -129,5 +130,38 @@ describe("the chart editor's web analytics queries", () => {
       metrics: ["visitors"],
       over: "total",
     });
+  });
+});
+
+describe("the chart editor's SQL queries", () => {
+  it("needs a table, a measure and, over time, a date column", () => {
+    expect(ready("postgres", fromQuery({ table: "shop.orders", measures: [{ fn: "count" }], over: "total" }))).toBe(
+      true,
+    );
+    expect(ready("postgres", fromQuery({ table: "shop.orders", measures: [{ fn: "count" }], over: "time" }))).toBe(
+      false,
+    );
+    expect(
+      ready("mysql", fromQuery({ table: "orders", measures: [{ fn: "count" }], over: "time", date: "created_at" })),
+    ).toBe(true);
+    expect(ready("sqlserver", fromQuery({ sql: "SELECT 1" }))).toBe(true);
+  });
+
+  it("offers sums and averages of number columns only", () => {
+    const options = measureOptions([
+      { name: "total", description: "shop.orders", kind: "column:number" },
+      { name: "status", description: "shop.orders", kind: "column:text" },
+    ]);
+    expect(options.map((o) => o.label)).toEqual([
+      "Count of rows",
+      "Sum of total",
+      "Average total",
+      "Largest total",
+      "Smallest total",
+      "Distinct total",
+      "Distinct status",
+    ]);
+    expect(measureOf(measureKey({ fn: "sum", column: "a b" }))).toEqual({ fn: "sum", column: "a b" });
+    expect(measureOf("count")).toEqual({ fn: "count" });
   });
 });

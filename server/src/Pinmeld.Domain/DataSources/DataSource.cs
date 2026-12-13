@@ -26,6 +26,15 @@ public static class DataSourceKinds
     /// <summary>Any API that answers with JSON, rows read from where they are in the answer.</summary>
     public const string HttpJson = "http-json";
 
+    /// <summary>A PostgreSQL database, read-only.</summary>
+    public const string Postgres = "postgres";
+
+    /// <summary>A MySQL or MariaDB database, read-only.</summary>
+    public const string MySql = "mysql";
+
+    /// <summary>A SQL Server or Azure SQL database, read-only.</summary>
+    public const string SqlServer = "sqlserver";
+
     /// <summary>A GitHub repository's releases or deployments: marks on charts.</summary>
     public const string GitHub = "github";
 

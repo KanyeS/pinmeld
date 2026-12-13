@@ -194,6 +194,34 @@ Each chart says:
 
 Numbers written as strings (`"12.5"`) count as numbers.
 
+### PostgreSQL, MySQL and SQL Server
+
+Pinmeld reads PostgreSQL, MySQL (and MariaDB) and SQL Server (and Azure SQL) databases. It never writes:
+
+- **Make a user that can only read**, and give Pinmeld that one. For example:
+  - PostgreSQL: `CREATE ROLE pinmeld LOGIN PASSWORD '…'; GRANT USAGE ON SCHEMA shop TO pinmeld; GRANT SELECT ON ALL TABLES IN SCHEMA shop TO pinmeld;`
+  - MySQL: `CREATE USER 'pinmeld'@'%' IDENTIFIED BY '…'; GRANT SELECT ON shop.* TO 'pinmeld'@'%';`
+  - SQL Server: `CREATE LOGIN pinmeld WITH PASSWORD = '…';` then, in the database, `CREATE USER pinmeld FOR LOGIN pinmeld; ALTER ROLE db_datareader ADD MEMBER pinmeld;`
+- Every query is **one statement that starts with SELECT or WITH**, and runs in a transaction that is read-only
+  (PostgreSQL, MySQL) and always rolled back (all three), with 15 seconds to finish.
+- **Where it is.** Pinmeld connects to databases on the public internet, or on a private network the instance allows
+  (see [Sources on a private network](#sources-on-a-private-network)). It looks the host up, checks the address, and
+  connects to that address.
+- **Encryption**: `require` (the default) encrypts the connection; `verify` also checks the server's certificate
+  (against its certificate authority; SQL Server also checks the host name); `prefer` and `off` are for databases on a
+  private network.
+- **Schemas** (PostgreSQL and SQL Server): which schemas the chart builder and schema map show. Empty means all of them.
+
+**Making a chart.** Pick a **table**, then what to **measure**: a count of rows, or a column's sum, average, largest,
+smallest or distinct values. Then choose over time, along a **date column** (hour by hour for up to three days, else a
+day at a time, in UTC), or as totals. **By** breaks it down by a column of the table, or of a table it refers to:
+Pinmeld follows the foreign keys (up to three, such as orders → customers → regions) and writes the joins, so each row
+of the table is counted once. **Only where** keeps rows whose column is, or contains, a value. Pinmeld writes the SQL,
+checking every name against the database's schema, so anyone who can make charts can use the builder.
+
+**Writing SQL.** Organisation Admins can write the query themselves. `@from` and `@to` are the chart's range. A time
+column in the answer becomes the chart's time axis, and the other columns its series.
+
 ### GitHub releases and deploys
 
 GitHub releases or deployments, drawn as marks on other charts so a dip can be matched to a release.

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.Json;
@@ -415,15 +416,15 @@ internal sealed partial class IssueService(
         var body = new StringBuilder();
         body.AppendLine(Mentions.ToNames(comment.Body, names).Trim());
         body.AppendLine();
-        body.AppendLine($"**Page:** {Link(comment.PageUrl)}");
-        body.AppendLine($"**Reported by** {names.GetValueOrDefault(comment.AuthorUserId, "someone")} · {When(comment.CreatedAt, context)} · [View in Pinmeld]({origin}/comments/{comment.Id})");
+        body.AppendLine(CultureInfo.InvariantCulture, $"**Page:** {Link(comment.PageUrl)}");
+        body.AppendLine(CultureInfo.InvariantCulture, $"**Reported by** {names.GetValueOrDefault(comment.AuthorUserId, "someone")} · {When(comment.CreatedAt, context)} · [View in Pinmeld]({origin}/comments/{comment.Id})");
         if (replies.Count > 0)
         {
             body.AppendLine();
-            body.AppendLine($"**Replies ({replies.Count})**");
+            body.AppendLine(CultureInfo.InvariantCulture, $"**Replies ({replies.Count})**");
             foreach (var reply in replies)
             {
-                body.AppendLine($"- **{names.GetValueOrDefault(reply.AuthorUserId, "someone")}:** {Mentions.ToNames(reply.Body, names).Replace('\n', ' ')}");
+                body.AppendLine(CultureInfo.InvariantCulture, $"- **{names.GetValueOrDefault(reply.AuthorUserId, "someone")}:** {Mentions.ToNames(reply.Body, names).Replace('\n', ' ')}");
             }
         }
 
@@ -432,30 +433,30 @@ internal sealed partial class IssueService(
             var c = ContextEndpoints.ToResponse(context);
             body.AppendLine();
             body.AppendLine("**Environment**");
-            body.AppendLine($"- **Browser:** {c.Browser} on {c.Os}, {c.ViewportWidth}×{c.ViewportHeight} @{c.DevicePixelRatio}x{(c.Zoom is { } z && Math.Abs(z - 1) > 0.01 ? $", zoomed to {Math.Round(z * 100)}%" : "")}");
+            body.AppendLine(CultureInfo.InvariantCulture, $"- **Browser:** {c.Browser} on {c.Os}, {c.ViewportWidth}×{c.ViewportHeight} @{c.DevicePixelRatio}x{(c.Zoom is { } z && Math.Abs(z - 1) > 0.01 ? $", zoomed to {Math.Round(z * 100)}%" : "")}");
             if (NetworkLine(c) is { } network)
             {
-                body.AppendLine($"- **Network:** {network}");
+                body.AppendLine(CultureInfo.InvariantCulture, $"- **Network:** {network}");
             }
 
             if (BuildNames(c.Scripts) is { Count: > 0 } builds)
             {
-                body.AppendLine($"- **Page build:** {string.Join(", ", builds.Select(name => $"`{name.Replace("`", "", StringComparison.Ordinal)}`"))}");
+                body.AppendLine(CultureInfo.InvariantCulture, $"- **Page build:** {string.Join(", ", builds.Select(name => $"`{name.Replace("`", "", StringComparison.Ordinal)}`"))}");
             }
 
             if (c.Selector.Length > 0)
             {
-                body.AppendLine($"- **Element:** `{ShortSelector(c.Selector).Replace("`", "", StringComparison.Ordinal)}`");
+                body.AppendLine(CultureInfo.InvariantCulture, $"- **Element:** `{ShortSelector(c.Selector).Replace("`", "", StringComparison.Ordinal)}`");
             }
 
             var failed = c.Network.Take(20).GroupBy(n => (n.Method, n.Url, n.Status)).Take(10).ToList();
             if (failed.Count > 0)
             {
                 body.AppendLine();
-                body.AppendLine($"**Failed requests ({c.Network.Count})**");
+                body.AppendLine(CultureInfo.InvariantCulture, $"**Failed requests ({c.Network.Count})**");
                 foreach (var n in failed)
                 {
-                    body.AppendLine($"- `{n.Key.Method}` {n.Key.Url} → {(n.Key.Status == 0 ? "failed" : n.Key.Status)}{(n.Count() > 1 ? $" ×{n.Count()}" : "")}");
+                    body.AppendLine(CultureInfo.InvariantCulture, $"- `{n.Key.Method}` {n.Key.Url} → {(n.Key.Status == 0 ? "failed" : n.Key.Status)}{(n.Count() > 1 ? $" ×{n.Count()}" : "")}");
                 }
             }
 
@@ -463,10 +464,10 @@ internal sealed partial class IssueService(
             if (logged.Count > 0)
             {
                 body.AppendLine();
-                body.AppendLine($"**Console ({c.Console.Count})**");
+                body.AppendLine(CultureInfo.InvariantCulture, $"**Console ({c.Console.Count})**");
                 foreach (var e in logged)
                 {
-                    body.AppendLine($"- `{e.Key.Level}` {e.Key.Message.Replace('\n', ' ')}{(e.Count() > 1 ? $" ×{e.Count()}" : "")}");
+                    body.AppendLine(CultureInfo.InvariantCulture, $"- `{e.Key.Level}` {e.Key.Message.Replace('\n', ' ')}{(e.Count() > 1 ? $" ×{e.Count()}" : "")}");
                 }
             }
         }
