@@ -1,3 +1,5 @@
+import designCss from "./styles/design-view.css?inline";
+
 /**
  * A Figma frame drawn over the page, to compare the build with its design. It lives in its own closed shadow root, takes
  * no clicks (the page and the comment marks stay usable under it), and draws from bytes on a canvas, so the page's own
@@ -45,12 +47,7 @@ export class DesignView {
     this.#host = document.createElement("pinmeld-design");
     const root = this.#host.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
-    style.textContent = `
-      :host { all: initial; }
-      canvas { position: absolute; left: 0; top: 0; display: block; transform-origin: 0 0; }
-      .line { position: fixed; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #f43f5e;
-              box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6); display: none; }
-    `;
+    style.textContent = designCss;
     this.#canvas = document.createElement("canvas");
     const shrink = Math.min(1, MAX_CANVAS_SIDE / Math.max(bitmap.width, bitmap.height));
     this.#canvas.width = Math.max(1, Math.round(bitmap.width * shrink));

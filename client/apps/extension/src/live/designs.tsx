@@ -33,7 +33,7 @@ export class Designs {
 
   constructor(
     private readonly render: () => void,
-    private readonly note: (text: string) => void,
+    private readonly notes: { show(text: string): void },
   ) {
     window.addEventListener(
       "pointerdown",
@@ -77,12 +77,8 @@ export class Designs {
     try {
       await call({ type: "live.commentDesign", annotationId, ...point });
     } catch (e) {
-      this.note(`The comment is saved, but not which design it was made against: ${messageOf(e)}`);
+      this.notes.show(`The comment is saved, but not which design it was made against: ${messageOf(e)}`);
     }
-  }
-
-  clearDraft(): void {
-    this.#draftPoint = null;
   }
 
   ensureAttached(): void {
@@ -95,8 +91,12 @@ export class Designs {
     this.#view = null;
   }
 
-  /** Under the comment tools: a way to show the page's design, and its controls while it's shown. */
-  parts(): ComponentChild {
+  /**
+   * Under the comment tools: a way to show the page's design, and its controls while it's shown. Asks for the page's
+   * designs in `projectId` (null: none) the first time for each address and product; the answer renders again.
+   */
+  parts(projectId: string | null): ComponentChild {
+    void this.load(projectId, location.href);
     if (this.#designs.length === 0) return null;
     const shown = this.#shown;
     const chosen = this.#designs.find((d) => d.frame.id === this.#chosen) ?? (this.#designs[0] as PageDesign);
@@ -232,7 +232,7 @@ export class Designs {
       bitmap.close();
       this.#shown = design;
     } catch (e) {
-      this.note(`Couldn't show the design: ${messageOf(e)}`);
+      this.notes.show(`Couldn't show the design: ${messageOf(e)}`);
     } finally {
       this.#loading = false;
       this.render();

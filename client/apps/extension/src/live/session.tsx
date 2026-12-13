@@ -146,12 +146,8 @@ export class LiveSession {
   /** A short message under the header (sharing results, how to move the panel). */
   readonly #note = new FlashNote(() => this.#render());
   readonly #features = new FeaturePick(() => this.#render());
+  readonly #designs = new Designs(() => this.#render(), this.#note); // the page's Figma designs
   /** The last "Share this page" link, shown until closed. */
-  /** The page's Figma designs, and the view that compares the page with one. */
-  readonly #designs = new Designs(
-    () => this.#render(),
-    (text) => this.#note.show(text),
-  );
   readonly #share = new ShareFlow(
     () => this.#render(),
     (text) => this.#note.show(text),
@@ -551,7 +547,6 @@ export class LiveSession {
     this.#carry.clear();
     this.#draft = null;
     this.#draftText = EMPTY_DRAFT;
-    this.#designs.clearDraft();
     this.#overlay.handle({ type: "clearDraft" });
     this.#render();
   }
@@ -695,11 +690,9 @@ export class LiveSession {
 
   /** The Comments tab: tools for a new comment, the draft being written, and the page's comments. */
   #commentsView(): ComponentChild[] {
-    // Once per address and product; the answer renders again.
-    void this.#designs.load(this.#init.features.figma ? (this.#target?.id ?? null) : null, location.href);
     return [
       this.#target ? this.#toolbar(this.#target) : cannotComment(this.#init.projects.length > 0),
-      this.#designs.parts(),
+      this.#designs.parts(this.#init.features.figma ? (this.#target?.id ?? null) : null),
       this.#draft && this.#carry.from && <p className="hint">On {this.#carry.from.url}: it's saved there.</p>,
       this.#draft && this.#draftBox(),
       this.#error && <p className="error">{this.#error}</p>,
