@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { type BoardExportData, boardJson } from "../src/boards/boardExport";
+import type { BoardExportData } from "../src/boards/boardExport";
 import { boardFromJson, isBoardJson } from "../src/boards/boardImport";
+import { boardJson } from "../src/boards/boardOutline";
 import { type KanbanExportData, kanbanCsv, kanbanJson } from "../src/kanban/kanbanExport";
 import { dateOf, kanbanFromCsv, kanbanFromJson, parseCsv, rekey } from "../src/kanban/kanbanImport";
 import type { Column, Task } from "../src/kanban/kanbanModel";

@@ -6,8 +6,10 @@ import { summaryDocs } from "@/docs/links";
 import type { TaskSummary } from "@/kanban/kanbanApi";
 import {
   type ArrowAnimation,
+  type ArrowSketch,
   addArrow,
   addCard,
+  addShape,
   arrowAnimation,
   CARD_SIZES,
   type CardType,
@@ -17,6 +19,10 @@ import {
   updateArrow,
   updateCard,
 } from "./boardModel";
+import { uploadImage } from "./media";
+import { type Clip, pasteClip } from "./shapes/arrange";
+import { fromExcalidraw, type PendingImage, type XElement, type XFile } from "./shapes/excalidraw";
+import { isShapeKind, readPoints, readStyle, type ShapeData } from "./shapes/shapeModel";
 
 /**
  * A board from our JSON export: cards where they were, their sizes and colours, columns with their cards, and the
@@ -38,11 +44,31 @@ export interface ImportedCard {
   body: string;
   meta?: string;
   url?: string;
+  /** A drawing's shape and style. */
+  shape?: ShapeData;
+  groups?: string[];
+  z?: number;
 }
 
 export interface ImportedBoard {
   cards: ImportedCard[];
-  arrows: { from: string; to: string; label?: string; color?: string; animation?: ArrowAnimation }[];
+  arrows: {
+    from: string;
+    to: string;
+    label?: string;
+    color?: string;
+    animation?: ArrowAnimation;
+    sketch?: ArrowSketch;
+  }[];
+  /** From an Excalidraw file: its drawings as they'll be pasted, and pictures to upload. */
+  excalidraw?: Clip & { images: PendingImage[] };
+}
+
+/** An Excalidraw file as a board to import. */
+export function boardFromExcalidraw(value: { elements: XElement[]; files?: Record<string, XFile> }): ImportedBoard {
+  const clip = fromExcalidraw(value.elements, value.files ?? {});
+  if (!clip.cards.length && !clip.images.length) throw new Error("there's nothing in this drawing");
+  return { cards: [], arrows: [], excalidraw: clip };
 }
 
 /** Whether parsed JSON looks like our board export. */
@@ -53,7 +79,7 @@ export function isBoardJson(value: unknown): boolean {
 
 const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
-const TYPES: CardType[] = ["doc", "note", "image", "link", "column", "task", "chart", "table"];
+const TYPES: CardType[] = ["doc", "note", "image", "link", "column", "task", "chart", "table", "shape"];
 
 /** The board in our JSON export, checked: unknown card types and arrows to missing cards are left out. */
 export function boardFromJson(value: unknown): ImportedBoard {
@@ -65,14 +91,27 @@ export function boardFromJson(value: unknown): ImportedBoard {
     const type = card.type as CardType;
     if (!id || !TYPES.includes(type)) return [];
     const size = CARD_SIZES[type];
+    let shape: ShapeData | undefined;
+    if (type === "shape") {
+      const s = card.shape as Record<string, unknown> | undefined;
+      if (!s || !isShapeKind(s.kind)) return [];
+      const points = readPoints(s.points);
+      if ((s.kind === "line" || s.kind === "arrow" || s.kind === "draw") && !points) return [];
+      shape = { kind: s.kind, points, seed: num(s.seed, 1), ...readStyle((key) => s[key]) };
+    }
+    const groups = Array.isArray(card.groups) ? card.groups.filter((g): g is string => typeof g === "string") : [];
     return [
       {
         id,
         type,
         x: num(card.x, 0),
         y: num(card.y, 0),
-        w: Math.max(80, num(card.w, size.w)),
-        h: Math.max(40, num(card.h, size.h)),
+        // Drawings keep their size (a line can be thin); cards have a least size to be readable.
+        w: shape ? Math.max(1, num(card.w, size.w)) : Math.max(80, num(card.w, size.w)),
+        h: shape ? Math.max(1, num(card.h, size.h)) : Math.max(40, num(card.h, size.h)),
+        shape,
+        groups: groups.length ? groups : undefined,
+        z: num(card.z, 0),
         column: str(card.column),
         color: str(card.color),
         title: str(card.title) ?? "",
@@ -89,7 +128,26 @@ export function boardFromJson(value: unknown): ImportedBoard {
     const to = str(arrow.to);
     // Arrows for links are drawn by the board from the docs themselves.
     if (!from || !to || arrow.kind === "link" || !ids.has(from) || !ids.has(to)) return [];
-    return [{ from, to, label: str(arrow.label), color: str(arrow.color), animation: arrowAnimation(arrow.animation) }];
+    const sketch = arrow.sketch as Record<string, unknown> | undefined;
+    const style = sketch ? readStyle((key) => sketch[key]) : undefined;
+    return [
+      {
+        from,
+        to,
+        label: str(arrow.label),
+        color: str(arrow.color),
+        animation: arrowAnimation(arrow.animation),
+        sketch: style
+          ? {
+              strokeWidth: style.strokeWidth,
+              strokeStyle: style.strokeStyle,
+              roughness: style.roughness,
+              startHead: style.startHead,
+              endHead: style.endHead,
+            }
+          : undefined,
+      },
+    ];
   });
   return { cards, arrows };
 }
@@ -122,6 +180,20 @@ function placeCard(
   switch (card.type) {
     case "column":
       return as(addCard(doc, card, { type: "column", title: card.title }));
+    case "shape":
+      return card.shape
+        ? as(
+            addShape(doc, {
+              kind: card.shape.kind,
+              box: card,
+              points: card.shape.points,
+              text: card.body,
+              style: card.shape,
+              groups: card.groups,
+              seed: card.shape.seed,
+            }),
+          )
+        : note("Drawing");
     case "note":
       return as(addCard(doc, card, { type: "note", text: card.body, color: card.color }));
     case "link":
@@ -175,24 +247,45 @@ function fillBoard(doc: Y.Doc, data: ImportedBoard, lookups: Lookups): number {
   const ids = new Map<string, string>();
   let asNotes = 0;
   doc.transact(() => {
-    // Columns first, so cards can go in them.
-    const ordered = [...data.cards].sort((a, b) => (a.type === "column" ? 0 : 1) - (b.type === "column" ? 0 : 1));
+    // Columns first, so cards can go in them; then the rest in their stacking order.
+    const ordered = [...data.cards].sort(
+      (a, b) => (a.type === "column" ? 0 : 1) - (b.type === "column" ? 0 : 1) || (a.z ?? 0) - (b.z ?? 0),
+    );
     for (const card of ordered) {
       const { id, asNote } = placeCard(doc, card, lookups);
       if (asNote) asNotes++;
       ids.set(card.id, id);
       updateCard(doc, id, placement(card, byId, ids));
+      if (card.groups && !asNote) updateCard(doc, id, { groups: card.groups });
     }
     for (const arrow of data.arrows) {
       const from = ids.get(arrow.from);
       const to = ids.get(arrow.to);
-      const id = from && to ? addArrow(doc, from, to) : null;
+      const id = from && to ? addArrow(doc, from, to, arrow.sketch && { ...arrow.sketch, color: arrow.color }) : null;
       if (id && (arrow.label || arrow.color || arrow.animation)) {
         updateArrow(doc, id, { label: arrow.label, color: arrow.color, animation: arrow.animation });
       }
     }
+    // An Excalidraw drawing goes where it was drawn.
+    if (data.excalidraw?.cards.length) pasteClip(doc, data.excalidraw, { offset: 0 });
   }, LOCAL);
   return asNotes;
+}
+
+/** Uploads an Excalidraw file's pictures to the board and puts them where they were. */
+async function placeImages(doc: Y.Doc, boardId: string, images: PendingImage[]): Promise<number> {
+  let failed = 0;
+  for (const image of images) {
+    try {
+      const blob = await (await fetch(image.dataURL)).blob();
+      const mediaId = await uploadImage(boardId, blob.type ? blob : new Blob([blob], { type: image.mimeType }));
+      const id = addCard(doc, image, { type: "image", mediaId, w: Math.round(image.w), h: Math.round(image.h) });
+      updateCard(doc, id, { z: image.z });
+    } catch {
+      failed++;
+    }
+  }
+  return failed;
 }
 
 export interface BoardImportResult {
@@ -228,9 +321,14 @@ export async function createBoardFromImport(
     const docIds = new Set(tree.docs.map((d) => d.id));
     const byTitle = new Map(tree.docs.map((d) => [d.title.toLowerCase(), d.id]));
     asNotes = fillBoard(session.doc, data, { docIds, byTitle, tasks });
+    if (data.excalidraw?.images.length) asNotes += await placeImages(session.doc, created.id, data.excalidraw.images);
     await session.snapshot();
   } finally {
     await session.close();
   }
-  return { id: created.id, cards: data.cards.length, asNotes };
+  return {
+    id: created.id,
+    cards: data.cards.length + (data.excalidraw ? data.excalidraw.cards.length + data.excalidraw.images.length : 0),
+    asNotes,
+  };
 }

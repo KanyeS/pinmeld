@@ -8,12 +8,76 @@ import {
   useInternalNode,
 } from "@xyflow/react";
 import { Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useBoard } from "./boardContext";
-import { type ArrowAnimation, updateArrow } from "./boardModel";
+import { type ArrowAnimation, type ArrowSketch, updateArrow } from "./boardModel";
+import { drawShape } from "./shapes/shapeDraw";
+import { DEFAULT_STYLE } from "./shapes/shapeModel";
 
 /** An arrow someone drew (stored on the board), or one drawn for a [[link]] or a linked comment (not stored). */
-export type ArrowEdge = Edge<{ label?: string; color?: string; animation?: ArrowAnimation }, "arrow">;
+export type ArrowEdge = Edge<
+  { label?: string; color?: string; animation?: ArrowAnimation; sketch?: ArrowSketch },
+  "arrow"
+>;
+
+/** A steady number from an arrow's id, so its hand-drawn wobble is the same every time. */
+export function seedOf(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return (h >>> 0) % 2 ** 31;
+}
+
+/** An arrow drawn with the arrow tool: hand-drawn, with its own arrowheads, between where it leaves and meets the cards. */
+function SketchedArrow({
+  id,
+  from,
+  to,
+  color,
+  sketch,
+  selected,
+}: {
+  id: string;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  color?: string;
+  sketch: ArrowSketch;
+  selected?: boolean;
+}) {
+  const drawn = useMemo(
+    () =>
+      drawShape(
+        {
+          ...DEFAULT_STYLE,
+          ...sketch,
+          stroke: color,
+          kind: "arrow",
+          points: [from.x, from.y, to.x, to.y],
+          seed: seedOf(id),
+        },
+        0,
+        0,
+        "var(--board-ink)",
+      ),
+    [id, from.x, from.y, to.x, to.y, color, sketch],
+  );
+  return (
+    <g className={selected ? "board-sketch-arrow selected" : "board-sketch-arrow"}>
+      {drawn.paths.map((p, i) => (
+        <path
+          key={i}
+          d={p.d}
+          style={
+            p.paint === "fill"
+              ? { fill: p.color, stroke: "none" }
+              : { fill: "none", stroke: p.color, strokeWidth: p.width, strokeDasharray: p.dash }
+          }
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+    </g>
+  );
+}
 
 /** The animate button goes round: still, moving, moving slowly, still. */
 const NEXT_ANIMATION: Record<"none" | ArrowAnimation, ArrowAnimation | null> = {
@@ -63,7 +127,7 @@ function useFloatingPath(source: string, target: string) {
     targetX: end.x,
     targetY: end.y,
   });
-  return { path, labelX, labelY };
+  return { path, labelX, labelY, start, end };
 }
 
 export function ArrowEdgeView({ id, source, target, data, selected, markerEnd }: EdgeProps<ArrowEdge>) {
@@ -78,15 +142,33 @@ export function ArrowEdgeView({ id, source, target, data, selected, markerEnd }:
     if (label.trim() !== (data?.label ?? "")) updateArrow(doc, id, { label: label.trim() || null });
   };
   const animation = data?.animation ?? "none";
+  const sketch = data?.sketch;
   return (
     <>
+      {sketch && (
+        <SketchedArrow
+          id={id}
+          from={geometry.start}
+          to={geometry.end}
+          color={data?.color}
+          sketch={sketch}
+          selected={selected}
+        />
+      )}
       <BaseEdge
         id={id}
         path={geometry.path}
-        markerEnd={markerEnd}
+        markerEnd={sketch ? undefined : markerEnd}
         interactionWidth={16}
         className={data?.animation ? `board-arrow-${data.animation}` : undefined}
-        style={{ stroke: data?.color ?? "var(--board-arrow)", strokeWidth: selected ? 2.5 : 1.75 }}
+        style={
+          sketch
+            ? // The hand-drawn arrow shows; this line only animates (dashes moving) or stays out of sight.
+              data?.animation
+              ? { stroke: data?.color ?? "var(--board-arrow)", strokeWidth: sketch.strokeWidth, opacity: 0.6 }
+              : { stroke: "transparent", strokeWidth: sketch.strokeWidth }
+            : { stroke: data?.color ?? "var(--board-arrow)", strokeWidth: selected ? 2.5 : 1.75 }
+        }
       />
       {(editing || data?.label || (selected && canEdit)) && (
         <EdgeLabelRenderer>

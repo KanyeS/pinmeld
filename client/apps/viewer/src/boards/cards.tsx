@@ -66,7 +66,7 @@ export type CommentNode = Node<{ annotationId: string; label: string; status?: s
 export type BoardNode = CardNode | CommentNode;
 
 /** Handles on all four sides; with loose connections any of them starts or ends an arrow. */
-function Handles() {
+export function Handles() {
   return (
     <>
       {[Position.Top, Position.Right, Position.Bottom, Position.Left].map((p) => (
@@ -365,7 +365,7 @@ function CardButton({
 /* ------------------------------------------------------------------ notes */
 
 /** A note's text, kept in step with the shared Y.Text; others' typing keeps this person's caret in place. */
-function useSharedText(text: Y.Text, area: React.RefObject<HTMLTextAreaElement | null>) {
+export function useSharedText(text: Y.Text, area: React.RefObject<HTMLTextAreaElement | null>) {
   const [value, setValue] = useState(() => text.toString());
   const caret = useRef<[number, number] | null>(null);
   useEffect(() => {

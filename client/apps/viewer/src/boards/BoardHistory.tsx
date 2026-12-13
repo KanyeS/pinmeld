@@ -14,8 +14,9 @@ import { toNode } from "./BoardCanvas";
 import { boardQueries } from "./boardApi";
 import { BoardContext, type BoardContextValue } from "./boardContext";
 import { readArrows, readCards, replaceBoard } from "./boardModel";
-import { type BoardNode, nodeTypes } from "./cards";
+import type { BoardNode } from "./cards";
 import { type BoardEdge, edgeTypes } from "./edges";
+import { nodeTypes } from "./nodeTypes";
 
 interface Shown {
   revision: DocRevision;

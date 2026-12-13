@@ -3,17 +3,31 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Panel, useReactFlow } from "@xyflow/react";
 import {
+  ArrowRight,
+  Circle,
   Columns3,
+  Diamond,
+  Eraser,
   FilePlus2,
   FileText,
+  Grid3x3,
+  Hand,
   Image,
   LineChart,
   Link2,
+  Lock,
+  LockOpen,
   MessageSquare,
+  Minus,
+  MousePointer2,
   Network,
+  Pencil,
   Redo2,
+  Square,
   StickyNote,
+  Type,
   Undo2,
+  Wand,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
@@ -29,6 +43,7 @@ import { useBoard } from "./boardContext";
 import { type addCard, setBoardRange } from "./boardModel";
 import { useBoardRange } from "./boardRange";
 import { addImage, addLink, asUrl } from "./media";
+import type { Tool as ToolName, Tools } from "./shapes/tools";
 
 type NewCard = Parameters<typeof addCard>[2];
 
@@ -48,13 +63,31 @@ export interface BoardToolbarProps {
   undo: Y.UndoManager;
   /** Whether the board has charts (then it shows the time they cover). */
   hasCharts: boolean;
+  tools: Tools;
+  /** Shown under the toolbar: the style panel. */
+  children?: ReactNode;
 }
+
+/** The drawing tools, in the order their number keys go. */
+const DRAW_TOOLS: { tool: ToolName; title: string; icon: ReactNode }[] = [
+  { tool: "select", title: "Select (V or 1)", icon: <MousePointer2 /> },
+  { tool: "hand", title: "Move the board (H)", icon: <Hand /> },
+  { tool: "rectangle", title: "Rectangle (R or 2)", icon: <Square /> },
+  { tool: "diamond", title: "Diamond (D or 3)", icon: <Diamond /> },
+  { tool: "ellipse", title: "Ellipse (O or 4)", icon: <Circle /> },
+  { tool: "arrow", title: "Arrow (A or 5): from card to card to tie them", icon: <ArrowRight /> },
+  { tool: "line", title: "Line (L or 6)", icon: <Minus /> },
+  { tool: "draw", title: "Draw (P or 7)", icon: <Pencil /> },
+  { tool: "text", title: "Text (T or 8)", icon: <Type /> },
+  { tool: "eraser", title: "Eraser (E or 0)", icon: <Eraser /> },
+  { tool: "laser", title: "Laser pointer (K)", icon: <Wand /> },
+];
 
 type Popup = "doc" | "link" | "chart" | null;
 
 /** Add notes, docs, columns, links and pictures; show or hide the arrows for links and comments; undo and redo. */
 export function BoardToolbar(props: BoardToolbarProps) {
-  const { canEdit, onAdd, undo } = props;
+  const { canEdit, onAdd, undo, tools } = props;
   const [popup, setPopup] = useState<Popup>(null);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -94,6 +127,22 @@ export function BoardToolbar(props: BoardToolbarProps) {
       <div className="board-toolbar">
         {canEdit && (
           <>
+            {DRAW_TOOLS.map((t) => (
+              <Tool key={t.tool} title={t.title} active={tools.tool === t.tool} onClick={() => tools.setTool(t.tool)}>
+                {t.icon}
+              </Tool>
+            ))}
+            <Tool
+              title={tools.keepTool ? "Keep the tool after drawing: on (Q)" : "Keep the tool after drawing: off (Q)"}
+              active={tools.keepTool}
+              onClick={() => tools.setKeepTool(!tools.keepTool)}
+            >
+              {tools.keepTool ? <Lock /> : <LockOpen />}
+            </Tool>
+            <Tool title="Snap to grid (Ctrl ')" active={tools.grid} onClick={() => tools.setGrid(!tools.grid)}>
+              <Grid3x3 />
+            </Tool>
+            <span className="board-toolbar-gap" />
             <Tool title="Note (or double-click the board)" onClick={() => onAdd({ type: "note" })}>
               <StickyNote />
             </Tool>
@@ -189,6 +238,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
         />
       )}
       {error && <p className="board-toolbar-error">{error}</p>}
+      {props.children}
     </Panel>
   );
 }

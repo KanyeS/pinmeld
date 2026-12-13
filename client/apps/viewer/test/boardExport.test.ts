@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  type BoardExportData,
-  boardJson,
-  boardMarkdown,
-  boardSteps,
-  boardSvg,
-  itemName,
-  type Measure,
-  wrap,
-} from "../src/boards/boardExport";
+import { type BoardExportData, boardSteps, boardSvg, type Measure, wrap } from "../src/boards/boardExport";
+import { boardJson, boardMarkdown, itemName } from "../src/boards/boardOutline";
 
 /** Every character 7 px wide. */
 const measure: Measure = (text) => text.length * 7;
