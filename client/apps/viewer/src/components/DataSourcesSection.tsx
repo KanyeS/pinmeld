@@ -3,6 +3,7 @@ import { Button } from "@pinmeld/ui/components/button";
 import { Checkbox } from "@pinmeld/ui/components/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@pinmeld/ui/components/field";
 import { Input } from "@pinmeld/ui/components/input";
+import { Textarea } from "@pinmeld/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
 import { Database } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -164,27 +165,40 @@ function KindFields({
 }) {
   return (
     <>
-      {kind.fields.map((f) => (
-        <Field key={f.name}>
-          <FieldLabel htmlFor={`ds-${f.name}`}>{f.label}</FieldLabel>
-          <Input
-            id={`ds-${f.name}`}
-            type={f.secret ? "password" : "text"}
-            autoComplete="off"
-            required={f.required && !(f.secret && saved.includes(f.name))}
-            placeholder={
-              f.secret && saved.includes(f.name) ? "Saved. Type to replace it." : (f.placeholder ?? undefined)
-            }
-            value={(f.secret ? secrets[f.name] : settings[f.name]) ?? ""}
-            onChange={(e) =>
-              f.secret
-                ? setSecrets({ ...secrets, [f.name]: e.target.value })
-                : setSettings({ ...settings, [f.name]: e.target.value })
-            }
-          />
-          {f.help && <FieldDescription>{f.help}</FieldDescription>}
-        </Field>
-      ))}
+      {kind.fields.map((f) => {
+        const kept = f.secret && saved.includes(f.name);
+        const common = {
+          id: `ds-${f.name}`,
+          autoComplete: "off",
+          required: f.required && !kept,
+          placeholder: kept
+            ? f.multiline
+              ? "Saved. Paste a new one to replace it."
+              : "Saved. Type to replace it."
+            : (f.placeholder ?? undefined),
+          value: (f.secret ? secrets[f.name] : settings[f.name]) ?? "",
+          onChange: (e: { target: { value: string } }) =>
+            f.secret
+              ? setSecrets({ ...secrets, [f.name]: e.target.value })
+              : setSettings({ ...settings, [f.name]: e.target.value }),
+        };
+        return (
+          <Field key={f.name}>
+            <FieldLabel htmlFor={common.id}>{f.label}</FieldLabel>
+            {f.multiline ? (
+              <Textarea
+                {...common}
+                rows={4}
+                spellCheck={false}
+                className="max-h-28 font-mono text-xs [-webkit-text-security:disc] [field-sizing:fixed]"
+              />
+            ) : (
+              <Input {...common} type={f.secret ? "password" : "text"} />
+            )}
+            {f.help && <FieldDescription>{f.help}</FieldDescription>}
+          </Field>
+        );
+      })}
     </>
   );
 }

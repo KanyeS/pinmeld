@@ -23,6 +23,8 @@ export const siteMapApi = {
   stop: (docId: string, runId: string) =>
     api.post("/api/docs/{docId}/sitemap/runs/{runId}/stop", { params: { path: { docId, runId } } }),
   audits: (docId: string) => api.get("/api/docs/{docId}/sitemap/audits", map(docId)),
+  search: (docId: string, url: string) =>
+    api.get("/api/docs/{docId}/sitemap/search", { params: { path: { docId }, query: { url } } }),
   audit: (docId: string, url: string, strategy: "mobile" | "desktop") =>
     api.post("/api/docs/{docId}/sitemap/audits", { ...map(docId), body: { url, strategy } }),
 };
@@ -53,6 +55,14 @@ export const siteMapQueries = {
     }),
   audits: (docId: string) =>
     queryOptions({ queryKey: ["sitemaps", docId, "audits"], queryFn: () => siteMapApi.audits(docId) }),
+  /** A page's Google search numbers; 404 (an error here) when no Search Console property covers the site. */
+  search: (docId: string, url: string) =>
+    queryOptions({
+      queryKey: ["sitemaps", docId, "search", url],
+      queryFn: () => siteMapApi.search(docId, url),
+      staleTime: 15 * 60_000,
+      retry: false,
+    }),
   server: (docId: string) =>
     queryOptions({ queryKey: ["sitemaps", docId, "server"], queryFn: () => siteMapApi.server(docId) }),
 };

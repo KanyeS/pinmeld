@@ -518,6 +518,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/docs/{docId}/sitemap/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page's Google search numbers over the last 28 days (?url=), from a Search Console property shared with the map's space; 404 without one */
+        get: {
+            parameters: {
+                query?: {
+                    url?: string;
+                };
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapSearchResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites": {
         parameters: {
             query?: never;
@@ -9647,6 +9687,17 @@ export interface components {
             url?: null | string;
             tenantId?: null | string;
         };
+        SearchQueryRow: {
+            query: string;
+            /** Format: double */
+            clicks: null | number;
+            /** Format: double */
+            impressions: null | number;
+            /** Format: double */
+            ctr: null | number;
+            /** Format: double */
+            position: null | number;
+        };
         SetAudienceRequest: {
             teamIds: string[];
         };
@@ -9685,6 +9736,7 @@ export interface components {
             required: boolean;
             placeholder: null | string;
             help: null | string;
+            multiline: boolean;
         };
         ShareDocWithOrganizationRequest: {
             canEdit: boolean;
@@ -9906,6 +9958,22 @@ export interface components {
             timeZone: string;
             /** Format: int32 */
             maxPages: number;
+        };
+        SiteMapSearchResponse: {
+            source: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: double */
+            clicks: null | number;
+            /** Format: double */
+            impressions: null | number;
+            /** Format: double */
+            ctr: null | number;
+            /** Format: double */
+            position: null | number;
+            queries: components["schemas"]["SearchQueryRow"][];
         };
         SiteMapServerResponse: {
             available: boolean;
@@ -10633,6 +10701,7 @@ export type ResultMarker = components['schemas']['ResultMarker'];
 export type Role = components['schemas']['Role'];
 export type SaveSignInProviderRequest = components['schemas']['SaveSignInProviderRequest'];
 export type SaveTrackerAppRequest = components['schemas']['SaveTrackerAppRequest'];
+export type SearchQueryRow = components['schemas']['SearchQueryRow'];
 export type SetAudienceRequest = components['schemas']['SetAudienceRequest'];
 export type SetCommentFeatureRequest = components['schemas']['SetCommentFeatureRequest'];
 export type SetGrantRequest = components['schemas']['SetGrantRequest'];
@@ -10663,6 +10732,7 @@ export type SiteMapRouteRule = components['schemas']['SiteMapRouteRule'];
 export type SiteMapRunDetailResponse = components['schemas']['SiteMapRunDetailResponse'];
 export type SiteMapRunResponse = components['schemas']['SiteMapRunResponse'];
 export type SiteMapScheduleSettings = components['schemas']['SiteMapScheduleSettings'];
+export type SiteMapSearchResponse = components['schemas']['SiteMapSearchResponse'];
 export type SiteMapServerResponse = components['schemas']['SiteMapServerResponse'];
 export type SiteMapSkeleton = components['schemas']['SiteMapSkeleton'];
 export type SiteMapSummaryResponse = components['schemas']['SiteMapSummaryResponse'];

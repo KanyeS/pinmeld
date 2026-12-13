@@ -453,6 +453,44 @@
         }
       }
     },
+    "/api/docs/{docId}/sitemap/search": {
+      "get": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "A page\u0027s Google search numbers over the last 28 days (?url=), from a Search Console property shared with the map\u0027s space; 404 without one",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapSearchResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sites": {
       "get": {
         "tags": [
@@ -14209,6 +14247,49 @@
           }
         }
       },
+      "SearchQueryRow": {
+        "required": [
+          "query",
+          "clicks",
+          "impressions",
+          "ctr",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "clicks": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "impressions": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "ctr": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "position": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "SetAudienceRequest": {
         "required": [
           "teamIds"
@@ -14360,7 +14441,8 @@
           "secret",
           "required",
           "placeholder",
-          "help"
+          "help",
+          "multiline"
         ],
         "type": "object",
         "properties": {
@@ -14387,6 +14469,9 @@
               "null",
               "string"
             ]
+          },
+          "multiline": {
+            "type": "boolean"
           }
         }
       },
@@ -15338,6 +15423,66 @@
           "maxPages": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "SiteMapSearchResponse": {
+        "required": [
+          "source",
+          "from",
+          "to",
+          "clicks",
+          "impressions",
+          "ctr",
+          "position",
+          "queries"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "clicks": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "impressions": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "ctr": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "position": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchQueryRow"
+            }
           }
         }
       },
@@ -17622,10 +17767,10 @@
       "name": "Data sources"
     },
     {
-      "name": "Sites"
+      "name": "Site maps"
     },
     {
-      "name": "Site maps"
+      "name": "Sites"
     },
     {
       "name": "Activity"

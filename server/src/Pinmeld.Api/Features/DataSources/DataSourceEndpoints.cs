@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace Pinmeld.Api.Features.DataSources;
 
-public sealed record SettingFieldResponse(string Name, string Label, bool Secret, bool Required, string? Placeholder, string? Help);
+public sealed record SettingFieldResponse(string Name, string Label, bool Secret, bool Required, string? Placeholder, string? Help, bool Multiline);
 
 /// <param name="ThisServerUrl">For instance administrators, on Prometheus: the address of the Prometheus watching this server, if it has one.</param>
 public sealed record DataSourceKindResponse(string Kind, string Name, IReadOnlyList<SettingFieldResponse> Fields, bool RawQueryNeedsAdmin, int CacheSeconds, string? ThisServerUrl = null);
@@ -72,7 +72,7 @@ internal static class DataSourceEndpoints
         return TypedResults.Ok(queries.Adapters
             .Where(a => !demo.Enabled || a.Kind == DataSourceKinds.Sample)
             .OrderBy(a => a.Kind == DataSourceKinds.Sample ? 1 : 0).ThenBy(a => a.DisplayName)
-            .Select(a => new DataSourceKindResponse(a.Kind, a.DisplayName, [.. a.Fields.Select(f => new SettingFieldResponse(f.Name, f.Label, f.Secret, f.Required, f.Placeholder, f.Help))],
+            .Select(a => new DataSourceKindResponse(a.Kind, a.DisplayName, [.. a.Fields.Select(f => new SettingFieldResponse(f.Name, f.Label, f.Secret, f.Required, f.Placeholder, f.Help, f.Multiline))],
                 a.RawQueryNeedsAdmin, (int)a.CacheFor.TotalSeconds, a.Kind == DataSourceKinds.Prometheus ? self : null))
             .ToList());
     }
@@ -112,7 +112,11 @@ internal static class DataSourceEndpoints
         }
 
         var name = (request.Name ?? "").Trim();
-        demo.CheckText(name);
+        if (demo.Enabled)
+        {
+            demo.CheckText(name);
+        }
+
         if (name.Length is 0 or > 100)
         {
             return Invalid("name", "Give it a name of up to 100 characters.");
@@ -171,7 +175,11 @@ internal static class DataSourceEndpoints
         if (request.Name is { } newName)
         {
             newName = newName.Trim();
-            demo.CheckText(newName);
+            if (demo.Enabled)
+            {
+                demo.CheckText(newName);
+            }
+
             if (newName.Length is 0 or > 100)
             {
                 return Invalid("name", "Give it a name of up to 100 characters.");
@@ -358,6 +366,13 @@ internal static class DataSourceEndpoints
         }
 
         var errors = new Dictionary<string, string>(adapter.Validate(plain));
+        var given = (secrets ?? new Dictionary<string, string>()).Where(s => !string.IsNullOrEmpty(s.Value) && adapter.Fields.Any(f => f.Secret && f.Name == s.Key))
+            .ToDictionary(s => s.Key, s => s.Value.Trim(), StringComparer.Ordinal);
+        foreach (var (field, message) in adapter.ValidateSecrets(given))
+        {
+            errors.TryAdd(field, message);
+        }
+
         foreach (var field in adapter.Fields.Where(f => f.Required))
         {
             if (!(field.Secret ? hidden.ContainsKey(field.Name) : plain.ContainsKey(field.Name)))

@@ -13,10 +13,13 @@ import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-
 import { Spinner } from "@pinmeld/ui/components/spinner";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Crosshair, ExternalLink, Gauge, MessageSquarePlus } from "lucide-react";
+import { Crosshair, ExternalLink, Gauge, MessageSquarePlus, Search as SearchIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useMe } from "@/App";
 import { ErrorText } from "@/components/Layout";
+import { ApiError } from "@/lib/api";
 import { formatBytes, timeAgo } from "@/lib/format";
+import { formatValue } from "@/metrics/chartModel";
 import { type CommentTarget, IssueCommentDialog } from "./IssueCommentDialog";
 import { SkeletonView } from "./Skeleton";
 import { siteMapApi, siteMapQueries } from "./siteMapApi";
@@ -262,6 +265,7 @@ function PageDetail({
       </section>
 
       {page.timing && <Timing page={page} />}
+      {!page.error && <Search page={page} context={context} />}
       {!page.error && <Audits page={page} context={context} />}
 
       {commenting && <IssueCommentDialog target={commenting} context={context} onClose={() => setCommenting(null)} />}
@@ -434,6 +438,71 @@ function scoreColour(score: number | null | undefined): string {
     : score >= 50
       ? "text-amber-600 dark:text-amber-400"
       : "text-red-600 dark:text-red-400";
+}
+
+/**
+ * Google search over the last 28 days, from a Search Console property shared with the map's space: clicks,
+ * impressions, and the searches people clicked it from. Shows nothing when no property covers the site.
+ */
+function Search({ page, context }: { page: SiteMapPageResponse; context: PanelContext }) {
+  const { me } = useMe();
+  const search = useQuery({ ...siteMapQueries.search(context.docId, page.url), enabled: me.features.dataSources });
+  if (!me.features.dataSources || (search.error instanceof ApiError && search.error.status === 404)) return null;
+  const s = search.data;
+  const n = (v: number | null | undefined, unit?: string) => (typeof v === "number" ? formatValue(v, unit) : "—");
+  return (
+    <section>
+      <h3 className="mb-1 flex items-center gap-1.5 font-medium">
+        <SearchIcon className="size-4" /> Google search
+      </h3>
+      {search.isPending && <p className="text-xs text-muted-foreground">Asking Search Console…</p>}
+      <ErrorText error={search.error} />
+      {s && (
+        <>
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {[
+              ["Clicks", n(s.clicks)],
+              ["Impressions", n(s.impressions)],
+              ["Click rate", n(s.ctr, "%")],
+              ["Position", typeof s.position === "number" ? s.position.toFixed(1) : "—"],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <div className="text-lg font-semibold">{value}</div>
+                <div className="text-xs text-muted-foreground">{label}</div>
+              </div>
+            ))}
+          </div>
+          {s.queries.length > 0 && (
+            <table className="mt-2 w-full text-xs">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-0.5 pr-2 font-medium">Searched for</th>
+                  <th className="py-0.5 pr-2 text-right font-medium">Clicks</th>
+                  <th className="py-0.5 text-right font-medium">Position</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.queries.map((q) => (
+                  <tr key={q.query} className="border-t">
+                    <td className="max-w-0 truncate py-0.5 pr-2" title={q.query}>
+                      {q.query}
+                    </td>
+                    <td className="py-0.5 pr-2 text-right tabular-nums">{n(q.clicks)}</td>
+                    <td className="py-0.5 text-right tabular-nums">
+                      {typeof q.position === "number" ? q.position.toFixed(1) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="mt-1 text-xs text-muted-foreground">
+            The last 28 days, from {s.source} (Search Console). Its numbers arrive two or three days late.
+          </p>
+        </>
+      )}
+    </section>
+  );
 }
 
 /** PageSpeed Insights: Google runs Lighthouse on the public page. */

@@ -73,6 +73,41 @@ Prometheus, Loki, Graphite, Tempo, Jaeger, Zipkin, Elasticsearch, OpenSearch, Cl
 Monitor and Grafana's test data. When someone else imports a dashboard, those panels are left out and listed on the board.
 The token's own Grafana permissions apply as well.
 
+### Google Analytics and Search Console
+
+One source covers both, with one Google service account.
+
+1. In [Google Cloud](https://console.cloud.google.com/), pick or make a project and turn on the **Google Analytics Data
+   API** and the **Google Search Console API** (APIs & Services → Library).
+2. Go to **IAM & Admin → Service accounts → Create service account**. It needs no roles in the project. Open it, then
+   **Keys → Add key → Create new key → JSON**, which downloads the key file.
+3. Give its email (`…@….iam.gserviceaccount.com`) read access:
+   - **Analytics:** Admin → Property access management → **+** → the email, with the Viewer role.
+   - **Search Console:** Settings → Users and permissions → **Add user** → the email, with Restricted permission.
+4. In Pinmeld, connect a **Google Analytics & Search Console** source with:
+   - **GA4 property ID**: the number under Admin → Property details. Leave it empty for Search Console only;
+   - **Search Console property** as Search Console names it: `sc-domain:example.com` for a domain property, or
+     `https://www.example.com/` (with its slash) for an address prefix. Leave it empty for Analytics only;
+   - the **service account key**: paste the whole JSON file.
+
+**Test** signs in as the service account and reads each property. If Google refuses, the message names the email to
+give access to.
+
+**Making a chart.** Pick metrics from the property's own list, custom ones included (up to five). Then choose:
+
+- **Over time**, one line per metric: a point a day, or an hour for ranges of up to three days;
+- **Totals, biggest first**, a table: for example sessions by page, or Search Console clicks by query.
+
+**By** breaks a chart down by a dimension, such as country, page or device. Over time that's one line per value, for the
+biggest few, and only one metric. **Only where** filters by a dimension, for example pages starting `/blog`.
+
+Google keeps each property to a few thousand requests a day, so Pinmeld keeps Google's answers for 15 minutes. Days are
+in UTC. Search Console's numbers arrive two or three days late, one day at a time.
+
+**On site maps.** When a Google source with a Search Console property is shared with a site map's space and covers its
+site, each page's panel shows **Google search** for the last 28 days: clicks, impressions, click rate, average position,
+and the searches people clicked it from.
+
 ### GitHub releases and deploys
 
 GitHub releases or deployments, drawn as marks on other charts so a dip can be matched to a release.

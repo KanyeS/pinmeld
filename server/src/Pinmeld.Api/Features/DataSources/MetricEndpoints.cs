@@ -100,8 +100,12 @@ internal static class MetricEndpoints
         }
 
         var name = (request.Name ?? "").Trim();
-        demo.CheckText(name);
-        demo.CheckText(request.Description);
+        if (demo.Enabled)
+        {
+            demo.CheckText(name);
+            demo.CheckText(request.Description);
+        }
+
         if (await ProblemAsync(orgId, request.ProjectId, null, name, request.Description, request.Query, request.View, request.DefaultRange, source, access, db, queries, ct) is { } problem)
         {
             return problem;
@@ -165,8 +169,12 @@ internal static class MetricEndpoints
         }
 
         var name = request.Name?.Trim() ?? metric.Name;
-        demo.CheckText(name, metric.Name);
-        demo.CheckText(request.Description, metric.Description);
+        if (demo.Enabled)
+        {
+            demo.CheckText(name, metric.Name);
+            demo.CheckText(request.Description, metric.Description);
+        }
+
         var query = request.Query ?? JsonDocument.Parse(metric.QueryJson).RootElement;
         if (await ProblemAsync(metric.OrganizationId, metric.ProjectId, metric.Id, name, request.Description, query, request.View, request.DefaultRange,
             found.Source!, access, db, queries, ct, queryChanged: request.Query is not null) is { } problem)

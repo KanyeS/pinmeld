@@ -106,6 +106,7 @@ try
     app.MapDataSourceEndpoints();
     app.MapMetricEndpoints();
     app.MapGrafanaEndpoints();
+    app.MapSiteMapSearchEndpoints();
     Pinmeld.Api.Features.Sites.SiteEndpoints.MapSiteEndpoints(app);
     Pinmeld.Api.Features.SiteMaps.SiteMapEndpoints.MapSiteMapEndpoints(app);
     Pinmeld.Api.Features.SiteMaps.SiteMapServerEndpoints.MapSiteMapServerEndpoints(app);

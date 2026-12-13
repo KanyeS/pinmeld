@@ -113,7 +113,8 @@ internal sealed record SourceContext(Guid SourceId, IReadOnlyDictionary<string, 
 public sealed class DataSourceException(string message) : Exception(message);
 
 /// <summary>A setting or secret a kind of data source takes, for the apps' forms.</summary>
-public sealed record SettingField(string Name, string Label, bool Secret = false, bool Required = false, string? Placeholder = null, string? Help = null);
+/// <param name="Multiline">Pasted as several lines (a key file), so shown as a text area.</param>
+public sealed record SettingField(string Name, string Label, bool Secret = false, bool Required = false, string? Placeholder = null, string? Help = null, bool Multiline = false);
 
 /// <summary>
 /// One kind of data source (Prometheus, Google Analytics, Power BI...). Each is a singleton; endpoints never know which
@@ -136,6 +137,9 @@ internal interface IDataSourceAdapter
 
     /// <summary>What's wrong with these settings, if anything (field name → message).</summary>
     IReadOnlyDictionary<string, string> Validate(IReadOnlyDictionary<string, string> settings);
+
+    /// <summary>What's wrong with the secrets being saved (only those given now), if anything (field name → message).</summary>
+    IReadOnlyDictionary<string, string> ValidateSecrets(IReadOnlyDictionary<string, string> secrets) => new Dictionary<string, string>();
 
     /// <summary>What's wrong with this query, if anything.</summary>
     string? ValidateQuery(JsonElement query);

@@ -1,0 +1,152 @@
+/** The chart editor's query, as it holds it while it's edited, and the query each kind of source is sent. */
+
+/** A query as the editor holds it: every kind's fields, of which the source's kind uses some. */
+export interface Draft {
+  promql: string;
+  legend: string;
+  series: string[];
+  /** Grafana: the data source the query goes to, and the rest of its target (kept as it was when editing one). */
+  grafanaUid: string;
+  grafanaBase: Record<string, unknown>;
+  /** Grafana, edited as JSON: the targets as Grafana sends them. */
+  grafanaJson: string;
+  grafanaAdvanced: boolean;
+  /** Google: which API, its metrics, over time or as totals, broken down by a dimension, and filtered. */
+  googleApi: "ga4" | "searchconsole";
+  googleMetrics: string[];
+  googleOver: "time" | "total";
+  googleBreakdown: string;
+  googleFilter: { dimension: string; match: "exact" | "contains" | "beginsWith"; value: string };
+}
+
+export const EMPTY: Draft = {
+  promql: "",
+  legend: "",
+  series: [],
+  grafanaUid: "",
+  grafanaBase: {},
+  grafanaJson: "",
+  grafanaAdvanced: false,
+  googleApi: "ga4",
+  googleMetrics: [],
+  googleOver: "time",
+  googleBreakdown: "",
+  googleFilter: { dimension: "", match: "exact", value: "" },
+};
+
+function googleQuery(d: Draft): Record<string, unknown> {
+  const q: Record<string, unknown> = { api: d.googleApi, metrics: d.googleMetrics, over: d.googleOver };
+  if (d.googleBreakdown) q.breakdown = d.googleBreakdown;
+  if (d.googleFilter.dimension && d.googleFilter.value.trim())
+    q.filter = { ...d.googleFilter, value: d.googleFilter.value.trim() };
+  return q;
+}
+
+const googleReady = (d: Draft) =>
+  d.googleMetrics.length > 0 &&
+  d.googleMetrics.length <= 5 &&
+  !(d.googleOver === "time" && d.googleBreakdown && d.googleMetrics.length > 1);
+
+/** Grafana data source types whose targets are a query string in `expr` and series names in `legendFormat`. */
+export const EXPR_TYPES = new Set(["prometheus", "loki"]);
+
+/** The fields of a Grafana target the form shows; a target with others is edited as JSON. */
+const FORM_KEYS = new Set([
+  "refId",
+  "datasource",
+  "expr",
+  "legendFormat",
+  "range",
+  "instant",
+  "editorMode",
+  "interval",
+  "exemplar",
+  "format",
+  "intervalFactor",
+  "step",
+  "queryType",
+]);
+
+export function grafanaQueries(d: Draft): unknown[] | null {
+  if (!d.grafanaAdvanced) {
+    if (!d.grafanaUid || !d.promql.trim()) return null;
+    const target: Record<string, unknown> = {
+      ...d.grafanaBase,
+      refId: typeof d.grafanaBase.refId === "string" ? d.grafanaBase.refId : "A",
+      datasource: { uid: d.grafanaUid },
+      expr: d.promql,
+    };
+    if (d.legend.trim()) target.legendFormat = d.legend.trim();
+    else delete target.legendFormat;
+    return [target];
+  }
+  try {
+    const parsed: unknown = JSON.parse(d.grafanaJson);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function toQuery(kind: string, d: Draft): unknown {
+  if (kind === "sample") return { series: d.series.join(",") };
+  if (kind === "grafana") return { queries: grafanaQueries(d) ?? [] };
+  if (kind === "google") return googleQuery(d);
+  return d.legend.trim() ? { promql: d.promql, legend: d.legend.trim() } : { promql: d.promql };
+}
+
+export function fromQuery(query: unknown): Draft {
+  const q = (query ?? {}) as Record<string, unknown>;
+  if (q.api === "ga4" || q.api === "searchconsole") return fromGoogle(q);
+  if (Array.isArray(q.queries)) return fromGrafana(q.queries as Record<string, unknown>[]);
+  return {
+    ...EMPTY,
+    promql: typeof q.promql === "string" ? q.promql : "",
+    legend: typeof q.legend === "string" ? q.legend : "",
+    series: typeof q.series === "string" ? q.series.split(",").filter(Boolean) : [],
+  };
+}
+
+function fromGoogle(q: Record<string, unknown>): Draft {
+  const f = (q.filter ?? {}) as Record<string, unknown>;
+  return {
+    ...EMPTY,
+    googleApi: q.api === "searchconsole" ? "searchconsole" : "ga4",
+    googleMetrics: Array.isArray(q.metrics) ? q.metrics.filter((m): m is string => typeof m === "string") : [],
+    googleOver: q.over === "total" ? "total" : "time",
+    googleBreakdown: typeof q.breakdown === "string" ? q.breakdown : "",
+    googleFilter: {
+      dimension: typeof f.dimension === "string" ? f.dimension : "",
+      match: f.match === "contains" || f.match === "beginsWith" ? f.match : "exact",
+      value: typeof f.value === "string" ? f.value : "",
+    },
+  };
+}
+
+function fromGrafana(targets: Record<string, unknown>[]): Draft {
+  const only = targets.length === 1 ? targets[0] : undefined;
+  const ds = (only?.datasource ?? {}) as Record<string, unknown>;
+  const simple =
+    only !== undefined &&
+    typeof only.expr === "string" &&
+    typeof ds.uid === "string" &&
+    Object.keys(only).every((k) => FORM_KEYS.has(k));
+  return {
+    ...EMPTY,
+    promql: simple ? (only.expr as string) : "",
+    legend: simple && typeof only.legendFormat === "string" ? only.legendFormat : "",
+    grafanaUid: typeof ds.uid === "string" ? ds.uid : "",
+    grafanaBase: simple ? only : {},
+    grafanaJson: JSON.stringify(targets, null, 2),
+    grafanaAdvanced: !simple,
+  };
+}
+
+export const ready = (kind: string | undefined, d: Draft) =>
+  kind === "sample"
+    ? d.series.length > 0
+    : kind === "grafana"
+      ? grafanaQueries(d) !== null
+      : kind === "google"
+        ? googleReady(d)
+        : d.promql.trim().length > 0;

@@ -11,6 +11,7 @@ internal static class DataSourceSetup
         services.AddSingleton<IDataSourceAdapter, PrometheusAdapter>();
         services.AddSingleton<IDataSourceAdapter, GitHubAdapter>();
         services.AddSingleton<IDataSourceAdapter, GrafanaAdapter>();
+        services.AddSingleton<IDataSourceAdapter, GoogleAdapter>();
         services.AddSingleton<IDataSourceAdapter, SampleAdapter>();
         services.AddSingleton<MetricQueryService>();
         MetricQueryService.AddHttpClient(services);
