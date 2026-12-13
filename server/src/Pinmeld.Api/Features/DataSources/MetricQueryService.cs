@@ -210,6 +210,27 @@ internal sealed partial class MetricQueryService : IDisposable
         }
     }
 
+    /// <summary>Whether only organisation Admins may save or run this query (see <see cref="IDataSourceAdapter.NeedsAdminAsync"/>).</summary>
+    public async Task<bool> NeedsAdminAsync(DataSource source, JsonElement query, CancellationToken ct)
+    {
+        var adapter = Adapter(source.Kind) ?? throw new DataSourceException("This server doesn't know that kind of data source any more.");
+        if (adapter.RawQueryNeedsAdmin)
+        {
+            return true;
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(Timeout);
+        try
+        {
+            return await adapter.NeedsAdminAsync(Context(source), query, timeout.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new DataSourceException("It took too long to answer.");
+        }
+    }
+
     public void Dispose() => _limiter.Dispose();
 
     /// <summary>Counts a failed query, for the server's metrics. Always false, so the failure goes on to its handler.</summary>

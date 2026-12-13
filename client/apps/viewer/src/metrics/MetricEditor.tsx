@@ -5,7 +5,7 @@ import { Input } from "@pinmeld/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
 import { Textarea } from "@pinmeld/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { ErrorText } from "@/components/Layout";
 import { useAction } from "@/lib/query";
 import { CHART_KINDS, type ChartKind, type MetricView, readView } from "./chartModel";
@@ -26,26 +26,106 @@ interface Draft {
   promql: string;
   legend: string;
   series: string[];
+  /** Grafana: the data source the query goes to, and the rest of its target (kept as it was when editing one). */
+  grafanaUid: string;
+  grafanaBase: Record<string, unknown>;
+  /** Grafana, edited as JSON: the targets as Grafana sends them. */
+  grafanaJson: string;
+  grafanaAdvanced: boolean;
 }
 
-const EMPTY: Draft = { promql: "", legend: "", series: [] };
+const EMPTY: Draft = {
+  promql: "",
+  legend: "",
+  series: [],
+  grafanaUid: "",
+  grafanaBase: {},
+  grafanaJson: "",
+  grafanaAdvanced: false,
+};
 
-function toQuery(kind: string, d: Draft): unknown {
+/** Grafana data source types whose targets are a query string in `expr` and series names in `legendFormat`. */
+export const EXPR_TYPES = new Set(["prometheus", "loki"]);
+
+/** The fields of a Grafana target the form shows; a target with others is edited as JSON. */
+const FORM_KEYS = new Set([
+  "refId",
+  "datasource",
+  "expr",
+  "legendFormat",
+  "range",
+  "instant",
+  "editorMode",
+  "interval",
+  "exemplar",
+  "format",
+  "intervalFactor",
+  "step",
+  "queryType",
+]);
+
+function grafanaQueries(d: Draft): unknown[] | null {
+  if (!d.grafanaAdvanced) {
+    if (!d.grafanaUid || !d.promql.trim()) return null;
+    const target: Record<string, unknown> = {
+      ...d.grafanaBase,
+      refId: typeof d.grafanaBase.refId === "string" ? d.grafanaBase.refId : "A",
+      datasource: { uid: d.grafanaUid },
+      expr: d.promql,
+    };
+    if (d.legend.trim()) target.legendFormat = d.legend.trim();
+    else delete target.legendFormat;
+    return [target];
+  }
+  try {
+    const parsed: unknown = JSON.parse(d.grafanaJson);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function toQuery(kind: string, d: Draft): unknown {
   if (kind === "sample") return { series: d.series.join(",") };
+  if (kind === "grafana") return { queries: grafanaQueries(d) ?? [] };
   return d.legend.trim() ? { promql: d.promql, legend: d.legend.trim() } : { promql: d.promql };
 }
 
-function fromQuery(query: unknown): Draft {
+export function fromQuery(query: unknown): Draft {
   const q = (query ?? {}) as Record<string, unknown>;
+  if (Array.isArray(q.queries)) {
+    const targets = q.queries as Record<string, unknown>[];
+    const only = targets.length === 1 ? targets[0] : undefined;
+    const ds = (only?.datasource ?? {}) as Record<string, unknown>;
+    const simple =
+      only !== undefined &&
+      typeof only.expr === "string" &&
+      typeof ds.uid === "string" &&
+      Object.keys(only).every((k) => FORM_KEYS.has(k));
+    return {
+      ...EMPTY,
+      promql: simple ? (only.expr as string) : "",
+      legend: simple && typeof only.legendFormat === "string" ? only.legendFormat : "",
+      grafanaUid: typeof ds.uid === "string" ? ds.uid : "",
+      grafanaBase: simple ? only : {},
+      grafanaJson: JSON.stringify(targets, null, 2),
+      grafanaAdvanced: !simple,
+    };
+  }
   return {
+    ...EMPTY,
     promql: typeof q.promql === "string" ? q.promql : "",
     legend: typeof q.legend === "string" ? q.legend : "",
     series: typeof q.series === "string" ? q.series.split(",").filter(Boolean) : [],
   };
 }
 
-const ready = (kind: string | undefined, d: Draft) =>
-  kind === "sample" ? d.series.length > 0 : d.promql.trim().length > 0;
+export const ready = (kind: string | undefined, d: Draft) =>
+  kind === "sample"
+    ? d.series.length > 0
+    : kind === "grafana"
+      ? grafanaQueries(d) !== null
+      : d.promql.trim().length > 0;
 
 /**
  * Makes or changes a metric: pick a data source shared with the space, write its query (or pick fields), see it drawn,
@@ -161,17 +241,16 @@ export function MetricEditor({
               </Field>
             </div>
 
-            {source?.kind === "sample" ? (
-              <SampleFields space={space} sourceId={source.id} draft={draft} setDraft={setDraft} />
-            ) : source ? (
-              <PromFields
+            {source && (
+              <QueryFields
                 space={space}
+                kind={source.kind}
                 sourceId={source.id}
                 draft={draft}
                 setDraft={setDraft}
                 onRun={() => void runPreview()}
               />
-            ) : null}
+            )}
 
             <div className="flex flex-wrap items-end gap-3">
               <Field className="w-auto">
@@ -312,6 +391,172 @@ function PromFields({
         </Field>
       </div>
     </div>
+  );
+}
+
+/** The query's fields for the source's kind. */
+function QueryFields({
+  kind,
+  ...props
+}: {
+  space: Space;
+  kind: string;
+  sourceId: string;
+  draft: Draft;
+  setDraft: (d: Draft) => void;
+  onRun: () => void;
+}) {
+  if (kind === "sample") return <SampleFields {...props} />;
+  if (kind === "grafana") return <GrafanaFields {...props} />;
+  return <PromFields {...props} />;
+}
+
+/** A query through Grafana: one of its data sources, then PromQL or LogQL in a form, or any targets as JSON. */
+function GrafanaFields({
+  space,
+  sourceId,
+  draft,
+  setDraft,
+  onRun,
+}: {
+  space: Space;
+  sourceId: string;
+  draft: Draft;
+  setDraft: (d: Draft) => void;
+  onRun: () => void;
+}) {
+  const catalog = useQuery(metricQueries.catalog(space, sourceId, ""));
+  const entries = catalog.data?.entries ?? [];
+  // A new query starts on Grafana's default data source (listed first).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the list arrives
+  useEffect(() => {
+    const first = entries[0];
+    if (!draft.grafanaUid && !draft.grafanaAdvanced && first) setDraft({ ...draft, grafanaUid: first.name });
+  }, [entries.length]);
+  const type = entries.find((e) => e.name === draft.grafanaUid)?.kind ?? "";
+  const runKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      onRun();
+    }
+  };
+
+  if (draft.grafanaAdvanced || (type && !EXPR_TYPES.has(type))) {
+    const json =
+      draft.grafanaAdvanced || draft.grafanaJson
+        ? draft.grafanaJson
+        : JSON.stringify([{ refId: "A", datasource: { uid: draft.grafanaUid } }], null, 2);
+    return (
+      <div className="space-y-3">
+        {!draft.grafanaAdvanced && <GrafanaSourcePicker entries={entries} draft={draft} setDraft={setDraft} />}
+        <Field>
+          <FieldLabel htmlFor="metric-grafana-json">Grafana queries (JSON)</FieldLabel>
+          <Textarea
+            id="metric-grafana-json"
+            rows={8}
+            className="font-mono text-xs"
+            value={json}
+            onChange={(e) => setDraft({ ...draft, grafanaAdvanced: true, grafanaJson: e.target.value })}
+            onKeyDown={runKey}
+          />
+          <FieldDescription>
+            The panel's queries as Grafana sends them: in Grafana, open the panel's menu, Inspect, then Query. Each
+            needs its data source's uid. Ctrl+Enter to run.
+          </FieldDescription>
+        </Field>
+        {draft.grafanaAdvanced && (
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto px-0"
+            onClick={() => setDraft({ ...EMPTY, grafanaUid: entries[0]?.name ?? "" })}
+          >
+            Start again with the form
+          </Button>
+        )}
+        <ErrorText error={catalog.error} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <GrafanaSourcePicker entries={entries} draft={draft} setDraft={setDraft} />
+      <Field>
+        <FieldLabel htmlFor="metric-promql">{type === "loki" ? "LogQL" : "PromQL"}</FieldLabel>
+        <Textarea
+          id="metric-promql"
+          rows={3}
+          className="font-mono text-sm"
+          placeholder={
+            type === "loki"
+              ? 'sum(count_over_time({app="shop"}[5m]))'
+              : "sum by (job) (rate(http_requests_total[$__rate_interval]))"
+          }
+          value={draft.promql}
+          onChange={(e) => setDraft({ ...draft, promql: e.target.value })}
+          onKeyDown={runKey}
+        />
+        <FieldDescription>Ctrl+Enter to run it. Grafana's $__rate_interval and $__interval work here.</FieldDescription>
+      </Field>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field className="max-w-xs">
+          <FieldLabel htmlFor="metric-legend">Series names</FieldLabel>
+          <Input
+            id="metric-legend"
+            placeholder="{{job}}"
+            value={draft.legend}
+            onChange={(e) => setDraft({ ...draft, legend: e.target.value })}
+          />
+        </Field>
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto px-0"
+          onClick={() =>
+            setDraft({
+              ...draft,
+              grafanaAdvanced: true,
+              grafanaJson: JSON.stringify(
+                grafanaQueries(draft) ?? [{ refId: "A", datasource: { uid: draft.grafanaUid } }],
+                null,
+                2,
+              ),
+            })
+          }
+        >
+          Edit as JSON
+        </Button>
+      </div>
+      <ErrorText error={catalog.error} />
+    </div>
+  );
+}
+
+function GrafanaSourcePicker({
+  entries,
+  draft,
+  setDraft,
+}: {
+  entries: { name: string; description?: string | null; kind?: string | null }[];
+  draft: Draft;
+  setDraft: (d: Draft) => void;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor="metric-grafana-source">Grafana data source</FieldLabel>
+      <NativeSelect
+        id="metric-grafana-source"
+        value={draft.grafanaUid}
+        onChange={(e) => setDraft({ ...draft, grafanaUid: e.target.value, grafanaJson: "" })}
+      >
+        {entries.map((e) => (
+          <NativeSelectOption key={e.name} value={e.name}>
+            {e.description ?? e.name} ({e.kind})
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </Field>
   );
 }
 

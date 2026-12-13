@@ -105,6 +105,7 @@ try
     app.MapKanbanTrackerEndpoints();
     app.MapDataSourceEndpoints();
     app.MapMetricEndpoints();
+    app.MapGrafanaEndpoints();
     Pinmeld.Api.Features.Sites.SiteEndpoints.MapSiteEndpoints(app);
     Pinmeld.Api.Features.SiteMaps.SiteMapEndpoints.MapSiteMapEndpoints(app);
     Pinmeld.Api.Features.SiteMaps.SiteMapServerEndpoints.MapSiteMapServerEndpoints(app);

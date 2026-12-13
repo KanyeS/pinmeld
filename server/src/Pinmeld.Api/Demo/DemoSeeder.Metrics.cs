@@ -4,7 +4,6 @@ using Pinmeld.Api.Features.DataSources.Adapters;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Domain.DataSources;
 using Pinmeld.Domain.Docs;
-using YDotNet.Document.Cells;
 
 namespace Pinmeld.Api.Demo;
 
@@ -91,38 +90,11 @@ internal sealed partial class DemoSeeder
     {
         var board = AddDoc(DemoPolicy.ProductId, "", DashboardTitle, now, string.Join("\n", charts.Select(c => c.Metric.Name)), DocKinds.Board,
             icon: "layout-dashboard", color: "#0891b2");
-        using var ydoc = DocText.Load(null, []);
-        var cardsMap = ydoc.Map("cards");
-        var meta = ydoc.Map("meta");
-        byte[] empty;
-        using (var read = ydoc.ReadTransaction())
-        {
-            empty = read.StateVectorV1();
-        }
-
-        using (var write = ydoc.WriteTransaction())
-        {
-            var z = 0d;
-            foreach (var (metric, x, y, w, h) in charts)
-            {
-                cardsMap.Insert(write, Guid.NewGuid().ToString(), Input.Map(new Dictionary<string, Input>
-                {
-                    ["type"] = Input.String("chart"), ["metricId"] = Input.String(metric.Id.ToString()),
-                    ["x"] = Input.Double(x), ["y"] = Input.Double(y), ["w"] = Input.Double(w), ["h"] = Input.Double(h), ["z"] = Input.Double(++z),
-                }));
-            }
-
-            cardsMap.Insert(write, Guid.NewGuid().ToString(), Input.Map(new Dictionary<string, Input>
-            {
-                ["type"] = Input.String("note"), ["x"] = Input.Double(1060), ["y"] = Input.Double(40), ["w"] = Input.Double(240), ["h"] = Input.Double(170),
-                ["z"] = Input.Double(++z), ["color"] = Input.String("#bbf7d0"),
-                ["text"] = Input.Text("Every chart follows the board's time range (top right), unless its own is set. Add one with the chart button in the toolbar."),
-            }));
-            meta.Insert(write, "range", Input.String("7d"));
-            write.Commit();
-        }
-
-        using var after = ydoc.ReadTransaction();
-        board.State = after.StateDiffV1(empty);
+        board.State = BoardState.Build(
+        [
+            .. charts.Select(c => new NewBoardCard("chart", c.X, c.Y, c.W, c.H, new Dictionary<string, string> { ["metricId"] = c.Metric.Id.ToString() })),
+            new NewBoardCard("note", 1060, 40, 240, 170, new Dictionary<string, string> { ["color"] = "#bbf7d0" },
+                "Every chart follows the board's time range (top right), unless its own is set. Add one with the chart button in the toolbar."),
+        ], "7d");
     }
 }

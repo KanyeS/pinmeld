@@ -136,6 +136,7 @@ services:
       Pinmeld__Metrics__Prometheus: ${PINMELD_METRICS:-false}
       Pinmeld__Metrics__Host: "*"
       Pinmeld__DataSources__SelfPrometheusUrl: ${PINMELD_SELF_PROMETHEUS_URL:-}
+      Pinmeld__DataSources__AllowedPrivateNetworks: ${PINMELD_DATA_SOURCES_PRIVATE_NETWORKS:-}
     volumes:
       - pinmeld-data:/data
       - crawler-key:/crawler-key

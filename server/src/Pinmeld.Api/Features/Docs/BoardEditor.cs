@@ -66,7 +66,7 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
     private static readonly Dictionary<string, (double W, double H)> Sizes = new(StringComparer.Ordinal)
     {
         ["doc"] = (280, 180), ["note"] = (220, 120), ["image"] = (260, 200), ["link"] = (280, 120), ["column"] = (300, 400),
-        ["task"] = (260, 110),
+        ["task"] = (260, 110), ["chart"] = (420, 260),
     };
 
     /// <summary>A card while it's being changed. <see cref="Changed"/> lists the fields to write.</summary>

@@ -2,9 +2,11 @@ import { Button } from "@pinmeld/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@pinmeld/ui/components/dialog";
 import { FileText, LayoutDashboard, SquareKanban, Upload } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
+import { useMe } from "@/App";
 import { ErrorText } from "@/components/Layout";
 import { refreshAll } from "@/lib/query";
 import { navigate } from "@/lib/router";
+import { GrafanaImportPicker } from "@/metrics/GrafanaImport";
 import { type DocTree, docPath } from "../docsApi";
 import { type ImportItem, type ImportPreview, type ImportResult, previewImport, runImport } from "./importFiles";
 
@@ -58,6 +60,7 @@ export function ImportDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { me } = useMe();
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -156,6 +159,25 @@ export function ImportDialog({
             e.target.value = "";
           }}
         />
+
+        {!result && !preview && me.features.dataSources && me.features.boards && (
+          <GrafanaImportPicker
+            space={{ orgId, projectId: space }}
+            folder={folder}
+            busy={!!busy}
+            setBusy={setBusy}
+            onImported={(done) => {
+              setResult({
+                made: [{ id: done.boardId, kind: "board", title: done.title }],
+                notes: [
+                  `${done.charts} ${done.charts === 1 ? "chart" : "charts"}, each also in this space's charts.`,
+                  ...done.skipped.map((s) => `Not imported: ${s}.`),
+                ],
+              });
+              void refreshAll();
+            }}
+          />
+        )}
 
         {preview && (
           <div className="space-y-2">

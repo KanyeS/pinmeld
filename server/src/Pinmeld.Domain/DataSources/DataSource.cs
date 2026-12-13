@@ -5,6 +5,9 @@ public static class DataSourceKinds
     /// <summary>A Prometheus server, queried with PromQL.</summary>
     public const string Prometheus = "prometheus";
 
+    /// <summary>A Grafana server: queries any of its data sources through it, and imports its dashboards as boards.</summary>
+    public const string Grafana = "grafana";
+
     /// <summary>A GitHub repository's releases or deployments: marks on charts.</summary>
     public const string GitHub = "github";
 

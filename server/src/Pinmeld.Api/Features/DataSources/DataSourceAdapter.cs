@@ -147,4 +147,10 @@ internal interface IDataSourceAdapter
     Task<SourceCatalog> DescribeAsync(SourceContext context, string? search, CancellationToken ct);
 
     Task<QueryResult> QueryAsync(SourceContext context, JsonElement query, TimeRange range, CancellationToken ct);
+
+    /// <summary>
+    /// Whether this query is one only organisation Admins may write. Usually that's <see cref="RawQueryNeedsAdmin"/> for
+    /// every query; a kind that passes queries on to other sources (Grafana) decides per query, by where it goes.
+    /// </summary>
+    Task<bool> NeedsAdminAsync(SourceContext context, JsonElement query, CancellationToken ct) => Task.FromResult(RawQueryNeedsAdmin);
 }

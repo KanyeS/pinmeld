@@ -101,6 +101,7 @@ services:
       Pinmeld__Metrics__Host: "*"
       # That Prometheus, which instance admins can then connect as a data source (Organization → Data sources).
       Pinmeld__DataSources__SelfPrometheusUrl: ${PINMELD_SELF_PROMETHEUS_URL:-}
+      Pinmeld__DataSources__AllowedPrivateNetworks: ${PINMELD_DATA_SOURCES_PRIVATE_NETWORKS:-}
       # Plain-HTTP local trial only. Remove when serving through HTTPS.
       Pinmeld__Auth__AllowInsecureHttp: ${PINMELD_ALLOW_INSECURE_HTTP:-false}
     ports:

@@ -141,7 +141,7 @@ internal static class MetricEndpoints
             return DataSourceEndpoints.Invalid("dataSourceId", "Choose a data source shared with this space.");
         }
 
-        if (await RawQueryRefusedAsync(source, orgId, access, queries, ct) is { } refused)
+        if (await RawQueryRefusedAsync(source, request.Query, orgId, access, queries, ct) is { } refused)
         {
             return refused;
         }
@@ -442,9 +442,21 @@ internal static class MetricEndpoints
     }
 
     /// <summary>Hand-written queries for kinds where they could do more than read (SQL, DAX) are for organisation Admins only.</summary>
-    private static async Task<IResult?> RawQueryRefusedAsync(DataSource source, Guid orgId, AccessService access, MetricQueryService queries, CancellationToken ct)
+    /// <summary>A 403 if the query is one only organisation Admins write (SQL, DAX, or Grafana reaching such a source) and you aren't one.</summary>
+    internal static async Task<IResult?> RawQueryRefusedAsync(
+        DataSource source, JsonElement query, Guid orgId, AccessService access, MetricQueryService queries, CancellationToken ct)
     {
-        if (queries.Adapter(source.Kind) is not { RawQueryNeedsAdmin: true })
+        bool needsAdmin;
+        try
+        {
+            needsAdmin = await queries.NeedsAdminAsync(source, query, ct);
+        }
+        catch (DataSourceException ex)
+        {
+            return DataSourceEndpoints.SourceFailed(ex);
+        }
+
+        if (!needsAdmin)
         {
             return null;
         }
@@ -503,7 +515,7 @@ internal static class MetricEndpoints
             return DataSourceEndpoints.Invalid("query", problem);
         }
 
-        return await RawQueryRefusedAsync(source, orgId, access, queries, ct);
+        return await RawQueryRefusedAsync(source, query, orgId, access, queries, ct);
     }
 
     internal static QueryResultResponse ToResponse(QueryOutcome o) => new(

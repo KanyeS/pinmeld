@@ -1,6 +1,8 @@
 import type {
   DataSourceKindResponse,
   DataSourceResponse,
+  GrafanaDashboardResponse,
+  ImportGrafanaResponse,
   MetricResponse,
   MetricSnapshotResponse,
   QueryResultResponse,
@@ -16,6 +18,8 @@ export type UsableDataSource = UsableDataSourceResponse;
 export type Metric = MetricResponse;
 export type MetricResult = QueryResultResponse;
 export type MetricSnapshot = MetricSnapshotResponse;
+export type GrafanaDashboard = GrafanaDashboardResponse;
+export type GrafanaImport = ImportGrafanaResponse;
 
 /** A doc space: the organisation's General space (no product) or a product's. */
 export interface Space {
@@ -109,6 +113,15 @@ export const metricsApi = {
     api.post("/api/orgs/{orgId}/metrics/preview", {
       params: { path: { orgId: space.orgId } },
       body: { projectId: space.projectId, dataSourceId, query: query as never, range },
+    }),
+  dashboards: (space: Space, id: string, search: string) =>
+    api.get("/api/orgs/{orgId}/data-sources/{id}/dashboards", {
+      params: { path: { orgId: space.orgId, id }, query: { ...projectQuery(space.projectId), search } },
+    }),
+  importDashboard: (space: Space, id: string, uid: string, folder: string) =>
+    api.post("/api/orgs/{orgId}/data-sources/{id}/dashboards/{uid}/import", {
+      params: { path: { orgId: space.orgId, id, uid } },
+      body: { projectId: space.projectId, folder },
     }),
   snapshot: (id: string, range: string) =>
     api.post("/api/metrics/{id}/snapshots", { params: { path: { id } }, body: { range } }),

@@ -7188,6 +7188,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{orgId}/data-sources/{id}/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A Grafana source's dashboards, to import: ?projectId=&search= */
+        get: {
+            parameters: {
+                query?: {
+                    projectId?: string;
+                    search?: string;
+                };
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GrafanaDashboardResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}/dashboards/{uid}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a board of a Grafana dashboard's panels, each a chart in the doc space */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                    uid: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ImportGrafanaRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportGrafanaResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/docs/{docId}/site": {
         parameters: {
             query?: never;
@@ -8917,6 +9003,11 @@ export interface components {
             /** @default false */
             recent?: boolean;
         };
+        GrafanaDashboardResponse: {
+            uid: string;
+            title: string;
+            folder: null | string;
+        };
         GrantResponse: {
             principalType: components["schemas"]["AccessPrincipalType"];
             /** Format: uuid */
@@ -8955,6 +9046,20 @@ export interface components {
             color?: null | string;
             /** Format: uuid */
             projectId?: null | string;
+        };
+        ImportGrafanaRequest: {
+            /** Format: uuid */
+            projectId?: null | string;
+            folder?: null | string;
+        };
+        ImportGrafanaResponse: {
+            /** Format: uuid */
+            boardId: string;
+            title: string;
+            folder: string;
+            /** Format: int32 */
+            charts: number;
+            skipped: string[];
         };
         InboxResponse: {
             /** Format: int32 */
@@ -10459,8 +10564,11 @@ export type FeaturesResponse = components['schemas']['FeaturesResponse'];
 export type FinishSiteMapRunRequest = components['schemas']['FinishSiteMapRunRequest'];
 export type FolderRequest = components['schemas']['FolderRequest'];
 export type FoundIssue = components['schemas']['FoundIssue'];
+export type GrafanaDashboardResponse = components['schemas']['GrafanaDashboardResponse'];
 export type GrantResponse = components['schemas']['GrantResponse'];
 export type HostedSiteSummaryResponse = components['schemas']['HostedSiteSummaryResponse'];
+export type ImportGrafanaRequest = components['schemas']['ImportGrafanaRequest'];
+export type ImportGrafanaResponse = components['schemas']['ImportGrafanaResponse'];
 export type InboxResponse = components['schemas']['InboxResponse'];
 export type IntegrationCreatedResponse = components['schemas']['IntegrationCreatedResponse'];
 export type IntegrationResponse = components['schemas']['IntegrationResponse'];
