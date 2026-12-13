@@ -1,3 +1,4 @@
+import { figmaFrameOf } from "@pinmeld/docs/docMarkdown";
 import { createEditor } from "@pinmeld/docs/editor";
 import { renderMarkdown } from "@pinmeld/docs/reading";
 import { cn } from "@pinmeld/ui/lib/utils";
@@ -7,6 +8,7 @@ import { ExternalLink, ImageOff, Maximize2, MessageSquare, Minimize2, Palette, S
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
 import { DocSession } from "@/docs/collab";
+import { loadFigmaFrame } from "@/docs/doc-view/figmaEmbeds";
 import { taskHooks, taskHref } from "@/docs/doc-view/taskLinks";
 import { DocIcon } from "@/docs/docIcons";
 import { docPath } from "@/docs/docsApi";
@@ -472,8 +474,45 @@ export function safeHttpUrl(url: string | undefined): string | null {
   }
 }
 
+/**
+ * A link to a Figma frame shows the frame, from a product the person can see that has it linked (else it's an ordinary
+ * link card). Pinmeld's own picture, so it shows even without access to the file in Figma.
+ */
+function useFigmaFrame(url: string) {
+  const { orgId, boardId, tree } = useBoard();
+  const ref = figmaFrameOf(url);
+  return useQuery({
+    queryKey: ["figma-frame", orgId, boardId, ref?.fileKey, ref?.nodeId],
+    queryFn: () => loadFigmaFrame(orgId, ref!.fileKey, ref!.nodeId, spaceOf(tree, boardId)),
+    enabled: ref !== null,
+    staleTime: 5 * 60_000,
+  }).data;
+}
+
 export function LinkCardNode({ id, data, selected }: NodeProps<CardNode>) {
   const card = data.card as LinkCard;
+  const frame = useFigmaFrame(card.url);
+  if (frame) {
+    return (
+      <Frame id={id} selected={selected} className="board-link board-figma">
+        <img src={frame.frame.imageUrl} alt={frame.frame.name} draggable={false} className="board-figma-image" />
+        <div className="p-3">
+          <a
+            href={frame.frame.figmaUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="nodrag line-clamp-2 font-medium hover:underline"
+          >
+            {frame.frame.name}
+          </a>
+          <p className="mt-1 flex items-center gap-1 truncate text-xs text-muted-foreground">
+            <ExternalLink className="size-3 shrink-0" />
+            {frame.fileName} · Figma
+          </p>
+        </div>
+      </Frame>
+    );
+  }
   const href = safeHttpUrl(card.url);
   const image = safeHttpUrl(card.image);
   const host = href ? new URL(href).host : card.url;

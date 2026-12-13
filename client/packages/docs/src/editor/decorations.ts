@@ -51,8 +51,15 @@ export const linkMarks = matchPlugin(
       const inner = m[2] ?? "";
       const isComment = /^\s*comment:/i.test(inner);
       const isTask = /^\s*task:/i.test(inner);
+      const isFigma = /^\s*figma:/i.test(inner);
       return Decoration.mark({
-        class: isComment ? "cm-wikilink cm-commentlink" : isTask ? "cm-wikilink cm-tasklink" : "cm-wikilink",
+        class: isComment
+          ? "cm-wikilink cm-commentlink"
+          : isTask
+            ? "cm-wikilink cm-tasklink"
+            : isFigma
+              ? "cm-wikilink cm-figmalink"
+              : "cm-wikilink",
         attributes: { "data-link": inner, title: `${isMac ? "⌘" : "Ctrl"}+click to open` },
       });
     },

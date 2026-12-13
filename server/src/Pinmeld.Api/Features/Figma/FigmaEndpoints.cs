@@ -84,6 +84,8 @@ internal static class FigmaEndpoints
         files.MapGet("/designs", DesignsAsync).Produces<List<FigmaDesignResponse>>()
             .WithSummary("The frames that are designs for a page address, for comparing the page with its design");
 
+        app.MapGet("/api/orgs/{orgId:guid}/figma/frame", FrameAsync).WithTags("Figma").RequireAuthorization().Produces<FigmaDesignResponse>()
+            .WithSummary("A Figma frame shown in a doc or on a board (![[figma:…]]), from a product the caller can see that has it linked");
         app.MapGet("/api/figma/frames/{frameId:guid}/image", ImageAsync).WithTags("Figma").RequireAuthorization()
             .WithSummary("A frame's picture, rendered from Figma when first asked for and kept until the file changes");
         return app;
@@ -438,6 +440,40 @@ internal static class FigmaEndpoints
         }
 
         return TypedResults.Ok(designs.OrderByDescending(d => d.Specificity).Select(d => d.Design).ToList());
+    }
+
+    /// <param name="file">The Figma file's key.</param>
+    /// <param name="node">The frame's node id (12:34).</param>
+    /// <param name="projectId">The product the doc or board is in, whose linked files are tried first.</param>
+    private static async Task<IResult> FrameAsync(
+        Guid orgId, string? file, string? node, Guid? projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
+    {
+        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        if (!check.IsAllowed)
+        {
+            return check.Denied!;
+        }
+
+        if (FigmaClient.FileKey(file) is not { } fileKey || !FigmaClient.ValidNodeId(node))
+        {
+            return Invalid("file", "Give a Figma file key and a node id like 12:34.");
+        }
+
+        var candidates = await db.FigmaFileLinks.AsNoTracking()
+            .Where(l => l.OrganizationId == orgId && l.FileKey == fileKey && l.Frames.Any(f => f.NodeId == node))
+            .Include(l => l.Frames.Where(f => f.NodeId == node))
+            .ToListAsync(ct);
+        foreach (var link in candidates.OrderByDescending(l => l.ProjectId == projectId).ThenBy(l => l.CreatedAt))
+        {
+            if (await CanSeeAsync(access, link, ct))
+            {
+                return TypedResults.Ok(new FigmaDesignResponse(link.Id, link.Name, ToResponse(link, link.Frames[0])));
+            }
+        }
+
+        // The same answer whether the frame isn't linked or is linked where the caller can't see it.
+        return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, type: "figma-frame-unavailable",
+            title: "This frame isn't shown in any product you can see. A product Admin can link its file and choose the frame under the product's Settings → Figma.");
     }
 
     private static async Task<IResult> ImageAsync(

@@ -391,6 +391,59 @@
         }
       }
     },
+    "/api/orgs/{orgId}/figma/frame": {
+      "get": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "A Figma frame shown in a doc or on a board (![[figma:\u2026]]), from a product the caller can see that has it linked",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FigmaDesignResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/figma/frames/{frameId}/image": {
       "get": {
         "tags": [

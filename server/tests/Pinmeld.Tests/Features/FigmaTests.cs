@@ -230,9 +230,56 @@ public sealed class FigmaTests(PinmeldApiFactory factory)
             Assert.Empty(await none.ReadAsync<List<FigmaDesignDto>>());
         }
 
+        // Docs and boards in the organisation find the frame (![[figma:…]]) through the products their readers can see.
+        var frameUrl = $"/api/orgs/{org.Id}/figma/frame?file={key}&node=1:3";
+        using (var found = await viewer.GetAsync(new Uri(frameUrl, UriKind.Relative)))
+        {
+            var design = await found.ReadAsync<FigmaDesignDto>();
+            Assert.Equal(("Checkout", "Pay", link.File.Id), (design.FileName, design.Frame.Name, design.FileId));
+        }
+
+        // A frame nobody chose, and people outside the organisation, get nothing.
+        await viewer.GetAsync(new Uri($"/api/orgs/{org.Id}/figma/frame?file={key}&node=1:4", UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+        await outsider.GetAsync(new Uri(frameUrl, UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+
         // Unlinking takes the pictures with it.
         await admin.DeleteAsync(new Uri($"/api/projects/{projectId}/figma/files/{link.File.Id}", UriKind.Relative)).ExpectAsync(HttpStatusCode.NoContent);
         await admin.GetAsync(new Uri(cart.ImageUrl, UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_file_linked_to_a_restricted_feature_is_shown_only_to_people_who_can_see_the_feature()
+    {
+        InstallMe();
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        var projectId = (await Scenario.CreateProjectAsync(admin, org.Id)).Id;
+        var (viewer, _) = await Scenario.AddProjectMemberAsync(factory, admin, org.Id, "Viewer");
+        using var _a = admin;
+        using var _v = viewer;
+        await admin.PutJsonAsync($"/api/orgs/{org.Id}/figma", new { token = "figd_renders" }).ExpectAsync(HttpStatusCode.OK);
+        using var created = await admin.PostJsonAsync($"/api/projects/{projectId}/features", new { name = "Admin", urlPatterns = new[] { "shop.test/admin*" }, isRestricted = true });
+        var featureId = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        var key = Key();
+        InstallFile(key, () => "300");
+        using var linked = await admin.PostJsonAsync($"/api/projects/{projectId}/figma/files", new { url = $"https://www.figma.com/design/{key}/x?node-id=1-2", featureId });
+        var link = await linked.ReadAsync<FigmaLinkedDto>(HttpStatusCode.Created);
+        var frame = Assert.Single(link.File.Frames);
+
+        // The admin sees it; the product's Viewer, without the restricted feature, doesn't, by any route.
+        await admin.GetAsync(new Uri($"/api/orgs/{org.Id}/figma/frame?file={key}&node=1:2", UriKind.Relative)).ExpectAsync(HttpStatusCode.OK);
+        await viewer.GetAsync(new Uri($"/api/orgs/{org.Id}/figma/frame?file={key}&node=1:2", UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+        await viewer.GetAsync(new Uri(frame.ImageUrl, UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+        using (var files = await viewer.GetAsync(new Uri($"/api/projects/{projectId}/figma/files", UriKind.Relative)))
+        {
+            Assert.Empty(await files.ReadAsync<List<FigmaFileDto>>());
+        }
+
+        using (var designs = await viewer.GetAsync(new Uri($"/api/projects/{projectId}/figma/designs?url={Uri.EscapeDataString("https://shop.test/admin/users")}", UriKind.Relative)))
+        {
+            Assert.Empty(await designs.ReadAsync<List<FigmaDesignDto>>());
+        }
     }
 
     [Fact]

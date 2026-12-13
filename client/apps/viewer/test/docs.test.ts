@@ -1,4 +1,5 @@
-import { extractLinks, extractTags, headings, relinkEdits } from "@pinmeld/docs/docMarkdown";
+import { portableMarkdown } from "@pinmeld/docs/docExport";
+import { extractLinks, extractTags, figmaFrameOf, headings, relinkEdits } from "@pinmeld/docs/docMarkdown";
 import { renderMarkdown } from "@pinmeld/docs/reading";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
@@ -19,6 +20,30 @@ describe("doc links and tags (same rules as the server)", () => {
     const id = "0193a6b2-1111-7222-8333-944455556666";
     expect(extractLinks(`As in [[comment:${id}]]`)[0]!.commentId).toBe(id);
     expect(extractLinks("[[comment:nope]]")).toEqual([]);
+  });
+
+  it("parses Figma frames, with node ids written either way, and never as docs", () => {
+    const [a, b] = extractLinks("![[figma:AbCdEf1234567890/1:2]] and [[figma:AbCdEf1234567890/12-34|the cart]]");
+    expect([a?.figma, a?.embed, a?.target]).toEqual([{ fileKey: "AbCdEf1234567890", nodeId: "1:2" }, true, null]);
+    expect([b?.figma?.nodeId, b?.alias, b?.embed]).toEqual(["12:34", "the cart", false]);
+    expect(extractLinks("[[figma:short/1:2]] [[figma:AbCdEf1234567890]] [[figma:AbCdEf1234567890/x]]")).toEqual([]);
+  });
+
+  it("finds the frame in a Figma address, only on figma.com over https", () => {
+    expect(figmaFrameOf("https://www.figma.com/design/AbCdEf1234567890/Shop?node-id=12-34&t=x")).toEqual({
+      fileKey: "AbCdEf1234567890",
+      nodeId: "12:34",
+    });
+    expect(figmaFrameOf("https://www.figma.com/design/AbCdEf1234567890/Shop")).toBeNull();
+    expect(figmaFrameOf("http://www.figma.com/design/AbCdEf1234567890/Shop?node-id=1-2")).toBeNull();
+    expect(figmaFrameOf("https://figma.com.evil.test/design/AbCdEf1234567890/Shop?node-id=1-2")).toBeNull();
+  });
+
+  it("exports Figma frames as links to them", () => {
+    const context = { doc: () => null, comment: () => ({ label: "", url: "" }), task: () => null, person: () => undefined };
+    expect(portableMarkdown("![[figma:AbCdEf1234567890/1:2|Cart]]", context as never)).toBe(
+      "Figma frame: [Cart](https://www.figma.com/design/AbCdEf1234567890?node-id=1-2)",
+    );
   });
 
   it("parses task links, by key in capitals", () => {
@@ -98,6 +123,16 @@ describe("reading view", () => {
     const html = render("Waiting on [[task:web-12]] and [[task:WEB-13|the copy]]");
     expect(html).toContain('data-task-key="WEB-12"');
     expect(html).toContain('data-task-key="WEB-13">the copy</a>');
+  });
+
+  it("shows ![[figma:…]] as a placeholder for the frame, holding a link to it in Figma", () => {
+    const html = render("![[figma:AbCdEf1234567890/1:2|Cart]] and [[figma:AbCdEf1234567890/1:3]]");
+    expect(html).toContain(
+      '<span class="doc-figma-embed" data-figma-file="AbCdEf1234567890" data-figma-node="1:2" data-title="Cart">',
+    );
+    expect(html.match(/data-figma-file/g)).toHaveLength(1);
+    expect(html).toContain('href="https://www.figma.com/design/AbCdEf1234567890?node-id=1-3"');
+    expect(html).not.toContain("data-create");
   });
 
   it("shows ![[Board]] as a placeholder for its picture, and other embeds as links", () => {

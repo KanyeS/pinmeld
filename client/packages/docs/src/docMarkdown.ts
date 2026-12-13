@@ -2,7 +2,8 @@
  * Links and tags in docs, with the same rules as the server (DocMarkdown.cs):
  * <ul>
  * <li><code>[[Title]]</code>, <code>[[Folder/Title]]</code>, <code>[[Title#Heading]]</code>, <code>[[Title|shown text]]</code>, <code>![[embed]]</code></li>
- * <li><code>[[comment:&lt;id&gt;]]</code> links a page comment; <code>[[task:WEB-12]]</code> a task on a kanban</li>
+ * <li><code>[[comment:&lt;id&gt;]]</code> links a page comment; <code>[[task:WEB-12]]</code> a task on a kanban;
+ * <code>![[figma:&lt;file key&gt;/&lt;node id&gt;]]</code> shows a Figma frame (without <code>!</code>, links to it)</li>
  * <li><code>#tag</code> at the start of a line or after a space; not headings, not all digits</li>
  * </ul>
  * Nothing in fenced code blocks or inline code counts.
@@ -18,6 +19,8 @@ export interface WikiLink {
   commentId: string | null;
   /** For [[task:WEB-12]]: the task's key, in capitals. */
   taskKey: string | null;
+  /** For [[figma:KEY/12:34]]: the Figma file and the frame's node id. */
+  figma?: FigmaRef | null;
   embed: boolean;
   /** Where the whole [[…]] is in the text. */
   from: number;
@@ -29,6 +32,37 @@ const TAG_PATTERN = /(^|\s)#([\p{L}\p{N}_/-]+)/gu;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const COMMENT_PREFIX = "comment:";
 export const TASK_PREFIX = "task:";
+export const FIGMA_PREFIX = "figma:";
+
+/** A frame in a Figma file. */
+export interface FigmaRef {
+  fileKey: string;
+  /** As the API writes it, 12:34. */
+  nodeId: string;
+}
+
+/** `KEY/12:34` (or `KEY/12-34`, as Figma's addresses write node ids). */
+const FIGMA_FRAME = /^([A-Za-z0-9]{10,64})\/(I?\d+[:-]\d+(?:;\d+[:-]\d+)*)$/;
+
+/** The frame a Figma address points at (one with node-id in it), or null. */
+export function figmaFrameOf(url: string): FigmaRef | null {
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || !/(^|\.)figma\.com$/i.test(u.hostname)) return null;
+  const key = /^\/(?:design|file|proto|board)\/([A-Za-z0-9]{10,64})(?:\/|$)/.exec(u.pathname)?.[1];
+  const node = u.searchParams.get("node-id");
+  const m = key && node ? FIGMA_FRAME.exec(`${key}/${node}`) : null;
+  return m ? { fileKey: m[1]!, nodeId: m[2]!.replaceAll("-", ":") } : null;
+}
+
+/** The frame's address in Figma. */
+export function figmaUrl(ref: FigmaRef): string {
+  return `https://www.figma.com/design/${ref.fileKey}?node-id=${encodeURIComponent(ref.nodeId.replaceAll(":", "-"))}`;
+}
 /** A task's key: its kanban's prefix (2–10 capitals or digits, starting with a letter), a dash and a number. */
 export const TASK_KEY = /^[A-Z][A-Z0-9]{1,9}-[0-9]{1,9}$/;
 
@@ -46,6 +80,12 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
     return GUID.test(id)
       ? { target: null, heading: null, alias, commentId: id.toLowerCase(), taskKey: null, embed, from, to }
       : null;
+  }
+  if (inner.toLowerCase().startsWith(FIGMA_PREFIX)) {
+    const m = FIGMA_FRAME.exec(inner.slice(FIGMA_PREFIX.length).trim());
+    if (!m) return null;
+    const figma = { fileKey: m[1]!, nodeId: m[2]!.replaceAll("-", ":") };
+    return { target: null, heading: null, alias, commentId: null, taskKey: null, figma, embed, from, to };
   }
   if (inner.toLowerCase().startsWith(TASK_PREFIX)) {
     const key = inner.slice(TASK_PREFIX.length).trim().toUpperCase();

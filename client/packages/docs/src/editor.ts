@@ -6,7 +6,7 @@ import { Compartment, EditorState } from "@codemirror/state";
 import { drawSelection, dropCursor, EditorView, keymap, placeholder } from "@codemirror/view";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import * as Y from "yjs";
-import { commentUrlPattern, parseLink } from "./docMarkdown";
+import { commentUrlPattern, figmaFrameOf, figmaUrl, parseLink } from "./docMarkdown";
 import { linkCompletion, mentionCompletion, taskCompletion } from "./editor/completions";
 import { commentChips, linkMarks, mentionChips, openModifier, tagMarks, taskChips } from "./editor/decorations";
 import { diagramPreviews } from "./editor/diagramPreview";
@@ -89,7 +89,7 @@ function editableExtensions(value: boolean) {
 
 /**
  * ⌘/Ctrl+click opens links; pointer moves are shared (throttled) as a text position; a pasted link to a page comment
- * becomes [[comment:…]].
+ * becomes [[comment:…]], and one to a Figma frame ![[figma:…]].
  */
 function editorEvents(hooks: EditorHooks) {
   let pointerTimer = 0;
@@ -102,6 +102,7 @@ function editorEvents(hooks: EditorHooks) {
       event.preventDefault();
       if (link.commentId) hooks.openComment(link.commentId);
       else if (link.taskKey) hooks.openTask?.(link.taskKey, event.shiftKey);
+      else if (link.figma) window.open(figmaUrl(link.figma), "_blank", "noopener,noreferrer");
       else hooks.openLink(link, event.shiftKey);
       return true;
     },
@@ -126,6 +127,13 @@ function editorEvents(hooks: EditorHooks) {
     },
     paste(event, view) {
       const text = event.clipboardData?.getData("text/plain").trim() ?? "";
+      // A Figma frame's address shows the frame.
+      const frame = figmaFrameOf(text);
+      if (frame) {
+        event.preventDefault();
+        view.dispatch(view.state.replaceSelection(`![[figma:${frame.fileKey}/${frame.nodeId}]]`));
+        return true;
+      }
       const id = commentUrlPattern().exec(text)?.[1];
       if (!id) return false;
       event.preventDefault();

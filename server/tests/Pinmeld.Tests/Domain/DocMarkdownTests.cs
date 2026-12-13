@@ -17,6 +17,17 @@ public sealed class DocMarkdownTests
     }
 
     [Fact]
+    public void Figma_frames_are_not_doc_links()
+    {
+        var (links, _) = DocMarkdown.Extract("![[figma:AbCdEf1234567890/1:2]] [[figma:AbCdEf1234567890/12-34|Cart]] [[figma:nope/1:2]] `![[figma:AbCdEf1234567890/9:9]]`");
+
+        Assert.Equal(2, links.Count);
+        Assert.All(links, l => Assert.Null(l.Target));
+        Assert.Equal(("AbCdEf1234567890", "12:34", "Cart", false), (links[1].FigmaFileKey, links[1].FigmaNodeId, links[1].Alias, links[1].Embed));
+        Assert.Equal([("AbCdEf1234567890", "1:2")], DocMarkdown.FigmaFrames("![[figma:AbCdEf1234567890/1:2]] [[figma:AbCdEf1234567890/1:3]]"));
+    }
+
+    [Fact]
     public void Comment_links_carry_the_comment_id()
     {
         var id = Guid.NewGuid();

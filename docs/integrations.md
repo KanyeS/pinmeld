@@ -316,6 +316,8 @@ Setting it up takes three steps.
 
 **Linking files:** project Admins paste a Figma file's address into the project's **Figma** settings and choose the frames to show. Pasting a frame's address (one with `node-id=` in it) chooses that frame too. Each frame can name the page addresses it is a design for, with `*` for any run of characters as in feature patterns. A file linked to a product feature is a design for that feature's pages. Anyone who can see the project sees the frames. A file linked to a restricted feature is shown only to the people who can see that feature.
 
+**In docs and on boards:** paste a frame's address (Figma's **Copy link to selection**) into a doc, and it becomes `![[figma:<file key>/<node id>]]`, which shows the frame. Write `[[figma:…]]` without the `!` for a plain link. Pasted onto a board, the address makes a card that shows the frame. Readers see the frame if they can see a product that has it linked and chosen. Anyone else sees a link to it in Figma, as do guests on a share link.
+
 The rendered frames count towards your storage, as **Figma frames**. Unlinking a file deletes them.
 
 ## Notifications
