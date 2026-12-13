@@ -11,6 +11,9 @@ public static class DataSourceKinds
     /// <summary>Google Analytics 4 and Search Console, through one Google service account.</summary>
     public const string Google = "google";
 
+    /// <summary>A Power BI semantic model, queried with DAX as an Entra app.</summary>
+    public const string PowerBi = "powerbi";
+
     /// <summary>A GitHub repository's releases or deployments: marks on charts.</summary>
     public const string GitHub = "github";
 

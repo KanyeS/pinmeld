@@ -1,4 +1,5 @@
 import type {
+  CatalogEntry as CatalogEntryResponse,
   DataSourceKindResponse,
   DataSourceResponse,
   GrafanaDashboardResponse,
@@ -12,6 +13,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { queryClient } from "@/lib/query";
 
+export type CatalogEntry = CatalogEntryResponse;
 export type DataSource = DataSourceResponse;
 export type DataSourceKind = DataSourceKindResponse;
 export type UsableDataSource = UsableDataSourceResponse;

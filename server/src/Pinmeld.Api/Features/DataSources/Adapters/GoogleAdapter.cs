@@ -367,59 +367,11 @@ internal sealed partial class GoogleAdapter(TimeProvider clock) : IDataSourceAda
         return OverTime(spec, [.. parsed.Select(p => (Time: ScTime(p.Keys.FirstOrDefault()), Key: p.Keys.ElementAtOrDefault(1), p.Metrics))], UnitOf);
     }
 
-    private static QueryResult Totals(Spec spec, List<(string? Key, List<double?> Metrics)> rows, Func<int, string?> unit)
-    {
-        var columns = new List<ResultColumn>();
-        if (spec.Breakdown is { } b)
-        {
-            columns.Add(new ResultColumn(b, ColumnType.Text));
-        }
+    private static QueryResult Totals(Spec spec, List<(string? Key, List<double?> Metrics)> rows, Func<int, string?> unit) =>
+        ResultShapes.Totals(spec.Metrics, spec.Breakdown, spec.Limit, [.. rows.Select(r => (r.Key, (IReadOnlyList<double?>)r.Metrics))], unit);
 
-        columns.AddRange(spec.Metrics.Select((m, i) => new ResultColumn(m, ColumnType.Number, unit(i))));
-        var kept = rows.Take(spec.Breakdown is null ? 1 : spec.Limit)
-            .Select(row => (IReadOnlyList<object?>)[.. spec.Breakdown is null ? [] : new object?[] { row.Key }, .. row.Metrics.Cast<object?>()])
-            .ToList();
-        return new QueryResult(columns, kept) { Truncated = rows.Count > kept.Count };
-    }
-
-    private static QueryResult OverTime(Spec spec, List<(long? Time, string? Key, List<double?> Metrics)> rows, Func<int, string?> unit)
-    {
-        rows = [.. rows.Where(r => r.Time is not null)];
-        if (spec.Breakdown is null)
-        {
-            var table = rows.OrderBy(r => r.Time)
-                .Select(r => (IReadOnlyList<object?>)[r.Time, .. r.Metrics.Cast<object?>()]).ToList();
-            return new QueryResult([new ResultColumn("time", ColumnType.Time), .. spec.Metrics.Select((m, i) => new ResultColumn(m, ColumnType.Number, unit(i)))], table);
-        }
-
-        // One series per breakdown value: the biggest few by their total.
-        var keys = rows.GroupBy(r => r.Key ?? "(not set)")
-            .Select(g => (Key: g.Key, Total: g.Sum(r => r.Metrics.FirstOrDefault() ?? 0)))
-            .OrderByDescending(g => g.Total).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
-        var shown = keys.Take(spec.Limit).Select(k => k.Key).ToList();
-        var index = shown.Select((k, i) => (k, i)).ToDictionary(x => x.k, x => x.i, StringComparer.Ordinal);
-        var byTime = new SortedDictionary<long, object?[]>();
-        foreach (var row in rows)
-        {
-            if (!index.TryGetValue(row.Key ?? "(not set)", out var i))
-            {
-                continue;
-            }
-
-            if (!byTime.TryGetValue(row.Time!.Value, out var cells))
-            {
-                byTime[row.Time.Value] = cells = new object?[shown.Count + 1];
-                cells[0] = row.Time.Value;
-            }
-
-            cells[i + 1] = row.Metrics.FirstOrDefault();
-        }
-
-        return new QueryResult([new ResultColumn("time", ColumnType.Time), .. shown.Select(k => new ResultColumn(k, ColumnType.Number, unit(0)))], [.. byTime.Values])
-        {
-            Truncated = keys.Count > shown.Count,
-        };
-    }
+    private static QueryResult OverTime(Spec spec, List<(long? Time, string? Key, List<double?> Metrics)> rows, Func<int, string?> unit) =>
+        ResultShapes.OverTime(spec.Metrics, spec.Breakdown, spec.Limit, [.. rows.Select(r => (r.Time, r.Key, (IReadOnlyList<double?>)r.Metrics))], unit);
 
     /* ------------------------------------------------------------------ sign-in */
 

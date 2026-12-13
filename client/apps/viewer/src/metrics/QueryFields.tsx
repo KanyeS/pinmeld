@@ -4,9 +4,11 @@ import { Input } from "@pinmeld/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
 import { Textarea } from "@pinmeld/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type JSX, type KeyboardEvent, useEffect, useState } from "react";
 import { ErrorText } from "@/components/Layout";
 import type { ChartKind } from "./chartModel";
+import type { KindFieldProps } from "./fields/common";
+import { PowerBiFields } from "./fields/PowerBiFields";
 import { type Draft, EMPTY, EXPR_TYPES, grafanaQueries } from "./metricDraft";
 import { metricQueries, type Space } from "./metricsApi";
 
@@ -89,6 +91,11 @@ function PromFields({
   );
 }
 
+/** The fields of kinds whose query the editor holds as it's sent (`Draft.other`). */
+const KIND_FIELDS: Record<string, (props: KindFieldProps) => JSX.Element> = {
+  powerbi: PowerBiFields,
+};
+
 /** The query's fields for the source's kind. */
 export function QueryFields({
   kind,
@@ -104,6 +111,18 @@ export function QueryFields({
   /** Suggests how to show it, when the query's shape changes (totals are a table). */
   onChart: (chart: ChartKind) => void;
 }) {
+  const Fields = KIND_FIELDS[kind];
+  if (Fields)
+    return (
+      <Fields
+        space={props.space}
+        sourceId={props.sourceId}
+        query={props.draft.other}
+        set={(other) => props.setDraft({ ...props.draft, other })}
+        onRun={props.onRun}
+        onChart={onChart}
+      />
+    );
   if (kind === "sample") return <SampleFields {...props} />;
   if (kind === "google") return <GoogleFields {...props} onChart={onChart} />;
   if (kind === "grafana") return <GrafanaFields {...props} />;

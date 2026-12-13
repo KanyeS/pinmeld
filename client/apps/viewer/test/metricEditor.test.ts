@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { columnKey, columnRef } from "../src/metrics/fields/PowerBiFields";
 import { fromQuery, ready, toQuery } from "../src/metrics/metricDraft";
 
 describe("the chart editor's Grafana queries", () => {
@@ -77,5 +78,34 @@ describe("the chart editor's Google queries", () => {
         googleOver: "total",
       }),
     ).toBe(true);
+  });
+});
+
+describe("the chart editor's Power BI queries", () => {
+  it("keeps a builder query as it's sent, and needs a date column over time", () => {
+    const query = {
+      measures: ["Total Sales"],
+      over: "time",
+      date: { table: "Date", column: "Date" },
+      breakdown: { table: "Product", column: "Category" },
+    };
+    expect(toQuery("powerbi", fromQuery(query))).toEqual(query);
+    expect(ready("powerbi", fromQuery(query))).toBe(true);
+    expect(ready("powerbi", fromQuery({ measures: ["Total Sales"], over: "time" }))).toBe(false);
+    expect(ready("powerbi", fromQuery({ measures: ["Total Sales"], over: "total" }))).toBe(true);
+    expect(ready("powerbi", fromQuery({ measures: [], over: "total" }))).toBe(false);
+  });
+
+  it("runs hand-written DAX that starts with EVALUATE or DEFINE", () => {
+    expect(ready("powerbi", fromQuery({ dax: "EVALUATE Sales" }))).toBe(true);
+    expect(ready("powerbi", fromQuery({ dax: '  define var x = 1 evaluate row("x", x)' }))).toBe(true);
+    expect(ready("powerbi", fromQuery({ dax: "SELECT 1" }))).toBe(false);
+  });
+
+  it("reads columns written as Table[Column]", () => {
+    expect(columnRef("'Date'[Date]")).toEqual({ table: "Date", column: "Date" });
+    expect(columnRef("Sales[Order Date]")).toEqual({ table: "Sales", column: "Order Date" });
+    expect(columnRef(columnKey({ table: "It's", column: "a]b" }))).toEqual({ table: "It's", column: "a]b" });
+    expect(columnRef("nothing")).toBeNull();
   });
 });

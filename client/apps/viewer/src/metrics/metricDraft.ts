@@ -17,6 +17,8 @@ export interface Draft {
   googleOver: "time" | "total";
   googleBreakdown: string;
   googleFilter: { dimension: string; match: "exact" | "contains" | "beginsWith"; value: string };
+  /** Every other kind (Power BI, SQL, PostHog...): its query as it's sent, edited in place by the kind's fields. */
+  other: Record<string, unknown>;
 }
 
 export const EMPTY: Draft = {
@@ -32,6 +34,17 @@ export const EMPTY: Draft = {
   googleOver: "time",
   googleBreakdown: "",
   googleFilter: { dimension: "", match: "exact", value: "" },
+  other: {},
+};
+
+/** Kinds whose query the editor holds as it's sent (`Draft.other`), and whether one is complete enough to run. */
+export const OTHER_KINDS: Record<string, (q: Record<string, unknown>) => boolean> = {
+  powerbi: (q) =>
+    typeof q.dax === "string"
+      ? /^\s*(EVALUATE|DEFINE)\b/i.test(q.dax)
+      : Array.isArray(q.measures) &&
+        q.measures.length > 0 &&
+        (q.over === "total" || (typeof q.date === "object" && q.date !== null)),
 };
 
 function googleQuery(d: Draft): Record<string, unknown> {
@@ -89,6 +102,7 @@ export function grafanaQueries(d: Draft): unknown[] | null {
 }
 
 export function toQuery(kind: string, d: Draft): unknown {
+  if (kind in OTHER_KINDS) return d.other;
   if (kind === "sample") return { series: d.series.join(",") };
   if (kind === "grafana") return { queries: grafanaQueries(d) ?? [] };
   if (kind === "google") return googleQuery(d);
@@ -97,10 +111,12 @@ export function toQuery(kind: string, d: Draft): unknown {
 
 export function fromQuery(query: unknown): Draft {
   const q = (query ?? {}) as Record<string, unknown>;
-  if (q.api === "ga4" || q.api === "searchconsole") return fromGoogle(q);
-  if (Array.isArray(q.queries)) return fromGrafana(q.queries as Record<string, unknown>[]);
+  const other = { ...q };
+  if (q.api === "ga4" || q.api === "searchconsole") return { ...fromGoogle(q), other };
+  if (Array.isArray(q.queries)) return { ...fromGrafana(q.queries as Record<string, unknown>[]), other };
   return {
     ...EMPTY,
+    other,
     promql: typeof q.promql === "string" ? q.promql : "",
     legend: typeof q.legend === "string" ? q.legend : "",
     series: typeof q.series === "string" ? q.series.split(",").filter(Boolean) : [],
@@ -143,10 +159,12 @@ function fromGrafana(targets: Record<string, unknown>[]): Draft {
 }
 
 export const ready = (kind: string | undefined, d: Draft) =>
-  kind === "sample"
-    ? d.series.length > 0
-    : kind === "grafana"
-      ? grafanaQueries(d) !== null
-      : kind === "google"
-        ? googleReady(d)
-        : d.promql.trim().length > 0;
+  kind !== undefined && kind in OTHER_KINDS
+    ? (OTHER_KINDS[kind]?.(d.other) ?? false)
+    : kind === "sample"
+      ? d.series.length > 0
+      : kind === "grafana"
+        ? grafanaQueries(d) !== null
+        : kind === "google"
+          ? googleReady(d)
+          : d.promql.trim().length > 0;

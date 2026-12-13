@@ -108,6 +108,43 @@ in UTC. Search Console's numbers arrive two or three days late, one day at a tim
 site, each page's panel shows **Google search** for the last 28 days: clicks, impressions, click rate, average position,
 and the searches people clicked it from.
 
+### Power BI
+
+Pinmeld reads a Power BI semantic model (dataset) with DAX, through the [executeQueries
+API](https://learn.microsoft.com/rest/api/power-bi/datasets/execute-queries-in-group), signed in as a Microsoft Entra app.
+It draws the numbers as its own charts; it doesn't embed reports.
+
+1. In the [Entra admin centre](https://entra.microsoft.com/), go to **App registrations → New registration**. It needs
+   no API permissions. Under **Certificates & secrets**, add a client secret and copy its value.
+2. A Fabric (Power BI) administrator opens **Admin portal → Tenant settings** and turns on, for a security group the app
+   is in, or the whole organisation:
+   - **Service principals can call Fabric public APIs** (in Developer settings);
+   - **Semantic model Execute Queries REST API** (in Integration settings).
+3. In the workspace, **Manage access → Add people or groups**: add the app as a **Member** or **Contributor**, or give it
+   **Build** permission on the semantic model.
+4. In Pinmeld, connect a **Power BI** source with the tenant (its ID or domain), the app's client ID and secret, and the
+   workspace and semantic model IDs. Both are in the model's address in Power BI:
+   `…/groups/<workspace>/datasets/<model>/…`.
+
+**Making a chart.** Pick up to five of the model's measures, then:
+
+- **Over time**: choose the **Date column** the chart runs along, ideally the date table's date column;
+- **Totals, biggest first**: a table, optionally limited to the chart's range by a date column.
+
+**By** breaks it down by any column, including a column of a related table: the model's relationships apply, as in a
+report. Pinmeld writes the DAX, quoting every name, so anyone who can make charts can use the builder.
+
+**Writing DAX.** Organisation Admins can write the query themselves, because a hand-written query can read anything in
+the model. Start it with `EVALUATE` (or `DEFINE`); `{{from}}` and `{{to}}` become the chart's range as DAX date-times.
+A time column in the answer becomes the chart's time axis.
+
+Things Power BI refuses, and what to do:
+
+- **Row-level security.** Power BI doesn't let an app query a model with row-level security (RLS) roles. Use a model
+  without them, such as a copy made for Pinmeld's charts.
+- **"Power BI refused the app"**: one of the two tenant settings is off, or the app isn't in the workspace.
+- Power BI allows 120 queries a minute per app, and 100,000 rows per query. Pinmeld keeps answers for 10 minutes.
+
 ### GitHub releases and deploys
 
 GitHub releases or deployments, drawn as marks on other charts so a dip can be matched to a release.
