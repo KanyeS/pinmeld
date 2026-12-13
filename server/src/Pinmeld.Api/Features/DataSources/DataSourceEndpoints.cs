@@ -212,6 +212,11 @@ internal static class DataSourceEndpoints
             source.ProtectedSecrets = secrets.Protect(secretValues);
             source.LastError = null;
             source.LastErrorAt = null;
+
+            // Its schema map may be of another database now: it's read again when next opened (or by the daily reads).
+            await db.DataSourceSchemas.Where(s => s.DataSourceId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.ReadAt, (DateTime?)null).SetProperty(s => s.LastErrorAt, (DateTime?)null), ct);
+            queries.ForgetSchema(id);
         }
 
         await db.SaveChangesAsync(ct);

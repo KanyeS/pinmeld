@@ -31,6 +31,17 @@ internal sealed class DataSourceShareConfiguration : IEntityTypeConfiguration<Da
     }
 }
 
+internal sealed class DataSourceSchemaConfiguration : IEntityTypeConfiguration<DataSourceSchema>
+{
+    public void Configure(EntityTypeBuilder<DataSourceSchema> builder)
+    {
+        builder.HasKey(s => s.DataSourceId);
+        builder.Property(s => s.Hash).HasMaxLength(64);
+        builder.Property(s => s.LastError).HasMaxLength(500);
+        builder.HasOne<DataSource>().WithOne().HasForeignKey<DataSourceSchema>(s => s.DataSourceId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class MetricConfiguration : IEntityTypeConfiguration<Metric>
 {
     public void Configure(EntityTypeBuilder<Metric> builder)

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
+using Pinmeld.Api.Features.DataSources.Schema;
 using Pinmeld.Domain.DataSources;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Network;
@@ -136,7 +137,29 @@ internal sealed partial class MetricQueryService : IDisposable
     {
         var settings = JsonSerializer.Deserialize<Dictionary<string, string>>(source.SettingsJson, Json) ?? [];
         var self = source.Kind == DataSourceKinds.Prometheus && _options.IsSelfPrometheus(settings.GetValueOrDefault("url"));
-        return new(source.Id, settings, _secrets.Unprotect(source.ProtectedSecrets), _clients.CreateClient(self ? SelfClientName : HttpClientName));
+        return new(source.Id, settings, _secrets.Unprotect(source.ProtectedSecrets), _clients.CreateClient(self ? SelfClientName : HttpClientName))
+        {
+            StoredSchema = ct => StoredSchemaAsync(source.Id, ct),
+        };
+    }
+
+    /// <summary>Lets the next query read the source's schema map again (it was read, or someone decided something on it).</summary>
+    public void ForgetSchema(Guid sourceId) => _cache.Remove("ds-schema:" + sourceId);
+
+    private async Task<SchemaModel?> StoredSchemaAsync(Guid sourceId, CancellationToken ct)
+    {
+        var key = "ds-schema:" + sourceId;
+        if (_cache.TryGetValue(key, out SchemaModel? kept))
+        {
+            return kept;
+        }
+
+        await using var scope = _scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PinmeldDbContext>();
+        var row = await db.DataSourceSchemas.AsNoTracking().SingleOrDefaultAsync(s => s.DataSourceId == sourceId, ct);
+        var model = row is null ? null : SchemaMaps.ForBuilder(row);
+        _cache.Set(key, model, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1), Size = 1 });
+        return model;
     }
 
     public async Task<QueryOutcome> QueryAsync(DataSource source, JsonElement query, TimeRange range, CancellationToken ct)

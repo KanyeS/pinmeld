@@ -813,6 +813,47 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.ToTable("DataSources");
                 });
 
+            modelBuilder.Entity("Pinmeld.Domain.DataSources.DataSourceSchema", b =>
+                {
+                    b.Property<Guid>("DataSourceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ChangesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DecisionsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastErrorAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NotesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SchemaJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("DataSourceId");
+
+                    b.ToTable("DataSourceSchemas");
+                });
+
             modelBuilder.Entity("Pinmeld.Domain.DataSources.DataSourceShare", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2937,6 +2978,15 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.HasOne("Pinmeld.Domain.Organizations.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pinmeld.Domain.DataSources.DataSourceSchema", b =>
+                {
+                    b.HasOne("Pinmeld.Domain.DataSources.DataSource", null)
+                        .WithOne()
+                        .HasForeignKey("Pinmeld.Domain.DataSources.DataSourceSchema", "DataSourceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

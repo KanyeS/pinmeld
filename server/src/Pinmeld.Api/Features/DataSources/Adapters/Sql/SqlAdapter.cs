@@ -143,9 +143,17 @@ internal abstract class SqlAdapter(SqlDialect dialect, IOptions<DataSourceOption
 
     /* ------------------------------------------------------------------ the schema */
 
-    /// <summary>The schema as the database has it, read at most every few minutes.</summary>
+    /// <summary>
+    /// The schema the builder joins by: the stored schema map with Admins' decisions (confirmed relations, hidden tables
+    /// left out), or, until the map has been read, the database's own, read at most every few minutes.
+    /// </summary>
     public async Task<SchemaModel> SchemaAsync(SourceContext context, CancellationToken ct)
     {
+        if (context.StoredSchema is { } stored && await stored(ct) is { } map)
+        {
+            return map;
+        }
+
         var key = context.SourceId + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(context.Settings))));
         if (_schemas.TryGetValue(key, out var kept) && kept.Until > clock.GetUtcNow())
         {

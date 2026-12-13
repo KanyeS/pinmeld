@@ -7314,6 +7314,258 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{orgId}/data-sources/{id}/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A data source's schema map: its tables and relations: ?projectId= */
+        get: {
+            parameters: {
+                query?: {
+                    projectId?: string;
+                };
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SchemaMapResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}/schema/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the schema again (organisation Admins) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SchemaMapResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}/schema/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Confirm or dismiss a relation Pinmeld suggested (organisation Admins) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SchemaRelationDecisionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SchemaMapResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}/schema/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Hide tables from the map and the chart builder, or show them again (organisation Admins) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SchemaHiddenRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SchemaMapResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}/schema/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Describe a table or a column */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SchemaNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SchemaMapResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}/schema/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a board of the schema: a card per table, arrows for relations */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SchemaBoardRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SchemaBoardResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/docs/{docId}/site": {
         parameters: {
             query?: never;
@@ -9687,6 +9939,94 @@ export interface components {
             url?: null | string;
             tenantId?: null | string;
         };
+        SchemaBoardRequest: {
+            /** Format: uuid */
+            projectId?: null | string;
+            folder?: null | string;
+            table?: null | string;
+            /** Format: int32 */
+            hops?: null | number;
+        };
+        SchemaBoardResponse: {
+            /** Format: uuid */
+            boardId: string;
+            title: string;
+            folder: string;
+            /** Format: int32 */
+            tables: number;
+        };
+        SchemaChange: {
+            /** Format: date-time */
+            at: string;
+            text: string;
+        };
+        SchemaColumnResponse: {
+            name: string;
+            type: string;
+            typeClass: string;
+            nullable: boolean;
+            primaryKey: boolean;
+            default: null | string;
+            comment: null | string;
+            note: null | string;
+        };
+        SchemaHiddenRequest: {
+            tables: string[];
+            hidden: boolean;
+        };
+        SchemaIndex: {
+            name: string;
+            columns: string[];
+            unique: boolean;
+        };
+        SchemaMapResponse: {
+            /** Format: uuid */
+            sourceId: string;
+            sourceName: string;
+            kind: string;
+            /** Format: date-time */
+            readAt: null | string;
+            error: null | string;
+            truncated: boolean;
+            tables: components["schemas"]["SchemaTableResponse"][];
+            relations: components["schemas"]["SchemaRelationResponse"][];
+            changes: components["schemas"]["SchemaChange"][];
+            canManage: boolean;
+        };
+        SchemaNoteRequest: {
+            /** Format: uuid */
+            projectId?: null | string;
+            table: string;
+            column?: null | string;
+            text: string;
+        };
+        SchemaRelationDecisionRequest: {
+            id: string;
+            decision: string;
+        };
+        SchemaRelationResponse: {
+            id: string;
+            from: string;
+            fromColumns: string[];
+            to: string;
+            toColumns: string[];
+            kind: string;
+            note: null | string;
+        };
+        SchemaTableResponse: {
+            key: string;
+            schema: string;
+            name: string;
+            kind: string;
+            comment: null | string;
+            /** Format: int64 */
+            rows: null | number;
+            columns: components["schemas"]["SchemaColumnResponse"][];
+            indexes: components["schemas"]["SchemaIndex"][];
+            measures: string[];
+            note: null | string;
+            hidden: boolean;
+        };
         SearchQueryRow: {
             query: string;
             /** Format: double */
@@ -10701,6 +11041,17 @@ export type ResultMarker = components['schemas']['ResultMarker'];
 export type Role = components['schemas']['Role'];
 export type SaveSignInProviderRequest = components['schemas']['SaveSignInProviderRequest'];
 export type SaveTrackerAppRequest = components['schemas']['SaveTrackerAppRequest'];
+export type SchemaBoardRequest = components['schemas']['SchemaBoardRequest'];
+export type SchemaBoardResponse = components['schemas']['SchemaBoardResponse'];
+export type SchemaChange = components['schemas']['SchemaChange'];
+export type SchemaColumnResponse = components['schemas']['SchemaColumnResponse'];
+export type SchemaHiddenRequest = components['schemas']['SchemaHiddenRequest'];
+export type SchemaIndex = components['schemas']['SchemaIndex'];
+export type SchemaMapResponse = components['schemas']['SchemaMapResponse'];
+export type SchemaNoteRequest = components['schemas']['SchemaNoteRequest'];
+export type SchemaRelationDecisionRequest = components['schemas']['SchemaRelationDecisionRequest'];
+export type SchemaRelationResponse = components['schemas']['SchemaRelationResponse'];
+export type SchemaTableResponse = components['schemas']['SchemaTableResponse'];
 export type SearchQueryRow = components['schemas']['SearchQueryRow'];
 export type SetAudienceRequest = components['schemas']['SetAudienceRequest'];
 export type SetCommentFeatureRequest = components['schemas']['SetCommentFeatureRequest'];

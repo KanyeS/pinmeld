@@ -237,7 +237,7 @@ internal static class GrafanaEndpoints
     }
 
     /// <summary>The dashboard's title as a doc title (characters titles can't have taken out), numbered if a doc in the folder has it.</summary>
-    private static async Task<string> FreeTitleAsync(PinmeldDbContext db, Guid orgId, Guid? projectId, string folder, string wanted, CancellationToken ct)
+    internal static async Task<string> FreeTitleAsync(PinmeldDbContext db, Guid orgId, Guid? projectId, string folder, string wanted, CancellationToken ct)
     {
         var swapped = new string([.. wanted.Select(c => c is '/' or '\\' ? '-' : c).Where(c => c is not ('[' or ']' or '|' or '#' or '^') && !char.IsControl(c))]);
         var clean = string.Join(' ', swapped.Split(' ', StringSplitOptions.RemoveEmptyEntries));

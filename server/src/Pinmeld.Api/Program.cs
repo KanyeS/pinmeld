@@ -6,6 +6,7 @@ using Pinmeld.Api.Features.Access;
 using Pinmeld.Api.Features.Admin;
 using Pinmeld.Api.Features.Annotations;
 using Pinmeld.Api.Features.DataSources;
+using Pinmeld.Api.Features.DataSources.Schema;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Issues;
 using Pinmeld.Api.Features.Kanban;
@@ -114,6 +115,7 @@ try
     app.MapMetricEndpoints();
     app.MapGrafanaEndpoints();
     app.MapSiteMapSearchEndpoints();
+    app.MapSchemaEndpoints();
     Pinmeld.Api.Features.Sites.SiteEndpoints.MapSiteEndpoints(app);
     Pinmeld.Api.Features.SiteMaps.SiteMapEndpoints.MapSiteMapEndpoints(app);
     Pinmeld.Api.Features.SiteMaps.SiteMapServerEndpoints.MapSiteMapServerEndpoints(app);

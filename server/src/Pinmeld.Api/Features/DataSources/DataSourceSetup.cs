@@ -23,6 +23,9 @@ internal static class DataSourceSetup
         services.AddSingleton<IDataSourceAdapter, SqlServerAdapter>();
         services.AddSingleton<IDataSourceAdapter, SampleAdapter>();
         services.AddSingleton<MetricQueryService>();
+        services.AddScoped<Schema.SchemaMaps>();
+        services.AddSingleton<Schema.SchemaRefresher>();
+        services.AddHostedService(sp => sp.GetRequiredService<Schema.SchemaRefresher>());
         MetricQueryService.AddHttpClient(services);
         return services;
     }

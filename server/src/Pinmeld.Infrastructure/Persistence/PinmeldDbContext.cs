@@ -71,6 +71,8 @@ public sealed class PinmeldDbContext(DbContextOptions<PinmeldDbContext> options)
 
     public DbSet<DataSourceShare> DataSourceShares => Set<DataSourceShare>();
 
+    public DbSet<DataSourceSchema> DataSourceSchemas => Set<DataSourceSchema>();
+
     public DbSet<Metric> Metrics => Set<Metric>();
 
     public DbSet<MetricSnapshot> MetricSnapshots => Set<MetricSnapshot>();

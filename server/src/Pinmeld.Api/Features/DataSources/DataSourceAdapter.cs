@@ -107,6 +107,12 @@ internal sealed record SourceContext(Guid SourceId, IReadOnlyDictionary<string, 
     public string Setting(string name) => Settings.GetValueOrDefault(name) ?? "";
 
     public string? Secret(string name) => Secrets.GetValueOrDefault(name) is { Length: > 0 } s ? s : null;
+
+    /// <summary>
+    /// The source's schema map as stored, with what Admins decided (confirmed relations, hidden tables), or null until it's
+    /// been read: what the chart builder joins by, where the kind has a map.
+    /// </summary>
+    public Func<CancellationToken, Task<Schema.SchemaModel?>>? StoredSchema { get; init; }
 }
 
 /// <summary>Why a query failed, in words to show the person. Never includes secrets.</summary>
