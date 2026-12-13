@@ -8,6 +8,7 @@ import { type DocTree, docPath } from "../docsApi";
 import { resolveLink, spaceOf } from "../links";
 import { commentCard, loadComment } from "./comments";
 import { setTaskChecked } from "./docViewText";
+import { logicSources, onLogicData } from "./logicSources";
 import { coordsInReading, textPosAtPoint } from "./readingPositions";
 import { fillTaskLink, loadTask, openTask } from "./taskLinks";
 
@@ -39,9 +40,11 @@ function useRenderedHtml({ orgId, session, tree, canEdit, person }: DocReadingPr
   // biome-ignore lint/correctness/useExhaustiveDependencies: `person` reads a ref, so it never needs a re-render
   useEffect(() => {
     let timer = 0;
+    const sources = logicSources(orgId, tree, session.docId);
     const render = () =>
       setHtml(
         renderMarkdown(session.text.toString(), {
+          sources,
           doc: (link) => {
             const doc = resolveLink(tree.docs, link, spaceOf(tree, session.docId));
             return doc ? { href: docPath(orgId, doc.id), board: doc.kind === "board" ? doc.id : undefined } : null;
@@ -57,9 +60,12 @@ function useRenderedHtml({ orgId, session, tree, canEdit, person }: DocReadingPr
       timer = window.setTimeout(render, RERENDER_DELAY_MS);
     };
     session.text.observe(update);
+    // Data the doc's {{ }} and {% for %} asked for has come: draw it again.
+    const stopData = onLogicData(update);
     return () => {
       clearTimeout(timer);
       session.text.unobserve(update);
+      stopData();
     };
   }, [session, tree, orgId, canEdit]);
   return html;

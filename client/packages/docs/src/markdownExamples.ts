@@ -137,4 +137,59 @@ export const MARKDOWN_EXAMPLES: { title: string; examples: MarkdownExample[] }[]
       },
     ],
   },
+  {
+    title: "Logic and data",
+    examples: [
+      {
+        label: "Values",
+        snippet: "---\nplan: pro\nseats: 12\n---\nOn {{ plan }}: {{ seats * 8 }} a month.",
+        note: "A header at the very top: --- then key: value lines then ---. It's hidden when reading; {{ }} shows a value or a sum.",
+      },
+      {
+        label: "If",
+        snippet:
+          '---\nplan: pro\n---\n{% if plan == "pro" %}\nYou get single sign-on.\n{% elif plan == "team" %}\nAsk us about single sign-on.\n{% else %}\nUpgrade for single sign-on.\n{% endif %}',
+        note: "Each {% %} on a line of its own. Compare with == != < > <= >= and in; combine with and, or, not.",
+      },
+      {
+        label: "For each",
+        snippet: '{% for step in ["Design", "Build", "Ship"] %}\n1. {{ step }}\n{% endfor %}',
+        note: "Add limit: 5, offset: 2 or reversed. Inside: loop.index, loop.first, loop.last. {% else %} shows when there's nothing.",
+      },
+      {
+        label: "Data",
+        snippet:
+          '```json data=prices\n[{"plan": "Basic", "cost": 5}, {"plan": "Pro", "cost": 12}]\n```\n{% for p in prices %}\n- {{ p.plan }}: {{ p.cost }} a month\n{% endfor %}',
+        note: "JSON folded away under its name. Drop a .json file into the editor to add one.",
+      },
+      {
+        label: "Docs",
+        snippet: '{% for d in sort_by(docs("#launch"), "title") %}\n- {{ d }} (updated {{ d.updated }})\n{% endfor %}',
+        preview:
+          '<ul><li><a class="doc-wikilink" href="#">Launch checklist</a> (updated 2026-12-10)</li><li><a class="doc-wikilink" href="#">Press kit</a> (updated 2026-12-02)</li></ul>',
+        note: 'docs() is every doc you can open; docs("#tag") or docs("Folder/") narrow it. Each has title, folder, tags, kind and updated.',
+      },
+      {
+        label: "Tasks",
+        snippet:
+          '{% for t in where(tasks("Website"), "done", false) limit: 10 %}\n- {{ t }}: {{ t.column }}, due {{ default(t.due, "whenever") }}\n{% else %}\nAll done!\n{% endfor %}',
+        preview:
+          '<ul><li><a class="doc-task-link" href="#">WEB-12 Fix the nav on Safari</a>: In progress, due 2026-12-20</li></ul>',
+        note: 'tasks("Kanban") is that kanban\'s tasks; tasks() is every open task. Fields: key, title, column, status, done, type, priority, due, assignees, tags.',
+      },
+      {
+        label: "Board cards",
+        snippet: '{% for c in where(board("Launch map"), "type", "note") %}\n> {{ c.text }}\n{% endfor %}',
+        preview: "<blockquote><p>Ship the pricing page first</p></blockquote>",
+        note: "Each card has type (note, doc, task, link, column, image), column, and text, title, key or url.",
+      },
+      {
+        label: "Functions",
+        snippet:
+          '{{ round(4.567, 1) }} · {{ len(tasks("Website")) }} tasks · {{ days_until("2027-01-31") }} days to go',
+        preview: "4.6 · 24 tasks · 49 days to go",
+        note: "round floor ceil abs min max sum len upper lower join map where sort sort_by reverse unique default days_until; today is today's date.",
+      },
+    ],
+  },
 ];

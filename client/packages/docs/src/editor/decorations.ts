@@ -72,6 +72,21 @@ export const tagMarks = matchPlugin(
   }),
 );
 
+/** A doc's logic (docLogic.ts): {{ expressions }} and {% tags %}, in a colour of their own. Not \{{ escaped ones. */
+export const logicMarks = matchPlugin(
+  new MatchDecorator({
+    regexp: /(^|[^\\])(\{\{.*?\}\}|\{%.*?%\})/g,
+    decorate: (add, from, _to, m) => {
+      const start = from + (m[1] ?? "").length;
+      add(
+        start,
+        start + (m[2] ?? "").length,
+        Decoration.mark({ class: m[2]!.startsWith("{%") ? "cm-logic cm-logic-tag" : "cm-logic" }),
+      );
+    },
+  }),
+);
+
 /** A piece of text shown as a widget: where it is, and the widget to show. */
 interface Chip {
   from: number;

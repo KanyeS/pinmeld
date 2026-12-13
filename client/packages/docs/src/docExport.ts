@@ -151,7 +151,12 @@ export async function renderForExport(portable: string): Promise<HTMLElement> {
   const root = document.createElement("div");
   root.className = "doc-reading";
   // Everything app-only is already plain Markdown; guest mode shows anything left (#tags) as text.
-  root.innerHTML = renderMarkdown(portable, { doc: () => null, guest: true, tickable: false });
+  root.innerHTML = renderMarkdown(portable, {
+    doc: () => null,
+    guest: true,
+    tickable: false,
+    noSources: "Pinmeld data (docs, tasks, boards) isn't included in exports.",
+  });
 
   for (const el of root.querySelectorAll<HTMLElement>(".mermaid-diagram[data-source]")) {
     const source = el.dataset.source ?? "";

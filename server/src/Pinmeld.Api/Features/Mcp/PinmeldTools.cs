@@ -64,6 +64,11 @@ internal static class PinmeldTools
           take screenshots in, such as the Pinmeld review plugin's (open_page, then screenshot with selector
           [data-diagram="2"]). People download a diagram as PNG, animated GIF or SVG with the buttons on it in the doc. For
           things people will rearrange (brainstorms, maps of work), make a board instead of a diagram.
+        - Docs can hold logic, worked out when read (like Liquid; no loops that can run forever): a header of values at the very
+          top (`---`, `plan: pro` lines, `---`), `{{ seats * 8 }}` in text, `{% if plan == "pro" %}`/`{% elif … %}`/`{% else %}`/
+          `{% endif %}` and `{% for t in list limit: 5 %}`…`{% else %}`…`{% endfor %}` on lines of their own, and ```json
+          data=name blocks. docs("#tag"), tasks("Kanban") and board("Board") list Pinmeld data as the reader sees it, with
+          where, sort_by, map, join, len and more. read_doc gives the text as written, not what it comes to.
         - Hosted sites (kind "site") live among the docs too: built prototypes (static files) uploaded as a zip and served
           sandboxed, so people comment on them with the extension like any page. To publish one: create_site (or reuse one from
           list_sites, so the address and its comments stay), get_site_upload_url, then from the person's terminal build it, zip
