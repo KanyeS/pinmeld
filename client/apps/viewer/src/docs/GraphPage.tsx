@@ -13,7 +13,7 @@ import { Link, navigate } from "@/lib/router";
 import { useShortcuts } from "@/lib/shortcuts";
 import { type DocSearchResult, docsApi } from "./docsApi";
 import { GraphCanvas, type GraphFocus } from "./graph/GraphCanvas";
-import { buildGraph, type Node } from "./graph/graphModel";
+import { buildGraph, inRange, NODE_SIZE, type Node, type SliderRange, SPACING } from "./graph/graphModel";
 import { type GraphHit, searchGraph, textHitsById } from "./graph/graphSearch";
 import { Snippet } from "./QuickSwitcher";
 import { TagPill } from "./tags";
@@ -34,6 +34,13 @@ export function GraphPage({ orgId }: { orgId: string }) {
   const tree = useQuery(queries.docTree(orgId));
   const [showComments, setShowComments] = useState(true);
   const [showTags, setShowTags] = useState(false);
+  const [nodeSize, setNodeSize] = useStoredSetting("pinmeld.graph.nodeSize", NODE_SIZE);
+  const [spacing, setSpacing] = useStoredSetting("pinmeld.graph.spacing", SPACING);
+  const [allTitles, setAllTitles] = useState(() => localStorage.getItem(ALL_TITLES_KEY) === "1");
+  const changeAllTitles = (on: boolean) => {
+    setAllTitles(on);
+    localStorage.setItem(ALL_TITLES_KEY, on ? "1" : "0");
+  };
   // Only docs with any of these tags; empty for every doc.
   const [onlyTags, setOnlyTags] = useState<ReadonlySet<string>>(new Set());
   const toggleTag = (tag: string) =>
@@ -87,6 +94,12 @@ export function GraphPage({ orgId }: { orgId: string }) {
           <Checkbox checked={showTags} onCheckedChange={(v) => setShowTags(v === true)} />
           Tags
         </Label>
+        <Label className="flex items-center gap-2 font-normal">
+          <Checkbox checked={allTitles} onCheckedChange={(v) => changeAllTitles(v === true)} />
+          Always show titles
+        </Label>
+        <GraphSlider label="Node size" range={NODE_SIZE} value={nodeSize} onChange={setNodeSize} />
+        <GraphSlider label="Spacing" range={SPACING} value={spacing} onChange={setSpacing} />
         {(tree.data.tags?.length ?? 0) > 0 && (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -114,8 +127,49 @@ export function GraphPage({ orgId }: { orgId: string }) {
         highlight={search.highlight}
         focus={search.focus}
         onClearFocus={() => search.setFocus(null)}
+        nodeSize={nodeSize}
+        spacing={spacing}
+        allTitles={allTitles}
       />
     </div>
+  );
+}
+
+/** Whether titles show at every zoom (Always show titles), remembered in the browser. */
+const ALL_TITLES_KEY = "pinmeld.graph.allTitles";
+
+/** One of the graph's sliders, remembered in the browser. */
+function useStoredSetting(key: string, range: SliderRange): [number, (value: number) => void] {
+  const [value, setValue] = useState(() => inRange(range, localStorage.getItem(key)));
+  const set = (next: number) => {
+    const v = inRange(range, next);
+    setValue(v);
+    localStorage.setItem(key, String(v));
+  };
+  return [value, set];
+}
+
+/** A labelled slider showing its value as a percentage; double-click puts it back to its default. */
+function GraphSlider(props: { label: string; range: SliderRange; value: number; onChange: (value: number) => void }) {
+  const { label, range, value, onChange } = props;
+  return (
+    <Label className="flex flex-col items-stretch gap-1.5 font-normal">
+      <span className="flex items-center justify-between text-xs text-muted-foreground">
+        {label}
+        <span className="tabular-nums">{Math.round(value * 100)}%</span>
+      </span>
+      <input
+        type="range"
+        className="w-full accent-primary"
+        min={range.min}
+        max={range.max}
+        step={range.step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        onDoubleClick={() => onChange(range.default)}
+        title="Double-click to reset"
+      />
+    </Label>
   );
 }
 

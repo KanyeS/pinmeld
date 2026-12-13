@@ -20,6 +20,34 @@ export interface Node extends SimulationNodeDatum {
   color: string | null;
   /** The title's width in pixels at LABEL_PX, measured before layout; 0 or unset for nodes without one (comments). */
   labelWidth?: number;
+  /** How big nodes are drawn, as a multiple of their usual radius (the graph's Node size slider); unset for 1. */
+  size?: number;
+}
+
+/** A slider's range and default. */
+export interface SliderRange {
+  min: number;
+  max: number;
+  step: number;
+  default: number;
+}
+
+/** The Node size slider: multiples of a node's usual radius. */
+export const NODE_SIZE: SliderRange = { min: 0.5, max: 2.5, step: 0.1, default: 1 };
+/** The Spacing slider: multiples of the usual link length and of how hard nodes push each other apart. */
+export const SPACING: SliderRange = { min: 0.3, max: 3, step: 0.1, default: 1 };
+
+/** A value within the slider's range; its default for anything else (nothing stored, or a stored value garbled). */
+export function inRange(range: SliderRange, value: unknown): number {
+  const n = Number(value);
+  return value !== null && value !== "" && Number.isFinite(n)
+    ? Math.min(range.max, Math.max(range.min, n))
+    : range.default;
+}
+
+/** How long a link is, and how hard each node pushes the others away (negative), at a Spacing. */
+export function layoutForces(spacing: number): { linkDistance: number; charge: number } {
+  return { linkDistance: 70 * spacing, charge: -140 * spacing };
 }
 
 export type Edge = SimulationLinkDatum<Node>;
@@ -151,10 +179,10 @@ export function neighboursOf(nodes: Node[], edges: Edge[]): Map<string, Set<stri
   return neighbours;
 }
 
-/** A node's radius: docs grow with how linked they are. */
-export function radius(n: Pick<Node, "kind" | "degree">): number {
-  if (n.kind === "doc") return 10 + Math.sqrt(n.degree) * 2.4;
-  return n.kind === "tag" ? 9 : 8;
+/** A node's radius: docs grow with how linked they are, and every node with the Node size slider. */
+export function radius(n: Pick<Node, "kind" | "degree" | "size">): number {
+  const base = n.kind === "doc" ? 10 + Math.sqrt(n.degree) * 2.4 : n.kind === "tag" ? 9 : 8;
+  return base * (n.size ?? 1);
 }
 
 /** A label short enough to draw. */
@@ -172,16 +200,17 @@ export function matches(n: Pick<Node, "id">, highlight: Highlight): boolean {
 
 /**
  * Whether a node's label is drawn: the hovered (or chosen) node's always; with one of those, its neighbours'; otherwise
- * all once zoomed in, or those the search found. Comments never show labels (they're long).
+ * all once zoomed in (or at any zoom, with Always show titles), or those the search found. Comments never show labels
+ * (they're long).
  */
 export function labelVisible(
   n: Pick<Node, "id" | "kind" | "label">,
-  state: { hovered: boolean; focus: Set<string> | null; zoom: number; highlight: Highlight },
+  state: { hovered: boolean; focus: Set<string> | null; zoom: number; highlight: Highlight; allTitles?: boolean },
 ): boolean {
   if (state.hovered) return true;
   if (n.kind === "comment") return false;
   if (state.focus) return state.focus.has(n.id);
-  return state.zoom > LABELS_FROM_ZOOM || state.highlight?.has(n.id) === true;
+  return state.allTitles === true || state.zoom > LABELS_FROM_ZOOM || state.highlight?.has(n.id) === true;
 }
 
 /** Labels' size on screen, at any zoom from LABELS_FROM_ZOOM in (below it, a label shrinks with the graph if crowded). */
@@ -206,7 +235,7 @@ export interface Box {
  * LABELS_FROM_ZOOM), so no title ever has to cover another doc or title. `labelWidth` is the title's width at
  * LABEL_PX; nodes without one (comments) take only their own circle.
  */
-export function footprint(n: Pick<Node, "kind" | "degree" | "labelWidth" | "x" | "y">, dx = 0, dy = 0): Box {
+export function footprint(n: Pick<Node, "kind" | "degree" | "size" | "labelWidth" | "x" | "y">, dx = 0, dy = 0): Box {
   const x = (n.x ?? 0) + dx;
   const y = (n.y ?? 0) + dy;
   const r = radius(n);

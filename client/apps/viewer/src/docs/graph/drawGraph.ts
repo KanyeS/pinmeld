@@ -59,6 +59,8 @@ export interface Scene {
   highlight: Highlight;
   palette: Palette;
   icons: IconLibrary | null;
+  /** Titles at every zoom (Always show titles), shrinking into their room when zoomed out, not only when zoomed in. */
+  allTitles: boolean;
 }
 
 function colorOf(n: Node, palette: Palette): string {
@@ -113,7 +115,7 @@ function drawEdges(
  */
 function drawLabels(
   ctx: CanvasRenderingContext2D,
-  { nodes, highlight, palette, view }: Scene,
+  { nodes, highlight, palette, view, allTitles }: Scene,
   hover: Node | null,
   focus: Set<string> | null,
 ) {
@@ -121,7 +123,7 @@ function drawLabels(
   const roomScale = Math.min(1, view.k / LABELS_FROM_ZOOM);
   const rank = (n: Node) => (n === hover ? 3 : highlight?.has(n.id) ? 2 : focus?.has(n.id) ? 1 : 0);
   const shown = nodes
-    .filter((n) => labelVisible(n, { hovered: n === hover, focus, zoom: view.k, highlight }))
+    .filter((n) => labelVisible(n, { hovered: n === hover, focus, zoom: view.k, highlight, allTitles }))
     .sort((a, b) => rank(b) - rank(a) || b.degree - a.degree);
   ctx.font = `${LABEL_PX}px system-ui, sans-serif`;
   const candidates: LabelCandidate[] = shown.map((n) => ({
