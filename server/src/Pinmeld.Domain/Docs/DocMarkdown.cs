@@ -2,12 +2,17 @@ using System.Text.RegularExpressions;
 
 namespace Pinmeld.Domain.Docs;
 
-/// <summary>A <c>[[link]]</c> found in markdown or a comment. Exactly one of <see cref="Target"/>, <see cref="CommentId"/> and <see cref="TaskKey"/> is set.</summary>
+/// <summary>
+/// A <c>[[link]]</c> found in markdown or a comment. Exactly one of <see cref="Target"/>, <see cref="CommentId"/>,
+/// <see cref="TaskKey"/> and <see cref="FigmaFileKey"/> is set.
+/// </summary>
 /// <param name="Target">The doc as written: <c>Title</c> or <c>Folder/Title</c>.</param>
 /// <param name="Heading">After <c>#</c>, if any.</param>
 /// <param name="Alias">After <c>|</c>, if any: the text to show.</param>
 /// <param name="TaskKey">For <c>[[task:WEB-12]]</c>: the task's key, in capitals.</param>
-public sealed record WikiLink(string? Target, string? Heading, string? Alias, Guid? CommentId, bool Embed, string? TaskKey = null)
+/// <param name="FigmaFileKey">For <c>[[figma:KEY/12:34]]</c>: the Figma file, with the frame in <see cref="FigmaNodeId"/>.</param>
+public sealed record WikiLink(
+    string? Target, string? Heading, string? Alias, Guid? CommentId, bool Embed, string? TaskKey = null, string? FigmaFileKey = null, string? FigmaNodeId = null)
 {
     /// <summary>The lowercase key used to find the doc: <c>title</c> or <c>folder/title</c>.</summary>
     public string? Key => Target?.ToLowerInvariant();
@@ -20,7 +25,7 @@ public sealed record WikiLink(string? Target, string? Heading, string? Alias, Gu
 /// Finds links and tags in markdown, following Obsidian's syntax:
 /// <list type="bullet">
 /// <item><c>[[Title]]</c>, <c>[[Folder/Title]]</c>, <c>[[Title#Heading]]</c>, <c>[[Title|shown text]]</c>, and <c>![[...]]</c> to embed.</item>
-/// <item><c>[[comment:&lt;id&gt;]]</c> links a page comment; <c>[[task:WEB-12]]</c> a task on a kanban.</item>
+/// <item><c>[[comment:&lt;id&gt;]]</c> links a page comment; <c>[[task:WEB-12]]</c> a task on a kanban; <c>![[figma:KEY/12:34]]</c> shows a Figma frame.</item>
 /// <item><c>![[metric:Name]]</c> and <c>![[snapshot:&lt;id&gt;]]</c> are charts, not links (see <see cref="SnapshotIds"/>);
 /// <c>![[table:Source/schema.table]]</c> and <c>![[schema:Source]]</c> are a data source's tables, not links either.</item>
 /// <item><c>#tag</c> and <c>#nested/tag</c>, at the start of a line or after a space; not headings, not all digits.</item>
@@ -38,6 +43,12 @@ public static partial class DocMarkdown
     /// a data source's tables, drawn by the viewer: never links to docs.
     /// </summary>
     public static readonly string[] ChartPrefixes = ["metric:", "snapshot:", "table:", "schema:"];
+
+    public const string FigmaPrefix = "figma:";
+
+    /// <summary>The Figma frames a doc shows (<c>![[figma:…]]</c>): file key and node id.</summary>
+    public static IReadOnlyList<(string FileKey, string NodeId)> FigmaFrames(string? markdown) =>
+        [.. Extract(markdown).Links.Where(l => l.Embed && l.FigmaFileKey is not null).Select(l => (l.FigmaFileKey!, l.FigmaNodeId!)).Distinct()];
 
     public static (IReadOnlyList<WikiLink> Links, IReadOnlyList<string> Tags) Extract(string? markdown)
     {
@@ -124,6 +135,14 @@ public static partial class DocMarkdown
             return Guid.TryParse(inner[CommentPrefix.Length..].Trim(), out var id) ? new WikiLink(null, null, alias, id, embed) : null;
         }
 
+        if (inner.StartsWith(FigmaPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var frame = FigmaFrame().Match(inner[FigmaPrefix.Length..].Trim());
+            return frame.Success
+                ? new WikiLink(null, null, string.IsNullOrEmpty(alias) ? null : alias, null, embed, null, frame.Groups[1].Value, frame.Groups[2].Value.Replace('-', ':'))
+                : null;
+        }
+
         if (inner.StartsWith(TaskPrefix, StringComparison.OrdinalIgnoreCase))
         {
             var key = inner[TaskPrefix.Length..].Trim().ToUpperInvariant();
@@ -199,4 +218,8 @@ public static partial class DocMarkdown
     /// <summary>A task's key: its kanban's prefix (2–10 capitals or digits, starting with a letter), a dash and a number.</summary>
     [GeneratedRegex("^[A-Z][A-Z0-9]{1,9}-[0-9]{1,9}$")]
     private static partial Regex TaskKey();
+
+    /// <summary><c>KEY/12:34</c>, or <c>KEY/12-34</c> as Figma's addresses write node ids. The same as the client's.</summary>
+    [GeneratedRegex(@"^([A-Za-z0-9]{10,64})/(I?\d+[:-]\d+(?:;\d+[:-]\d+)*)$")]
+    private static partial Regex FigmaFrame();
 }

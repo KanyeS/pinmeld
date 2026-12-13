@@ -8,6 +8,7 @@ import { type DocTree, docPath } from "../docsApi";
 import { resolveLink, spaceOf } from "../links";
 import { commentCard, loadComment } from "./comments";
 import { setTaskChecked } from "./docViewText";
+import { fillFigmaEmbed, loadFigmaFrame } from "./figmaEmbeds";
 import { logicSources, onLogicData } from "./logicSources";
 import { coordsInReading, textPosAtPoint } from "./readingPositions";
 import { fillTaskLink, loadTask, openTask } from "./taskLinks";
@@ -110,6 +111,13 @@ export function DocReading(props: DocReadingProps) {
           addPictureTools(el, board.picture);
         })
         .catch(() => undefined);
+    }
+    // ![[figma:…]]: the frame's picture, from a product the reader can see; the link to Figma otherwise.
+    for (const el of root.querySelectorAll<HTMLElement>("[data-figma-file]")) {
+      const space = spaceOf(props.tree, session.docId);
+      void loadFigmaFrame(orgId, el.dataset.figmaFile ?? "", el.dataset.figmaNode ?? "", space).then(
+        (frame) => el.isConnected && fillFigmaEmbed(el, frame),
+      );
     }
     // Task links: the task's title and status.
     for (const el of root.querySelectorAll<HTMLAnchorElement>("a[data-task-key]")) {

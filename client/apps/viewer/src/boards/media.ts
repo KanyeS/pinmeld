@@ -1,3 +1,4 @@
+import { figmaFrameOf } from "@pinmeld/docs/docMarkdown";
 import type * as Y from "yjs";
 import { addCard } from "./boardModel";
 
@@ -64,6 +65,11 @@ export async function addImage(doc: Y.Doc, boardId: string, file: Blob, at: { x:
 }
 
 export async function addLink(doc: Y.Doc, boardId: string, url: string, at: { x: number; y: number }): Promise<void> {
+  // A Figma frame is drawn by Pinmeld (cards.tsx), in a card big enough to see it; Figma's page has nothing to preview.
+  if (figmaFrameOf(url)) {
+    addCard(doc, at, { type: "link", url, title: "Figma frame", w: 360, h: 300 });
+    return;
+  }
   const preview = await previewLink(boardId, url);
   addCard(doc, at, {
     type: "link",

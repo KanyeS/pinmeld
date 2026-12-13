@@ -44,6 +44,9 @@ public static class StoredObjectKinds
     public const string CommentThumbnail = "comment.thumbnail";
     public const string BoardImage = "board.image";
 
+    /// <summary>A Figma frame rendered for Pinmeld (see <c>FigmaFrame</c>). Rendered again from Figma when needed.</summary>
+    public const string FigmaFrame = "figma.frame";
+
     /// <summary>A file of a hosted site's upload (see <c>HostedSite</c>).</summary>
     public const string SiteFile = "site.file";
 

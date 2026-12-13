@@ -21,6 +21,8 @@ import type { CarriedDraft } from "./recorder-protocol";
 
 export type {
   AnnotationResponse as LiveAnnotation,
+  CommentDesignResponse as CommentDesign,
+  FigmaDesignResponse as PageDesign,
   FoundIssue,
   IssueCommentResponse as IssueComment,
   IssueResponse as LinkedIssue,
@@ -113,6 +115,10 @@ export type LiveRequest =
   | { type: "live.issue"; annotationId: string; connectionId: string; parent?: string; issueType?: string }
   | { type: "live.issueTypes"; projectId: string; connectionId: string }
   | { type: "live.trackerAccounts" }
+  /* Figma designs of the page, to compare it with. */
+  | { type: "live.designs"; projectId: string; url: string }
+  | { type: "live.designImage"; frameId: string }
+  | { type: "live.commentDesign"; annotationId: string; frameId: string; x: number; y: number }
   | { type: "live.trackerPlaces"; kind: TrackerChoiceResponse["kind"]; q: string; site?: string }
   | {
       type: "live.issuePersonal";

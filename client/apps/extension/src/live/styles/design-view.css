@@ -1,0 +1,21 @@
+/* The Figma frame drawn over the page (design-view.ts), in its own shadow root. */
+:host {
+  all: initial;
+}
+canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  transform-origin: 0 0;
+}
+.line {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #f43f5e;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6);
+  display: none;
+}

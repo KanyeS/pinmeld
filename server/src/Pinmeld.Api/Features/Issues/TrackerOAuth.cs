@@ -33,6 +33,9 @@ public sealed class TrackerOAuthOptions
 
     public AzureDevOpsOAuthOptions AzureDevOps { get; set; } = new();
 
+    /// <summary>A Figma OAuth app. Private apps (the default) work for people in the Figma team or organisation it belongs to.</summary>
+    public OAuthClientOptions Figma { get; set; } = new();
+
     public class OAuthClientOptions
     {
         public string ClientId { get; set; } = "";
@@ -104,6 +107,12 @@ internal sealed class TrackerOAuth(IOptions<TrackerOAuthOptions> options, Tracke
 
     private const string AtlassianApi = "https://api.atlassian.com";
 
+    internal const string FigmaApi = "https://api.figma.com";
+
+    /// <summary>What Pinmeld asks Figma for: frames and their versions, comments both ways, and webhooks for new comments.</summary>
+    internal const string FigmaScopes =
+        "current_user:read file_content:read file_metadata:read file_versions:read file_comments:read file_comments:write webhooks:read webhooks:write";
+
     /// <summary>The configuration's apps, with those administrators added for the trackers it leaves out.</summary>
     private TrackerOAuthOptions O => apps.Current;
 
@@ -150,6 +159,7 @@ internal sealed class TrackerOAuth(IOptions<TrackerOAuthOptions> options, Tracke
                 $"&audience=api.atlassian.com&prompt=consent&scope={E("read:jira-work write:jira-work read:jira-user read:me offline_access")}"),
             TrackerKinds.AzureDevOps => ($"https://login.microsoftonline.com/{E(O.AzureDevOps.TenantId)}/oauth2/v2.0/authorize",
                 $"&scope={E(AzureDevOpsScope)}&response_mode=query"),
+            TrackerKinds.Figma => ("https://www.figma.com/oauth", $"&scope={E(FigmaScopes)}"),
             _ => throw new InvalidOperationException($"Unknown tracker {kind}."),
         };
         var pkce = Pkce(kind) ? $"&code_challenge={challenge}&code_challenge_method=S256" : "";
@@ -166,7 +176,10 @@ internal sealed class TrackerOAuth(IOptions<TrackerOAuthOptions> options, Tracke
     /// <param name="redirectUri">The address the account was connected with; GitLab wants it again.</param>
     public Task<OAuthTokens> RefreshAsync(string kind, string refreshToken, string? redirectUri, CancellationToken ct)
     {
-        var fields = new Dictionary<string, string> { ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken };
+        // Figma refreshes at its own address, with only the refresh token; it doesn't send a new refresh token back.
+        var fields = kind == TrackerKinds.Figma
+            ? new Dictionary<string, string> { [FigmaRefresh] = "", ["refresh_token"] = refreshToken }
+            : new Dictionary<string, string> { ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken };
         if (kind == TrackerKinds.GitLab && redirectUri is not null)
         {
             fields["redirect_uri"] = redirectUri;
@@ -215,10 +228,18 @@ internal sealed class TrackerOAuth(IOptions<TrackerOAuthOptions> options, Tracke
         return new OAuthTokens(token, answer["refresh_token"]?.GetValue<string>(), expiresIn is { } s ? clock.GetUtcNow().UtcDateTime.AddSeconds(s) : null);
     }
 
+    /// <summary>A marker field (never sent) for a Figma refresh, which has its own endpoint.</summary>
+    private const string FigmaRefresh = "\0figma-refresh";
+
     /// <summary>A request to the tracker's token endpoint with <paramref name="fields"/> and the app's credentials.</summary>
     private HttpRequestMessage TokenRequest(string kind, Dictionary<string, string> fields)
     {
         var client = Client(kind)!;
+        if (kind == TrackerKinds.Figma)
+        {
+            return FigmaTokenRequest(client, fields);
+        }
+
         var url = kind switch
         {
             TrackerKinds.GitHub => $"{Trim(O.GitHub.WebUrl)}/login/oauth/access_token",
@@ -256,10 +277,32 @@ internal sealed class TrackerOAuth(IOptions<TrackerOAuthOptions> options, Tracke
         return request;
     }
 
+    /// <summary>Figma's token endpoints take the client ID and secret as HTTP Basic credentials, not in the form.</summary>
+    private static HttpRequestMessage FigmaTokenRequest(TrackerOAuthOptions.OAuthClientOptions client, Dictionary<string, string> fields)
+    {
+        var refresh = fields.Remove(FigmaRefresh);
+        fields.Remove("");
+        var request = new HttpRequestMessage(HttpMethod.Post, $"{FigmaApi}/v1/oauth/{(refresh ? "refresh" : "token")}")
+        {
+            Content = new FormUrlEncodedContent(fields),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{client.ClientId}:{client.ClientSecret}")));
+        request.Headers.Accept.ParseAdd("application/json");
+        request.Headers.UserAgent.ParseAdd("Pinmeld");
+        return request;
+    }
+
     public async Task<OAuthIdentity> IdentifyAsync(string kind, string accessToken, CancellationToken ct)
     {
         switch (kind)
         {
+            case TrackerKinds.Figma:
+            {
+                var me = await GetAsync($"{FigmaApi}/v1/me", accessToken, ct);
+                var id = me?["id"]?.GetValue<string>() ?? throw new InvalidOperationException("Figma didn't say who the account is.");
+                return new OAuthIdentity(id, me["handle"]?.GetValue<string>() ?? me["email"]?.GetValue<string>() ?? "Figma", null);
+            }
+
             case TrackerKinds.GitHub:
             {
                 var user = await GetAsync($"{Trim(O.GitHub.ApiUrl)}/user", accessToken, ct);

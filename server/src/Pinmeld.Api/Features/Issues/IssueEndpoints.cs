@@ -414,7 +414,7 @@ internal static class IssueEndpoints
         var userId = currentUser.Id!.Value;
         if (await accounts.AccountAsync(userId, kind, ct) is not { } account)
         {
-            return AccountNeeded(new TrackerAccountNeededException($"Connect your {TrackerKinds.Name(kind)} account first, under Settings → Tracker accounts."));
+            return AccountNeeded(new TrackerAccountNeededException($"Connect your {TrackerKinds.Name(kind)} account first, under Settings → Connected accounts."));
         }
 
         // Your issues in one place share one personal connection, so they're checked together.
@@ -427,7 +427,7 @@ internal static class IssueEndpoints
             {
                 // Checked as you before anything's kept: the place exists and your account can see it.
                 var token = await accounts.TokenAsync(account, settings, ct)
-                    ?? throw new TrackerAccountNeededException($"Your {TrackerKinds.Name(kind)} account needs connecting again, under Settings → Tracker accounts.");
+                    ?? throw new TrackerAccountNeededException($"Your {TrackerKinds.Name(kind)} account needs connecting again, under Settings → Connected accounts.");
                 await trackers.For(kind).TestAsync(settings, token.Auth, ct);
                 connection = new IssueTrackerConnection
                 {
@@ -666,7 +666,7 @@ internal static class IssueEndpoints
         await accounts.AccountAsync(currentUser.Id!.Value, kind, ct) is { } own && await accounts.TokenAsync(own, settings, ct) is { } token ? token.Auth : null;
 
     private static string OwnNeeded(string kind) =>
-        $"Connect your own {TrackerKinds.Name(kind)} account first (under Settings → Tracker accounts), so Pinmeld can check the settings; or add a shared token.";
+        $"Connect your own {TrackerKinds.Name(kind)} account first (under Settings → Connected accounts), so Pinmeld can check the settings; or add a shared token.";
 
     /// <param name="sharedToken">Whether the connection has a shared token: Jira's needs the account email that goes with it.</param>
     private static IResult? Validate(string kind, TrackerSettings s, bool sharedToken)

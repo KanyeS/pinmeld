@@ -9,7 +9,7 @@
 
 import { diagramPng } from "./diagramExport";
 import { lightTokens, renderDiagram } from "./diagrams";
-import { codeRanges, LINK_PATTERN, parseLink, type WikiLink } from "./docMarkdown";
+import { codeRanges, figmaUrl, LINK_PATTERN, parseLink, type WikiLink } from "./docMarkdown";
 /// <reference types="vite/client" />
 import exportPageCss from "./export.css?raw";
 import { hostPrinter } from "./host";
@@ -50,6 +50,10 @@ function portableLink(link: WikiLink, context: ExportContext): string {
   if (link.commentId) {
     const comment = context.comment(link.commentId);
     return `[${linkText(link.alias ?? comment.label)}](${linkUrl(comment.url)})`;
+  }
+  if (link.figma) {
+    const url = figmaUrl(link.figma);
+    return `${link.embed ? "Figma frame: " : ""}[${linkText(link.alias ?? "Figma frame")}](${linkUrl(url)})`;
   }
   if (link.taskKey) {
     const task = context.task(link.taskKey);

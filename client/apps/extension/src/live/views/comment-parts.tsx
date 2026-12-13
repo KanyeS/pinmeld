@@ -30,6 +30,9 @@ export interface CommentPartsOptions {
 
 const HTTPS = /^https:\/\//;
 
+/** An account issues can be created with: Figma accounts are for designs, not issues. */
+type IssueAccount = TrackerAccount & { kind: Exclude<TrackerAccount["kind"], "figma"> };
+
 /** The issue menu's value for "a place of your own" in a tracker, rather than one of the project's trackers. */
 const PLACE = "place:";
 
@@ -46,7 +49,7 @@ export class CommentParts {
   /** Each project's connected issue trackers, loaded the first time a comment there is shown. */
   readonly #trackers = new Map<string, TrackerChoice[] | "loading">();
   /** The user's own tracker accounts, loaded the first time a comment is shown: they can create issues anywhere those can. */
-  #accounts: TrackerAccount[] | "loading" | undefined;
+  #accounts: IssueAccount[] | "loading" | undefined;
   /**
    * Comments with "Link issue" open ("link"), the create form for a Jira or Azure DevOps tracker (its id), or the picker
    * for a place of the user's own in a tracker (its kind).
@@ -293,7 +296,7 @@ export class CommentParts {
   #createIssue(
     a: PageAnnotation,
     trackers: TrackerChoice[],
-    own: TrackerAccount[],
+    own: IssueAccount[],
     choose: (t: TrackerChoice) => void,
     pickPlace: (kind: TrackerChoice["kind"]) => void,
   ): ComponentChild {
@@ -366,12 +369,12 @@ export class CommentParts {
   }
 
   /** The trackers the user has connected their own account to; loaded once, then the panel draws again. */
-  #ownAccounts(): TrackerAccount[] {
+  #ownAccounts(): IssueAccount[] {
     if (this.#accounts === undefined) {
       this.#accounts = "loading";
       void call<TrackerAccount[]>({ type: "live.trackerAccounts" })
         .then((accounts) => {
-          this.#accounts = accounts.filter((acc) => acc.login);
+          this.#accounts = accounts.filter((acc): acc is IssueAccount => acc.kind !== "figma" && !!acc.login);
           if (this.#accounts.length) this.#ctx.render();
         })
         .catch(() => {

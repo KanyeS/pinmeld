@@ -23,6 +23,7 @@ import { AccessMapButton } from "@/components/access/AccessMap";
 import { TeamsSection } from "@/components/access/TeamsSection";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { DataSourcesSection } from "@/components/DataSourcesSection";
+import { OrgFigmaSection } from "@/components/FigmaSections";
 import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { ErrorText, Loading, Page, PageTitle, SectionTitle } from "@/components/Layout";
 import { LinkCards } from "@/components/LinkCards";
@@ -137,6 +138,7 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
         {isAdmin && (
           <TabsContent value="integrations">
             <IntegrationsSection orgId={orgId} />
+            <FigmaIfOn orgId={orgId} />
           </TabsContent>
         )}
         {isAdmin && me.features.dataSources && (
@@ -399,4 +401,10 @@ function Settings({ org }: { org: Organization }) {
       </FieldGroup>
     </form>
   );
+}
+
+/** The organisation's Figma settings, while Figma is on. */
+function FigmaIfOn({ orgId }: { orgId: string }) {
+  const { me } = useMe();
+  return me.features.figma ? <OrgFigmaSection orgId={orgId} /> : null;
 }

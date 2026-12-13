@@ -53,6 +53,17 @@ function author(a: PageAnnotation): ComponentChild {
           via {a.via}
         </span>
       )}
+      {a.design && (
+        <a
+          className="via design-chip"
+          href={a.design.figmaUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`Made comparing the page with the Figma frame ${a.design.frameName}, at ${Math.round(a.design.x)}, ${Math.round(a.design.y)} in it`}
+        >
+          vs. design
+        </a>
+      )}
     </>
   );
 }

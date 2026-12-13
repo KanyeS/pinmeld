@@ -21,6 +21,7 @@ import { Captures } from "./captures";
 import { Carry, scopeFor } from "./carry";
 import { commentActions } from "./comment-actions";
 import type { PageAnnotation, PanelContext, View } from "./context";
+import { Designs } from "./designs";
 import { FeaturePick, startingProduct } from "./feature-pick";
 import { FlashNote } from "./flash-note";
 import type { Scope } from "./format";
@@ -145,6 +146,7 @@ export class LiveSession {
   /** A short message under the header (sharing results, how to move the panel). */
   readonly #note = new FlashNote(() => this.#render());
   readonly #features = new FeaturePick(() => this.#render());
+  readonly #designs = new Designs(() => this.#render(), this.#note); // the page's Figma designs
   /** The last "Share this page" link, shown until closed. */
   readonly #share = new ShareFlow(
     () => this.#render(),
@@ -340,6 +342,7 @@ export class LiveSession {
     this.#stopping.abort();
     this.#overlay.destroy();
     this.#bubbles.destroy();
+    this.#designs.destroy();
     this.#host.remove();
   }
 
@@ -376,6 +379,7 @@ export class LiveSession {
   #followAddress(): void {
     if (this.#overlay.ensureAttached() || !this.#host.isConnected) document.documentElement.append(this.#host);
     this.#bubbles.ensureAttached();
+    this.#designs.ensureAttached();
     if (location.href === this.#href) return;
     if (!this.#carry.moved(this.#href, this.#target?.id ?? "", this.#draft !== null)) {
       this.#draft = null;
@@ -479,6 +483,7 @@ export class LiveSession {
     switch (message.type) {
       case "draft":
         this.#draft = message.draft;
+        this.#designs.noteDraft();
         this.#draftText = EMPTY_DRAFT;
         this.#draftNumber++;
         this.#open = true;
@@ -567,6 +572,7 @@ export class LiveSession {
         ...this.#features.request(this.#draftNumber, from?.projectId ?? target.id),
       });
       const note = await this.#captures.attach(created.id, draft, [this.#host, this.#bubbles.host], !from);
+      if (!from) await this.#designs.attach(created.id);
       this.#carry.clear();
       await this.#load(); // the new comment, with what attached, even if something didn't
       if (note) this.#note.show(note);
@@ -686,6 +692,7 @@ export class LiveSession {
   #commentsView(): ComponentChild[] {
     return [
       this.#target ? this.#toolbar(this.#target) : cannotComment(this.#init.projects.length > 0),
+      this.#designs.parts(this.#init.features.figma ? (this.#target?.id ?? null) : null),
       this.#draft && this.#carry.from && <p className="hint">On {this.#carry.from.url}: it's saved there.</p>,
       this.#draft && this.#draftBox(),
       this.#error && <p className="error">{this.#error}</p>,

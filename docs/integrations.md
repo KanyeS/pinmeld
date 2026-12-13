@@ -102,7 +102,7 @@ Comments written on a linked issue in the tracker show in the Pinmeld thread, mi
 
 People can connect their own accounts in GitHub, GitLab, Codeberg/Forgejo/Gitea, Jira, Linear and Azure DevOps, so what they do from Pinmeld shows as them in the tracker: the issues they create, the notes added when they link an issue, the replies posted to issues, and issues closed when they resolve a comment. Each tracker needs an OAuth app registered once for the server ([below](#registering-the-oauth-apps)); trackers without one use the connection's token for everything.
 
-**For people:** in Pinmeld under **Settings → Tracker accounts**, choose **Connect** next to the tracker and allow Pinmeld there. You come straight back. **Create issue** and **Link existing issue** also offer it when it's needed. One connection covers every project. Pinmeld renews the access by itself; you only connect again if you take the access back in the tracker. **Disconnect** removes it from Pinmeld, and in GitHub, GitLab and Linear also takes back Pinmeld's access there. (Elsewhere, remove it in the tracker's own settings: Codeberg **Settings → Applications**, Atlassian **Account settings → Connected apps**, Microsoft **My Apps**.)
+**For people:** in Pinmeld under **Settings → Connected accounts**, choose **Connect** next to the tracker and allow Pinmeld there. You come straight back. **Create issue** and **Link existing issue** also offer it when it's needed. One connection covers every project. Pinmeld renews the access by itself; you only connect again if you take the access back in the tracker. **Disconnect** removes it from Pinmeld, and in GitHub, GitLab and Linear also takes back Pinmeld's access there. (Elsewhere, remove it in the tracker's own settings: Codeberg **Settings → Applications**, Atlassian **Account settings → Connected apps**, Microsoft **My Apps**.)
 
 **Issues in a place of your own:** with your own account connected, you can create an issue from any comment you can reply to, even in a project with no tracker connected, or in a repository the project hasn't connected. Choose **Create issue**, then **another repository of yours…** (a project in GitLab, Jira and Azure DevOps, a team in Linear), and pick from the list your account can create issues in. Type to narrow it; in GitHub and Forgejo, `owner/repo` finds one beyond the first page. For Azure DevOps, type your organisation if Pinmeld can't find yours. In Jira and Azure DevOps the issue gets the project's Bug type (else Issue, else Task, else its first type). The issue is kept in sync like any other: closing it resolves the comment, and replies are posted to it as their authors' own accounts. The place is yours alone: it's offered to you again, marked **(yours)**, but nobody else sees it, and it doesn't appear among the project's issue trackers.
 
@@ -295,6 +295,55 @@ Pinmeld creates **work items** in Azure Boards. It works with Azure DevOps Servi
 Pinmeld checks the token by looking up the work item type in the project, so a wrong project or type shows up when you save. The comment's text, page details and link go into **Repro Steps** for bugs, and into **Description** for other types. To change the type later, pick another next to **Work item type** in the tracker's row.
 
 Open or closed follows the state's **category**, so custom states work too. When a comment is resolved, Pinmeld moves its work item to the type's first **Completed**-category state (Done or Closed in the standard processes). A work item moved to a **Completed** or **Removed** state resolves its comment, and one moved back reopens it. **Resolved** states, such as a bug waiting to be verified, still count as open. If the process has rules that block the change, such as a required field, the connection shows the error and the work item stays as it is.
+
+## Figma
+
+Link Figma files to a project, and Pinmeld shows their frames. It renders each frame as a picture, keeps it, and renders it again only when the file changes, so looking at a frame in Pinmeld never waits on Figma.
+
+Setting it up takes three steps.
+
+1. **An instance administrator registers the Figma app** (so people can connect their own Figma accounts). Go to [figma.com/developers/apps](https://www.figma.com/developers/apps), choose **Create a new app**, and pick the team or organisation your designers work in. A **private** app, which is the default, works for everyone in that team or organisation without Figma reviewing it.
+   - **Callback URL:** `https://<your Pinmeld>/api/me/tracker-accounts/figma/callback`. Admin → Tracker apps shows the exact address.
+   - **Scopes:** `current_user:read`, `file_content:read`, `file_metadata:read`, `file_versions:read`, `file_comments:read`, `file_comments:write`, `webhooks:read` and `webhooks:write`.
+
+   Then enter the client ID and secret under **Admin → Tracker apps → Figma**, or set `FIGMA_CLIENT_ID` and `FIGMA_CLIENT_SECRET` in `.env`.
+2. **An organisation Admin chooses the account that renders frames.** Figma limits how often an account can read files and render frames, and accounts with a **View** or **Collab** seat get only a few a month. So rendering goes through one account with a **Full** or **Dev** seat. Under the organisation's **Figma** settings, either:
+   - paste a **personal access token** from that account (Figma → **Settings → Security → Personal access tokens**, with the **File content** and **File metadata** read scopes), and enter its expiry date so Pinmeld can warn you before it lapses; or
+   - pick a member who has connected that Figma account.
+
+   You can also limit Figma to chosen projects. If nothing is set up, files are read with the account of the person who links them.
+3. **People connect their own Figma accounts** under **Settings → Connected accounts**, so the comments they post to Figma show as them.
+
+**Linking files:** project Admins paste a Figma file's address into the project's **Figma** settings and choose the frames to show. Pasting a frame's address (one with `node-id=` in it) chooses that frame too. Each frame can name the page addresses it is a design for, with `*` for any run of characters as in feature patterns. A file linked to a product feature is a design for that feature's pages. Anyone who can see the project sees the frames. A file linked to a restricted feature is shown only to the people who can see that feature.
+
+**In docs and on boards:** paste a frame's address (Figma's **Copy link to selection**) into a doc, and it becomes `![[figma:<file key>/<node id>]]`, which shows the frame. Write `[[figma:…]]` without the `!` for a plain link. Pasted onto a board, the address makes a card that shows the frame. Readers see the frame if they can see a product that has it linked and chosen. Anyone else sees a link to it in Figma, as do guests on a share link.
+
+**Comparing a page with its design:** on a page that has a design (a frame whose page addresses match it, or a frame of a file linked to the page's feature), the extension's panel shows **Design** under the comment tools. **Compare** draws the frame over the page. Choose how to compare it:
+- **Overlay** shows the design over the page, see-through.
+- **Difference** blends the two, so what matches goes dark and what differs shows.
+- **Swipe** shows the design left of a line and the page right of it.
+- **Side by side** shows the design beside the page, scrolled along with it.
+
+**Fit width** scales the frame to the page's width. The arrows move it a pixel at a time, or 10 with Shift. A comment made while the design is shown notes the frame and the point in it, and shows **vs. design**, which opens the frame in Figma.
+
+**Sites from Figma prototypes:** on a hosted site's page, **Or build it from a Figma prototype** takes a Figma file's address and builds the site from it. Each frame at the top of one Figma page becomes a page of the site. Which Figma page is used:
+- the page with the frame whose address you pasted (with `node-id=`); that frame becomes the site's front page;
+- otherwise, the first page with a prototype starting point, which becomes the front page;
+- otherwise, the first page with frames.
+
+Each site page shows its frame's picture. The prototype's click actions become real links: *Navigate to*, *Swap*, *Open overlay* (opened as its own page), *Back* and *Open link*. Back goes to the one page that leads there, or to the front page when several do. The frame's text is laid over the picture, see-through, so it can be selected and commented on. The pages contain no script, and the site is checked and served like any uploaded site. **Build again** makes a new version from the file as it is now. Pages are named after their frames' node ids, so a renamed frame keeps its page and its comments. A site has at most 60 pages.
+
+**Comments in step with Figma:** on a site built from Figma, **Keep comments in step with Figma** brings the Figma file's comments onto the site, and sends the site's comments to Figma.
+- **From Figma:** each comment shows on the page of the frame it's pinned to, marked *via Figma*, and its replies come with it. If the person who wrote it has connected their Figma account, it shows as theirs; otherwise it shows their Figma name. A comment resolved in Figma is resolved in Pinmeld.
+- **To Figma:** comments made on the site after sync is turned on, and replies to synced comments, are posted at the same place in the frame. They're posted as the author's own Figma account if they connected one, or otherwise through the organisation's account, signed with their name.
+- **Resolving:** Figma's API can't resolve comments, so resolving a synced comment in Pinmeld adds a "Resolved in Pinmeld by …" reply in Figma.
+- **Deleting:** deleting in Pinmeld deletes the Figma copy when Pinmeld posted it. Figma lets only a comment's author delete it.
+
+Sync needs the site to be in a product's space. Pinmeld asks Figma to tell it about new comments (a webhook), which works when Pinmeld is reachable over https and the account rendering frames can edit the file. Otherwise it checks every minute; set `Figma__CommentSyncSeconds` to change how often.
+
+**For AI assistants:** through MCP, assistants can list a product's designs (`list_figma_designs`), find a page's designs (`page_designs`), see a frame's picture (`read_figma_frame`) to compare a build with it, and build a site from a prototype (`import_figma_site`).
+
+The rendered frames count towards your storage, as **Figma frames**. Unlinking a file deletes them.
 
 ## Notifications
 

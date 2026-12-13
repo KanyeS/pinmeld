@@ -42,6 +42,8 @@ public enum Feature
 
     /// <summary>Data sources and charts: Prometheus and other sources charted live in docs and on boards. Needs docs.</summary>
     DataSources,
+    /// <summary>Figma: frames in docs and boards, design-versus-build in the extension, comment sync, prototypes as hosted sites.</summary>
+    Figma,
 }
 
 /// <summary>
@@ -74,6 +76,7 @@ public sealed class FeatureOptions
     public bool SiteMaps { get; set; } = true;
 
     public bool DataSources { get; set; } = true;
+    public bool Figma { get; set; } = true;
 
     public bool this[Feature feature] => feature switch
     {
@@ -88,6 +91,7 @@ public sealed class FeatureOptions
         Feature.Sites => Sites,
         Feature.SiteMaps => SiteMaps,
         Feature.DataSources => DataSources,
+        Feature.Figma => Figma,
         _ => true,
     };
 }
@@ -112,9 +116,9 @@ public sealed class FeatureSwitches(IOptions<FeatureOptions> options, IServiceSc
 {
     /// <summary>
     /// Off on a demo server whatever administrators chose: they take uploads (screenshots, recordings, sites), reach other
-    /// services (AI assistants, issue trackers, public share links) or send visitors' browsers round other sites (site maps).
+    /// services (AI assistants, issue trackers, Figma, public share links) or send visitors' browsers round other sites (site maps).
     /// </summary>
-    public static readonly IReadOnlySet<Feature> OffInDemo = new HashSet<Feature> { Feature.BugContext, Feature.Mcp, Feature.IssueTrackers, Feature.Sharing, Feature.Sites };
+    public static readonly IReadOnlySet<Feature> OffInDemo = new HashSet<Feature> { Feature.BugContext, Feature.Mcp, Feature.IssueTrackers, Feature.Sharing, Feature.Sites, Feature.Figma };
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
     private readonly SemaphoreSlim _loadLock = new(1, 1);
@@ -200,10 +204,11 @@ public sealed class FeatureSwitches(IOptions<FeatureOptions> options, IServiceSc
 /// <param name="Kanban">On only while docs are on too: kanbans are docs.</param>
 /// <param name="Sites">On only while docs are on too: hosted sites are docs.</param>
 /// <param name="SiteMaps">On only while docs are on too: site maps are docs.</param>
+/// <param name="Figma">Figma frames, design comparisons, comment sync and imported prototypes.</param>
 /// <param name="DataSources">On only while docs are on too: charts live in docs and on boards.</param>
 public sealed record FeaturesResponse(
     bool Docs, bool LiveCursors, bool Mcp, bool BugContext, bool IssueTrackers, bool Sharing, bool Boards = false, bool Kanban = false, bool Sites = false, bool SiteMaps = false,
-    bool DataSources = false)
+    bool DataSources = false, bool Figma = false)
 {
     /// <summary>Set on a demo server: what it allows and when it resets. Null otherwise.</summary>
     public Demo.DemoInfo? Demo { get; init; }
@@ -213,7 +218,8 @@ public sealed record FeaturesResponse(
             states[Feature.BugContext].Enabled, states[Feature.IssueTrackers].Enabled, states[Feature.Sharing].Enabled,
             states[Feature.Boards].Enabled && states[Feature.Docs].Enabled, states[Feature.Kanban].Enabled && states[Feature.Docs].Enabled,
             states[Feature.Sites].Enabled && states[Feature.Docs].Enabled, states[Feature.SiteMaps].Enabled && states[Feature.Docs].Enabled,
-            states[Feature.DataSources].Enabled && states[Feature.Docs].Enabled);
+            states[Feature.DataSources].Enabled && states[Feature.Docs].Enabled,
+            states[Feature.Figma].Enabled);
 }
 
 internal static class FeatureSwitchExtensions
@@ -250,6 +256,7 @@ internal static class FeatureSwitchExtensions
                 : path.StartsWithSegments("/api/presence/ticket", StringComparison.OrdinalIgnoreCase) ? [[Feature.LiveCursors, Feature.Docs]]
                 : IsCommentPart(path, "context") || IsCommentPart(path, "screenshot") || IsCommentPart(path, "media") ? [[Feature.BugContext]]
                 : IsCommentPart(path, "issues") || IsProjectPart(path, "issue-trackers") ? [[Feature.IssueTrackers]]
+                : path.StartsWithSegments("/api/figma", StringComparison.OrdinalIgnoreCase) || IsProjectPart(path, "figma") || IsOrgPart(path, "figma") ? [[Feature.Figma]]
                 : path.StartsWithSegments("/api/shares", StringComparison.OrdinalIgnoreCase)
                     || path.StartsWithSegments("/api/public", StringComparison.OrdinalIgnoreCase)
                     || path.StartsWithSegments("/api/admin/shares", StringComparison.OrdinalIgnoreCase) ? [[Feature.Sharing]]

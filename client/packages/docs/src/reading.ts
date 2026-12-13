@@ -14,15 +14,15 @@ import {
   refOf,
   type Value,
 } from "./docLogic";
-import { parseLink, type WikiLink } from "./docMarkdown";
+import { type FigmaRef, figmaUrl, parseLink, type WikiLink } from "./docMarkdown";
 
 /**
  * Renders a doc for reading, with markdown-it. Safe for text anyone in the organisation wrote:
  * <ul>
  * <li>raw HTML in the markdown is shown as text, never as HTML (<code>html: false</code>);</li>
  * <li>links and images only keep http(s), mailto and same-site addresses (images may also be data: images);</li>
- * <li>[[links]], #tags and [[comment:…]] become links and placeholders that the page wires up; so does ![[Board]], a
- * picture of the board.</li>
+ * <li>[[links]], #tags and [[comment:…]] become links and placeholders that the page wires up; so do ![[Board]], a
+ * picture of the board, and ![[figma:…]], a Figma frame (as a link to it until the page draws it).</li>
  * <li>Also: - [ ] checkboxes, ==highlights==, footnotes, :emoji:, &gt; [!note] callouts, $maths$ and mermaid diagrams.
  * Maths, diagrams and code highlighting are placeholders here; enhance.ts fills them in, loading what they need.</li>
  * <li>A doc's logic (docLogic.ts) is worked out first: its header, {% if %} and {% for %} blocks and ```json data
@@ -448,7 +448,7 @@ function schemaEmbed(link: WikiLink, guest: boolean): string {
   return `<span class="doc-schema-embed" data-kind="${ref.kind}" data-source="${escapeHtml(ref.source)}" data-table="${escapeHtml(ref.table ?? "")}" data-hops="${ref.hops}">${shown}</span>`;
 }
 
-/** Charts, comments and tasks: links that aren't to docs. Null for a link to a doc. */
+/** Charts, comments, Figma frames and tasks: links that aren't to docs. Null for a link to a doc. */
 function specialLink(link: WikiLink, raw: string, guest: boolean): string | null {
   if (link.metric) {
     const shown = escapeHtml(link.alias ?? link.metric);
@@ -464,11 +464,23 @@ function specialLink(link: WikiLink, raw: string, guest: boolean): string | null
     if (guest) return "";
     return `<span class="doc-comment-embed" data-comment-id="${escapeHtml(link.commentId)}">${escapeHtml(link.alias ?? "Comment")}</span>`;
   }
-  if (link.taskKey) {
-    if (guest) return `<span class="doc-wikilink-text">${escapeHtml(link.alias ?? link.taskKey)}</span>`;
-    return `<a class="doc-task-link" href="#" data-task-key="${escapeHtml(link.taskKey)}">${escapeHtml(link.alias ?? link.taskKey)}</a>`;
-  }
+  if (link.figma) return figmaLink(link, link.figma);
+  if (link.taskKey) return taskLink(link.taskKey, link.alias, guest);
   return null;
+}
+
+/** [[task:KEY]] as a link the page fills in with the task; plain text for guests. */
+function taskLink(key: string, alias: string | null, guest: boolean): string {
+  if (guest) return `<span class="doc-wikilink-text">${escapeHtml(alias ?? key)}</span>`;
+  return `<a class="doc-task-link" href="#" data-task-key="${escapeHtml(key)}">${escapeHtml(alias ?? key)}</a>`;
+}
+
+/** [[figma:…]] as a link to the frame; ![[figma:…]] as a placeholder the page draws the frame into (the link until then). */
+function figmaLink(link: WikiLink, ref: FigmaRef): string {
+  const shown = link.alias ?? "Figma frame";
+  const anchor = `<a class="doc-figma-link" href="${escapeHtml(figmaUrl(ref))}" target="_blank" rel="noopener noreferrer">${escapeHtml(shown)}</a>`;
+  if (!link.embed) return anchor;
+  return `<span class="doc-figma-embed" data-figma-file="${escapeHtml(ref.fileKey)}" data-figma-node="${escapeHtml(ref.nodeId)}" data-title="${escapeHtml(shown)}">${anchor}</span>`;
 }
 
 function safeUrl(url: string, image: boolean): string | null {

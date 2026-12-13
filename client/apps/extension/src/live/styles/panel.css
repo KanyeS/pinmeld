@@ -1025,3 +1025,65 @@ details.comments-section > .list {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
+/* The page's Figma design, under the comment tools, and the controls while it's shown over the page. */
+.design-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  background: color-mix(in oklch, var(--primary) 6%, transparent);
+}
+.design-bar select {
+  flex: 1;
+  min-width: 0;
+}
+.design-label {
+  font-weight: 600;
+}
+.design-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.design-modes {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.design-modes button {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.design-modes button.on {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.design-slider input {
+  flex: 1;
+}
+.design-align {
+  flex-wrap: wrap;
+}
+.design-nudge {
+  display: inline-flex;
+  gap: 2px;
+}
+.design-nudge button {
+  padding: 0 6px;
+  font-size: 12px;
+}
+.design-open {
+  margin-left: auto;
+  color: var(--primary);
+}
+.design-hint {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+a.design-chip {
+  margin-left: 6px;
+  color: var(--primary);
+  text-decoration: none;
+}

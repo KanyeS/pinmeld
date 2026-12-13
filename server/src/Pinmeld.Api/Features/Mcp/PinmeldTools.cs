@@ -77,6 +77,9 @@ internal static class PinmeldTools
           server's crawler) and check each page for broken links and accessibility problems. read_site_map gives a run's routes,
           findings and what changed since the run before; read_site_map_page gives one page with the CSS selectors of the
           elements at fault. run_site_map runs one again on the server (organisation Admins and Owners only).
+        - Products can link Figma files: frames chosen as designs for page addresses. page_designs gives a page's designs and
+          read_figma_frame a frame's picture, to compare a build with its design; list_figma_designs lists a product's frames.
+          import_figma_site builds a hosted site from a Figma prototype (a page per frame, with its links), to comment on.
         - You act as the signed-in person: you can do what their role allows (Viewers read; Commenters and above reply,
           resolve and edit docs). Start with whoami to see their organisations.
         """;

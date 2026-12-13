@@ -266,7 +266,7 @@ type NewCard =
   | { type: "doc"; docId: string }
   | { type: "note"; text?: string; color?: string }
   | { type: "image"; mediaId: string; alt?: string; w?: number; h?: number }
-  | { type: "link"; url: string; title?: string; description?: string; image?: string }
+  | { type: "link"; url: string; title?: string; description?: string; image?: string; w?: number; h?: number }
   | { type: "column"; title?: string }
   | { type: "task"; kanbanId: string; taskId: string; key: string }
   | { type: "chart"; metricId: string; range?: string }

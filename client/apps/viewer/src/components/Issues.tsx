@@ -405,7 +405,7 @@ function AddTracker({ projectId }: { projectId: string }) {
           People create issues, post replies and close issues as their own {TRACKER_NAMES[kind]} accounts.{" "}
           {account.login
             ? `Your account (${account.login}) checks the settings.`
-            : `Connect your own account first, under Settings → Tracker accounts, so Pinmeld can check the settings.`}
+            : `Connect your own account first, under Settings → Connected accounts, so Pinmeld can check the settings.`}
         </p>
       )}
       <Field>

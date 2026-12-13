@@ -57,6 +57,12 @@ try
     builder.Services.AddPinmeldMcp();
     builder.Services.AddPinmeldNotifications(builder.Configuration);
     builder.Services.AddPinmeldIssues();
+    Pinmeld.Api.Features.Figma.FigmaClient.Configure(builder.Services);
+    builder.Services.AddScoped<Pinmeld.Api.Features.Figma.FigmaService>();
+    builder.Services.AddSingleton<Pinmeld.Api.Features.Figma.FigmaSiteBuilder>();
+    builder.Services.AddScoped<Pinmeld.Api.Features.Figma.FigmaCommentSync>();
+    builder.Services.AddSingleton<Pinmeld.Api.Features.Figma.FigmaCommentSyncService>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<Pinmeld.Api.Features.Figma.FigmaCommentSyncService>());
     builder.Services.AddPinmeldKanban();
     builder.Services.AddPinmeldSharing(builder.Configuration);
     Pinmeld.Api.Features.Sites.SiteSetup.AddPinmeldSites(builder.Services, builder.Configuration);
@@ -103,6 +109,8 @@ try
     app.MapAnnouncementEndpoints();
     app.MapIssueEndpoints();
     app.MapTrackerAccountEndpoints();
+    Pinmeld.Api.Features.Figma.FigmaEndpoints.MapFigmaEndpoints(app);
+    Pinmeld.Api.Features.Figma.FigmaSiteEndpoints.MapFigmaSiteEndpoints(app);
     app.MapShareEndpoints();
     app.MapPublicShareEndpoints();
     app.MapLiveEndpoints();

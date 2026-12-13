@@ -40,22 +40,24 @@ export function useTrackerAccountError(): string | null {
 }
 
 /**
- * "Tracker accounts": the person's own accounts in issue trackers (GitHub), so issues, replies and closes they make from
- * Pinmeld show as them. Hidden when the server has no tracker OAuth apps set up, or issue trackers are off.
+ * "Connected accounts": the person's own accounts in issue trackers (GitHub and the rest) and Figma, so issues, replies,
+ * closes and Figma comments they make from Pinmeld show as them. Hidden when issue trackers and Figma are both off.
  */
 export function TrackerAccounts() {
   const { me } = useMe();
-  const accounts = useQuery({ ...queries.trackerAccounts(), enabled: me.features.issueTrackers });
+  const on = me.features.issueTrackers || me.features.figma;
+  const accounts = useQuery({ ...queries.trackerAccounts(), enabled: on });
   const action = useAction();
   const failed = useTrackerAccountError();
 
-  if (!me.features.issueTrackers) return null;
+  if (!on) return null;
   return (
     <section>
-      <SectionTitle>Tracker accounts</SectionTitle>
+      <SectionTitle>Connected accounts</SectionTitle>
       <p className="mb-3 max-w-2xl text-sm text-muted-foreground">
         Connect your own accounts, and the issues you create, the replies you post to them and the issues you close from
-        Pinmeld show as you. <GuideLink section="your-own-tracker-account" />
+        Pinmeld show as you. Connect Figma, and your comments on designs reach Figma as you.{" "}
+        <GuideLink section="your-own-tracker-account" />
       </p>
       {failed && <p className="mb-3 max-w-2xl text-sm text-destructive">{failed}</p>}
       <ErrorText error={action.error ?? accounts.error} />

@@ -26,6 +26,7 @@ import { docsApi } from "@/docs/docsApi";
 import { dateTime, formatBytes } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { Link, navigate } from "@/lib/router";
+import { FigmaImport } from "./FigmaImport";
 import { MapSiteButton } from "./MapSiteButton";
 import {
   MAX_SITE_DESCRIPTION,
@@ -49,6 +50,7 @@ export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
   const [error, setError] = useState<Error | null>(null);
   const [refused, setRefused] = useState<SiteFinding[] | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [notes, setNotes] = useState<SiteFinding[] | null>(null);
 
   if (info.error || site.error) return <ErrorText error={info.error ?? site.error} />;
   if (!info.data || !site.data)
@@ -146,6 +148,7 @@ export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
       />
       <ErrorText error={error} />
       {refused && <Findings title="The upload was refused" findings={refused} />}
+      {notes && notes.length > 0 && <Findings title="Built from Figma, but" findings={notes} />}
 
       {live ? (
         <p className="mt-4 text-sm text-muted-foreground">
@@ -158,6 +161,22 @@ export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
       )}
 
       {site.data.canUpload && <Dropzone uploading={uploading} onFile={(f) => void upload(f)} />}
+      {site.data.canUpload && me.features.figma && (
+        <FigmaImport
+          docId={docId}
+          source={site.data.figma}
+          onBuilt={(built) => {
+            setRefused(null);
+            setNotes(built);
+            return refresh();
+          }}
+          onRefused={(findings) => {
+            setNotes(null);
+            setRefused(findings);
+          }}
+          onError={setError}
+        />
+      )}
 
       {site.data.versions.length > 0 && (
         <section className="mt-8">

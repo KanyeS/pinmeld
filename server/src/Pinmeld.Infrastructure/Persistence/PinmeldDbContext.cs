@@ -93,6 +93,15 @@ public sealed class PinmeldDbContext(DbContextOptions<PinmeldDbContext> options)
 
     public DbSet<TrackerAccount> TrackerAccounts => Set<TrackerAccount>();
 
+    public DbSet<Pinmeld.Domain.Figma.FigmaConnection> FigmaConnections => Set<Pinmeld.Domain.Figma.FigmaConnection>();
+
+    public DbSet<Pinmeld.Domain.Figma.FigmaFileLink> FigmaFileLinks => Set<Pinmeld.Domain.Figma.FigmaFileLink>();
+
+    public DbSet<Pinmeld.Domain.Figma.FigmaFrame> FigmaFrames => Set<Pinmeld.Domain.Figma.FigmaFrame>();
+    public DbSet<Pinmeld.Domain.Figma.FigmaDesignRef> FigmaDesignRefs => Set<Pinmeld.Domain.Figma.FigmaDesignRef>();
+    public DbSet<Pinmeld.Domain.Figma.FigmaSiteSource> FigmaSiteSources => Set<Pinmeld.Domain.Figma.FigmaSiteSource>();
+    public DbSet<Pinmeld.Domain.Figma.FigmaComment> FigmaComments => Set<Pinmeld.Domain.Figma.FigmaComment>();
+
     public DbSet<PullRequestSummary> PullRequestSummaries => Set<PullRequestSummary>();
 
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();

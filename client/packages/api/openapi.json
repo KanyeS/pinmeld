@@ -391,6 +391,216 @@
         }
       }
     },
+    "/api/orgs/{orgId}/figma/frame": {
+      "get": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "A Figma frame shown in a doc or on a board (![[figma:\u2026]]), from a product the caller can see that has it linked",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "node",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FigmaDesignResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/annotations/{annotationId}/design": {
+      "put": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Say which Figma frame your comment was made against, and where in it (once, by the comment\u0027s author)",
+        "parameters": [
+          {
+            "name": "annotationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCommentDesignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDesignResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/figma/frames/{frameId}/image": {
+      "get": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "A frame\u0027s picture, rendered from Figma when first asked for and kept until the file changes",
+        "parameters": [
+          {
+            "name": "frameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/figma/sites/{docId}": {
+      "post": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Build a hosted site from a Figma prototype, as the site\u0027s next version: a page per frame, with the prototype\u0027s links (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportFigmaSiteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteUploadResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/figma/sites/{docId}/sync": {
+      "put": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Keep the site\u0027s comments in step with its Figma file\u0027s, both ways, or stop (Commenter and above; sites in a product\u0027s space)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFigmaSiteSyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FigmaSiteSourceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/shares": {
       "get": {
         "tags": [
@@ -4396,6 +4606,374 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TrackerPlacesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{orgId}/figma": {
+      "get": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "The organisation\u0027s Figma settings (organisation Admins)",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FigmaConnectionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Choose the Figma account Pinmeld reads files and renders frames with, and the projects that can link Figma files",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFigmaConnectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FigmaConnectionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Figma"
+        ],
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/figma/files": {
+      "get": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "The Figma files linked to the project, with the frames shown",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FigmaFileResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Link a Figma file to the project (project Admins), and list its frames to choose from",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkFigmaFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FigmaFileLinkedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/figma/files/{fileId}/available": {
+      "get": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "The frames the file has now, to choose from (project Admins)",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FigmaAvailableFrameResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/figma/files/{fileId}": {
+      "put": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Choose the file\u0027s feature and the frames to show, with the pages each is a design for (project Admins)",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFigmaFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FigmaFileResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Figma"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/figma/files/{fileId}/check": {
+      "post": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Ask Figma whether the file changed; changed frames are rendered again when next shown",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FigmaFileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/figma/designs": {
+      "get": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "The frames that are designs for a page address, for comparing the page with its design",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FigmaDesignResponse"
+                  }
                 }
               }
             }
@@ -9479,6 +10057,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "design": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CommentDesignResponse"
+              }
+            ]
           }
         }
       },
@@ -9969,12 +10557,92 @@
           }
         }
       },
+      "ChosenFigmaFrame": {
+        "required": [
+          "nodeId",
+          "pagePatterns"
+        ],
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "maxLength": 64,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pagePatterns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ColumnType": {
         "enum": [
           "Time",
           "Number",
           "Text"
         ]
+      },
+      "CommentDesignResponse": {
+        "required": [
+          "frameId",
+          "fileKey",
+          "nodeId",
+          "frameName",
+          "version",
+          "x",
+          "y",
+          "figmaUrl",
+          "figmaCommentId"
+        ],
+        "type": "object",
+        "properties": {
+          "frameId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fileKey": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "frameName": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "figmaUrl": {
+            "type": "string"
+          },
+          "figmaCommentId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "ConnectedAppResponse": {
         "required": [
@@ -12203,6 +12871,10 @@
             "type": "boolean",
             "default": false
           },
+          "figma": {
+            "type": "boolean",
+            "default": false
+          },
           "demo": {
             "oneOf": [
               {
@@ -12212,6 +12884,396 @@
                 "$ref": "#/components/schemas/DemoInfo"
               }
             ]
+          }
+        }
+      },
+      "FigmaAvailableFrameResponse": {
+        "required": [
+          "nodeId",
+          "name",
+          "page",
+          "width",
+          "height",
+          "chosen"
+        ],
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "page": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
+            "type": "number",
+            "format": "double"
+          },
+          "chosen": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FigmaConnectionResponse": {
+        "required": [
+          "appAvailable",
+          "exists",
+          "hasToken",
+          "tokenLogin",
+          "tokenExpiresAt",
+          "tokenExpiresSoon",
+          "renderUserId",
+          "renderUserName",
+          "allProjects",
+          "projectIds",
+          "lastError",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "appAvailable": {
+            "type": "boolean"
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "hasToken": {
+            "type": "boolean"
+          },
+          "tokenLogin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tokenExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "tokenExpiresSoon": {
+            "type": "boolean"
+          },
+          "renderUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "renderUserName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allProjects": {
+            "type": "boolean"
+          },
+          "projectIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "FigmaDesignResponse": {
+        "required": [
+          "fileId",
+          "fileName",
+          "frame"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "frame": {
+            "$ref": "#/components/schemas/FigmaFrameResponse"
+          }
+        }
+      },
+      "FigmaFileLinkedResponse": {
+        "required": [
+          "file",
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FigmaFileResponse"
+          },
+          "available": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FigmaAvailableFrameResponse"
+            }
+          }
+        }
+      },
+      "FigmaFileResponse": {
+        "required": [
+          "id",
+          "fileKey",
+          "name",
+          "url",
+          "featureId",
+          "version",
+          "lastModified",
+          "checkedAt",
+          "lastError",
+          "frames"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "featureId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastModified": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "checkedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FigmaFrameResponse"
+            }
+          }
+        }
+      },
+      "FigmaFrameResponse": {
+        "required": [
+          "id",
+          "nodeId",
+          "name",
+          "width",
+          "height",
+          "pagePatterns",
+          "imageUrl",
+          "figmaUrl",
+          "renderedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
+            "type": "number",
+            "format": "double"
+          },
+          "pagePatterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "figmaUrl": {
+            "type": "string"
+          },
+          "renderedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "FigmaScreen": {
+        "required": [
+          "path",
+          "nodeId",
+          "name",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
+            "type": "number",
+            "format": "double"
+          },
+          "x": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "y": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FigmaSiteSourceResponse": {
+        "required": [
+          "fileKey",
+          "fileName",
+          "figmaUrl",
+          "startNodeId",
+          "version",
+          "importedAt",
+          "screens",
+          "syncComments",
+          "webhook",
+          "commentsSyncedAt",
+          "syncError",
+          "canSync"
+        ],
+        "type": "object",
+        "properties": {
+          "fileKey": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "figmaUrl": {
+            "type": "string"
+          },
+          "startNodeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "importedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "screens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FigmaScreen"
+            }
+          },
+          "syncComments": {
+            "type": "boolean"
+          },
+          "webhook": {
+            "type": "boolean"
+          },
+          "commentsSyncedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "syncError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canSync": {
+            "type": "boolean"
           }
         }
       },
@@ -12478,6 +13540,18 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "ImportFigmaSiteRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13039,6 +14113,25 @@
             "additionalProperties": {
               "type": "string"
             }
+          }
+        }
+      },
+      "LinkFigmaFileRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "featureId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -14696,6 +15789,52 @@
           "Owner"
         ]
       },
+      "SaveFigmaConnectionRequest": {
+        "required": [
+          "clearToken"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clearToken": {
+            "type": "boolean"
+          },
+          "tokenExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "renderUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "allProjects": {
+            "type": "boolean",
+            "default": true
+          },
+          "projectIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "SaveSignInProviderRequest": {
         "type": "object",
         "properties": {
@@ -15224,6 +16363,34 @@
           }
         }
       },
+      "SetCommentDesignRequest": {
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "frameId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "x": {
+            "maximum": 100000,
+            "minimum": -100000,
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "maximum": 100000,
+            "minimum": -100000,
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "SetCommentFeatureRequest": {
         "type": "object",
         "properties": {
@@ -15233,6 +16400,17 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "SetFigmaSiteSyncRequest": {
+        "required": [
+          "syncComments"
+        ],
+        "type": "object",
+        "properties": {
+          "syncComments": {
+            "type": "boolean"
           }
         }
       },
@@ -16602,6 +17780,16 @@
           "description": {
             "type": "string",
             "default": ""
+          },
+          "figma": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FigmaSiteSourceResponse"
+              }
+            ]
           }
         }
       },
@@ -17500,7 +18688,8 @@
               "linear",
               "azuredevops",
               "gitlab",
-              "forgejo"
+              "forgejo",
+              "figma"
             ],
             "type": "string"
           },
@@ -17551,7 +18740,8 @@
               "linear",
               "azuredevops",
               "gitlab",
-              "forgejo"
+              "forgejo",
+              "figma"
             ],
             "type": "string"
           },
@@ -18164,6 +19354,33 @@
               "null",
               "boolean"
             ]
+          },
+          "figma": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "UpdateFigmaFileRequest": {
+        "type": "object",
+        "properties": {
+          "featureId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "frames": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChosenFigmaFrame"
+            }
           }
         }
       },
@@ -18695,6 +19912,9 @@
     },
     {
       "name": "Issues"
+    },
+    {
+      "name": "Figma"
     },
     {
       "name": "Sharing"

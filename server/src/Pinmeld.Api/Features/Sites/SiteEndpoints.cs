@@ -31,7 +31,11 @@ public sealed record SiteVersionResponse(
 /// <param name="Url">Where the site is served, from the server's root: <c>/sites/{slug}/</c>.</param>
 /// <param name="CanUpload">Whether the caller can upload new versions, choose the live one and change the description.</param>
 /// <param name="Description">What the site is, in the uploader's words (plain text).</param>
-public sealed record SiteResponse(string Url, int? LiveVersion, IReadOnlyList<SiteVersionResponse> Versions, bool CanUpload, string Description = "");
+public sealed record SiteResponse(string Url, int? LiveVersion, IReadOnlyList<SiteVersionResponse> Versions, bool CanUpload, string Description = "")
+{
+    /// <summary>The Figma file the site is built from, when it was imported from Figma; null otherwise.</summary>
+    public Figma.FigmaSiteSourceResponse? Figma { get; init; }
+}
 
 /// <param name="Description">Plain text, at most 2000 characters; empty to clear it.</param>
 public sealed record SiteDescriptionRequest(string? Description);
@@ -145,86 +149,7 @@ internal static partial class SiteEndpoints
                 }
             }
 
-            var files = Directory.CreateDirectory(Path.Combine(scratch.FullName, "files")).FullName;
-            var extraction = SiteArchive.Extract(zipPath, files);
-            if (extraction.Refused)
-            {
-                return Refused(extraction.Findings);
-            }
-
-            var texts = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var file in extraction.Files.Where(f => SiteChecks.IsText(f.Path)))
-            {
-                texts[file.Path] = await File.ReadAllTextAsync(file.DiskPath, ct);
-            }
-
-            var findings = extraction.Findings.Concat(SiteChecks.Preflight(extraction.Names, texts)).ToList();
-            if (findings.Any(f => f.Severity == SiteFindingSeverity.Refused))
-            {
-                return Refused(findings);
-            }
-
-            var hosts = SiteChecks.ExternalHosts(texts, OwnHosts(request, configuration));
-            findings.AddRange(await scanner.ScanAsync(texts, hosts, ct));
-            var status = findings.Any(f => f.Severity == SiteFindingSeverity.Blocked) ? SiteScanStatuses.Blocked
-                : findings.Any(f => f.Severity == SiteFindingSeverity.Warning) ? SiteScanStatuses.Warnings
-                : SiteScanStatuses.Clean;
-
-            var total = extraction.Files.Sum(f => f.Size);
-            if (await meter.RefusalAsync(site.OrganizationId, total, ct) is { } nowFull)
-            {
-                return StorageEndpoints.Full(nowFull);
-            }
-
-            // Stored under the next number, then made live in one save: a half-stored upload is never served.
-            var tracked = await db.HostedSites.SingleAsync(s => s.DocId == docId, ct);
-            var number = ++tracked.LastVersion;
-            var now = clock.GetUtcNow().UtcDateTime;
-            long stored = 0;
-            foreach (var file in extraction.Files)
-            {
-                // Rewritten text is stored from memory; everything else (the big media files) straight from its scratch file.
-                var rewritten = texts.TryGetValue(file.Path, out var text) ? SitePolicy.Rewrite(file.Path, text, tracked.Slug) : null;
-                var key = FileKey(docId, number, file.Path);
-                var type = ContentType(file.Path);
-                long size;
-                await using (Stream content = rewritten is null ? File.OpenRead(file.DiskPath) : new MemoryStream(Encoding.UTF8.GetBytes(rewritten), writable: false))
-                {
-                    size = content.Length;
-                    await store.PutAsync(key, content, type, ct);
-                }
-
-                stored += size;
-                db.StoredObjects.Add(new StoredObject
-                {
-                    StorageKey = key, Kind = StoredObjectKinds.SiteFile, Size = size, ContentType = type.Length > 64 ? "application/octet-stream" : type,
-                    OrganizationId = site.OrganizationId, DocId = docId, UploadedByUserId = userId, CreatedAt = now,
-                });
-            }
-
-            var version = new SiteVersion
-            {
-                DocId = docId, Number = number, FileCount = extraction.Files.Count, Bytes = stored, ScanStatus = status, UploadedByUserId = userId, CreatedAt = now,
-                Findings = JsonSerializer.Serialize(findings, JsonSerializerOptions.Web), ExternalHosts = JsonSerializer.Serialize(hosts, JsonSerializerOptions.Web),
-            };
-            db.SiteVersions.Add(version);
-            if (status != SiteScanStatuses.Blocked)
-            {
-                tracked.LiveVersion = number;
-            }
-
-            var doc = await db.Docs.SingleAsync(d => d.Id == docId, ct);
-            doc.Content = Summary(tracked, version);
-            doc.UpdatedAt = now;
-            doc.UpdatedByUserId = userId;
-            await db.SaveChangesAsync(ct);
-            meter.Added(site.OrganizationId, stored);
-            await indexer.IndexDocAsync(doc, ct);
-            await db.SaveChangesAsync(ct);
-
-            await PruneAsync(docId, tracked, options.Value.KeepVersions, db, store, meter, logger, ct);
-            var response = (await ResponseAsync(docId, true, db, ct)).Versions.First(v => v.Number == number);
-            return TypedResults.Created($"/api/docs/{docId}/site", new SiteUploadResponse(response, Order(findings)));
+            return await StoreAsync(docId, site, userId, zipPath, scratch.FullName, OwnHosts(request, configuration), db, store, meter, scanner, indexer, options, clock, logger, ct);
         }
         finally
         {
@@ -237,6 +162,96 @@ internal static partial class SiteEndpoints
                 Log.ScratchLeft(logger, ex, scratch.FullName);
             }
         }
+    }
+
+    /// <summary>
+    /// Unpacks, checks and stores a zip already on disk (<paramref name="zipPath"/>, in <paramref name="scratchFolder"/>, which the
+    /// caller deletes) as the site's next version, made by <paramref name="userId"/>: an upload, or a site built from a Figma file.
+    /// </summary>
+    internal static async Task<IResult> StoreAsync(
+        Guid docId, HostedSite site, Guid userId, string zipPath, string scratchFolder, IReadOnlyCollection<string> ownHosts, PinmeldDbContext db, IMediaStore store,
+        StorageMeter meter, SiteScanner scanner, DocIndexer indexer, IOptions<SiteOptions> options, TimeProvider clock, ILogger logger, CancellationToken ct)
+    {
+        var files = Directory.CreateDirectory(Path.Combine(scratchFolder, "files")).FullName;
+        var extraction = SiteArchive.Extract(zipPath, files);
+        if (extraction.Refused)
+        {
+            return Refused(extraction.Findings);
+        }
+
+        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in extraction.Files.Where(f => SiteChecks.IsText(f.Path)))
+        {
+            texts[file.Path] = await File.ReadAllTextAsync(file.DiskPath, ct);
+        }
+
+        var findings = extraction.Findings.Concat(SiteChecks.Preflight(extraction.Names, texts)).ToList();
+        if (findings.Any(f => f.Severity == SiteFindingSeverity.Refused))
+        {
+            return Refused(findings);
+        }
+
+        var hosts = SiteChecks.ExternalHosts(texts, ownHosts);
+        findings.AddRange(await scanner.ScanAsync(texts, hosts, ct));
+        var status = findings.Any(f => f.Severity == SiteFindingSeverity.Blocked) ? SiteScanStatuses.Blocked
+            : findings.Any(f => f.Severity == SiteFindingSeverity.Warning) ? SiteScanStatuses.Warnings
+            : SiteScanStatuses.Clean;
+
+        var total = extraction.Files.Sum(f => f.Size);
+        if (await meter.RefusalAsync(site.OrganizationId, total, ct) is { } nowFull)
+        {
+            return StorageEndpoints.Full(nowFull);
+        }
+
+        // Stored under the next number, then made live in one save: a half-stored upload is never served.
+        var tracked = await db.HostedSites.SingleAsync(s => s.DocId == docId, ct);
+        var number = ++tracked.LastVersion;
+        var now = clock.GetUtcNow().UtcDateTime;
+        long stored = 0;
+        foreach (var file in extraction.Files)
+        {
+            // Rewritten text is stored from memory; everything else (the big media files) straight from its scratch file.
+            var rewritten = texts.TryGetValue(file.Path, out var text) ? SitePolicy.Rewrite(file.Path, text, tracked.Slug) : null;
+            var key = FileKey(docId, number, file.Path);
+            var type = ContentType(file.Path);
+            long size;
+            await using (Stream content = rewritten is null ? File.OpenRead(file.DiskPath) : new MemoryStream(Encoding.UTF8.GetBytes(rewritten), writable: false))
+            {
+                size = content.Length;
+                await store.PutAsync(key, content, type, ct);
+            }
+
+            stored += size;
+            db.StoredObjects.Add(new StoredObject
+            {
+                StorageKey = key, Kind = StoredObjectKinds.SiteFile, Size = size, ContentType = type.Length > 64 ? "application/octet-stream" : type,
+                OrganizationId = site.OrganizationId, DocId = docId, UploadedByUserId = userId, CreatedAt = now,
+            });
+        }
+
+        var version = new SiteVersion
+        {
+            DocId = docId, Number = number, FileCount = extraction.Files.Count, Bytes = stored, ScanStatus = status, UploadedByUserId = userId, CreatedAt = now,
+            Findings = JsonSerializer.Serialize(findings, JsonSerializerOptions.Web), ExternalHosts = JsonSerializer.Serialize(hosts, JsonSerializerOptions.Web),
+        };
+        db.SiteVersions.Add(version);
+        if (status != SiteScanStatuses.Blocked)
+        {
+            tracked.LiveVersion = number;
+        }
+
+        var doc = await db.Docs.SingleAsync(d => d.Id == docId, ct);
+        doc.Content = Summary(tracked, version);
+        doc.UpdatedAt = now;
+        doc.UpdatedByUserId = userId;
+        await db.SaveChangesAsync(ct);
+        meter.Added(site.OrganizationId, stored);
+        await indexer.IndexDocAsync(doc, ct);
+        await db.SaveChangesAsync(ct);
+
+        await PruneAsync(docId, tracked, options.Value.KeepVersions, db, store, meter, logger, ct);
+        var response = (await ResponseAsync(docId, true, db, ct)).Versions.First(v => v.Number == number);
+        return TypedResults.Created($"/api/docs/{docId}/site", new SiteUploadResponse(response, Order(findings)));
     }
 
     private static async Task<IResult> MakeLiveAsync(Guid docId, int number, AccessService access, PinmeldDbContext db, CancellationToken ct)
@@ -430,7 +445,7 @@ internal static partial class SiteEndpoints
     private static partial Regex HashedName();
 
     /// <summary>The site (null with the answer to give when the caller can't do <paramref name="permission"/> on it).</summary>
-    private static async Task<(HostedSite? Site, IResult? Denied)> SiteAsync(Guid docId, Permission permission, AccessService access, PinmeldDbContext db, CancellationToken ct)
+    internal static async Task<(HostedSite? Site, IResult? Denied)> SiteAsync(Guid docId, Permission permission, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
         var site = await db.HostedSites.AsNoTracking()
             .Where(s => s.DocId == docId && db.Docs.Any(d => d.Id == docId && d.DeletedAt == null && d.Kind == DocKinds.Site)).SingleOrDefaultAsync(ct);
@@ -443,7 +458,7 @@ internal static partial class SiteEndpoints
         return check.IsAllowed ? (site, null) : (null, check.Denied!);
     }
 
-    private static async Task<SiteResponse> ResponseAsync(Guid docId, bool canUpload, PinmeldDbContext db, CancellationToken ct)
+    internal static async Task<SiteResponse> ResponseAsync(Guid docId, bool canUpload, PinmeldDbContext db, CancellationToken ct)
     {
         var site = await db.HostedSites.AsNoTracking().SingleAsync(s => s.DocId == docId, ct);
         var versions = await db.SiteVersions.AsNoTracking().Where(v => v.DocId == docId).OrderByDescending(v => v.Number).ToListAsync(ct);
@@ -452,10 +467,13 @@ internal static partial class SiteEndpoints
         return new SiteResponse(SitePolicy.Prefix(site.Slug), site.LiveVersion, [.. versions.Select(v => new SiteVersionResponse(
             v.Number, v.FileCount, v.Bytes, v.ScanStatus, Order(JsonSerializer.Deserialize<List<SiteFinding>>(v.Findings, JsonSerializerOptions.Web) ?? []),
             JsonSerializer.Deserialize<List<string>>(v.ExternalHosts, JsonSerializerOptions.Web) ?? [],
-            people.GetValueOrDefault(v.UploadedByUserId) ?? new DocActor(v.UploadedByUserId, "Someone"), v.CreatedAt, v.Number == site.LiveVersion))], canUpload, site.Description);
+            people.GetValueOrDefault(v.UploadedByUserId) ?? new DocActor(v.UploadedByUserId, "Someone"), v.CreatedAt, v.Number == site.LiveVersion))], canUpload, site.Description)
+        {
+            Figma = await Figma.FigmaSiteEndpoints.SourceAsync(db, docId, ct),
+        };
     }
 
-    private static List<SiteFindingResponse> Order(IEnumerable<SiteFinding> findings) =>
+    internal static List<SiteFindingResponse> Order(IEnumerable<SiteFinding> findings) =>
     [
         .. findings.OrderBy(f => f.Severity switch
         {
@@ -501,7 +519,7 @@ internal static partial class SiteEndpoints
     }
 
     /// <summary>Pinmeld's own host names, which a site's CSP must never allow.</summary>
-    private static List<string> OwnHosts(HttpRequest request, IConfiguration configuration)
+    internal static List<string> OwnHosts(HttpRequest request, IConfiguration configuration)
     {
         var hosts = new List<string> { request.Host.Host.ToLowerInvariant() };
         if (Uri.TryCreate(configuration["Pinmeld:PublicUrl"], UriKind.Absolute, out var publicUrl))

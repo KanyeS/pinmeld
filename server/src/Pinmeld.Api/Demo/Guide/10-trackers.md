@@ -49,7 +49,7 @@ sequenceDiagram
   comments closes when the last of them is resolved.
 - **From the tracker:** Pinmeld checks every 5 minutes. An issue closed there resolves its comment, and one reopened
   there reopens it.
-- **Your own account:** connect your own tracker account under **Settings → Tracker accounts**, so what you do from
+- **Your own account:** connect your own tracker account under **Settings → Connected accounts**, so what you do from
   Pinmeld shows as you.
 - **Pull requests:** on a pull request's page, the extension lists the Pinmeld comments linked to it, each opening where
   it was left.

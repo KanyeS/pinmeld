@@ -83,6 +83,10 @@
     @apply h-28 w-full object-cover;
   }
 
+  .board-figma-image {
+    @apply min-h-0 w-full flex-1 bg-muted object-contain object-top;
+  }
+
   .board-column {
     @apply bg-muted/60 shadow-none;
   }

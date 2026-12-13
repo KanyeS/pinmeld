@@ -180,6 +180,7 @@ internal sealed partial class TrackerOAuthApps(
         TrackerKinds.Linear => o.Linear,
         TrackerKinds.Jira => o.Jira,
         TrackerKinds.AzureDevOps => o.AzureDevOps,
+        TrackerKinds.Figma => o.Figma,
         _ => null,
     };
 
@@ -190,6 +191,7 @@ internal sealed partial class TrackerOAuthApps(
         Forgejo = new() { ClientId = o.Forgejo.ClientId, ClientSecret = o.Forgejo.ClientSecret, Url = o.Forgejo.Url },
         Linear = new() { ClientId = o.Linear.ClientId, ClientSecret = o.Linear.ClientSecret },
         Jira = new() { ClientId = o.Jira.ClientId, ClientSecret = o.Jira.ClientSecret },
+        Figma = new() { ClientId = o.Figma.ClientId, ClientSecret = o.Figma.ClientSecret },
         AzureDevOps = new()
         {
             ClientId = o.AzureDevOps.ClientId, ClientSecret = o.AzureDevOps.ClientSecret, TenantId = o.AzureDevOps.TenantId,

@@ -2,7 +2,8 @@
  * Links and tags in docs, with the same rules as the server (DocMarkdown.cs):
  * <ul>
  * <li><code>[[Title]]</code>, <code>[[Folder/Title]]</code>, <code>[[Title#Heading]]</code>, <code>[[Title|shown text]]</code>, <code>![[embed]]</code></li>
- * <li><code>[[comment:&lt;id&gt;]]</code> links a page comment; <code>[[task:WEB-12]]</code> a task on a kanban</li>
+ * <li><code>[[comment:&lt;id&gt;]]</code> links a page comment; <code>[[task:WEB-12]]</code> a task on a kanban;
+ * <code>![[figma:&lt;file key&gt;/&lt;node id&gt;]]</code> shows a Figma frame (without <code>!</code>, links to it)</li>
  * <li><code>![[metric:Signups]]</code> (or <code>![[metric:Signups@30d]]</code>) shows a live chart; <code>![[snapshot:&lt;id&gt;]]</code> a frozen one</li>
  * <li><code>![[table:Shop DB/public.orders]]</code> shows a table's columns from a data source's schema map;
  * <code>![[schema:Shop DB]]</code> (or <code>![[schema:Shop DB/public.orders~2]]</code>, a table and what's two relations away) its diagram</li>
@@ -29,6 +30,8 @@ export interface WikiLink {
   snapshotId?: string | null;
   /** For [[table:Source/schema.table]] and [[schema:Source/schema.table~2]]: a data source's table, or its diagram. */
   schemaRef?: SchemaRef | null;
+  /** For [[figma:KEY/12:34]]: the Figma file and the frame's node id. */
+  figma?: FigmaRef | null;
   embed: boolean;
   /** Where the whole [[…]] is in the text. */
   from: number;
@@ -57,6 +60,38 @@ export const TABLE_PREFIX = "table:";
 export const SCHEMA_PREFIX = "schema:";
 /** A chart's range in a link: a number and a unit (h, d or y), as the server takes them. */
 export const METRIC_RANGE = /^[0-9]{1,3}[hdy]$/;
+
+export const FIGMA_PREFIX = "figma:";
+
+/** A frame in a Figma file. */
+export interface FigmaRef {
+  fileKey: string;
+  /** As the API writes it, 12:34. */
+  nodeId: string;
+}
+
+/** `KEY/12:34` (or `KEY/12-34`, as Figma's addresses write node ids). */
+const FIGMA_FRAME = /^([A-Za-z0-9]{10,64})\/(I?\d+[:-]\d+(?:;\d+[:-]\d+)*)$/;
+
+/** The frame a Figma address points at (one with node-id in it), or null. */
+export function figmaFrameOf(url: string): FigmaRef | null {
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || !/(^|\.)figma\.com$/i.test(u.hostname)) return null;
+  const key = /^\/(?:design|file|proto|board)\/([A-Za-z0-9]{10,64})(?:\/|$)/.exec(u.pathname)?.[1];
+  const node = u.searchParams.get("node-id");
+  const m = key && node ? FIGMA_FRAME.exec(`${key}/${node}`) : null;
+  return m ? { fileKey: m[1]!, nodeId: m[2]!.replaceAll("-", ":") } : null;
+}
+
+/** The frame's address in Figma. */
+export function figmaUrl(ref: FigmaRef): string {
+  return `https://www.figma.com/design/${ref.fileKey}?node-id=${encodeURIComponent(ref.nodeId.replaceAll(":", "-"))}`;
+}
 /** A task's key: its kanban's prefix (2–10 capitals or digits, starting with a letter), a dash and a number. */
 export const TASK_KEY = /^[A-Z][A-Z0-9]{1,9}-[0-9]{1,9}$/;
 
@@ -74,6 +109,10 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
     return GUID.test(id)
       ? { target: null, heading: null, alias, commentId: id.toLowerCase(), taskKey: null, embed, from, to }
       : null;
+  }
+  if (inner.toLowerCase().startsWith(FIGMA_PREFIX)) {
+    const figma = figmaFrame(inner.slice(FIGMA_PREFIX.length));
+    return figma && { ...NO_TARGET, alias, figma, embed, from, to };
   }
   if (inner.toLowerCase().startsWith(TASK_PREFIX)) {
     const key = inner.slice(TASK_PREFIX.length).trim().toUpperCase();
@@ -109,6 +148,12 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
 }
 
 const NO_TARGET = { target: null, heading: null, commentId: null, taskKey: null } as const;
+
+/** `KEY/12:34` in [[figma:KEY/12:34]] (or `KEY/12-34`): the file and the frame's node id, as the API writes it. */
+function figmaFrame(rest: string): FigmaRef | null {
+  const m = FIGMA_FRAME.exec(rest.trim());
+  return m ? { fileKey: m[1]!, nodeId: m[2]!.replaceAll("-", ":") } : null;
+}
 
 /** [[metric:Name]] or [[metric:Name@30d]]. A range that isn't one is part of no link: the whole thing isn't a chart. */
 function metricLink(rest: string, alias: string | null, embed: boolean, from: number, to: number): WikiLink | null {

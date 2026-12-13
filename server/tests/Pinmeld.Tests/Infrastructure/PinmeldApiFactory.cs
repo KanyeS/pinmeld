@@ -120,6 +120,8 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Pinmeld:Trackers:Jira:ClientSecret", "at-secret");
         builder.UseSetting("Pinmeld:Trackers:AzureDevOps:ClientId", "az-client");
         builder.UseSetting("Pinmeld:Trackers:AzureDevOps:ClientSecret", "az-secret");
+        builder.UseSetting("Pinmeld:Trackers:Figma:ClientId", "fg-client");
+        builder.UseSetting("Pinmeld:Trackers:Figma:ClientSecret", "fg-secret");
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
@@ -140,6 +142,7 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddHttpClient(Pinmeld.Api.Features.Updates.UpdateService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddHttpClient(Pinmeld.Api.Features.DataSources.MetricQueryService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddHttpClient(Pinmeld.Api.Features.DataSources.MetricQueryService.SelfClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+            services.AddHttpClient(Pinmeld.Api.Features.Figma.FigmaClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         });
     }
 

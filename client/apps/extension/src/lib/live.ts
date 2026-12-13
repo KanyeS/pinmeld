@@ -1,7 +1,7 @@
 import outfitLatinUrl from "@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2?url";
 import type { FeatureMatchResponse } from "@pinmeld/api";
 import { refreshAccent } from "./accent-sync";
-import { api } from "./api";
+import { api, apiBytes } from "./api";
 import { NotSignedInError } from "./auth";
 import { bytesToBase64 } from "./base64";
 import { HELPER_SETUP_PAGE, helperEnabled, helperOffered, IMPROVE_HINT_HIDDEN, improveDraft } from "./claude-helper";
@@ -379,6 +379,26 @@ const HANDLERS: Handlers = {
   },
   // The user's own tracker accounts, and the places they can create issues in as them.
   "live.trackerAccounts": () => api.get("/api/me/tracker-accounts"),
+
+  /* ---------------- Figma designs */
+  "live.designs": async (r) => {
+    if (!(await projects.get()).some((p) => p.id === r.projectId)) throw new Error("Unknown project.");
+    return api.get("/api/projects/{projectId}/figma/designs", {
+      params: { path: { projectId: r.projectId }, query: { url: r.url } },
+    });
+  },
+  // The frame's picture, as base64: the page's own image rules (CSP) can't block what's drawn from bytes.
+  "live.designImage": async (r) => {
+    if (!UUID.test(r.frameId)) throw new Error("Unknown frame.");
+    const image = await apiBytes(`/api/figma/frames/${r.frameId}/image`);
+    if (!image) throw new Error("The design's picture isn't available.");
+    return { base64: bytesToBase64(new Uint8Array(image.bytes)), type: image.type };
+  },
+  "live.commentDesign": ({ annotationId, frameId, x, y }) =>
+    api.put("/api/annotations/{annotationId}/design", {
+      params: { path: { annotationId } },
+      body: { frameId, x, y },
+    }),
   "live.trackerPlaces": (r) =>
     api.get("/api/me/tracker-accounts/{kind}/places", {
       params: {
@@ -473,6 +493,9 @@ const HANDLERS: Handlers = {
 };
 
 /* -------------------------------------------------------------- helpers */
+
+/** Ids the page passes in, checked before they go into an address. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const pageComments = (url: string) => api.get("/api/live/annotations", { params: { query: { url } } });
 
