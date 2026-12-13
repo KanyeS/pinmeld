@@ -318,6 +318,14 @@ Setting it up takes three steps.
 
 **In docs and on boards:** paste a frame's address (Figma's **Copy link to selection**) into a doc, and it becomes `![[figma:<file key>/<node id>]]`, which shows the frame. Write `[[figma:…]]` without the `!` for a plain link. Pasted onto a board, the address makes a card that shows the frame. Readers see the frame if they can see a product that has it linked and chosen. Anyone else sees a link to it in Figma, as do guests on a share link.
 
+**Comparing a page with its design:** on a page that has a design (a frame whose page addresses match it, or a frame of a file linked to the page's feature), the extension's panel shows **Design** under the comment tools. **Compare** draws the frame over the page. Choose how to compare it:
+- **Overlay** shows the design over the page, see-through.
+- **Difference** blends the two, so what matches goes dark and what differs shows.
+- **Swipe** shows the design left of a line and the page right of it.
+- **Side by side** shows the design beside the page, scrolled along with it.
+
+**Fit width** scales the frame to the page's width. The arrows move it a pixel at a time, or 10 with Shift. A comment made while the design is shown notes the frame and the point in it, and shows **vs. design**, which opens the frame in Figma.
+
 The rendered frames count towards your storage, as **Figma frames**. Unlinking a file deletes them.
 
 ## Notifications

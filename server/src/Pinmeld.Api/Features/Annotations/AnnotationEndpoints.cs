@@ -443,6 +443,7 @@ internal static partial class AnnotationEndpoints
         var issues = await Issues.IssueService.ForAsync(db, [.. responses.Select(r => r.Id)], ct);
         var issueComments = await Issues.IssueService.CommentsForAsync(db, [.. responses.Select(r => r.Id)], ct);
         var media = await Media.MediaEndpoints.ForAsync(db, [.. responses.Select(r => r.Id)], ct);
+        var designs = await Figma.FigmaEndpoints.DesignsForAsync(db, [.. responses.Select(r => r.Id)], ct);
         var mentioned = await MentionedPeople.ForAsync(db, responses.Select(r => r.Body).Concat(replies.Values.SelectMany(l => l.Select(x => x.Body))), ct);
         responses = [.. responses.Select(r => r with
         {
@@ -450,6 +451,7 @@ internal static partial class AnnotationEndpoints
             Issues = issues.GetValueOrDefault(r.Id, []),
             IssueComments = issueComments.GetValueOrDefault(r.Id, []),
             Media = media.GetValueOrDefault(r.Id, []),
+            Design = designs.GetValueOrDefault(r.Id),
             People = [.. mentioned.Where(p => Domain.Notifications.Mentions.Extract(r.Body).Contains(p.Id)
                 || replies.GetValueOrDefault(r.Id, []).Any(x => Domain.Notifications.Mentions.Extract(x.Body).Contains(p.Id)))],
         })];

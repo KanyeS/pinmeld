@@ -16,6 +16,12 @@ public sealed record FigmaLinkedDto(FigmaFileDto File, List<FigmaAvailableDto> A
 
 public sealed record FigmaDesignDto(Guid FileId, string FileName, FigmaFrameDto Frame);
 
+public sealed record CommentDesignDto(Guid? FrameId, string FileKey, string NodeId, string FrameName, string? Version, double X, double Y, string FigmaUrl);
+
+public sealed record DesignedCommentDto(Guid Id, CommentDesignDto? Design);
+
+public sealed record DesignedPageDto(List<DesignedCommentDto> Annotations);
+
 public sealed record FigmaConnectionDto(bool AppAvailable, bool Exists, bool HasToken, string? TokenLogin, bool AllProjects, List<Guid> ProjectIds);
 
 /// <summary>Figma: connecting accounts, linking files, rendering frames once per file version, and who can see them.</summary>
@@ -337,6 +343,63 @@ public sealed class FigmaTests(PinmeldApiFactory factory)
     [InlineData("https://www.figma.com/community/file/123", null)]
     public void File_keys_come_only_from_figma_addresses(string text, string? key) =>
         Assert.Equal(key, Pinmeld.Api.Features.Figma.FigmaClient.FileKey(text));
+
+    [Fact]
+    public async Task A_comment_made_over_a_design_says_which_frame_and_where_and_keeps_it_once_the_frame_is_unlinked()
+    {
+        InstallMe();
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        var projectId = (await Scenario.CreateProjectAsync(admin, org.Id)).Id;
+        var otherProjectId = (await Scenario.CreateProjectAsync(admin, org.Id)).Id;
+        var (commenter, _) = await Scenario.AddProjectMemberAsync(factory, admin, org.Id, "Commenter");
+        using var _a = admin;
+        using var _c = commenter;
+        await admin.PutJsonAsync($"/api/orgs/{org.Id}/figma", new { token = "figd_renders" }).ExpectAsync(HttpStatusCode.OK);
+
+        var key = Key();
+        InstallFile(key, () => "300");
+        using var linked = await admin.PostJsonAsync($"/api/projects/{projectId}/figma/files", new { url = $"https://www.figma.com/design/{key}/Checkout?node-id=1-2" });
+        var cart = Assert.Single((await linked.ReadAsync<FigmaLinkedDto>(HttpStatusCode.Created)).File.Frames);
+        var otherKey = Key();
+        InstallFile(otherKey, () => "1");
+        using var otherLinked = await admin.PostJsonAsync($"/api/projects/{otherProjectId}/figma/files", new { url = $"https://www.figma.com/design/{otherKey}/X?node-id=1-2" });
+        var elsewhere = Assert.Single((await otherLinked.ReadAsync<FigmaLinkedDto>(HttpStatusCode.Created)).File.Frames);
+
+        var url = $"https://shop-{Guid.NewGuid():N}.test/cart";
+        using var created = await commenter.PostJsonAsync($"/api/projects/{projectId}/live/annotations", new
+        {
+            url, kind = "Pin", body = "The button is lower than designed", viewportWidth = 1440,
+            anchor = new { element = new { path = new[] { "main > button" }, tag = "button" } },
+            geometry = new { kind = "Pin", point = new { x = 0.5, y = 0.5 } },
+        });
+        var comment = await created.ReadAsync<DesignedCommentDto>(HttpStatusCode.Created);
+        Assert.Null(comment.Design);
+
+        // Only the author says, only with a frame of the comment's own product, and only once.
+        await admin.PutJsonAsync($"/api/annotations/{comment.Id}/design", new { frameId = cart.Id, x = 10, y = 20 }).ExpectAsync(HttpStatusCode.Forbidden);
+        await commenter.PutJsonAsync($"/api/annotations/{comment.Id}/design", new { frameId = elsewhere.Id, x = 10, y = 20 }).ExpectAsync(HttpStatusCode.BadRequest);
+        using (var set = await commenter.PutJsonAsync($"/api/annotations/{comment.Id}/design", new { frameId = cart.Id, x = 612.345, y = 803.2 }))
+        {
+            var design = await set.ReadAsync<CommentDesignDto>();
+            Assert.Equal((cart.Id, key, "1:2", "Cart", "300", 612.3, 803.2), (design.FrameId, design.FileKey, design.NodeId, design.FrameName, design.Version, design.X, design.Y));
+        }
+
+        await commenter.PutJsonAsync($"/api/annotations/{comment.Id}/design", new { frameId = cart.Id, x = 1, y = 1 }).ExpectAsync(HttpStatusCode.Conflict);
+
+        // The page's comments say so; unlinking the file keeps what the frame was.
+        async Task<CommentDesignDto?> DesignAsync()
+        {
+            using var page = await admin.GetAsync(new Uri($"/api/live/annotations?url={Uri.EscapeDataString(url)}", UriKind.Relative));
+            return (await page.ReadAsync<List<DesignedPageDto>>()).SelectMany(p => p.Annotations).Single(a => a.Id == comment.Id).Design;
+        }
+
+        Assert.Equal(("Cart", (Guid?)cart.Id), ((await DesignAsync())!.FrameName, (await DesignAsync())!.FrameId));
+        var fileId = (await (await admin.GetAsync(new Uri($"/api/projects/{projectId}/figma/files", UriKind.Relative))).ReadAsync<List<FigmaFileDto>>()).Single().Id;
+        await admin.DeleteAsync(new Uri($"/api/projects/{projectId}/figma/files/{fileId}", UriKind.Relative)).ExpectAsync(HttpStatusCode.NoContent);
+        var kept = await DesignAsync();
+        Assert.Equal(("Cart", (Guid?)null, $"https://www.figma.com/design/{key}?node-id=1-2"), (kept!.FrameName, kept.FrameId, kept.FigmaUrl));
+    }
 
     private static async Task<string> ImageAsync(HttpClient client, string url)
     {

@@ -122,3 +122,34 @@ public sealed class FigmaFrame
 
     public DateTime? RenderedAt { get; set; }
 }
+
+/// <summary>
+/// The design a page comment was made against: the extension's design view was showing this frame over the page, and the
+/// comment's point fell at (<see cref="X"/>, <see cref="Y"/>) in the frame's own pixels. What the frame was is copied, so
+/// the comment still says what it was compared with once the frame is unlinked.
+/// </summary>
+public sealed class FigmaDesignRef
+{
+    public required Guid AnnotationId { get; init; }
+
+    /// <summary>The linked frame, while it stays linked.</summary>
+    public Guid? FrameId { get; set; }
+
+    public required string FileKey { get; init; }
+
+    public required string NodeId { get; init; }
+
+    public required string FrameName { get; init; }
+
+    /// <summary>The file's version the comparison was made with.</summary>
+    public string? Version { get; init; }
+
+    public double X { get; init; }
+
+    public double Y { get; init; }
+
+    /// <summary>The Figma comment it was posted as, when the file link posts design comments to Figma.</summary>
+    public string? FigmaCommentId { get; set; }
+
+    public DateTime CreatedAt { get; init; }
+}

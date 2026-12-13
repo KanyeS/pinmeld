@@ -444,6 +444,47 @@
         }
       }
     },
+    "/api/annotations/{annotationId}/design": {
+      "put": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Say which Figma frame your comment was made against, and where in it (once, by the comment\u0027s author)",
+        "parameters": [
+          {
+            "name": "annotationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCommentDesignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDesignResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/figma/frames/{frameId}/image": {
       "get": {
         "tags": [
@@ -8624,6 +8665,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "design": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CommentDesignResponse"
+              }
+            ]
           }
         }
       },
@@ -9095,6 +9146,61 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "CommentDesignResponse": {
+        "required": [
+          "frameId",
+          "fileKey",
+          "nodeId",
+          "frameName",
+          "version",
+          "x",
+          "y",
+          "figmaUrl",
+          "figmaCommentId"
+        ],
+        "type": "object",
+        "properties": {
+          "frameId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fileKey": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "frameName": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          },
+          "figmaUrl": {
+            "type": "string"
+          },
+          "figmaCommentId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13577,6 +13683,34 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "SetCommentDesignRequest": {
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "frameId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "x": {
+            "maximum": 100000,
+            "minimum": -100000,
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "maximum": 100000,
+            "minimum": -100000,
+            "type": "number",
+            "format": "double"
           }
         }
       },

@@ -1,3 +1,4 @@
+using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Figma;
 using Pinmeld.Domain.Organizations;
 using Pinmeld.Domain.Projects;
@@ -71,5 +72,23 @@ internal sealed class FigmaFrameConfiguration : IEntityTypeConfiguration<FigmaFr
         builder.Property(f => f.ImageKey).HasMaxLength(Domain.Storage.StoredObject.MaxKeyLength);
         builder.Property(f => f.RenderedVersion).HasMaxLength(64);
         builder.HasIndex(f => new { f.FileLinkId, f.NodeId }).IsUnique();
+    }
+}
+
+internal sealed class FigmaDesignRefConfiguration : IEntityTypeConfiguration<FigmaDesignRef>
+{
+    public void Configure(EntityTypeBuilder<FigmaDesignRef> builder)
+    {
+        builder.HasKey(d => d.AnnotationId);
+        builder.Property(d => d.FileKey).HasMaxLength(FigmaFileLink.MaxKeyLength);
+        builder.Property(d => d.NodeId).HasMaxLength(FigmaFrame.MaxNodeIdLength);
+        builder.Property(d => d.FrameName).HasMaxLength(FigmaFileLink.MaxNameLength);
+        builder.Property(d => d.Version).HasMaxLength(64);
+        builder.Property(d => d.FigmaCommentId).HasMaxLength(64);
+        builder.HasIndex(d => d.FrameId);
+        builder.HasOne<Annotation>().WithOne().HasForeignKey<FigmaDesignRef>(d => d.AnnotationId).OnDelete(DeleteBehavior.Cascade);
+
+        // An unlinked frame leaves what it was on the comment.
+        builder.HasOne<FigmaFrame>().WithMany().HasForeignKey(d => d.FrameId).OnDelete(DeleteBehavior.SetNull);
     }
 }

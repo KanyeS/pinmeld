@@ -40,7 +40,12 @@ describe("doc links and tags (same rules as the server)", () => {
   });
 
   it("exports Figma frames as links to them", () => {
-    const context = { doc: () => null, comment: () => ({ label: "", url: "" }), task: () => null, person: () => undefined };
+    const context = {
+      doc: () => null,
+      comment: () => ({ label: "", url: "" }),
+      task: () => null,
+      person: () => undefined,
+    };
     expect(portableMarkdown("![[figma:AbCdEf1234567890/1:2|Cart]]", context as never)).toBe(
       "Figma frame: [Cart](https://www.figma.com/design/AbCdEf1234567890?node-id=1-2)",
     );

@@ -57,6 +57,9 @@ public sealed record AnnotationResponse(
 
     /// <summary>The feature of the product it's about, or null.</summary>
     public Guid? FeatureId { get; init; }
+
+    /// <summary>The Figma design it was made against, in the extension's design view, or null.</summary>
+    public Figma.CommentDesignResponse? Design { get; init; }
 }
 
 /// <summary>A reply in a comment's thread, oldest first.</summary>

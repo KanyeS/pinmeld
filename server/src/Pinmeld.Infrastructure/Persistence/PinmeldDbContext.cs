@@ -85,6 +85,7 @@ public sealed class PinmeldDbContext(DbContextOptions<PinmeldDbContext> options)
     public DbSet<Pinmeld.Domain.Figma.FigmaFileLink> FigmaFileLinks => Set<Pinmeld.Domain.Figma.FigmaFileLink>();
 
     public DbSet<Pinmeld.Domain.Figma.FigmaFrame> FigmaFrames => Set<Pinmeld.Domain.Figma.FigmaFrame>();
+    public DbSet<Pinmeld.Domain.Figma.FigmaDesignRef> FigmaDesignRefs => Set<Pinmeld.Domain.Figma.FigmaDesignRef>();
 
     public DbSet<PullRequestSummary> PullRequestSummaries => Set<PullRequestSummary>();
 

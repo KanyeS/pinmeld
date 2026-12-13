@@ -56,6 +56,17 @@ public sealed record UpdateFigmaFileRequest(Guid? FeatureId, [property: Required
 /// <summary>A frame that's a design for a page, with the file it's from.</summary>
 public sealed record FigmaDesignResponse(Guid FileId, string FileName, FigmaFrameResponse Frame);
 
+/// <summary>The design a comment was made against, and where in it (in the frame's own pixels).</summary>
+/// <param name="X">From the frame's left edge, in its own pixels.</param>
+/// <param name="Y">From the frame's top edge, in its own pixels.</param>
+public sealed record SetCommentDesignRequest([property: Required] Guid? FrameId, [property: Range(-100_000, 100_000)] double X, [property: Range(-100_000, 100_000)] double Y);
+
+/// <param name="FrameId">The linked frame, while it stays linked; its picture is at /api/figma/frames/{frameId}/image.</param>
+/// <param name="FigmaUrl">The frame in Figma.</param>
+/// <param name="FigmaCommentId">The comment in Figma it was posted as, if it was.</param>
+public sealed record CommentDesignResponse(
+    Guid? FrameId, string FileKey, string NodeId, string FrameName, string? Version, double X, double Y, string FigmaUrl, string? FigmaCommentId);
+
 /// <summary>
 /// Figma, organisation by organisation and project by project. Organisation Admins choose the account Pinmeld renders frames
 /// with; project Admins link files and choose the frames to show; anyone who can see the project sees them.
@@ -86,6 +97,9 @@ internal static class FigmaEndpoints
 
         app.MapGet("/api/orgs/{orgId:guid}/figma/frame", FrameAsync).WithTags("Figma").RequireAuthorization().Produces<FigmaDesignResponse>()
             .WithSummary("A Figma frame shown in a doc or on a board (![[figma:…]]), from a product the caller can see that has it linked");
+        app.MapPut("/api/annotations/{annotationId:guid}/design", SetCommentDesignAsync).WithTags("Figma").RequireAuthorization()
+            .Produces<CommentDesignResponse>()
+            .WithSummary("Say which Figma frame your comment was made against, and where in it (once, by the comment's author)");
         app.MapGet("/api/figma/frames/{frameId:guid}/image", ImageAsync).WithTags("Figma").RequireAuthorization()
             .WithSummary("A frame's picture, rendered from Figma when first asked for and kept until the file changes");
         return app;
@@ -516,6 +530,58 @@ internal static class FigmaEndpoints
         headers.ETag = $"\"{key[(key.LastIndexOf('-') + 1)..^4]}\"";
         return TypedResults.Stream(file.Content, "image/png");
     }
+
+    private static async Task<IResult> SetCommentDesignAsync(
+        Guid annotationId, SetCommentDesignRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
+        TimeProvider clock, CancellationToken ct)
+    {
+        if (await Annotations.ContextEndpoints.AuthorsCommentAsync(annotationId, access, currentUser, db, ct) is { } refused)
+        {
+            return refused;
+        }
+
+        if (await db.FigmaDesignRefs.AnyAsync(d => d.AnnotationId == annotationId, ct))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "This comment already says which design it was made against.");
+        }
+
+        var annotation = await db.Annotations.AsNoTracking().SingleAsync(a => a.Id == annotationId, ct);
+        var frame = await db.FigmaFrames.AsNoTracking().SingleOrDefaultAsync(f => f.Id == request.FrameId, ct);
+        var link = frame is null ? null : await db.FigmaFileLinks.AsNoTracking().SingleOrDefaultAsync(l => l.Id == frame.FileLinkId, ct);
+
+        // Only a design for the comment's own product, which the author can see.
+        if (link is null || link.ProjectId != annotation.ProjectId || !await CanSeeAsync(access, link, ct))
+        {
+            return Invalid("frameId", "That frame isn't a design in this comment's product.");
+        }
+
+        var design = new FigmaDesignRef
+        {
+            AnnotationId = annotationId,
+            FrameId = frame!.Id,
+            FileKey = link.FileKey,
+            NodeId = frame.NodeId,
+            FrameName = frame.Name,
+            Version = frame.RenderedVersion ?? link.Version,
+            X = Math.Round(request.X, 1),
+            Y = Math.Round(request.Y, 1),
+            CreatedAt = clock.GetUtcNow().UtcDateTime,
+        };
+        db.FigmaDesignRefs.Add(design);
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(ToResponse(design));
+    }
+
+    /// <summary>The designs comments were made against, by comment.</summary>
+    internal static async Task<Dictionary<Guid, CommentDesignResponse>> DesignsForAsync(PinmeldDbContext db, IReadOnlyCollection<Guid> annotationIds, CancellationToken ct) =>
+        annotationIds.Count == 0
+            ? []
+            : (await db.FigmaDesignRefs.AsNoTracking().Where(d => annotationIds.Contains(d.AnnotationId)).ToListAsync(ct))
+                .ToDictionary(d => d.AnnotationId, ToResponse);
+
+    private static CommentDesignResponse ToResponse(FigmaDesignRef d) => new(
+        d.FrameId, d.FileKey, d.NodeId, d.FrameName, d.Version, d.X, d.Y,
+        $"{FileUrl(d.FileKey)}?node-id={Uri.EscapeDataString(d.NodeId.Replace(':', '-'))}", d.FigmaCommentId);
 
     /// <summary>Whether the caller can see a linked file: they can see its project, and its feature if it's in a restricted one.</summary>
     private static async Task<bool> CanSeeAsync(AccessService access, FigmaFileLink link, CancellationToken ct) =>

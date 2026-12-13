@@ -485,6 +485,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/annotations/{annotationId}/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say which Figma frame your comment was made against, and where in it (once, by the comment's author) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    annotationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetCommentDesignRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CommentDesignResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/figma/frames/{frameId}/image": {
         parameters: {
             query?: never;
@@ -7982,6 +8024,7 @@ export interface components {
             via?: string;
             /** Format: uuid */
             featureId?: null | string;
+            design?: null | components["schemas"]["CommentDesignResponse"];
         };
         AnnotationRevisionResponse: {
             /** Format: int32 */
@@ -8089,6 +8132,20 @@ export interface components {
         ChosenFigmaFrame: {
             nodeId: null | string;
             pagePatterns: null | string[];
+        };
+        CommentDesignResponse: {
+            /** Format: uuid */
+            frameId: null | string;
+            fileKey: string;
+            nodeId: string;
+            frameName: string;
+            version: null | string;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+            figmaUrl: string;
+            figmaCommentId: null | string;
         };
         ConnectKanbanTrackerRequest: {
             /** Format: uuid */
@@ -9253,6 +9310,14 @@ export interface components {
         SetAudienceRequest: {
             teamIds: string[];
         };
+        SetCommentDesignRequest: {
+            /** Format: uuid */
+            frameId?: null | string;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
         SetCommentFeatureRequest: {
             /** Format: uuid */
             featureId?: null | string;
@@ -10074,6 +10139,7 @@ export type BoardDocCardResponse = components['schemas']['BoardDocCardResponse']
 export type BoardMediaResponse = components['schemas']['BoardMediaResponse'];
 export type BoardStateResponse = components['schemas']['BoardStateResponse'];
 export type ChosenFigmaFrame = components['schemas']['ChosenFigmaFrame'];
+export type CommentDesignResponse = components['schemas']['CommentDesignResponse'];
 export type ConnectKanbanTrackerRequest = components['schemas']['ConnectKanbanTrackerRequest'];
 export type ConnectedAppResponse = components['schemas']['ConnectedAppResponse'];
 export type ConsoleEntry = components['schemas']['ConsoleEntry'];
@@ -10200,6 +10266,7 @@ export type SaveFigmaConnectionRequest = components['schemas']['SaveFigmaConnect
 export type SaveSignInProviderRequest = components['schemas']['SaveSignInProviderRequest'];
 export type SaveTrackerAppRequest = components['schemas']['SaveTrackerAppRequest'];
 export type SetAudienceRequest = components['schemas']['SetAudienceRequest'];
+export type SetCommentDesignRequest = components['schemas']['SetCommentDesignRequest'];
 export type SetCommentFeatureRequest = components['schemas']['SetCommentFeatureRequest'];
 export type SetGrantRequest = components['schemas']['SetGrantRequest'];
 export type SetRoleRequest = components['schemas']['SetRoleRequest'];
