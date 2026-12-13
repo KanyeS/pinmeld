@@ -8,7 +8,7 @@ import { navigate } from "@/lib/router";
 import { type DocTree, docPath } from "../docsApi";
 import { type ImportItem, type ImportPreview, type ImportResult, previewImport, runImport } from "./importFiles";
 
-const ACCEPT = ".md,.markdown,.txt,.zip,.csv,.json";
+const ACCEPT = ".md,.markdown,.txt,.zip,.csv,.json,.excalidraw";
 
 function describe(item: ImportItem): { icon: typeof FileText; text: string; detail: string } {
   switch (item.kind) {
@@ -122,8 +122,8 @@ export function ImportDialog({
           <DialogDescription>
             Markdown files, or a .zip of them (from Obsidian, Notion, a GitHub wiki or a Pinmeld export), become docs,
             keeping their folders and the links between them. A .csv (from Pinmeld, Jira, Linear, Trello or a
-            spreadsheet) or a Pinmeld .json export becomes a kanban; a board's .json export becomes a board. Nothing
-            here is changed: new titles get a number if they're taken.
+            spreadsheet) or a Pinmeld .json export becomes a kanban; a board's .json export or an Excalidraw drawing
+            (.excalidraw) becomes a board. Nothing here is changed: new titles get a number if they're taken.
           </DialogDescription>
         </DialogHeader>
 
@@ -142,7 +142,7 @@ export function ImportDialog({
           >
             <Upload className="size-5" />
             Choose files, or drop them here
-            <span className="text-xs">.md · .zip · .csv · .json</span>
+            <span className="text-xs">.md · .zip · .csv · .json · .excalidraw</span>
           </button>
         )}
         <input

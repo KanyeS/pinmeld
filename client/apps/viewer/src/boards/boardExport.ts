@@ -6,7 +6,17 @@ import { type DocTree, docPath, docsApi } from "@/docs/docsApi";
 import { kanbanApi, type TaskSummary } from "@/kanban/kanbanApi";
 import { type BoardDoc, boardApi } from "./boardApi";
 import boardCss from "./boardExport.css?raw";
-import { type ArrowAnimation, absolutePosition, type Card, readArrows, readCards } from "./boardModel";
+import {
+  type ArrowAnimation,
+  type ArrowSketch,
+  absolutePosition,
+  type Card,
+  readArrows,
+  readCards,
+} from "./boardModel";
+import { excalidrawFile } from "./shapes/excalidraw";
+import { drawShape, pathsSvg } from "./shapes/shapeDraw";
+import { DEFAULT_STYLE, FONTS, INK, LINEAR, type ShapeData } from "./shapes/shapeModel";
 
 /**
  * A canvas board as files: a picture of the whole board (SVG, or PNG and PDF made from it), drawn from the board's own
@@ -15,7 +25,7 @@ import { type ArrowAnimation, absolutePosition, type Card, readArrows, readCards
  * the picture step by step (boardSteps), with animated arrows moving, as a doc diagram's does.
  */
 
-export type BoardExportFormat = "svg" | "png" | "gif" | "pdf" | "html" | "markdown" | "json";
+export type BoardExportFormat = "svg" | "png" | "gif" | "pdf" | "html" | "markdown" | "json" | "excalidraw";
 
 /** One card, ready to draw and list: where it is on the board and what it shows. */
 export interface BoardItem {
@@ -39,6 +49,13 @@ export interface BoardItem {
   url?: string;
   /** A picture card's image, as a data: URL. */
   image?: string;
+  /** Stacking order: higher is on top. */
+  z?: number;
+  /** Groups it's in, innermost first. */
+  groups?: string[];
+  locked?: boolean;
+  /** A drawing's shape and style (its text, if any, is `body`). */
+  shape?: ShapeData;
 }
 
 export interface BoardConnection {
@@ -50,6 +67,8 @@ export interface BoardConnection {
   kind: "drawn" | "link";
   /** Its dashes move along it (drawn arrows only). */
   animation?: ArrowAnimation;
+  /** Drawn by hand with the arrow tool, in this style. */
+  sketch?: ArrowSketch;
 }
 
 export interface BoardExportData {
@@ -156,8 +175,47 @@ function textLines(lines: string[], x: number, y: number, lineHeight: number, fo
 /** data-step="n" on a part that shows from step n, when the picture is played step by step (markedSteps). */
 const stepMark = (step: number | undefined) => (step === undefined ? "" : ` data-step="${step}"`);
 
+/** A drawing: its hand-drawn paths, and its text (free text, or a box shape's label) in its own font. */
+function drawShapeItem(item: BoardItem, shape: ShapeData, measure: Measure, step?: number): string {
+  const { x, y, w, h } = item;
+  const drawn = drawShape(shape, w, h, INK);
+  const parts = [pathsSvg(drawn.paths, 100)];
+  const words = item.body.trim();
+  if (words && !LINEAR.has(shape.kind)) {
+    const font = `${shape.fontSize}px ${FONTS[shape.font]}`;
+    const label = shape.kind !== "text";
+    const width = label ? w * (shape.kind === "rectangle" ? 0.9 : 0.7) : w + 4;
+    const lines = item.body.split("\n").flatMap((p) => wrapParagraph(p, (line) => measure(line, font) <= width));
+    const lineHeight = shape.fontSize * 1.25;
+    const top = label ? (h - lines.length * lineHeight) / 2 : 0;
+    const anchor = shape.align === "left" ? "start" : shape.align === "right" ? "end" : "middle";
+    const tx = label
+      ? shape.align === "left"
+        ? (w - width) / 2
+        : shape.align === "right"
+          ? w - (w - width) / 2
+          : w / 2
+      : shape.align === "left"
+        ? 0
+        : shape.align === "right"
+          ? w
+          : w / 2;
+    parts.push(
+      lines
+        .map(
+          (line, i) =>
+            `<text x="${tx.toFixed(1)}" y="${(top + i * lineHeight + shape.fontSize).toFixed(1)}" text-anchor="${anchor}" font-family="${esc(FONTS[shape.font])}" font-size="${shape.fontSize}" fill="${esc(shape.stroke ?? INK)}">${esc(line)}</text>`,
+        )
+        .join(""),
+    );
+  }
+  const opacity = shape.opacity < 100 ? ` opacity="${shape.opacity / 100}"` : "";
+  return `<g${stepMark(step)} transform="translate(${x} ${y})"${opacity}>${parts.join("")}</g>`;
+}
+
 function drawItem(item: BoardItem, measure: Measure, step?: number): string {
   const { x, y, w, h } = item;
+  if (item.shape) return drawShapeItem(item, item.shape, measure, step);
   const inner = w - 2 * PAD;
   if (item.type === "column") {
     const title = wrap(item.title, inner, TITLE, 1, measure);
@@ -199,6 +257,23 @@ function drawConnection(c: BoardConnection, from: BoardItem, to: BoardItem, meas
   const start = edgePoint(from, { x: to.x + to.w / 2, y: to.y + to.h / 2 });
   const end = edgePoint(to, { x: from.x + from.w / 2, y: from.y + from.h / 2 });
   const colour = c.color ?? (c.kind === "link" ? COLOURS.link : COLOURS.arrow);
+  if (c.sketch) {
+    const drawn = drawShape(
+      {
+        ...DEFAULT_STYLE,
+        ...c.sketch,
+        stroke: c.color,
+        kind: "arrow",
+        points: [start.x, start.y, end.x, end.y],
+        seed: seedOf(`${c.from}>${c.to}`),
+      },
+      0,
+      0,
+      INK,
+    );
+    const label = c.label ? connectionLabel(c.label, start, end, measure) : "";
+    return `<g${stepMark(step)}>${pathsSvg(drawn.paths, 100)}${label}</g>`;
+  }
   // Arrowhead: a small triangle at the end, pointing along the line.
   const angle = Math.atan2(end.y - start.y, end.x - start.x);
   const head = (spread: number) =>
@@ -209,17 +284,29 @@ function drawConnection(c: BoardConnection, from: BoardItem, to: BoardItem, meas
     c.animation ? `${line} class="edge-animation-${c.animation}">${ARROW_MOTION[c.animation]}</line>` : `${line}/>`,
     `<polygon points="${end.x.toFixed(1)},${end.y.toFixed(1)} ${head(0.4)} ${head(-0.4)}" fill="${esc(colour)}"/>`,
   ];
-  if (c.label) {
-    const [label = ""] = wrap(c.label, 220, BODY, 1, measure);
-    const width = measure(label, css(BODY)) + 14;
-    const mx = (start.x + end.x) / 2;
-    const my = (start.y + end.y) / 2;
-    parts.push(
-      `<rect x="${(mx - width / 2).toFixed(1)}" y="${(my - 11).toFixed(1)}" width="${width.toFixed(1)}" height="22" rx="6" fill="${COLOURS.background}" stroke="${COLOURS.border}"/>`,
-      textLines([label], mx - width / 2 + 7, my + 4.5, 18, BODY, COLOURS.text),
-    );
-  }
+  if (c.label) parts.push(connectionLabel(c.label, start, end, measure));
   return `<g${stepMark(step)}>${parts.join("")}</g>`;
+}
+
+/** An arrow's label, in a box halfway along it. */
+function connectionLabel(
+  text: string,
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+  measure: Measure,
+) {
+  const [label = ""] = wrap(text, 220, BODY, 1, measure);
+  const width = measure(label, css(BODY)) + 14;
+  const mx = (start.x + end.x) / 2;
+  const my = (start.y + end.y) / 2;
+  return `<rect x="${(mx - width / 2).toFixed(1)}" y="${(my - 11).toFixed(1)}" width="${width.toFixed(1)}" height="22" rx="6" fill="${COLOURS.background}" stroke="${COLOURS.border}"/>${textLines([label], mx - width / 2 + 7, my + 4.5, 18, BODY, COLOURS.text)}`;
+}
+
+/** A steady number from a string, so a hand-drawn arrow wobbles the same way every time. */
+function seedOf(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return (h >>> 0) % 2 ** 31;
 }
 
 /**
@@ -246,7 +333,8 @@ export function boardSteps(data: BoardExportData): Map<string, number> {
     const item = byId.get(id);
     return item?.column && byId.get(item.column)?.type === "column" ? item.column : id;
   };
-  const units = data.items.filter((i) => unitOf(i.id) === i.id).sort(readingOrder);
+  // Drawings are part of the backdrop: they show from the start.
+  const units = data.items.filter((i) => unitOf(i.id) === i.id && !i.shape).sort(readingOrder);
   if (units.length < 2) return new Map();
   const out = new Map<string, string[]>(units.map((u) => [u.id, []]));
   for (const c of data.connections) {
@@ -278,7 +366,7 @@ export function boardSteps(data: BoardExportData): Map<string, number> {
     step.set(next.id, shown.size);
     shown.add(next.id);
   }
-  return new Map(data.items.map((i) => [i.id, step.get(unitOf(i.id)) ?? 0]));
+  return new Map(data.items.map((i) => [i.id, i.shape ? 0 : (step.get(unitOf(i.id)) ?? 0)]));
 }
 
 /** The whole board as an SVG picture, fitted to what's on it, in the light theme. */
@@ -320,8 +408,20 @@ ${cards.join("\n")}
 export function itemName(item: BoardItem): string {
   const text = item.title || item.body.split("\n").find((l) => l.trim()) || "";
   const short = text.length > 60 ? `${text.slice(0, 57).trimEnd()}…` : text;
-  return short || (item.type === "image" ? "Picture" : "Card");
+  if (short) return short;
+  if (item.shape) return SHAPE_NAMES[item.shape.kind];
+  return item.type === "image" ? "Picture" : "Card";
 }
+
+const SHAPE_NAMES = {
+  rectangle: "Rectangle",
+  ellipse: "Ellipse",
+  diamond: "Diamond",
+  line: "Line",
+  arrow: "Arrow",
+  draw: "Drawing",
+  text: "Text",
+} as const;
 
 const mdText = (s: string) => s.replace(/([\\`*_[\]])/g, "\\$1");
 
@@ -339,6 +439,13 @@ function outlineLine(item: BoardItem): string[] {
       return [`- Link: ${linked(item.title)}${body ? ` — ${mdText(body)}` : ""}`];
     case "image":
       return [`- Picture${item.title ? `: ${mdText(item.title)}` : ""}`];
+    case "shape": {
+      // Drawings are listed by what's written on them; lines and strokes without words aren't.
+      const [first = "", ...rest] = body.split("\n");
+      if (!first) return [];
+      const kind = item.shape?.kind === "text" ? "Text" : SHAPE_NAMES[item.shape?.kind ?? "rectangle"];
+      return [`- ${kind}: ${mdText(first)}`, ...rest.map((l) => (l.trim() ? `  ${mdText(l)}` : ""))];
+    }
     default: {
       const [first = "", ...rest] = body.split("\n");
       return [`- Note: ${mdText(first)}`, ...rest.map((l) => (l.trim() ? `  ${mdText(l)}` : ""))];
@@ -355,7 +462,9 @@ export function boardMarkdown(data: BoardExportData): string {
     const inside = data.items.filter((i) => i.column === column.id).sort((a, b) => a.y - b.y);
     out.push(...(inside.length ? inside.flatMap(outlineLine) : ["_Empty._"]), "");
   }
-  const loose = data.items.filter((i) => i.type !== "column" && !i.column).sort(readingOrder);
+  const loose = data.items
+    .filter((i) => i.type !== "column" && !i.column && !(i.shape && !i.body.trim()))
+    .sort(readingOrder);
   if (loose.length)
     out.push(columns.length ? "## Elsewhere on the board" : "## Cards", "", ...loose.flatMap(outlineLine), "");
   const byId = new Map(data.items.map((i) => [i.id, i]));
@@ -429,7 +538,7 @@ interface Lookups {
   pictures: Map<string, string | null>;
 }
 
-type Placement = Pick<BoardItem, "id" | "type" | "x" | "y" | "w" | "h" | "column">;
+type Placement = Pick<BoardItem, "id" | "type" | "x" | "y" | "w" | "h" | "column" | "z" | "groups" | "locked">;
 
 /** A card's content, for drawing and listing. */
 function toItem(card: Card, base: Placement, { orgId, origin, docInfo, tasks, pictures }: Lookups): BoardItem {
@@ -468,6 +577,24 @@ function toItem(card: Card, base: Placement, { orgId, origin, docInfo, tasks, pi
     }
     case "image":
       return { ...base, title: card.alt ?? "", body: "", image: pictures.get(card.id) ?? undefined };
+    case "shape": {
+      const {
+        id: _,
+        x: _x,
+        y: _y,
+        w: _w,
+        h: _h,
+        z: _z,
+        parent: _p,
+        color: _c,
+        groups: _g,
+        locked: _l,
+        type: _t,
+        text,
+        ...shape
+      } = card;
+      return { ...base, title: "", body: text?.toString() ?? "", shape };
+    }
     default:
       return { ...base, color: card.color, title: card.title, body: "" };
   }
@@ -511,9 +638,22 @@ export async function gatherBoard(options: {
   const items: BoardItem[] = cards.map((card) => {
     const at = absolutePosition(card, byId);
     const size = sizes.get(card.id) ?? { w: card.w, h: card.h };
+    // Drawings are the size they're stored at (lines and strokes are fitted to their points).
+    const drawn = card.type === "shape" && card.kind !== "text" ? { w: card.w, h: card.h } : size;
     return toItem(
       card,
-      { id: card.id, type: card.type, x: at.x, y: at.y, w: size.w, h: size.h, column: card.parent },
+      {
+        id: card.id,
+        type: card.type,
+        x: at.x,
+        y: at.y,
+        w: drawn.w,
+        h: drawn.h,
+        column: card.parent,
+        z: card.z,
+        groups: card.groups,
+        locked: card.locked,
+      },
       lookups,
     );
   });
@@ -527,6 +667,7 @@ export async function gatherBoard(options: {
       color: a.color,
       kind: "drawn" as const,
       animation: a.animation,
+      sketch: a.sketch,
     }));
   // As on the board: arrows for [[links]] between docs on it, and from pinned tasks to their kanban, doc and parent.
   const cardOfDoc = new Map(cards.flatMap((c) => (c.type === "doc" ? [[c.docId, c.id] as const] : [])));
@@ -613,6 +754,10 @@ export async function exportBoard(
     return save(new Blob([boardMarkdown(data)], { type: "text/markdown;charset=utf-8" }), file("md"));
   }
   if (format === "json") return save(new Blob([boardJson(data)], { type: "application/json" }), file("json"));
+  if (format === "excalidraw") {
+    const scene = excalidrawFile(data.items, data.connections, publicOrigin());
+    return save(new Blob([scene], { type: "application/vnd.excalidraw+json" }), file("excalidraw"));
+  }
   const { svg, width, height } = boardSvg(data, canvasMeasure());
   switch (format) {
     case "svg":

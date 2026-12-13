@@ -47,9 +47,16 @@ import {
   removeCards,
   setColumn,
 } from "./boardModel";
-import { type BoardNode, type CardNode, type CommentNode, nodeTypes } from "./cards";
+import type { BoardNode, CardNode, CommentNode } from "./cards";
 import { type BoardEdge, edgeTypes } from "./edges";
 import { pasteOrDrop } from "./media";
+import { nodeTypes } from "./nodeTypes";
+import type { Placed } from "./shapes/arrange";
+import { DrawingLayer, LaserTrail, takesPointer } from "./shapes/DrawingLayer";
+import { StylePanel } from "./shapes/StylePanel";
+import { containerAt, editShape } from "./shapes/shapeModel";
+import { GRID, useTools } from "./shapes/tools";
+import { isTyping, useBoardShortcuts } from "./shapes/useBoardShortcuts";
 
 export interface BoardCanvasProps {
   orgId: string;
@@ -107,6 +114,7 @@ function usePeersOnBoard(session: DocSession) {
     void version;
     const pointers: { peerId: string; name: string; color: string; x: number; y: number }[] = [];
     const marquees: { peerId: string; name: string; color: string; box: Box }[] = [];
+    const lasers: { peerId: string; color: string; points: { x: number; y: number }[] }[] = [];
     const selectedBy = new Map<string, { name: string; color: string }[]>();
     for (const [clientId, state] of session.awareness.getStates()) {
       if (clientId === session.doc.clientID) continue;
@@ -114,13 +122,19 @@ function usePeersOnBoard(session: DocSession) {
       if (!user) continue;
       const pointer = state.board as { x: number; y: number } | null | undefined;
       if (pointer) pointers.push({ peerId: user.peerId, name: user.name, color: user.color, ...pointer });
+      const laser = state.laser as number[] | null | undefined;
+      if (Array.isArray(laser) && laser.length >= 4) {
+        const points = [];
+        for (let i = 0; i + 1 < laser.length; i += 2) points.push({ x: laser[i]!, y: laser[i + 1]! });
+        lasers.push({ peerId: user.peerId, color: user.color, points });
+      }
       const marquee = state.marquee as Box | null | undefined;
       if (marquee) marquees.push({ peerId: user.peerId, name: user.name, color: user.color, box: marquee });
       for (const id of (state.selection as string[] | undefined) ?? []) {
         selectedBy.set(id, [...(selectedBy.get(id) ?? []), { name: user.name, color: user.color }]);
       }
     }
-    return { pointers, marquees, selectedBy };
+    return { pointers, marquees, selectedBy, lasers };
   }, [session, version]);
 }
 
@@ -128,6 +142,26 @@ function usePeersOnBoard(session: DocSession) {
 const FIXED_HEIGHT = new Set<Card["type"]>(["image", "column"]);
 
 export function toNode(card: Card, cardIds: Set<string>, previous: BoardNode | undefined, canEdit: boolean): CardNode {
+  if (card.type === "shape") {
+    const keep = previous?.dragging || previous?.resizing;
+    return {
+      id: card.id,
+      type: "shape",
+      className: "board-shape-node",
+      position: keep && previous ? previous.position : { x: card.x, y: card.y },
+      data: { card },
+      width: keep && previous?.width ? previous.width : card.w,
+      // Free text is as tall as its words.
+      height: card.kind === "text" ? undefined : keep && previous?.height ? previous.height : card.h,
+      zIndex: card.z + 1,
+      selected: previous?.selected,
+      dragging: previous?.dragging,
+      measured: previous?.measured,
+      draggable: canEdit && !card.locked,
+      deletable: !card.locked,
+      connectable: canEdit && card.kind !== "line" && card.kind !== "arrow" && card.kind !== "draw",
+    };
+  }
   const fixed = FIXED_HEIGHT.has(card.type) || (card.type === "doc" && !!card.expanded);
   const parentId = card.parent && cardIds.has(card.parent) ? card.parent : undefined;
   const keep = previous?.dragging || previous?.resizing; // this person is moving it: their copy wins until they let go
@@ -143,7 +177,8 @@ export function toNode(card: Card, cardIds: Set<string>, previous: BoardNode | u
     selected: previous?.selected,
     dragging: previous?.dragging,
     measured: previous?.measured,
-    draggable: canEdit,
+    draggable: canEdit && !card.locked,
+    deletable: !card.locked,
     connectable: canEdit,
     dragHandle: card.type === "doc" && card.expanded ? ".board-drag" : undefined,
     style:
@@ -191,9 +226,17 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
   const flow = useReactFlow<BoardNode, BoardEdge>();
   const wrapper = useRef<HTMLDivElement>(null);
   const { cards, arrows } = useBoardContents(doc);
-  const { pointers, marquees, selectedBy } = usePeersOnBoard(session);
+  const { pointers, marquees, selectedBy, lasers } = usePeersOnBoard(session);
   const [showLinks, setShowLinks] = useState(true);
   const [showComments, setShowComments] = useState(true);
+  const tools = useTools();
+  // Fit the view to what's on the board when it opens; an empty board stays put, so the first drawing lands where it's
+  // drawn rather than the view jumping to it.
+  const [fitOnOpen] = useState(() => cards.length > 0);
+  const drawing = canEdit && takesPointer(tools.tool);
+  const [selection, setSelection] = useState<{ nodes: string[]; edges: string[] }>({ nodes: [], edges: [] });
+  /** Cards just added that should be selected once they're on the board. */
+  const selectNext = useRef<Set<string> | null>(null);
 
   const undo = useMemo(
     () => new Y.UndoManager([cardsOf(doc), arrowsOf(doc)], { trackedOrigins: new Set([LOCAL]) }),
@@ -267,9 +310,26 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
   useEffect(() => {
     setNodes((previous) => {
       const byId = new Map(previous.map((n) => [n.id, n]));
-      return [...cards.map((c) => toNode(c, cardIds, byId.get(c.id), canEdit)), ...comments.nodes];
+      const next = [...cards.map((c) => toNode(c, cardIds, byId.get(c.id), canEdit)), ...comments.nodes];
+      const pick = selectNext.current;
+      if (pick && next.some((n) => pick.has(n.id))) {
+        selectNext.current = null;
+        return next.map((n) => ({ ...n, selected: pick.has(n.id) }));
+      }
+      return next;
     });
   }, [cards, cardIds, canEdit, comments.nodes]);
+
+  /** Selects these cards (and only these), now or as soon as they're on the board. */
+  const select = useCallback(
+    (ids: Iterable<string>) => {
+      const pick = new Set(ids);
+      const known = new Set(flow.getNodes().map((n) => n.id));
+      if ([...pick].some((id) => !known.has(id))) selectNext.current = pick;
+      setNodes((ns) => ns.map((n) => (n.selected === pick.has(n.id) ? n : { ...n, selected: pick.has(n.id) })));
+    },
+    [flow],
+  );
 
   const edges = useMemo<BoardEdge[]>(() => {
     const marker = { type: MarkerType.ArrowClosed, width: 18, height: 18 };
@@ -280,7 +340,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
         source: a.from,
         target: a.to,
         type: "arrow",
-        data: { label: a.label, color: a.color, animation: a.animation },
+        data: { label: a.label, color: a.color, animation: a.animation, sketch: a.sketch },
         markerEnd: { ...marker, color: a.color ?? "var(--board-arrow)" },
         deletable: canEdit,
       }));
@@ -356,6 +416,21 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
         if (parent && !c.resizing) parents.add(parent);
       }
       if (parents.size) restackSoon(parents);
+      // Free text is as tall as its words: keep its stored height (for exports and picking) in step, outside undo.
+      const tall = changes.getByType("dimensions").flatMap((c) => {
+        const card = cardsOf(doc).get(c.id);
+        const h = c.dimensions?.height;
+        return card?.get("type") === "shape" &&
+          card.get("kind") === "text" &&
+          h &&
+          Math.abs(h - Number(card.get("h"))) > 1
+          ? [[card, Math.round(h)] as const]
+          : [];
+      });
+      if (tall.length)
+        doc.transact(() => {
+          for (const [card, h] of tall) card.set("h", h);
+        }, "measure");
     },
     [canEdit, cardIds, doc, flow, restackSoon],
   );
@@ -378,7 +453,8 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
   const onConnect = useCallback((c: Connection) => canEdit && void addArrow(doc, c.source, c.target), [canEdit, doc]);
 
   const onNodeDragStart: OnNodeDrag<BoardNode> = useCallback(
-    (_, node) => canEdit && node.type !== "column" && node.type !== "comment" && raiseCard(doc, node.id),
+    (_, node) =>
+      canEdit && node.type !== "column" && node.type !== "comment" && node.type !== "shape" && raiseCard(doc, node.id),
     [canEdit, doc],
   );
 
@@ -389,7 +465,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
       const columns = flow.getNodes().filter((n) => n.type === "column" && !dragged.some((d) => d.id === n.id));
       const h = heights();
       for (const n of dragged) {
-        if (n.type === "column" || n.type === "comment") continue;
+        if (n.type === "column" || n.type === "comment" || n.type === "shape") continue;
         const internal = flow.getInternalNode(n.id);
         if (!internal) continue;
         const at = internal.internals.positionAbsolute;
@@ -411,7 +487,11 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
   );
 
   const onSelectionChange: OnSelectionChangeFunc<BoardNode, BoardEdge> = useCallback(
-    ({ nodes: selected }) => {
+    ({ nodes: selected, edges: lines }) => {
+      setSelection({
+        nodes: selected.map((n) => n.id),
+        edges: lines.filter((e) => e.type === "arrow").map((e) => e.id),
+      });
       if (liveCursors)
         session.awareness.setLocalStateField(
           "selection",
@@ -459,17 +539,33 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
     void pasteOrDrop(doc, boardId, e.dataTransfer, at);
   };
 
-  // Pasting a link or a picture adds a card for it in the middle of the view.
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      if (!canEdit || !e.clipboardData || isTyping(e.target)) return;
-      if (!wrapper.current?.matches(":hover, :focus-within")) return;
-      e.preventDefault();
-      void pasteOrDrop(doc, boardId, e.clipboardData, centreOfView());
-    };
-    window.addEventListener("paste", onPaste);
-    return () => window.removeEventListener("paste", onPaste);
-  }, [canEdit, doc, boardId, centreOfView]);
+  /** Where the selected cards are drawn, for aligning them. */
+  const selectedBoxes = useCallback((): Placed[] => {
+    return flow.getNodes().flatMap((n) => {
+      if (!n.selected || n.type === "comment" || n.parentId) return [];
+      const internal = flow.getInternalNode(n.id);
+      if (!internal) return [];
+      const { x, y } = internal.internals.positionAbsolute;
+      return [{ id: n.id, x, y, w: internal.measured.width ?? 0, h: internal.measured.height ?? 0 }];
+    });
+  }, [flow]);
+
+  const pointer = useBoardShortcuts({
+    doc,
+    boardId,
+    canEdit,
+    flow,
+    wrapper,
+    tools,
+    cards,
+    select,
+    centreOfView,
+    describe: (fields) => {
+      const info = fields.type === "doc" ? docsById.get(String(fields.docId)) : undefined;
+      if (info) return { title: info.title, body: info.excerpt ?? "" };
+      return fields.type === "task" ? { title: String(fields.key ?? "") } : {};
+    },
+  });
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (isTyping(e.target) || !canEdit) return;
@@ -484,9 +580,11 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
     }
   };
 
-  // Double-clicking the empty board adds a note there.
+  // Double-clicking the empty board adds a note there; inside an empty rectangle, ellipse or diamond, writes its label.
   const onDoubleClick = (e: React.MouseEvent) => {
     if (!canEdit || !(e.target as HTMLElement).classList.contains("react-flow__pane")) return;
+    const container = containerAt(cards, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+    if (container) return editShape(container.id);
     addCard(doc, flow.screenToFlowPosition({ x: e.clientX - 20, y: e.clientY - 20 }), { type: "note" });
   };
 
@@ -515,6 +613,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
 
   const lastPointer = useRef(0);
   const onMouseMove = (e: React.MouseEvent) => {
+    pointer.current = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
     if (!liveCursors) return;
     const now = performance.now();
     if (now - lastPointer.current < POINTER_EVERY_MS) return;
@@ -522,7 +621,10 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
     const at = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
     session.awareness.setLocalStateField("board", { x: Math.round(at.x), y: Math.round(at.y) });
   };
-  const onMouseLeave = () => liveCursors && session.awareness.setLocalStateField("board", null);
+  const onMouseLeave = () => {
+    pointer.current = null;
+    if (liveCursors) session.awareness.setLocalStateField("board", null);
+  };
 
   useEffect(() => {
     followRef.current = (peerId) => {
@@ -543,6 +645,15 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
     () => restackSoon(cardsRef.current.flatMap((c) => (c.parent ? [c.parent] : []))),
     [restackSoon],
   );
+
+  const selectedCards = useMemo(() => {
+    const ids = new Set(selection.nodes);
+    return cards.filter((c) => ids.has(c.id));
+  }, [cards, selection.nodes]);
+  const selectedArrows = useMemo(() => {
+    const ids = new Set(selection.edges);
+    return arrows.filter((a) => ids.has(a.id));
+  }, [arrows, selection.edges]);
 
   const context = useMemo<BoardContextValue>(
     () => ({
@@ -566,6 +677,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
       <div
         ref={wrapper}
         className="board-canvas"
+        data-tool={canEdit ? tools.tool : undefined}
         onDragOver={(e) => canEdit && e.preventDefault()}
         onDrop={onDrop}
         onKeyDown={onKeyDown}
@@ -586,21 +698,26 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
           onNodeDragStop={onNodeDragStop}
           onSelectionChange={onSelectionChange}
           connectionMode={ConnectionMode.Loose}
-          nodesDraggable={canEdit}
-          nodesConnectable={canEdit}
-          elementsSelectable
+          nodesDraggable={canEdit && !drawing}
+          nodesConnectable={canEdit && !drawing}
+          elementsSelectable={!drawing}
           deleteKeyCode={canEdit ? ["Backspace", "Delete"] : null}
           zoomOnDoubleClick={false}
-          selectionOnDrag
-          panOnDrag={[1, 2]}
+          selectionOnDrag={tools.tool === "select"}
+          // Shift-click adds to the selection, as on other whiteboards (dragging on the board already selects a box).
+          multiSelectionKeyCode={["Shift", "Meta", "Control"]}
+          selectionKeyCode={null}
+          panOnDrag={tools.tool === "hand" ? true : [1, 2]}
+          snapToGrid={tools.grid}
+          snapGrid={[GRID, GRID]}
           panOnScroll
           minZoom={0.1}
           maxZoom={2}
-          fitView
+          fitView={fitOnOpen}
           fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
           proOptions={{ hideAttribution: true }}
         >
-          <Background gap={24} />
+          <Background gap={GRID} />
           <Controls showInteractive={false} />
           <MiniMap pannable zoomable className="board-minimap" />
           <BoardToolbar
@@ -616,7 +733,28 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
             setShowComments={setShowComments}
             undo={undo}
             folder={tree.docs.find((d) => d.id === boardId)?.folder ?? ""}
-          />
+            tools={tools}
+          >
+            <StylePanel
+              doc={doc}
+              tools={tools}
+              cards={selectedCards}
+              arrows={selectedArrows}
+              boxes={selectedBoxes}
+              select={select}
+              canEdit={canEdit}
+            />
+          </BoardToolbar>
+          {canEdit && (
+            <DrawingLayer
+              tools={tools}
+              doc={doc}
+              wrapper={wrapper}
+              cards={cards}
+              onAdded={(id) => select([id])}
+              onLaser={(points) => liveCursors && session.awareness.setLocalStateField("laser", points)}
+            />
+          )}
           {liveCursors && (
             <ViewportPortal>
               {marquees.map((m) => (
@@ -633,6 +771,9 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
                 >
                   <span style={{ background: m.color }}>{m.name}</span>
                 </div>
+              ))}
+              {lasers.map((l) => (
+                <LaserTrail key={l.peerId} points={l.points} color={l.color} />
               ))}
               {pointers.map((p) => (
                 <div
@@ -652,9 +793,4 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
       </div>
     </BoardContext.Provider>
   );
-}
-
-function isTyping(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 }

@@ -11,11 +11,13 @@ import { publicOrigin } from "@pinmeld/docs/host";
 import { unzip } from "@pinmeld/docs/unzip";
 import {
   type BoardImportResult,
+  boardFromExcalidraw,
   boardFromJson,
   createBoardFromImport,
   type ImportedBoard,
   isBoardJson,
 } from "@/boards/boardImport";
+import { isExcalidrawScene } from "@/boards/shapes/excalidraw";
 import {
   createKanbanFromImport,
   type ImportedKanban,
@@ -79,6 +81,11 @@ export async function previewImport(files: File[], folder: string, tree: DocTree
       } else if (/\.csv$/i.test(name)) {
         const data = kanbanFromCsv(await file.text());
         items.push({ kind: "kanban", title: freeTitle(tree, folder, baseName(name), used), data, source: name });
+      } else if (/\.excalidraw$/i.test(name) || (/\.json$/i.test(name) && name.includes("excalidraw"))) {
+        const json = JSON.parse(await file.text()) as unknown;
+        if (!isExcalidrawScene(json)) throw new Error("this isn't an Excalidraw drawing");
+        const title = freeTitle(tree, folder, baseName(name), used);
+        items.push({ kind: "board", title, data: boardFromExcalidraw(json), source: name });
       } else if (/\.json$/i.test(name)) {
         const json = JSON.parse(await file.text()) as { title?: unknown };
         const title = freeTitle(tree, folder, typeof json.title === "string" ? json.title : baseName(name), used);
@@ -86,7 +93,9 @@ export async function previewImport(files: File[], folder: string, tree: DocTree
         else if (isBoardJson(json)) items.push({ kind: "board", title, data: boardFromJson(json), source: name });
         else problems.push(`${name}: not a kanban or board export from Pinmeld.`);
       } else {
-        problems.push(`${name}: import Markdown (.md), a .zip of it, a .csv or a Pinmeld .json export.`);
+        problems.push(
+          `${name}: import Markdown (.md), a .zip of it, a .csv, a Pinmeld .json export or an Excalidraw drawing (.excalidraw).`,
+        );
       }
     } catch (e) {
       problems.push(`${name}: ${(e as Error).message}`);

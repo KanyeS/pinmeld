@@ -66,7 +66,7 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
     private static readonly Dictionary<string, (double W, double H)> Sizes = new(StringComparer.Ordinal)
     {
         ["doc"] = (280, 180), ["note"] = (220, 120), ["image"] = (260, 200), ["link"] = (280, 120), ["column"] = (300, 400),
-        ["task"] = (260, 110),
+        ["task"] = (260, 110), ["shape"] = (160, 100),
     };
 
     /// <summary>A card while it's being changed. <see cref="Changed"/> lists the fields to write.</summary>
@@ -240,8 +240,14 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
                 DocId = Guid.TryParse(Str(map.Get(read, "docId")), out var docId) ? docId : null,
                 Text = text?.Tag == OutputTag.Text ? text.Text.String(read) : null,
                 Url = Str(map.Get(read, "url")),
-                // A task card's title is its task's key (WEB-12): the task itself lives on its kanban.
-                Title = type == "task" ? Str(map.Get(read, "key")) : Str(map.Get(read, "title")),
+                // A task card's title is its task's key (WEB-12): the task itself lives on its kanban. A drawing's is its
+                // kind (rectangle, arrow, text…): what it shows is its text.
+                Title = type switch
+                {
+                    "task" => Str(map.Get(read, "key")),
+                    "shape" => Str(map.Get(read, "kind")),
+                    _ => Str(map.Get(read, "title")),
+                },
                 Description = Str(map.Get(read, "description")),
                 Image = Str(map.Get(read, "image")), Alt = Str(map.Get(read, "alt")),
             };
@@ -425,7 +431,12 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
                     case "move":
                     {
                         var card = cards[Resolve(op.Id, "card")];
-                        if (op.Column is not null && card.Type != "column")
+                        if (op.Column is { Length: > 0 } && card.Type == "shape")
+                        {
+                            throw new InvalidOperationException("Drawings can't go in columns.");
+                        }
+
+                        if (op.Column is not null && card.Type is not "column" and not "shape")
                         {
                             var column = ColumnOf(op.Column);
                             if (column != card.Parent)
@@ -487,7 +498,7 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
                         var id = Resolve(op.Id, "card or arrow");
                         if (cards.TryGetValue(id, out var card))
                         {
-                            if (op.Text is not null && card.Type == "note")
+                            if (op.Text is not null && card.Type is "note" or "shape" && card.Text is not null)
                             {
                                 card.Set("text", () => card.Text = Clip(op.Text, 5000));
                             }
@@ -893,6 +904,9 @@ internal sealed partial class BoardEditor(PinmeldDbContext db, DocText docText, 
                     break;
                 case "image" when !string.IsNullOrWhiteSpace(card.Alt):
                     text.Add(card.Alt);
+                    break;
+                case "shape" when !string.IsNullOrWhiteSpace(card.Text):
+                    text.Add(card.Text.Trim());
                     break;
             }
         }

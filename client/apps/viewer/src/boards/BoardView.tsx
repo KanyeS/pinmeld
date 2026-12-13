@@ -18,6 +18,7 @@ import {
   History,
   Image,
   MoreHorizontal,
+  PenTool,
   Printer,
   Shapes,
   Trash2,
@@ -166,6 +167,10 @@ export function BoardView({ orgId, docId, tree }: { orgId: string; docId: string
             <DropdownMenuItem onClick={() => void runExport("json")}>
               <Braces />
               Everything (.json)
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void runExport("excalidraw")}>
+              <PenTool />
+              Excalidraw (.excalidraw)
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

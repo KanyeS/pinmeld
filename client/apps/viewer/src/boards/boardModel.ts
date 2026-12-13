@@ -10,8 +10,19 @@
  */
 
 import * as Y from "yjs";
+import {
+  type Arrowhead,
+  isShapeKind,
+  type NewShape,
+  readPoints,
+  readStyle,
+  type ShapeData,
+  type StrokeStyle,
+  shapeMap,
+  writeStyle,
+} from "./shapes/shapeModel";
 
-export type CardType = "doc" | "note" | "image" | "link" | "column" | "task";
+export type CardType = "doc" | "note" | "image" | "link" | "column" | "task" | "shape";
 
 interface CardBase {
   id: string;
@@ -26,6 +37,10 @@ interface CardBase {
   /** The column the card is in, if any. */
   parent?: string;
   color?: string;
+  /** Groups it's in, innermost first: picking one card of a group picks the whole group. */
+  groups?: string[];
+  /** Can't be moved, resized or deleted until it's unlocked. */
+  locked?: boolean;
 }
 
 export interface DocCard extends CardBase {
@@ -69,7 +84,14 @@ export interface TaskCard extends CardBase {
   key: string;
 }
 
-export type Card = DocCard | NoteCard | ImageCard | LinkCard | ColumnCard | TaskCard;
+/** A drawing: a rectangle, ellipse, diamond, line, arrow, pen stroke or free text (shapes/shapeModel.ts). */
+export interface ShapeCard extends CardBase, ShapeData {
+  type: "shape";
+  /** Free text's words, or a box shape's label. */
+  text?: Y.Text;
+}
+
+export type Card = DocCard | NoteCard | ImageCard | LinkCard | ColumnCard | TaskCard | ShapeCard;
 
 export interface Arrow {
   id: string;
@@ -79,6 +101,17 @@ export interface Arrow {
   color?: string;
   /** Its dashes move along it, like an animated arrow in a doc's diagram. */
   animation?: ArrowAnimation;
+  /** Drawn with the arrow tool: hand-drawn, in this style. Arrows without it are drawn plain. */
+  sketch?: ArrowSketch;
+}
+
+/** How an arrow drawn with the arrow tool looks (the colour is the arrow's `color`). */
+export interface ArrowSketch {
+  strokeWidth: number;
+  strokeStyle: StrokeStyle;
+  roughness: number;
+  startHead: Arrowhead;
+  endHead: Arrowhead;
 }
 
 export type ArrowAnimation = "fast" | "slow";
@@ -96,6 +129,7 @@ export const CARD_SIZES: Record<CardType, { w: number; h: number }> = {
   link: { w: 280, h: 120 },
   column: { w: 300, h: 400 },
   task: { w: 260, h: 110 },
+  shape: { w: 160, h: 100 },
 };
 
 /** A kanban's doc card, made big enough to show its columns. */
@@ -124,6 +158,8 @@ export function arrowsOf(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
 
 const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+const strings = (v: unknown) =>
+  Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? (v as string[]) : undefined;
 
 /** One card as plain data. Unknown or broken entries (from a newer version, say) are left out. */
 export function readCard(id: string, map: Y.Map<unknown>): Card | null {
@@ -139,6 +175,8 @@ export function readCard(id: string, map: Y.Map<unknown>): Card | null {
     z: num(map.get("z")),
     parent: str(map.get("parent")),
     color: str(map.get("color")),
+    groups: strings(map.get("groups")),
+    locked: map.get("locked") === true ? true : undefined,
   };
   switch (type) {
     case "doc": {
@@ -173,6 +211,23 @@ export function readCard(id: string, map: Y.Map<unknown>): Card | null {
       const taskId = str(map.get("taskId"));
       return kanbanId && taskId ? { ...base, type, kanbanId, taskId, key: str(map.get("key")) ?? "" } : null;
     }
+    case "shape": {
+      const kind = map.get("kind");
+      if (!isShapeKind(kind)) return null;
+      const points = readPoints(map.get("points"));
+      if ((kind === "line" || kind === "arrow" || kind === "draw") && !points) return null;
+      const text = map.get("text");
+      return {
+        ...base,
+        parent: undefined, // drawings aren't kept in columns
+        type,
+        kind,
+        points,
+        seed: num(map.get("seed"), 1),
+        text: text instanceof Y.Text ? text : undefined,
+        ...readStyle((key) => map.get(key)),
+      };
+    }
     default:
       return null;
   }
@@ -202,10 +257,24 @@ export function readArrows(doc: Y.Doc): Arrow[] {
         label: str(map.get("label")),
         color: str(map.get("color")),
         animation: arrowAnimation(map.get("animation")),
+        sketch: readSketch(map),
       });
     }
   }
   return arrows;
+}
+
+/** An arrow's hand-drawn style, if it has one (it's stored as `sketch: true` with the shape style fields beside it). */
+function readSketch(map: Y.Map<unknown>): ArrowSketch | undefined {
+  if (map.get("sketch") !== true) return undefined;
+  const style = readStyle((key) => map.get(key));
+  return {
+    strokeWidth: style.strokeWidth,
+    strokeStyle: style.strokeStyle,
+    roughness: style.roughness,
+    startHead: style.startHead,
+    endHead: style.endHead,
+  };
 }
 
 export function newId(): string {
@@ -271,13 +340,38 @@ export function addCard(doc: Y.Doc, at: { x: number; y: number }, card: NewCard)
   return id;
 }
 
+/** Adds a drawing, on top of everything. Returns its id. */
+export function addShape(doc: Y.Doc, shape: NewShape): string {
+  const id = newId();
+  doc.transact(() => {
+    const map = shapeMap(shape);
+    map.set("z", topZ(doc));
+    cardsOf(doc).set(id, map);
+  }, LOCAL);
+  return id;
+}
+
 /** Changes some of a card's fields. `undefined` removes a field. */
 export function updateCard(
   doc: Y.Doc,
   id: string,
   fields: Partial<
     Record<
-      "x" | "y" | "w" | "h" | "z" | "parent" | "color" | "expanded" | "title" | "description" | "image" | "alt",
+      | "x"
+      | "y"
+      | "w"
+      | "h"
+      | "z"
+      | "parent"
+      | "color"
+      | "expanded"
+      | "title"
+      | "description"
+      | "image"
+      | "alt"
+      | "points"
+      | "groups"
+      | "locked",
       unknown
     >
   >,
@@ -287,7 +381,8 @@ export function updateCard(
   doc.transact(() => {
     for (const [key, value] of Object.entries(fields)) {
       if (value === undefined) map.delete(key);
-      else if (map.get(key) !== value) map.set(key, typeof value === "number" ? Math.round(value) : value);
+      else if (map.get(key) !== value)
+        map.set(key, typeof value === "number" && key !== "points" ? Math.round(value) : value);
     }
   }, LOCAL);
 }
@@ -337,8 +432,16 @@ export function removeCards(doc: Y.Doc, ids: Iterable<string>): void {
   }, LOCAL);
 }
 
-/** Draws an arrow between two cards, unless one is already there (either way round). Returns its id. */
-export function addArrow(doc: Y.Doc, from: string, to: string): string | null {
+/**
+ * Draws an arrow between two cards, unless one is already there (either way round). Returns its id. With `sketch`, it's
+ * drawn by hand in that style and colour (the arrow tool); without, plain (dragged from a card's handle).
+ */
+export function addArrow(
+  doc: Y.Doc,
+  from: string,
+  to: string,
+  sketch?: ArrowSketch & { color?: string },
+): string | null {
   if (from === to) return null;
   for (const a of readArrows(doc)) {
     if ((a.from === from && a.to === to) || (a.from === to && a.to === from)) return null;
@@ -348,6 +451,12 @@ export function addArrow(doc: Y.Doc, from: string, to: string): string | null {
     const map = new Y.Map<unknown>();
     map.set("from", from);
     map.set("to", to);
+    if (sketch) {
+      map.set("sketch", true);
+      const { color, ...style } = sketch;
+      if (color) map.set("color", color);
+      writeStyle(map, style);
+    }
     arrowsOf(doc).set(id, map);
   }, LOCAL);
   return id;
@@ -356,12 +465,17 @@ export function addArrow(doc: Y.Doc, from: string, to: string): string | null {
 export function updateArrow(
   doc: Y.Doc,
   id: string,
-  fields: { label?: string | null; color?: string | null; animation?: ArrowAnimation | null },
+  fields: { label?: string | null; color?: string | null; animation?: ArrowAnimation | null } & Partial<ArrowSketch>,
 ): void {
   const map = arrowsOf(doc).get(id);
   if (!map) return;
   doc.transact(() => {
-    for (const [key, value] of Object.entries(fields)) {
+    const { label, color, animation, ...sketch } = fields;
+    if (Object.keys(sketch).length) {
+      map.set("sketch", true);
+      writeStyle(map, sketch);
+    }
+    for (const [key, value] of Object.entries({ label, color, animation })) {
       if (value === null || value === "") map.delete(key);
       else if (value !== undefined) map.set(key, value);
     }
@@ -485,6 +599,11 @@ function summarize(card: Card, docs: Map<string, DocRef>, links: string[], text:
       // Links the task (and so its kanban, which lists the board in its backlinks).
       if (card.key) links.push(`- [[task:${card.key}]]`);
       break;
+    case "shape": {
+      const words = card.text?.toString().trim();
+      if (words) text.push(words);
+      break;
+    }
   }
 }
 

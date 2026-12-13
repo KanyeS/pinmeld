@@ -12,6 +12,8 @@
   .board-preview {
     --board-arrow: var(--color-foreground);
     --board-link: color-mix(in oklab, var(--color-primary) 70%, transparent);
+    /* What drawings with no colour picked are drawn in: dark on light, light on dark. shapes/ */
+    --board-ink: var(--color-foreground);
   }
 
   .board-header {
@@ -166,12 +168,17 @@
   }
 
   /* The toolbar floating over the board. BoardToolbar.tsx */
+  /* Only what's in it takes the pointer: the space beside the style panel and popups is still the board. */
   .board-toolbar-wrap {
-    @apply flex flex-col items-start gap-2;
+    @apply pointer-events-none flex flex-col items-start gap-2;
+  }
+
+  .board-toolbar-wrap > * {
+    @apply pointer-events-auto;
   }
 
   .board-toolbar {
-    @apply flex items-center gap-0.5 rounded-xl border bg-background/95 p-1 shadow-sm backdrop-blur;
+    @apply flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-0.5 rounded-xl border bg-background/95 p-1 shadow-sm backdrop-blur;
   }
 
   .board-tool {
@@ -202,5 +209,186 @@
 @keyframes board-arrow-dash {
   to {
     stroke-dashoffset: -140;
+  }
+}
+
+/* Drawings on a board, the tools that draw them and the style panel. shapes/ */
+@layer components {
+  /* A drawing's node lets clicks through to what's under it except on its lines (or inside, when filled), until it's
+     selected: then it can be dragged from anywhere in its box. */
+  .react-flow__node.board-shape-node:not(.selected) {
+    pointer-events: none !important;
+  }
+
+  .board-shape-node .react-flow__resize-control,
+  .board-shape-node .board-handle,
+  .board-shape-hit,
+  .board-shape-words,
+  .board-shape-input {
+    pointer-events: all;
+  }
+
+  .board-shape {
+    @apply relative;
+  }
+
+  .board-shape-text {
+    @apply min-h-6;
+  }
+
+  .board-shape-svg {
+    @apply absolute inset-0 overflow-visible;
+  }
+
+  .board-shape-hit {
+    fill: transparent;
+    stroke: transparent;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    cursor: move;
+  }
+
+  .board-shape-selected {
+    outline: 1px dashed var(--color-primary);
+    outline-offset: 4px;
+  }
+
+  .board-shape-label {
+    @apply relative;
+  }
+
+  /* A box shape's label sits in its middle. */
+  .board-shape-label-box {
+    @apply absolute inset-0 flex items-center justify-center px-[10%];
+  }
+
+  .board-shape-words {
+    @apply w-full break-words whitespace-pre-wrap;
+  }
+
+  .board-shape-input {
+    @apply w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none;
+    field-sizing: content;
+  }
+
+  .board-shape-lock {
+    @apply absolute -top-3 -right-3 grid size-5 place-items-center rounded-full border bg-background text-muted-foreground shadow-sm;
+  }
+
+  /* The eraser is over it: it goes when the eraser is lifted. */
+  .react-flow__node.board-erasing {
+    opacity: 0.25;
+  }
+
+  /* A tool that draws: the board's own clicks are off, so presses reach the drawing layer. */
+  .board-canvas:is(
+      [data-tool="rectangle"],
+      [data-tool="ellipse"],
+      [data-tool="diamond"],
+      [data-tool="line"],
+      [data-tool="arrow"],
+      [data-tool="draw"],
+      [data-tool="text"],
+      [data-tool="eraser"],
+      [data-tool="laser"]
+    )
+    :is(.react-flow__node, .react-flow__edge) {
+    pointer-events: none !important;
+  }
+
+  .board-canvas:is(
+      [data-tool="rectangle"],
+      [data-tool="ellipse"],
+      [data-tool="diamond"],
+      [data-tool="line"],
+      [data-tool="arrow"],
+      [data-tool="draw"]
+    )
+    .react-flow__pane {
+    cursor: crosshair;
+  }
+
+  .board-canvas[data-tool="text"] .react-flow__pane {
+    cursor: text;
+  }
+
+  .board-canvas[data-tool="eraser"] .react-flow__pane {
+    cursor:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='6' fill='white' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E")
+      10 10,
+      cell;
+  }
+
+  .board-canvas[data-tool="laser"] .react-flow__pane {
+    cursor: pointer;
+  }
+
+  .board-canvas[data-tool="hand"] .react-flow__pane {
+    cursor: grab;
+  }
+
+  .board-draw-preview {
+    @apply pointer-events-none absolute top-0 left-0 overflow-visible;
+  }
+
+  .board-sketch-arrow.selected path {
+    filter: drop-shadow(0 0 2px var(--color-primary));
+  }
+
+  /* The style panel, under the toolbar. StylePanel.tsx */
+  .board-style-panel {
+    @apply flex max-h-[calc(100svh-12rem)] w-56 flex-col gap-2 overflow-y-auto rounded-xl select-none border bg-background/95 p-2.5 shadow-sm backdrop-blur;
+  }
+
+  .board-style-row {
+    @apply m-0 min-w-0 border-0 p-0;
+  }
+
+  .board-style-row legend {
+    @apply mb-1 p-0 text-[11px] font-medium text-muted-foreground;
+  }
+
+  .board-style-options {
+    @apply flex flex-wrap items-center gap-1;
+  }
+
+  .board-style-choice {
+    @apply grid size-7 place-items-center rounded-md border border-transparent bg-muted/60 text-foreground hover:bg-muted [&_svg]:size-4;
+  }
+
+  .board-style-choice.active {
+    @apply border-primary bg-primary/12;
+  }
+
+  .board-swatch {
+    @apply relative size-6 shrink-0 rounded-md border border-black/15 dark:border-white/20;
+  }
+
+  .board-swatch.active {
+    @apply ring-2 ring-primary ring-offset-1 ring-offset-background;
+  }
+
+  /* No fill: a red line across. */
+  .board-swatch-none {
+    background: linear-gradient(
+      to top right,
+      transparent calc(50% - 1px),
+      #e03131 calc(50% - 1px),
+      #e03131 calc(50% + 1px),
+      transparent calc(50% + 1px)
+    );
+  }
+
+  .board-swatch-custom {
+    @apply cursor-pointer overflow-hidden;
+    background: conic-gradient(#e03131, #f08c00, #ffd43b, #2f9e44, #1971c2, #9c36b5, #e03131);
+  }
+
+  .board-swatch-custom input {
+    @apply absolute inset-0 size-full cursor-pointer opacity-0;
+  }
+
+  .board-style-select {
+    @apply h-7 flex-1 rounded-md border bg-background px-1 text-xs;
   }
 }
