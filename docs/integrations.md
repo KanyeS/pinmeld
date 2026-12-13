@@ -341,6 +341,8 @@ Each site page shows its frame's picture. The prototype's click actions become r
 
 Sync needs the site to be in a product's space. Pinmeld asks Figma to tell it about new comments (a webhook), which works when Pinmeld is reachable over https and the account rendering frames can edit the file. Otherwise it checks every minute; set `Figma__CommentSyncSeconds` to change how often.
 
+**For AI assistants:** through MCP, assistants can list a product's designs (`list_figma_designs`), find a page's designs (`page_designs`), see a frame's picture (`read_figma_frame`) to compare a build with it, and build a site from a prototype (`import_figma_site`).
+
 The rendered frames count towards your storage, as **Figma frames**. Unlinking a file deletes them.
 
 ## Notifications
