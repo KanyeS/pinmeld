@@ -8540,6 +8540,7 @@ export interface components {
             rawQueryNeedsAdmin: boolean;
             /** Format: int32 */
             cacheSeconds: number;
+            thisServerUrl?: null | string;
         };
         DataSourceResponse: {
             /** Format: uuid */

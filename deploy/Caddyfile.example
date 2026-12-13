@@ -11,3 +11,9 @@ pinmeld.example.com {
 # id.example.com {
 # 	reverse_proxy dex:5556
 # }
+
+# The monitoring profile's Grafana, if you'd rather not reach it through an SSH tunnel: its own address, and
+# GRAFANA_URL=https://grafana.example.com in .env. Sign in as admin with GRAFANA_ADMIN_PASSWORD.
+# grafana.example.com {
+# 	reverse_proxy grafana:3000
+# }

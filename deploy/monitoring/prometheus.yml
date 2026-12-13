@@ -1,0 +1,13 @@
+# Prometheus for the `monitoring` profile: scrapes the Pinmeld server's metrics port (only reachable on this compose
+# network) and itself. The server serves them when PINMELD_METRICS=true.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  - job_name: pinmeld
+    static_configs:
+      - targets: ["server:9464"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

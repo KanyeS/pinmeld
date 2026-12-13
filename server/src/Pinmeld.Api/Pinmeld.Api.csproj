@@ -26,6 +26,7 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Exporter.Prometheus.HttpListener" />
   </ItemGroup>
   <ItemGroup>
     <!-- Mermaid's parser for the diagram check (client/apps/diagrams builds it here; git-ignored). Without it, diagrams aren't checked. -->

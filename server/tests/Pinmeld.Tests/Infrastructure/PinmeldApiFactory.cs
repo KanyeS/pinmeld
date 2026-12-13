@@ -59,6 +59,9 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Calls the server made to Slack, webhooks and issue trackers.</summary>
     public FakeOutboundHandler Outbound { get; } = new();
 
+    /// <summary>The Prometheus watching the server under test, which only instance administrators can connect.</summary>
+    public const string SelfPrometheusUrl = "http://prometheus.internal:9090";
+
     public FakeDiagramService Diagrams { get; } = new();
 
     /// <summary>What the stand-in for Google Web Risk says is dangerous, by host.</summary>
@@ -84,6 +87,7 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Pinmeld:SiteMaps:CrawlerKey", CrawlerKey);
         builder.UseSetting("Pinmeld:Updates:UpdaterKey", UpdaterKey);
         builder.UseSetting("Pinmeld:Updates:ApiUrl", ReleasesApi);
+        builder.UseSetting("Pinmeld:DataSources:SelfPrometheusUrl", SelfPrometheusUrl);
         foreach (var (key, value) in ExtraSettings)
         {
             builder.UseSetting(key, value);
@@ -135,6 +139,7 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddHttpClient(Pinmeld.Api.Features.Notifications.NotificationDispatcher.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddHttpClient(Pinmeld.Api.Features.Updates.UpdateService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddHttpClient(Pinmeld.Api.Features.DataSources.MetricQueryService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+            services.AddHttpClient(Pinmeld.Api.Features.DataSources.MetricQueryService.SelfClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         });
     }
 

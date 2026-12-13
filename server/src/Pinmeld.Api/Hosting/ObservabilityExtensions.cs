@@ -14,7 +14,8 @@ internal static class ObservabilityExtensions
     /// <summary>
     /// Sets up Serilog: readable console output in Development, compact JSON everywhere else.
     /// Also sets up OpenTelemetry traces and metrics. They are only exported when
-    /// <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set, so a plain install sends nothing.
+    /// <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set, or (metrics only) for a Prometheus to scrape when
+    /// <c>Pinmeld:Metrics:Prometheus</c> is on (see <see cref="MetricsOptions"/>), so a plain install sends nothing.
     /// </summary>
     public static WebApplicationBuilder AddPinmeldObservability(this WebApplicationBuilder builder)
     {
@@ -36,20 +37,54 @@ internal static class ObservabilityExtensions
             }
         });
 
+        builder.Services.Configure<MetricsOptions>(builder.Configuration.GetSection(MetricsOptions.SectionName));
+        builder.Services.AddSingleton<PinmeldMetrics>();
+
         // Traces and metrics are only collected when there's somewhere to send them: collecting them for nobody costs
-        // CPU on every request.
-        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+        // CPU on every request. OTLP takes both; a Prometheus scrape takes metrics only.
+        var otlp = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
+        var prometheus = builder.Configuration.GetSection(MetricsOptions.SectionName).Get<MetricsOptions>() is { Prometheus: true } metrics ? metrics : null;
+        if (otlp || prometheus is not null)
         {
-            builder.Services.AddOpenTelemetry()
+            var telemetry = builder.Services.AddOpenTelemetry()
                 .ConfigureResource(r => r.AddService(ServiceName, serviceVersion: AppVersion.Current))
-                .WithTracing(t => t
+                .WithMetrics(m =>
+                {
+                    m.AddAspNetCoreInstrumentation()
+                        .AddHttpClientInstrumentation()
+                        .AddMeter("System.Runtime")
+                        .AddMeter(PinmeldMetrics.MeterName);
+                    if (otlp)
+                    {
+                        m.AddOtlpExporter();
+                    }
+
+                    if (prometheus is not null)
+                    {
+                        m.AddPrometheusHttpListener(o =>
+                        {
+                            // Every interface ("*") isn't a host name the exporter takes: it's set on the listener itself.
+                            var everywhere = prometheus.Host is "*" or "+";
+                            o.Host = everywhere ? "localhost" : prometheus.Host;
+                            o.Port = prometheus.Port;
+                            if (everywhere)
+                            {
+                                o.ConfigureHttpListener = (_, listener) =>
+                                {
+                                    listener.Prefixes.Clear();
+                                    listener.Prefixes.Add($"http://*:{prometheus.Port}/");
+                                };
+                            }
+                        });
+                    }
+                });
+            if (otlp)
+            {
+                telemetry.WithTracing(t => t
                     .AddAspNetCoreInstrumentation(o => o.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal))
-                    .AddHttpClientInstrumentation())
-                .WithMetrics(m => m
-                    .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
-                    .AddMeter("System.Runtime"))
-                .UseOtlpExporter();
+                    .AddOtlpExporter());
+            }
         }
 
         return builder;

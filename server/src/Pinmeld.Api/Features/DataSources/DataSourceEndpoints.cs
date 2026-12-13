@@ -6,12 +6,14 @@ using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.DataSources;
 using Pinmeld.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Pinmeld.Api.Features.DataSources;
 
 public sealed record SettingFieldResponse(string Name, string Label, bool Secret, bool Required, string? Placeholder, string? Help);
 
-public sealed record DataSourceKindResponse(string Kind, string Name, IReadOnlyList<SettingFieldResponse> Fields, bool RawQueryNeedsAdmin, int CacheSeconds);
+/// <param name="ThisServerUrl">For instance administrators, on Prometheus: the address of the Prometheus watching this server, if it has one.</param>
+public sealed record DataSourceKindResponse(string Kind, string Name, IReadOnlyList<SettingFieldResponse> Fields, bool RawQueryNeedsAdmin, int CacheSeconds, string? ThisServerUrl = null);
 
 /// <summary>Which doc spaces can chart a source: the General space and products.</summary>
 public sealed record DataSourceSpaces(bool General, IReadOnlyList<Guid> ProjectIds);
@@ -57,7 +59,8 @@ internal static class DataSourceEndpoints
         return app;
     }
 
-    private static async Task<IResult> KindsAsync(Guid orgId, AccessService access, MetricQueryService queries, DemoPolicy demo, CancellationToken ct)
+    private static async Task<IResult> KindsAsync(
+        Guid orgId, AccessService access, CurrentUser currentUser, MetricQueryService queries, IOptions<DataSourceOptions> options, DemoPolicy demo, CancellationToken ct)
     {
         var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
         if (!check.IsAllowed)
@@ -65,11 +68,12 @@ internal static class DataSourceEndpoints
             return check.Denied!;
         }
 
+        var self = options.Value.SelfPrometheusUrl.Trim() is { Length: > 0 } url && (await currentUser.GetAsync(ct))?.IsSystemAdmin == true ? url : null;
         return TypedResults.Ok(queries.Adapters
             .Where(a => !demo.Enabled || a.Kind == DataSourceKinds.Sample)
             .OrderBy(a => a.Kind == DataSourceKinds.Sample ? 1 : 0).ThenBy(a => a.DisplayName)
             .Select(a => new DataSourceKindResponse(a.Kind, a.DisplayName, [.. a.Fields.Select(f => new SettingFieldResponse(f.Name, f.Label, f.Secret, f.Required, f.Placeholder, f.Help))],
-                a.RawQueryNeedsAdmin, (int)a.CacheFor.TotalSeconds))
+                a.RawQueryNeedsAdmin, (int)a.CacheFor.TotalSeconds, a.Kind == DataSourceKinds.Prometheus ? self : null))
             .ToList());
     }
 
@@ -89,7 +93,7 @@ internal static class DataSourceEndpoints
 
     private static async Task<IResult> CreateAsync(
         Guid orgId, CreateDataSourceRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, MetricQueryService queries,
-        DataSourceSecrets secrets, DemoPolicy demo, CancellationToken ct)
+        DataSourceSecrets secrets, IOptions<DataSourceOptions> options, DemoPolicy demo, CancellationToken ct)
     {
         var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
         if (!check.IsAllowed)
@@ -120,6 +124,11 @@ internal static class DataSourceEndpoints
             return TypedResults.ValidationProblem(errors.ToDictionary(e => e.Key, e => new[] { e.Value }));
         }
 
+        if (await ThisServerRefusedAsync(adapter.Kind, settings, currentUser, options.Value, ct) is { } refused)
+        {
+            return refused;
+        }
+
         var spaces = request.Spaces ?? new DataSourceSpaces(false, []);
         if (await BadSpaceAsync(db, orgId, spaces, ct) is { } bad)
         {
@@ -144,8 +153,8 @@ internal static class DataSourceEndpoints
     }
 
     private static async Task<IResult> UpdateAsync(
-        Guid orgId, Guid id, UpdateDataSourceRequest request, AccessService access, PinmeldDbContext db, MetricQueryService queries, DataSourceSecrets secrets,
-        DemoPolicy demo, CancellationToken ct)
+        Guid orgId, Guid id, UpdateDataSourceRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, MetricQueryService queries,
+        DataSourceSecrets secrets, IOptions<DataSourceOptions> options, DemoPolicy demo, CancellationToken ct)
     {
         var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
         if (!check.IsAllowed)
@@ -184,6 +193,11 @@ internal static class DataSourceEndpoints
             if (errors.Count > 0)
             {
                 return TypedResults.ValidationProblem(errors.ToDictionary(e => e.Key, e => new[] { e.Value }));
+            }
+
+            if (await ThisServerRefusedAsync(adapter.Kind, settings, currentUser, options.Value, ct) is { } refused)
+            {
+                return refused;
             }
 
             source.SettingsJson = JsonSerializer.Serialize(settings);
@@ -354,6 +368,17 @@ internal static class DataSourceEndpoints
 
         return (plain, hidden, errors);
     }
+
+    /// <summary>
+    /// The Prometheus watching this server sees how it's used across every organisation: only instance administrators
+    /// connect it (and so let an organisation chart it).
+    /// </summary>
+    private static async Task<IResult?> ThisServerRefusedAsync(
+        string kind, IReadOnlyDictionary<string, string> settings, CurrentUser currentUser, DataSourceOptions options, CancellationToken ct) =>
+        kind == DataSourceKinds.Prometheus && options.IsSelfPrometheus(settings.GetValueOrDefault("url"))
+            && (await currentUser.GetAsync(ct))?.IsSystemAdmin != true
+            ? TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Only instance administrators can connect this server's own Prometheus.")
+            : null;
 
     private static async Task<IResult?> BadSpaceAsync(PinmeldDbContext db, Guid orgId, DataSourceSpaces spaces, CancellationToken ct)
     {

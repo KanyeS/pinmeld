@@ -47,7 +47,8 @@ internal static class LoadSheddingExtensions
     {
         services.Configure<LoadOptions>(configuration.GetSection(LoadOptions.SectionName));
         services.AddSingleton(sp => new LoadShedding(
-            sp.GetRequiredService<IOptions<LoadOptions>>().Value, ContainerMemory.Probe(), sp.GetRequiredService<ILogger<LoadShedding>>()));
+            sp.GetRequiredService<IOptions<LoadOptions>>().Value, ContainerMemory.Probe(), sp.GetRequiredService<ILogger<LoadShedding>>(),
+            sp.GetRequiredService<PinmeldMetrics>().Refused));
         return services;
     }
 
@@ -77,12 +78,15 @@ internal sealed partial class LoadShedding : IDisposable
     private readonly ConcurrencyLimiter? _limiter;
     private readonly Func<double?> _memoryUsed;
     private readonly ILogger _logger;
+    private readonly Action<string>? _refusedMetric;
     private long _refused;
     private long _lastWarningTicks = long.MinValue;
 
     /// <param name="memoryUsed">The share (0–1) of the memory limit in use, or null if there's no limit to compare with.</param>
-    public LoadShedding(LoadOptions options, Func<double?> memoryUsed, ILogger<LoadShedding> logger)
+    /// <param name="refused">Told each refusal's reason, for the server's metrics.</param>
+    public LoadShedding(LoadOptions options, Func<double?> memoryUsed, ILogger<LoadShedding> logger, Action<string>? refused = null)
     {
+        _refusedMetric = refused;
         _options = options;
         _memoryUsed = memoryUsed;
         _logger = logger;
@@ -181,6 +185,7 @@ internal sealed partial class LoadShedding : IDisposable
     private async Task RefuseAsync(HttpContext context, string reason)
     {
         context.Items[RefusedItem] = true;
+        _refusedMetric?.Invoke(reason);
         var refused = Interlocked.Increment(ref _refused);
         var now = Environment.TickCount64;
         var last = Interlocked.Read(ref _lastWarningTicks);

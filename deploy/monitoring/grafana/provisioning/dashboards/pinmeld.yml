@@ -1,0 +1,9 @@
+# The Pinmeld dashboard (dashboards/pinmeld.json), in its own folder. Changes made in Grafana aren't saved over it.
+apiVersion: 1
+providers:
+  - name: pinmeld
+    folder: Pinmeld
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

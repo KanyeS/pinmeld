@@ -2,6 +2,7 @@
 #   cp .env.example .env    (optional, then edit the values)
 #   docker compose up -d
 #   docker compose --profile updates up -d   (also the updater, which installs new releases: see below)
+#   docker compose --profile monitoring up -d   (also Prometheus and Grafana watching the server: see below)
 # Put a TLS reverse proxy in front of it (see Caddyfile.example).
 #
 # Storage is a SQLite database on the `pinmeld-data` volume.
@@ -94,6 +95,12 @@ services:
       Pinmeld__Updates__InstallHour: ${PINMELD_UPDATE_HOUR:-3}
       # The key the updater signs in with: the server makes it, in a volume only the two share.
       Pinmeld__Updates__UpdaterKeyFile: /updater-key/key
+      # The server's own metrics (requests, memory, live connections, data-source queries) for Prometheus, on port 9464
+      # of this compose network only: never published. On with the monitoring profile below.
+      Pinmeld__Metrics__Prometheus: ${PINMELD_METRICS:-false}
+      Pinmeld__Metrics__Host: "*"
+      # That Prometheus, which instance admins can then connect as a data source (Organization → Data sources).
+      Pinmeld__DataSources__SelfPrometheusUrl: ${PINMELD_SELF_PROMETHEUS_URL:-}
       # Plain-HTTP local trial only. Remove when serving through HTTPS.
       Pinmeld__Auth__AllowInsecureHttp: ${PINMELD_ALLOW_INSECURE_HTTP:-false}
     ports:
@@ -163,7 +170,51 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
 
+  # Monitoring: Prometheus scraping the server, and Grafana with a Pinmeld dashboard. Off unless asked for:
+  #   PINMELD_METRICS=true and PINMELD_SELF_PROMETHEUS_URL=http://prometheus:9090 in .env, then
+  #   docker compose --profile monitoring up -d
+  # Grafana is only on this machine (127.0.0.1:3000): reach it through an SSH tunnel, or give it a site in your proxy
+  # (Caddyfile.example). Its admin password is GRAFANA_ADMIN_PASSWORD. See docs/monitoring.md.
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PINMELD_METRICS_RETENTION:-15d}
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana-oss:13.0.2
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_started
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SERVER_ROOT_URL: ${GRAFANA_URL:-http://localhost:3000}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/pinmeld.json
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+
 volumes:
   pinmeld-data:
   crawler-key:
   updater-key:
+  prometheus-data:
+  grafana-data:

@@ -10273,6 +10273,12 @@
           "cacheSeconds": {
             "type": "integer",
             "format": "int32"
+          },
+          "thisServerUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

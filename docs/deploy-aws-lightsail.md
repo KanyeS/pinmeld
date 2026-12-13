@@ -315,6 +315,9 @@ docker stats --no-stream
 The crawler idles at about 60 MB and is capped at 450 MB during a run, see [Site maps on the server](#site-maps-on-the-server).
 The server is capped at a 256 MB heap and a 576 MB container limit (the 128 MB above the heap is for the diagram check's engine), which leaves the 1 GB plan about 70 MB for everything else when the server is at its cap; it normally runs far below it. The server isn't allowed to swap (`memswap_limit`): under extreme load it's killed and restarts in about 10 seconds, rather than stalling for minutes while it swaps. If `docker compose ps` shows the server restarting with exit code 137 (killed for running out of memory), or swap use stays high, move to a larger plan: stop the stack (`docker compose stop`), take an instance snapshot, create a new instance from it on the larger plan, and move the static IP over.
 
+### Monitoring
+On the 2 GB plan, the `monitoring` profile adds Prometheus and Grafana with a Pinmeld dashboard. Grafana stays on `127.0.0.1:3000`, so reach it with `ssh -L 3000:localhost:3000`. Download its files and turn it on as in [docs/monitoring.md](monitoring.md#on-lightsail).
+
 ### Disk
 Pinmeld stores only its database, which stays small. Check with `df -h /`; Docker images are the main use of disk, and `docker image prune` clears old ones.
 

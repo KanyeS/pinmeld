@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Pinmeld.Domain.DataSources;
+using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Network;
 using Pinmeld.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
@@ -28,6 +29,17 @@ public sealed class DataSourceOptions
 
     /// <summary>The most queries an organisation's charts can send to its sources a minute (answers already kept don't count).</summary>
     public int QueriesPerMinute { get; set; } = 120;
+
+    /// <summary>
+    /// The Prometheus that watches this server (the <c>monitoring</c> compose profile's: <c>http://prometheus:9090</c>), if
+    /// there is one. Instance administrators can then connect it as a data source, though it's on a private network.
+    /// </summary>
+    public string SelfPrometheusUrl { get; set; } = "";
+
+    /// <summary>Whether <paramref name="url"/> is <see cref="SelfPrometheusUrl"/>, give or take a trailing slash and case.</summary>
+    public bool IsSelfPrometheus(string? url) =>
+        !string.IsNullOrWhiteSpace(SelfPrometheusUrl) && !string.IsNullOrWhiteSpace(url)
+        && string.Equals(url.Trim().TrimEnd('/'), SelfPrometheusUrl.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Encrypts data sources' secrets at rest, with the server's Data Protection keys.</summary>
@@ -70,6 +82,9 @@ public sealed record QueryOutcome(QueryResult Result, TimeRange Range, DateTime 
 internal sealed partial class MetricQueryService : IDisposable
 {
     public const string HttpClientName = "data-sources";
+
+    /// <summary>For this server's own Prometheus only: it's on a private network the other sources can't reach.</summary>
+    public const string SelfClientName = "data-sources-self";
     public const int MaxRows = 10_000;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan RecordSuccessEvery = TimeSpan.FromMinutes(5);
@@ -82,13 +97,17 @@ internal sealed partial class MetricQueryService : IDisposable
     private readonly IServiceScopeFactory _scopes;
     private readonly TimeProvider _clock;
     private readonly ILogger<MetricQueryService> _logger;
+    private readonly PinmeldMetrics _metrics;
+    private readonly DataSourceOptions _options;
     private readonly PartitionedRateLimiter<Guid> _limiter;
     private readonly ConcurrentDictionary<string, Lazy<Task<QueryOutcome>>> _running = new();
 
     public MetricQueryService(
         IEnumerable<IDataSourceAdapter> adapters, IHttpClientFactory clients, IMemoryCache cache, DataSourceSecrets secrets,
-        IServiceScopeFactory scopes, TimeProvider clock, IOptions<DataSourceOptions> options, ILogger<MetricQueryService> logger)
+        IServiceScopeFactory scopes, TimeProvider clock, IOptions<DataSourceOptions> options, ILogger<MetricQueryService> logger, PinmeldMetrics metrics)
     {
+        _metrics = metrics;
+        _options = options.Value;
         _adapters = adapters.ToDictionary(a => a.Kind, StringComparer.Ordinal);
         _clients = clients;
         _cache = cache;
@@ -113,11 +132,12 @@ internal sealed partial class MetricQueryService : IDisposable
     public DateTime Now => _clock.GetUtcNow().UtcDateTime;
 
     /// <summary>What the source needs to be reached: its settings, its secrets and a client that keeps to the allowed networks.</summary>
-    public SourceContext Context(DataSource source) => new(
-        source.Id,
-        JsonSerializer.Deserialize<Dictionary<string, string>>(source.SettingsJson, Json) ?? [],
-        _secrets.Unprotect(source.ProtectedSecrets),
-        _clients.CreateClient(HttpClientName));
+    public SourceContext Context(DataSource source)
+    {
+        var settings = JsonSerializer.Deserialize<Dictionary<string, string>>(source.SettingsJson, Json) ?? [];
+        var self = source.Kind == DataSourceKinds.Prometheus && _options.IsSelfPrometheus(settings.GetValueOrDefault("url"));
+        return new(source.Id, settings, _secrets.Unprotect(source.ProtectedSecrets), _clients.CreateClient(self ? SelfClientName : HttpClientName));
+    }
 
     public async Task<QueryOutcome> QueryAsync(DataSource source, JsonElement query, TimeRange range, CancellationToken ct)
     {
@@ -130,6 +150,7 @@ internal sealed partial class MetricQueryService : IDisposable
         var key = $"ds:{source.Id}:{Version(source)}:{Hash(query)}:{range.From.Ticks}:{range.To.Ticks}:{range.Step.Ticks}";
         if (_cache.TryGetValue(key, out QueryOutcome? cached) && cached is not null)
         {
+            _metrics.Query(source.Kind, "cached");
             return cached;
         }
 
@@ -191,6 +212,13 @@ internal sealed partial class MetricQueryService : IDisposable
 
     public void Dispose() => _limiter.Dispose();
 
+    /// <summary>Counts a failed query, for the server's metrics. Always false, so the failure goes on to its handler.</summary>
+    private bool Failed(DataSource source, long started)
+    {
+        _metrics.Query(source.Kind, "error", _clock.GetElapsedTime(started));
+        return false;
+    }
+
     /// <summary>Runs the query, then lets the next identical question run it again (or find the answer kept).</summary>
     private async Task<QueryOutcome> RunOnceAsync(DataSource source, IDataSourceAdapter adapter, JsonElement query, TimeRange range, string key)
     {
@@ -215,9 +243,15 @@ internal sealed partial class MetricQueryService : IDisposable
         // Not the caller's token: others may be waiting for the same answer.
         using var timeout = new CancellationTokenSource(Timeout);
         QueryResult result;
+        var started = _clock.GetTimestamp();
         try
         {
             result = await adapter.QueryAsync(Context(source), query, range, timeout.Token);
+            _metrics.Query(source.Kind, "ok", _clock.GetElapsedTime(started));
+        }
+        catch (Exception) when (Failed(source, started))
+        {
+            throw; // never: Failed only counts the failure
         }
         catch (DataSourceException ex)
         {
@@ -293,7 +327,24 @@ internal sealed partial class MetricQueryService : IDisposable
     private static partial void LogRecordFailed(ILogger logger, Exception ex, Guid sourceId);
 
     /// <summary>The client data sources are reached with: no proxy, no redirects, public addresses plus the allowed private networks.</summary>
-    public static void AddHttpClient(IServiceCollection services) =>
+    public static void AddHttpClient(IServiceCollection services)
+    {
+        // This server's own Prometheus: only its configured address is ever asked (sources pointing elsewhere get the
+        // guarded client), so it may be on the private network the compose files put it on.
+        services.AddHttpClient(SelfClientName, c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(25);
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("Pinmeld-DataSources/1.0");
+                c.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                UseProxy = false,
+                AllowAutoRedirect = false,
+                AutomaticDecompression = DecompressionMethods.All,
+                UseCookies = false,
+                ConnectTimeout = TimeSpan.FromSeconds(5),
+            });
         services.AddHttpClient(HttpClientName, c =>
             {
                 c.Timeout = TimeSpan.FromSeconds(25);
@@ -316,4 +367,5 @@ internal sealed partial class MetricQueryService : IDisposable
                         "That address is on a private network. An instance administrator can allow it with Pinmeld__DataSources__AllowedPrivateNetworks."),
                 };
             });
+    }
 }

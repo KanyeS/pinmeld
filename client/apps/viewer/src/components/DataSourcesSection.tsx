@@ -236,6 +236,26 @@ function AddSource({ orgId, kinds, projects }: { orgId: string; kinds: DataSourc
           Made-up numbers for a small shop (visits, orders, page times), to try charts without connecting anything.
         </p>
       )}
+      {kind?.thisServerUrl && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 p-3 text-sm">
+          <span className="min-w-0 flex-1 text-muted-foreground">
+            This server has its own Prometheus, watching how Pinmeld is used. As an instance administrator you can
+            connect it, to chart the server on a board.
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setName("This server");
+              setSettings({ url: kind.thisServerUrl ?? "" });
+              setSecrets({});
+            }}
+          >
+            Use this server's Prometheus
+          </Button>
+        </div>
+      )}
       <Field>
         <FieldLabel htmlFor="ds-name">Name</FieldLabel>
         <Input

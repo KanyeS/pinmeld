@@ -132,6 +132,10 @@ services:
       Pinmeld__Smtp__Password: ${PINMELD_SMTP_PASSWORD:-}
       Pinmeld__Smtp__From: ${PINMELD_SMTP_FROM:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      # The server's own metrics for the monitoring profile's Prometheus, on port 9464 of this network only.
+      Pinmeld__Metrics__Prometheus: ${PINMELD_METRICS:-false}
+      Pinmeld__Metrics__Host: "*"
+      Pinmeld__DataSources__SelfPrometheusUrl: ${PINMELD_SELF_PROMETHEUS_URL:-}
     volumes:
       - pinmeld-data:/data
       - crawler-key:/crawler-key
@@ -274,9 +278,54 @@ services:
     mem_limit: 128m
     logging: *logging
 
+  # Monitoring: Prometheus scraping the server, and Grafana with a Pinmeld dashboard. Off unless asked for
+  # (PINMELD_METRICS=true and PINMELD_SELF_PROMETHEUS_URL=http://prometheus:9090 in .env, the files in monitoring/, then
+  # docker compose --profile monitoring up -d). Needs the 2 GB plan: the 1 GB one has about 70 MB to spare.
+  # Grafana is on 127.0.0.1:3000 only: ssh -L 3000:localhost:3000 to reach it. See docs/monitoring.md.
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PINMELD_METRICS_RETENTION:-15d}
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    logging: *logging
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana-oss:13.0.2
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_started
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SERVER_ROOT_URL: ${GRAFANA_URL:-http://localhost:3000}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/pinmeld.json
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 160m
+    logging: *logging
+
 volumes:
   pinmeld-data:
   crawler-key:
   updater-key:
   caddy-data:
   caddy-config:
+  prometheus-data:
+  grafana-data:
