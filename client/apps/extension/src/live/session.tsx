@@ -42,7 +42,7 @@ import { cornerPin, header, launcher, sizeBar } from "./views/chrome";
 import { bubbleContent, type CommentActions, listEntry } from "./views/comment";
 import { CommentParts } from "./views/comment-parts";
 import { cannotComment, composer, draftBox, draftInput, scopeChooser } from "./views/composer";
-import { commentList, DEFAULT_PRODUCT_MENU_VIEW, productFilter, readProductMenuView } from "./views/filter";
+import { CommentsSection } from "./views/filter";
 import { InboxView } from "./views/inbox";
 import { pullRequestBox } from "./views/pull-request";
 import { SizeMatcher } from "./window-size";
@@ -127,14 +127,19 @@ export class LiveSession {
   #open = false;
   #view: View = "comments";
   #selected: string | null = null;
-  #showResolved = false;
+  /** The comments section: open or not, resolved comments listed or not, and the "Showing" menu's narrowing. */
+  readonly #list = new CommentsSection(
+    () => this.#render(),
+    () => {
+      this.#syncOverlay();
+      this.#render();
+    },
+  );
   /** The product whose comments are shown ("Showing"), or all; remembered per site. */
   readonly #site: SiteProduct;
   #marksVisible = true;
   /** Every comment's bubble open, not just on hover (the user's choice, remembered). */
   #bubblesOpen = false;
-  /** How the "Showing" checklist is narrowed down: on this page only, and the search. */
-  #productMenu = DEFAULT_PRODUCT_MENU_VIEW;
   #busy = false;
   #error = "";
   /** A short message under the header (sharing results, how to move the panel). */
@@ -294,6 +299,7 @@ export class LiveSession {
     }
     this.#reveal(annotation);
     this.#selected = id;
+    this.#list.open = true;
     this.#syncOverlay();
     this.#overlay.handle({ type: "select", id, scroll: true });
     this.#render();
@@ -342,7 +348,7 @@ export class LiveSession {
   #restoreSettings(stored: StoredSettings): void {
     this.#inbox.unread = typeof stored.unreadCount === "number" ? stored.unreadCount : 0;
     this.#bubblesOpen = stored.bubblesOpen === true;
-    this.#productMenu = readProductMenuView(stored.productMenu);
+    this.#list.restore(stored.productMenu);
     this.#captures.restore(stored);
     this.#mover.restore(stored);
     this.#render();
@@ -428,7 +434,7 @@ export class LiveSession {
   }
 
   #visible(): PageAnnotation[] {
-    return this.#site.shown(this.#annotations).filter((a) => this.#showResolved || a.status === "Open");
+    return this.#site.shown(this.#annotations).filter((a) => this.#list.showResolved || a.status === "Open");
   }
 
   /** Shows some products' comments (empty, or every product: all). New comments move to a shown product if they can. */
@@ -480,6 +486,7 @@ export class LiveSession {
         break;
       case "selected":
         this.#selected = message.id;
+        if (message.id) this.#list.open = true;
         this.#open = true;
         this.#render();
         this.#scrollToEntry(message.id ?? "");
@@ -567,6 +574,7 @@ export class LiveSession {
       this.#draftText = EMPTY_DRAFT;
       this.#improver.reset();
       this.#selected = created.id;
+      this.#list.open = true;
       this.#overlay.handle({ type: "clearDraft" });
       this.#setTool("select");
     });
@@ -586,7 +594,7 @@ export class LiveSession {
    * the ones shown switches to all products (without changing the site's choice).
    */
   #reveal(a: PageAnnotation | undefined): void {
-    if (a?.status === "Resolved") this.#showResolved = true;
+    if (a?.status === "Resolved") this.#list.showResolved = true;
     if (a && !this.#site.shows(a.projectId)) this.#site.set([], false);
   }
 
@@ -595,6 +603,7 @@ export class LiveSession {
     this.#reveal(this.#annotations.find((a) => a.id === id));
     this.#syncOverlay();
     this.#selected = id;
+    this.#list.open = true;
     this.#overlay.handle({ type: "select", id, scroll: true });
     this.#setView("comments");
   }
@@ -681,7 +690,7 @@ export class LiveSession {
       this.#draft && this.#draftBox(),
       this.#error && <p className="error">{this.#error}</p>,
       this.#pullRequest && pullRequestBox(this.#pullRequest, this.#init.serverUrl),
-      ...this.#commentList(),
+      this.#commentList(),
     ];
   }
 
@@ -744,31 +753,15 @@ export class LiveSession {
     });
   }
 
-  #commentList(): ComponentChild[] {
-    return commentList({
+  #commentList(): ComponentChild {
+    return this.#list.view({
       all: this.#annotations,
       shown: this.#site.shown(this.#annotations),
       visible: this.#visible(),
-      showResolved: this.#showResolved,
-      menu: productFilter({
-        projects: [...this.#projects.values()],
-        annotations: this.#annotations,
-        selected: this.#site.ids,
-        onChange: (projectIds) => this.#setFilter(projectIds),
-        view: this.#productMenu,
-        onViewChange: (view) => {
-          this.#productMenu = view;
-          remember({ productMenu: view });
-          this.#render();
-        },
-      }),
+      projects: [...this.#projects.values()],
+      selected: this.#site.ids,
+      onFilter: (projectIds) => this.#setFilter(projectIds),
       entry: (a) => this.#listEntry(a),
-      onShowAllProducts: () => this.#setFilter([]),
-      onToggleResolved: () => {
-        this.#showResolved = !this.#showResolved;
-        this.#syncOverlay();
-        this.#render();
-      },
     });
   }
 

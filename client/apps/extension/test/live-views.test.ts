@@ -15,7 +15,7 @@ import {
 import { bubbleContent, type CommentActions, type ListEntryOptions, listEntry } from "../src/live/views/comment";
 import { CommentParts } from "../src/live/views/comment-parts";
 import { cannotComment, draftBox, isChosen, scopeChooser, toolbar } from "../src/live/views/composer";
-import { summary } from "../src/live/views/filter";
+import { commentList, summary } from "../src/live/views/filter";
 import { InboxView } from "../src/live/views/inbox";
 import {
   ALL_FEATURES,
@@ -601,7 +601,10 @@ describe("a comment's parts", () => {
       matchSize,
     });
     const row = mountOne(p.size(annotation({ viewportWidth: 390, context: null })));
-    expect(row.textContent).toContain(`Made at 390px wide · you're at ${innerWidth}px`);
+    expect(row.tagName).toBe("DETAILS");
+    expect((row as HTMLDetailsElement).open).toBe(false);
+    expect(row.querySelector("summary")?.textContent).toBe("Made at 390px wide");
+    expect(row.textContent).toContain(`You're at ${innerWidth}px`);
     clickButton(row, "Match their size");
     expect(matchSize).toHaveBeenCalledWith("a1", 390, null, null);
   });
@@ -793,5 +796,31 @@ describe("the Showing menu's label", () => {
     expect(summary(projects, new Set(["p1"]))).toBe("Search");
     expect(summary(projects, new Set(["p1", "p0"]))).toBe("Checkout, Search");
     expect(summary(projects, new Set(["p0", "p2", "p3"]))).toBe("Checkout + 2 more");
+  });
+});
+
+describe("the comments section", () => {
+  it("starts closed, counts what's listed, and says when it's opened", () => {
+    const a = annotation();
+    const onOpenChange = vi.fn();
+    const section = mountOne(
+      commentList({
+        all: [a],
+        shown: [a],
+        visible: [a],
+        showResolved: false,
+        menu: null,
+        entry: (x) => h("li", { key: x.id }, x.body),
+        onShowAllProducts: vi.fn(),
+        onToggleResolved: vi.fn(),
+        open: false,
+        onOpenChange,
+      }),
+    ) as HTMLDetailsElement;
+    expect(section.open).toBe(false);
+    expect(section.querySelector("summary")?.textContent).toBe("Comments (1)");
+    section.open = true;
+    section.dispatchEvent(new Event("toggle"));
+    expect(onOpenChange).toHaveBeenCalledWith(true);
   });
 });

@@ -395,34 +395,34 @@ export class CommentParts {
     return Array.isArray(known) ? known : [];
   }
 
-  /** "Made at 390px wide · you're at 1440px", with a button to see the page at their size. */
+  /** "Made at 390px wide", folded away: opened, where you're at and a button to see the page at their size. */
   size(a: PageAnnotation): ComponentChild {
     const width = a.viewportWidth;
     const height = a.context?.viewportHeight ?? null;
     if (!sizeDiffers(width, innerWidth)) return null;
     const zoom = a.context?.zoom ?? null;
     return (
-      <div className="row size" onClick={stopPropagation}>
-        <span
-          className="muted"
-          title="Pages often lay out differently at other widths, so the comment may be about a layout you aren't seeing."
-        >
-          Made at {width}px wide · you're at {innerWidth}px
-        </span>
-        <button
-          type="button"
-          className="link"
-          disabled={this.#ctx.busy}
-          title={
-            height
-              ? `Resize this window so the page is ${width}×${height}`
-              : `Resize this window so the page is ${width}px wide`
-          }
-          onClick={() => this.#options.matchSize(a.id, width, height, zoom)}
-        >
-          Match their size
-        </button>
-      </div>
+      <details className="context" onClick={stopPropagation}>
+        <summary title="Pages often lay out differently at other widths, so the comment may be about a layout you aren't seeing.">
+          Made at {width}px wide
+        </summary>
+        <div className="row size">
+          <span className="muted">You're at {innerWidth}px</span>
+          <button
+            type="button"
+            className="link"
+            disabled={this.#ctx.busy}
+            title={
+              height
+                ? `Resize this window so the page is ${width}×${height}`
+                : `Resize this window so the page is ${width}px wide`
+            }
+            onClick={() => this.#options.matchSize(a.id, width, height, zoom)}
+          >
+            Match their size
+          </button>
+        </div>
+      </details>
     );
   }
 

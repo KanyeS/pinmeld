@@ -2,6 +2,7 @@
 import type { ComponentChild } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { LiveProject } from "../../lib/live";
+import { remember } from "../call";
 import type { PageAnnotation } from "../context";
 import { icon } from "../icons";
 
@@ -219,10 +220,16 @@ export interface CommentListOptions {
   entry(a: PageAnnotation): ComponentChild;
   onShowAllProducts(): void;
   onToggleResolved(): void;
+  /** Whether the comments section is open: it starts closed, so the panel doesn't open on a wall of comments. */
+  open: boolean;
+  onOpenChange(open: boolean): void;
 }
 
-/** "Showing", the page's comments (or why there are none here), and "Show resolved" when some are hidden. */
-export function commentList(o: CommentListOptions): ComponentChild[] {
+/**
+ * The comments section, folded away until opened: "Showing", the page's comments (or why there are none here), and
+ * "Show resolved" when some are hidden.
+ */
+export function commentList(o: CommentListOptions): ComponentChild {
   const resolvedCount = o.shown.filter((a) => a.status !== "Open").length;
   const elsewhere = o.all.length - o.shown.length;
   const list = (
@@ -243,12 +250,85 @@ export function commentList(o: CommentListOptions): ComponentChild[] {
       )}
     </ol>
   );
-  if (resolvedCount === 0) return [o.menu, list];
-  return [
-    o.menu,
-    list,
-    <button key="resolved" type="button" className="link" onClick={o.onToggleResolved}>
-      {o.showResolved ? "Hide resolved" : `Show resolved (${resolvedCount})`}
-    </button>,
-  ];
+  const count = o.visible.length;
+  return (
+    <details
+      className="comments-section"
+      open={o.open}
+      onToggle={(e) => {
+        const open = (e.currentTarget as HTMLDetailsElement).open;
+        if (open !== o.open) o.onOpenChange(open);
+      }}
+    >
+      <summary>
+        Comments <span className="muted">({count})</span>
+      </summary>
+      {o.menu}
+      {list}
+      {resolvedCount > 0 && (
+        <button type="button" className="link" onClick={o.onToggleResolved}>
+          {o.showResolved ? "Hide resolved" : `Show resolved (${resolvedCount})`}
+        </button>
+      )}
+    </details>
+  );
+}
+
+/** What the comments section needs from the panel: the comments, the products, and how to change which are shown. */
+export interface CommentsSectionData extends Pick<CommentListOptions, "all" | "shown" | "visible" | "entry"> {
+  projects: LiveProject[];
+  /** The products shown; empty when all are. */
+  selected: ReadonlySet<string>;
+  /** Shows these products' comments, or every product's for an empty list. */
+  onFilter(projectIds: string[]): void;
+}
+
+/**
+ * The comments section's own state: whether it's open, whether resolved comments are listed, and how the "Showing"
+ * menu is narrowed down (remembered).
+ */
+export class CommentsSection {
+  /** Starts closed, so the panel doesn't open on a wall of comments; picking a comment opens it. */
+  open = false;
+  showResolved = false;
+  #menuView = DEFAULT_PRODUCT_MENU_VIEW;
+
+  /** `onResolvedChange` follows Show/Hide resolved (the page's marks change too); `render` follows anything else. */
+  constructor(
+    readonly render: () => void,
+    readonly onResolvedChange: () => void,
+  ) {}
+
+  restore(stored: unknown): void {
+    this.#menuView = readProductMenuView(stored);
+  }
+
+  view(d: CommentsSectionData): ComponentChild {
+    return commentList({
+      ...d,
+      showResolved: this.showResolved,
+      menu: productFilter({
+        projects: d.projects,
+        annotations: d.all,
+        selected: d.selected,
+        onChange: d.onFilter,
+        view: this.#menuView,
+        onViewChange: (view) => {
+          this.#menuView = view;
+          remember({ productMenu: view });
+          this.render();
+        },
+      }),
+      onShowAllProducts: () => d.onFilter([]),
+      open: this.open,
+      onOpenChange: (open) => {
+        this.open = open;
+        this.render();
+      },
+      onToggleResolved: () => {
+        this.showResolved = !this.showResolved;
+        this.onResolvedChange();
+      },
+    });
+  }
 }
