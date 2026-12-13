@@ -216,7 +216,7 @@ internal static class FigmaEndpoints
             connection?.RenderUserId, renderName, connection?.AllProjects ?? true, [.. connection?.ProjectIds ?? []], connection?.LastError, connection?.UpdatedAt);
     }
 
-    private static async Task<IResult> ListFilesAsync(Guid projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
+    internal static async Task<IResult> ListFilesAsync(Guid projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
         var check = await access.CheckProjectAsync(projectId, Permission.View, ct);
         if (!check.IsAllowed)
@@ -415,7 +415,7 @@ internal static class FigmaEndpoints
     }
 
     /// <param name="url">The page's address.</param>
-    private static async Task<IResult> DesignsAsync(Guid projectId, string? url, AccessService access, PinmeldDbContext db, CancellationToken ct)
+    internal static async Task<IResult> DesignsAsync(Guid projectId, string? url, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
         var check = await access.CheckProjectAsync(projectId, Permission.View, ct);
         if (!check.IsAllowed)
@@ -579,12 +579,36 @@ internal static class FigmaEndpoints
             : (await db.FigmaDesignRefs.AsNoTracking().Where(d => annotationIds.Contains(d.AnnotationId)).ToListAsync(ct))
                 .ToDictionary(d => d.AnnotationId, ToResponse);
 
+    /// <summary>
+    /// Who wrote comments and replies brought from Figma by people with no Pinmeld account linked to theirs: their Figma name
+    /// and picture, by comment or reply id. (In Pinmeld they belong to whoever built the site, who isn't who wrote them.)
+    /// </summary>
+    internal static async Task<Dictionary<Guid, Annotations.AuthorSummary>> FigmaAuthorsAsync(PinmeldDbContext db, IReadOnlyCollection<Guid> annotationIds, CancellationToken ct)
+    {
+        if (annotationIds.Count == 0)
+        {
+            return [];
+        }
+
+        var rows = await db.FigmaComments.AsNoTracking()
+            .Where(c => annotationIds.Contains(c.AnnotationId) && c.Origin == FigmaComment.FromFigma && c.AuthorName != null)
+            .Select(c => new { c.AnnotationId, c.ReplyId, c.AuthorName, c.AuthorAvatarUrl }).ToListAsync(ct);
+        var authors = new Dictionary<Guid, Annotations.AuthorSummary>();
+        foreach (var row in rows)
+        {
+            // An id that's no Pinmeld person's, so it's never taken for the reader's own.
+            authors[row.ReplyId ?? row.AnnotationId] = new Annotations.AuthorSummary(Guid.Empty, row.AuthorName!, row.AuthorAvatarUrl, $"{row.AuthorName} in Figma");
+        }
+
+        return authors;
+    }
+
     private static CommentDesignResponse ToResponse(FigmaDesignRef d) => new(
         d.FrameId, d.FileKey, d.NodeId, d.FrameName, d.Version, d.X, d.Y,
         $"{FileUrl(d.FileKey)}?node-id={Uri.EscapeDataString(d.NodeId.Replace(':', '-'))}", d.FigmaCommentId);
 
     /// <summary>Whether the caller can see a linked file: they can see its project, and its feature if it's in a restricted one.</summary>
-    private static async Task<bool> CanSeeAsync(AccessService access, FigmaFileLink link, CancellationToken ct) =>
+    internal static async Task<bool> CanSeeAsync(AccessService access, FigmaFileLink link, CancellationToken ct) =>
         (await access.CheckCommentAsync(link.ProjectId, link.FeatureId, Permission.View, ct)).IsAllowed;
 
     /// <summary>A linked file, for a project Admin to change.</summary>

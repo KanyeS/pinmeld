@@ -1,10 +1,11 @@
 import type { SiteFindingResponse, SiteResponse } from "@pinmeld/api";
 import { Button } from "@pinmeld/ui/components/button";
+import { Checkbox } from "@pinmeld/ui/components/checkbox";
 import { Input } from "@pinmeld/ui/components/input";
 import { Frame, RefreshCw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { ApiError, api } from "@/lib/api";
-import { dateTime } from "@/lib/format";
+import { dateTime, timeAgo } from "@/lib/format";
 
 /** Problem details from an import the checks refused, with what they found. */
 function refusedFindings(e: unknown): SiteFindingResponse[] | null {
@@ -91,6 +92,7 @@ export function FigmaImport({
           selection) to start the site at that frame.
         </p>
       )}
+      {source && <CommentSync docId={docId} source={source} onChanged={() => onBuilt([])} onError={onError} />}
       {changing && (
         <form className="mt-2 flex gap-2" onSubmit={submit}>
           <Input
@@ -106,5 +108,62 @@ export function FigmaImport({
         </form>
       )}
     </section>
+  );
+}
+
+/** Keeping the site's comments in step with the Figma file's, both ways. */
+function CommentSync({
+  docId,
+  source,
+  onChanged,
+  onError,
+}: {
+  docId: string;
+  source: NonNullable<SiteResponse["figma"]>;
+  onChanged: () => Promise<unknown>;
+  onError: (error: Error | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const set = async (on: boolean) => {
+    onError(null);
+    setBusy(true);
+    try {
+      await api.put("/api/figma/sites/{docId}/sync", { params: { path: { docId } }, body: { syncComments: on } });
+      await onChanged();
+    } catch (e) {
+      onError(e as Error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 border-t pt-3">
+      <label className="flex items-start gap-2">
+        <Checkbox
+          checked={source.syncComments}
+          disabled={busy || (!source.canSync && !source.syncComments)}
+          onCheckedChange={(on) => void set(on === true)}
+          className="mt-0.5"
+        />
+        <span>
+          <span className="font-medium">Keep comments in step with Figma</span>
+          <span className="block text-muted-foreground">
+            {source.canSync
+              ? "Comments in the Figma file show on the site's pages, and comments made here go to Figma, with their replies. People who connected their Figma account post as themselves; others through the organisation's account, with their name."
+              : "Move the site into a product's space first: comments from Figma need a product to belong to."}
+          </span>
+        </span>
+      </label>
+      {source.syncComments && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {source.webhook
+            ? "Figma tells Pinmeld about new comments straight away."
+            : "Figma's comments are checked every minute."}
+          {source.commentsSyncedAt && ` Last in step ${timeAgo(source.commentsSyncedAt)}.`}
+        </p>
+      )}
+      {source.syncError && <p className="mt-2 text-xs text-destructive">{source.syncError}</p>}
+    </div>
   );
 }

@@ -560,6 +560,47 @@
         }
       }
     },
+    "/api/figma/sites/{docId}/sync": {
+      "put": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Keep the site\u0027s comments in step with its Figma file\u0027s, both ways, or stop (Commenter and above; sites in a product\u0027s space)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFigmaSiteSyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FigmaSiteSourceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/shares": {
       "get": {
         "tags": [
@@ -11532,6 +11573,22 @@
           "height": {
             "type": "number",
             "format": "double"
+          },
+          "x": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "y": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11543,7 +11600,12 @@
           "startNodeId",
           "version",
           "importedAt",
-          "screens"
+          "screens",
+          "syncComments",
+          "webhook",
+          "commentsSyncedAt",
+          "syncError",
+          "canSync"
         ],
         "type": "object",
         "properties": {
@@ -11577,6 +11639,28 @@
             "items": {
               "$ref": "#/components/schemas/FigmaScreen"
             }
+          },
+          "syncComments": {
+            "type": "boolean"
+          },
+          "webhook": {
+            "type": "boolean"
+          },
+          "commentsSyncedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "syncError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canSync": {
+            "type": "boolean"
           }
         }
       },
@@ -13860,6 +13944,17 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "SetFigmaSiteSyncRequest": {
+        "required": [
+          "syncComments"
+        ],
+        "type": "object",
+        "properties": {
+          "syncComments": {
+            "type": "boolean"
           }
         }
       },

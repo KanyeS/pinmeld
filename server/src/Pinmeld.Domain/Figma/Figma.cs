@@ -181,4 +181,71 @@ public sealed class FigmaSiteSource
     public required Guid ImportedByUserId { get; set; }
 
     public DateTime ImportedAt { get; set; }
+
+    /// <summary>Where the site's pages are served (<c>https://pinmeld.example</c>), for the addresses of comments brought from Figma.</summary>
+    public string? SiteOrigin { get; set; }
+
+    /// <summary>
+    /// The site's comments are kept in step with the Figma file's: comments in Figma show on the site's pages, and comments
+    /// made on the site (since <see cref="SyncSince"/>) are posted to Figma, with their replies, both ways.
+    /// </summary>
+    public bool SyncComments { get; set; }
+
+    public DateTime? SyncSince { get; set; }
+
+    public DateTime? CommentsSyncedAt { get; set; }
+
+    /// <summary>Why the last sync didn't work; null when it did.</summary>
+    public string? SyncError { get; set; }
+
+    /// <summary>Figma's webhook telling Pinmeld about new comments, when it could be registered; without it, comments are checked every minute.</summary>
+    public string? WebhookId { get; set; }
+
+    /// <summary>The webhook's passcode, encrypted: Figma sends it with each event, which proves the event came from Figma.</summary>
+    public string? ProtectedWebhookPasscode { get; set; }
+}
+
+/// <summary>
+/// A comment or reply kept in step between a site built from Figma (<see cref="DocId"/>) and its Figma file: the Pinmeld
+/// comment (or reply) and the Figma comment are the same thing. Its id is how a comment already brought over is known, so
+/// nothing is copied twice, including comments Pinmeld itself posted to Figma.
+/// </summary>
+public sealed class FigmaComment
+{
+    public const string FromFigma = "figma";
+    public const string FromPinmeld = "pinmeld";
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public required Guid DocId { get; init; }
+
+    public required Guid OrganizationId { get; init; }
+
+    /// <summary>Figma's id for the comment.</summary>
+    public required string FigmaId { get; init; }
+
+    /// <summary>The Pinmeld comment, or the comment the reply is in.</summary>
+    public required Guid AnnotationId { get; init; }
+
+    /// <summary>The Pinmeld reply; null for a comment.</summary>
+    public Guid? ReplyId { get; init; }
+
+    /// <summary>Where it was first written: <see cref="FromFigma"/> or <see cref="FromPinmeld"/>.</summary>
+    public required string Origin { get; init; }
+
+    /// <summary>From Figma, by someone without a Pinmeld account linked to theirs: their Figma name and picture, shown as its author.</summary>
+    public string? AuthorName { get; init; }
+
+    public string? AuthorAvatarUrl { get; init; }
+
+    /// <summary>From Pinmeld: whose connected Figma account posted it; null when it went through the organisation's shared token.</summary>
+    public Guid? PostedWithUserId { get; init; }
+
+    /// <summary>Resolving it in Pinmeld was told to Figma (Figma's API can't resolve comments, so it's said in a reply).</summary>
+    public bool ResolvedNoted { get; set; }
+
+    /// <summary>Deleted on one side and dealt with on the other.</summary>
+    public bool Deleted { get; set; }
+
+    public DateTime CreatedAt { get; init; }
 }

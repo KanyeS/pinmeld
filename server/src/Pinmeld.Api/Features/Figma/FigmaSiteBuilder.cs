@@ -6,7 +6,13 @@ using System.Text.Json.Nodes;
 namespace Pinmeld.Api.Features.Figma;
 
 /// <summary>A page of a site built from Figma: the frame it shows and the file it's in.</summary>
-public sealed record FigmaScreen(string Path, string NodeId, string Name, double Width, double Height);
+/// <param name="X">Where the frame is on its Figma page (left), for comments Figma places by page position.</param>
+/// <param name="Y">Where the frame is on its Figma page (top).</param>
+public sealed record FigmaScreen(string Path, string NodeId, string Name, double Width, double Height, double X = 0, double Y = 0)
+{
+    /// <summary>What links to the page: the start is the site's own address (<c>./</c>), so it's one page, not two.</summary>
+    public string Href => Path == "index.html" ? "./" : Path;
+}
 
 /// <summary>Something to click on a screen: where it is in the frame, and where it goes.</summary>
 /// <param name="Href">A page of the site, or an https address (opened in a new tab).</param>
@@ -145,7 +151,9 @@ internal sealed class FigmaSiteBuilder(FigmaClient figma)
                 f.Id,
                 Clip(f.Node["name"]?.GetValue<string>() ?? f.Id, 200),
                 Math.Max(1, f.Node["absoluteBoundingBox"]?["width"]?.GetValue<double>() ?? 1),
-                Math.Max(1, f.Node["absoluteBoundingBox"]?["height"]?.GetValue<double>() ?? 1))),
+                Math.Max(1, f.Node["absoluteBoundingBox"]?["height"]?.GetValue<double>() ?? 1),
+                f.Node["absoluteBoundingBox"]?["x"]?.GetValue<double>() ?? 0,
+                f.Node["absoluteBoundingBox"]?["y"]?.GetValue<double>() ?? 0)),
     ];
 
     /// <summary>
@@ -242,9 +250,9 @@ internal sealed class FigmaSiteBuilder(FigmaClient figma)
                 {
                     case "NODE" when action["navigation"]?.GetValue<string>() is "NAVIGATE" or "SWAP" or "OVERLAY"
                         && action["destinationId"]?.GetValue<string>() is { } id && screens.TryGetValue(id, out var screen):
-                        return new Target(screen.Path, false, $"Go to {screen.Name}");
+                        return new Target(screen.Href, false, $"Go to {screen.Name}");
                     case "BACK" when back is not null:
-                        return new Target(back.Path, false, "Back");
+                        return new Target(back.Href, false, "Back");
                     case "URL" when action["url"]?.GetValue<string>() is { } url && Uri.TryCreate(url, UriKind.Absolute, out var uri)
                         && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp):
                         return new Target(uri.AbsoluteUri, true, $"Open {uri.Host}");
@@ -254,7 +262,7 @@ internal sealed class FigmaSiteBuilder(FigmaClient figma)
 
         // Prototypes made before interactions were in the API.
         return node["transitionNodeID"]?.GetValue<string>() is { } legacy && screens.TryGetValue(legacy, out var old)
-            ? new Target(old.Path, false, $"Go to {old.Name}")
+            ? new Target(old.Href, false, $"Go to {old.Name}")
             : null;
     }
 

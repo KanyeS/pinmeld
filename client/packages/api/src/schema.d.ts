@@ -614,6 +614,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/figma/sites/{docId}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Keep the site's comments in step with its Figma file's, both ways, or stop (Commenter and above; sites in a product's space) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetFigmaSiteSyncRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FigmaSiteSourceResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/shares": {
         parameters: {
             query?: never;
@@ -8777,6 +8819,17 @@ export interface components {
             width: number;
             /** Format: double */
             height: number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            x?: number;
+            /**
+             * Format: double
+             * @default 0
+             */
+            y?: number;
+            href?: null | string;
         };
         FigmaSiteSourceResponse: {
             fileKey: string;
@@ -8787,6 +8840,12 @@ export interface components {
             /** Format: date-time */
             importedAt: string;
             screens: components["schemas"]["FigmaScreen"][];
+            syncComments: boolean;
+            webhook: boolean;
+            /** Format: date-time */
+            commentsSyncedAt: null | string;
+            syncError: null | string;
+            canSync: boolean;
         };
         FinishSiteMapRunRequest: {
             /** @enum {string} */
@@ -9394,6 +9453,9 @@ export interface components {
         SetCommentFeatureRequest: {
             /** Format: uuid */
             featureId?: null | string;
+        };
+        SetFigmaSiteSyncRequest: {
+            syncComments: boolean;
         };
         SetGrantRequest: {
             role?: null | components["schemas"]["Role"];
@@ -10345,6 +10407,7 @@ export type SaveTrackerAppRequest = components['schemas']['SaveTrackerAppRequest
 export type SetAudienceRequest = components['schemas']['SetAudienceRequest'];
 export type SetCommentDesignRequest = components['schemas']['SetCommentDesignRequest'];
 export type SetCommentFeatureRequest = components['schemas']['SetCommentFeatureRequest'];
+export type SetFigmaSiteSyncRequest = components['schemas']['SetFigmaSiteSyncRequest'];
 export type SetGrantRequest = components['schemas']['SetGrantRequest'];
 export type SetRoleRequest = components['schemas']['SetRoleRequest'];
 export type SetSiteMapLoginRequest = components['schemas']['SetSiteMapLoginRequest'];

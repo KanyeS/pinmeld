@@ -4,6 +4,7 @@ using Pinmeld.Api.Access;
 using Pinmeld.Api.Auditing;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Media;
+using Pinmeld.Api.Features.Notifications;
 using Pinmeld.Api.Features.Sites;
 using Pinmeld.Api.Features.Storage;
 using Pinmeld.Domain.Auditing;
@@ -19,8 +20,15 @@ namespace Pinmeld.Api.Features.Figma;
 public sealed record ImportFigmaSiteRequest([property: System.ComponentModel.DataAnnotations.MaxLength(2000)] string? Url);
 
 /// <param name="Screens">The site's pages and the Figma frames they show; the first is index.html.</param>
+/// <param name="SyncComments">The site's comments are kept in step with the Figma file's, both ways.</param>
+/// <param name="Webhook">Figma tells Pinmeld about new comments straight away; without it, they're checked every minute.</param>
+/// <param name="SyncError">Why the last sync didn't work; null when it did.</param>
+/// <param name="CanSync">The site is in a product's space, which comments brought from Figma need.</param>
 public sealed record FigmaSiteSourceResponse(
-    string FileKey, string FileName, string FigmaUrl, string? StartNodeId, string? Version, DateTime ImportedAt, IReadOnlyList<FigmaScreen> Screens);
+    string FileKey, string FileName, string FigmaUrl, string? StartNodeId, string? Version, DateTime ImportedAt, IReadOnlyList<FigmaScreen> Screens,
+    bool SyncComments, bool Webhook, DateTime? CommentsSyncedAt, string? SyncError, bool CanSync);
+
+public sealed record SetFigmaSiteSyncRequest(bool SyncComments);
 
 /// <summary>
 /// Hosted sites built from a Figma prototype (see <see cref="FigmaSiteBuilder"/>). A build is stored as the site's next
@@ -35,11 +43,28 @@ internal static class FigmaSiteEndpoints
         app.MapPost("/api/figma/sites/{docId:guid}", ImportAsync).WithTags("Figma").RequireAuthorization()
             .Produces<SiteUploadResponse>(StatusCodes.Status201Created).Produces<SiteUploadResponse>(StatusCodes.Status422UnprocessableEntity)
             .WithSummary("Build a hosted site from a Figma prototype, as the site's next version: a page per frame, with the prototype's links (Commenter and above)");
+        app.MapPut("/api/figma/sites/{docId:guid}/sync", SetSyncAsync).WithTags("Figma").RequireAuthorization()
+            .Produces<FigmaSiteSourceResponse>()
+            .WithSummary("Keep the site's comments in step with its Figma file's, both ways, or stop (Commenter and above; sites in a product's space)");
+
+        // Figma calls this, with the webhook's passcode: no session, so no cookie and nothing a page could forge.
+        app.MapPost(WebhookPath, WebhookAsync).WithTags("Figma").AllowAnonymous().RequireRateLimiting(Sharing.PublicShareEndpoints.RateLimitPolicy)
+            .ExcludeFromDescription();
         return app;
     }
 
-    internal static async Task<FigmaSiteSourceResponse?> SourceAsync(PinmeldDbContext db, Guid docId, CancellationToken ct) =>
-        await db.FigmaSiteSources.AsNoTracking().SingleOrDefaultAsync(s => s.DocId == docId, ct) is { } source ? ToResponse(source) : null;
+    public const string WebhookPath = "/api/figma/webhook";
+
+    internal static async Task<FigmaSiteSourceResponse?> SourceAsync(PinmeldDbContext db, Guid docId, CancellationToken ct)
+    {
+        if (await db.FigmaSiteSources.AsNoTracking().SingleOrDefaultAsync(s => s.DocId == docId, ct) is not { } source)
+        {
+            return null;
+        }
+
+        var inProduct = await db.Docs.AnyAsync(d => d.Id == docId && d.ProjectId != null, ct);
+        return ToResponse(source, inProduct);
+    }
 
     /// <summary>The frame a page of a site built from Figma shows, by the page's path in the site; null if it isn't one.</summary>
     internal static FigmaScreen? ScreenAt(FigmaSiteSource source, string path) =>
@@ -47,10 +72,131 @@ internal static class FigmaSiteEndpoints
 
     internal static List<FigmaScreen> Screens(FigmaSiteSource source) => JsonSerializer.Deserialize<List<FigmaScreen>>(source.Screens, Json) ?? [];
 
-    private static FigmaSiteSourceResponse ToResponse(FigmaSiteSource s) => new(
-        s.FileKey, s.FileName, FigmaEndpoints.FileUrl(s.FileKey), s.StartNodeId, s.Version, s.ImportedAt, Screens(s));
+    private static FigmaSiteSourceResponse ToResponse(FigmaSiteSource s, bool inProduct) => new(
+        s.FileKey, s.FileName, FigmaEndpoints.FileUrl(s.FileKey), s.StartNodeId, s.Version, s.ImportedAt, Screens(s),
+        s.SyncComments, s.WebhookId is not null, s.CommentsSyncedAt, s.SyncError, inProduct);
 
-    private static async Task<IResult> ImportAsync(
+    private static async Task<IResult> SetSyncAsync(
+        Guid docId, SetFigmaSiteSyncRequest request, HttpRequest http, AccessService access, PinmeldDbContext db, FigmaService figma, FigmaClient client,
+        IntegrationSecrets secrets, FigmaCommentSyncService syncs, IConfiguration configuration, TimeProvider clock, CancellationToken ct)
+    {
+        var (site, denied) = await SiteEndpoints.SiteAsync(docId, Permission.Comment, access, db, ct);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var source = await db.FigmaSiteSources.SingleOrDefaultAsync(s => s.DocId == docId, ct);
+        if (source is null)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Build the site from Figma first.");
+        }
+
+        var inProduct = await db.Docs.AnyAsync(d => d.Id == docId && d.ProjectId != null, ct);
+        if (request.SyncComments && !source.SyncComments)
+        {
+            if (!inProduct)
+            {
+                return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, type: "figma-sync-needs-product",
+                    title: "Comments from Figma need a product to belong to: move the site into a product's space first.");
+            }
+
+            var origin = Pinmeld.Api.Auth.McpResource.Origin(http);
+            source.SyncComments = true;
+            source.SyncSince = clock.GetUtcNow().UtcDateTime;
+            source.SiteOrigin = origin;
+            source.SyncError = null;
+
+            // Figma calls back only to an address it can reach; without one, comments are checked every minute instead.
+            var endpoint = (configuration["Pinmeld:PublicUrl"] is { Length: > 0 } configured ? configured.TrimEnd('/') : origin) + WebhookPath;
+            if (endpoint.StartsWith("https://", StringComparison.Ordinal))
+            {
+                try
+                {
+                    var auth = await figma.RenderAuthAsync(site!.OrganizationId, null, ct);
+                    var passcode = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
+                    source.WebhookId = await figma.WithAsync(auth, a => client.CreateWebhookAsync(a, source.FileKey, endpoint, passcode, ct), ct);
+                    source.ProtectedWebhookPasscode = secrets.Protect(passcode);
+                }
+                catch (Exception ex) when (ex is FigmaException or FigmaAccountNeededException)
+                {
+                    source.WebhookId = null; // checked every minute instead
+                }
+            }
+        }
+        else if (!request.SyncComments && source.SyncComments)
+        {
+            source.SyncComments = false;
+            if (source.WebhookId is { } webhookId)
+            {
+                try
+                {
+                    var auth = await figma.RenderAuthAsync(site!.OrganizationId, null, ct);
+                    await figma.WithAsync(auth, async a =>
+                    {
+                        await client.DeleteWebhookAsync(a, webhookId, ct);
+                        return true;
+                    }, ct);
+                }
+                catch (Exception ex) when (ex is FigmaException or FigmaAccountNeededException)
+                {
+                    // Figma stops a webhook whose events are refused, and events for a site that doesn't sync are.
+                }
+
+                source.WebhookId = null;
+                source.ProtectedWebhookPasscode = null;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        if (source.SyncComments)
+        {
+            syncs.Kick(docId);
+        }
+
+        return TypedResults.Ok(ToResponse(source, inProduct));
+    }
+
+    /// <summary>
+    /// Figma's FILE_COMMENT webhook: the file has a new comment (or reply), so its site syncs now. The passcode proves the
+    /// event is Figma's; a wrong one is answered 400, which makes Figma stop sending.
+    /// </summary>
+    private static async Task<IResult> WebhookAsync(HttpRequest http, PinmeldDbContext db, IntegrationSecrets secrets, FigmaCommentSyncService syncs, CancellationToken ct)
+    {
+        JsonElement body;
+        try
+        {
+            body = await JsonSerializer.DeserializeAsync<JsonElement>(http.Body, cancellationToken: ct);
+        }
+        catch (JsonException)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        string? Text(string name) => body.ValueKind == JsonValueKind.Object && body.TryGetProperty(name, out var v)
+            ? v.ValueKind == JsonValueKind.String ? v.GetString() : v.ValueKind == JsonValueKind.Number ? v.GetRawText() : null
+            : null;
+        var webhookId = Text("webhook_id");
+        var passcode = Text("passcode") ?? "";
+        var source = webhookId is { Length: > 0 and <= 64 }
+            ? await db.FigmaSiteSources.AsNoTracking().SingleOrDefaultAsync(s => s.WebhookId == webhookId && s.SyncComments, ct)
+            : null;
+        if (source?.ProtectedWebhookPasscode is not { } protectedPasscode
+            || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(secrets.Unprotect(protectedPasscode)), System.Text.Encoding.UTF8.GetBytes(passcode)))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (Text("event_type") == "FILE_COMMENT")
+        {
+            syncs.Kick(source.DocId);
+        }
+
+        return TypedResults.Ok();
+    }
+
+    internal static async Task<IResult> ImportAsync(
         Guid docId, ImportFigmaSiteRequest request, HttpRequest http, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
         FigmaService figma, FigmaSiteBuilder builder, IMediaStore store, StorageMeter meter, SiteScanner scanner, DocIndexer indexer,
         IOptions<SiteOptions> options, IConfiguration configuration, AuditLog audit, TimeProvider clock, ILogger<FigmaSiteBuilder> logger, CancellationToken ct)

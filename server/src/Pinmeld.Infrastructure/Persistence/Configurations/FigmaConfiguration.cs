@@ -104,8 +104,29 @@ internal sealed class FigmaSiteSourceConfiguration : IEntityTypeConfiguration<Fi
         builder.Property(s => s.StartNodeId).HasMaxLength(FigmaFrame.MaxNodeIdLength);
         builder.Property(s => s.Version).HasMaxLength(64);
         builder.Property(s => s.Screens).HasMaxLength(200_000);
+        builder.Property(s => s.SiteOrigin).HasMaxLength(300);
+        builder.Property(s => s.SyncError).HasMaxLength(1000);
+        builder.Property(s => s.WebhookId).HasMaxLength(64);
+        builder.Property(s => s.ProtectedWebhookPasscode).HasMaxLength(1000);
         builder.HasIndex(s => s.OrganizationId);
         builder.HasIndex(s => s.FileKey);
         builder.HasOne<Doc>().WithOne().HasForeignKey<FigmaSiteSource>(s => s.DocId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class FigmaCommentConfiguration : IEntityTypeConfiguration<FigmaComment>
+{
+    public void Configure(EntityTypeBuilder<FigmaComment> builder)
+    {
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.FigmaId).HasMaxLength(64);
+        builder.Property(c => c.Origin).HasMaxLength(16);
+        builder.Property(c => c.AuthorName).HasMaxLength(200);
+        builder.Property(c => c.AuthorAvatarUrl).HasMaxLength(1000);
+        builder.HasIndex(c => new { c.DocId, c.FigmaId }).IsUnique();
+        builder.HasIndex(c => c.AnnotationId);
+        builder.HasIndex(c => c.ReplyId);
+        builder.HasOne<Doc>().WithMany().HasForeignKey(c => c.DocId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Annotation>().WithMany().HasForeignKey(c => c.AnnotationId).OnDelete(DeleteBehavior.Cascade);
     }
 }

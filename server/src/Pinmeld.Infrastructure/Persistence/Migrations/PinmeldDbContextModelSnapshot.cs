@@ -1646,6 +1646,66 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.ToTable("SiteVersions");
                 });
 
+            modelBuilder.Entity("Pinmeld.Domain.Figma.FigmaComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AnnotationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AuthorAvatarUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AuthorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("DocId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FigmaId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PostedWithUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ReplyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ResolvedNoted")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnnotationId");
+
+                    b.HasIndex("ReplyId");
+
+                    b.HasIndex("DocId", "FigmaId")
+                        .IsUnique();
+
+                    b.ToTable("FigmaComments");
+                });
+
             modelBuilder.Entity("Pinmeld.Domain.Figma.FigmaConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1862,6 +1922,9 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DocId")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("CommentsSyncedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FileKey")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1881,16 +1944,38 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ProtectedWebhookPasscode")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Screens")
                         .IsRequired()
                         .HasMaxLength(200000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SiteOrigin")
+                        .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("StartNodeId")
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("SyncComments")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SyncError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("SyncSince")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Version")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WebhookId")
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
@@ -3201,6 +3286,21 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Pinmeld.Domain.Docs.SiteVersion", b =>
                 {
+                    b.HasOne("Pinmeld.Domain.Docs.Doc", null)
+                        .WithMany()
+                        .HasForeignKey("DocId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pinmeld.Domain.Figma.FigmaComment", b =>
+                {
+                    b.HasOne("Pinmeld.Domain.Annotations.Annotation", null)
+                        .WithMany()
+                        .HasForeignKey("AnnotationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Pinmeld.Domain.Docs.Doc", null)
                         .WithMany()
                         .HasForeignKey("DocId")

@@ -4,6 +4,7 @@ namespace Pinmeld.Api.Auth;
 /// Requires the <see cref="CsrfHeader.Name"/> header on state-changing requests that rely on the session cookie.
 /// Bearer-token requests are exempt, because they can't be forged cross-site; so are hosted-site uploads with an upload token
 /// (<see cref="Features.Sites.SiteUploadTokens"/>), which don't use the cookie and carry a header no cross-site form can send.
+/// So is Figma's webhook, which is anonymous (it never acts as anyone signed in) and proves itself with its passcode.
 /// </summary>
 internal sealed class CsrfMiddleware(RequestDelegate next)
 {
@@ -14,7 +15,8 @@ internal sealed class CsrfMiddleware(RequestDelegate next)
             || request.Path.StartsWithSegments("/auth/logout", StringComparison.OrdinalIgnoreCase);
         var isSafeMethod = HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method);
         var usesBearer = request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-            || request.Headers.ContainsKey(Features.Sites.SiteUploadTokens.Header);
+            || request.Headers.ContainsKey(Features.Sites.SiteUploadTokens.Header)
+            || request.Path.Equals(Features.Figma.FigmaSiteEndpoints.WebhookPath, StringComparison.OrdinalIgnoreCase);
 
         if (isProtectedPath && !isSafeMethod && !usesBearer && !request.Headers.ContainsKey(CsrfHeader.Name))
         {

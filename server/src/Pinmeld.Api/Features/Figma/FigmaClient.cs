@@ -29,6 +29,11 @@ internal sealed record FigmaFileMeta(string Name, string Version, DateTime? Last
 /// <summary>A top-level frame on one of a file's pages.</summary>
 internal sealed record FigmaFrameInfo(string NodeId, string Name, string Page, double Width, double Height);
 
+/// <summary>A Figma comment. Where it is: <paramref name="NodeId"/> and an offset in that node, or (without a node) a point on the Figma page.</summary>
+internal sealed record FigmaCommentInfo(
+    string Id, string? ParentId, string Message, string UserId, string UserHandle, string? UserAvatar, DateTime CreatedAt, DateTime? ResolvedAt,
+    string? NodeId, double? X, double? Y);
+
 internal sealed record FigmaFileFrames(FigmaFileMeta Meta, IReadOnlyList<FigmaFrameInfo> Frames);
 
 /// <summary>
@@ -145,6 +150,86 @@ internal sealed partial class FigmaClient(IHttpClientFactory http)
         }
 
         return found;
+    }
+
+    /// <summary>Every comment on the file, replies included, oldest first.</summary>
+    public async Task<IReadOnlyList<FigmaCommentInfo>> CommentsAsync(FigmaAuth auth, string fileKey, CancellationToken ct)
+    {
+        var comments = (await GetAsync(auth, $"/v1/files/{E(fileKey)}/comments", ct))?["comments"]?.AsArray() ?? [];
+        return [.. comments.OfType<JsonNode>().Select(Comment).OfType<FigmaCommentInfo>().OrderBy(c => c.CreatedAt)];
+    }
+
+    /// <summary>Posts a comment, at a point of a frame, or a reply to <paramref name="replyTo"/> (a comment, never a reply). Gives the new comment.</summary>
+    public async Task<FigmaCommentInfo> PostCommentAsync(
+        FigmaAuth auth, string fileKey, string message, string? replyTo, (string NodeId, double X, double Y)? at, CancellationToken ct)
+    {
+        var body = new JsonObject { ["message"] = message };
+        if (replyTo is not null)
+        {
+            body["comment_id"] = replyTo;
+        }
+        else if (at is { } point)
+        {
+            body["client_meta"] = new JsonObject { ["node_id"] = point.NodeId, ["node_offset"] = new JsonObject { ["x"] = point.X, ["y"] = point.Y } };
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Api}/v1/files/{E(fileKey)}/comments")
+        {
+            Content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
+        };
+        return Comment(await SendAsync(auth, request, ct)) ?? throw new FigmaException("Figma didn't say which comment it made.");
+    }
+
+    /// <summary>Deletes a comment; Figma lets only the account that wrote it.</summary>
+    public async Task DeleteCommentAsync(FigmaAuth auth, string fileKey, string commentId, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"{Api}/v1/files/{E(fileKey)}/comments/{E(commentId)}");
+        await SendAsync(auth, request, ct);
+    }
+
+    /// <summary>Asks Figma to tell <paramref name="endpoint"/> about the file's new comments. Gives the webhook's id.</summary>
+    public async Task<string> CreateWebhookAsync(FigmaAuth auth, string fileKey, string endpoint, string passcode, CancellationToken ct)
+    {
+        var body = new JsonObject
+        {
+            ["event_type"] = "FILE_COMMENT", ["context"] = "file", ["context_id"] = fileKey, ["endpoint"] = endpoint, ["passcode"] = passcode,
+            ["description"] = "Pinmeld: comments on the site built from this file",
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Api}/v2/webhooks")
+        {
+            Content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
+        };
+        var answer = await SendAsync(auth, request, ct);
+        return answer?["id"]?.ToString() is { Length: > 0 } id ? id : throw new FigmaException("Figma didn't say which webhook it made.");
+    }
+
+    public async Task DeleteWebhookAsync(FigmaAuth auth, string webhookId, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"{Api}/v2/webhooks/{E(webhookId)}");
+        await SendAsync(auth, request, ct);
+    }
+
+    private static FigmaCommentInfo? Comment(JsonNode? c)
+    {
+        if (c?["id"]?.ToString() is not { Length: > 0 } id)
+        {
+            return null;
+        }
+
+        var meta = c["client_meta"];
+        var offset = meta?["node_offset"];
+        return new FigmaCommentInfo(
+            id,
+            c["parent_id"]?.ToString() is { Length: > 0 } parent ? parent : null,
+            c["message"]?.GetValue<string>() ?? "",
+            c["user"]?["id"]?.ToString() ?? "",
+            c["user"]?["handle"]?.GetValue<string>() ?? "Someone",
+            c["user"]?["img_url"]?.GetValue<string>(),
+            Date(c["created_at"]) ?? DateTime.UnixEpoch,
+            Date(c["resolved_at"]),
+            meta?["node_id"]?.GetValue<string>(),
+            offset?["x"]?.GetValue<double>() ?? meta?["x"]?.GetValue<double>(),
+            offset?["y"]?.GetValue<double>() ?? meta?["y"]?.GetValue<double>());
     }
 
     /// <summary>Renders frames as PNGs at <paramref name="scale"/> and gives the addresses to download them from (null where a render failed).</summary>

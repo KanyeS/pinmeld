@@ -29,6 +29,14 @@ public sealed record FigmaSiteSourceDto(string FileKey, string FileName, string?
 
 public sealed record FigmaSiteDto(int? LiveVersion, FigmaSiteSourceDto? Figma);
 
+public sealed record FigmaSyncDto(bool SyncComments, bool Webhook, bool CanSync, string? SyncError);
+
+public sealed record SyncedReplyDto(Guid Id, string Body, AuthorDto Author, int Version);
+
+public sealed record SyncedCommentDto(Guid Id, string Body, string Status, string Via, AuthorDto Author, int Version, JsonElement Geometry, List<SyncedReplyDto> Replies);
+
+public sealed record SyncedPageDto(string PageUrl, List<SyncedCommentDto> Annotations);
+
 public sealed record FigmaConnectionDto(bool AppAvailable, bool Exists, bool HasToken, string? TokenLogin, bool AllProjects, List<Guid> ProjectIds);
 
 /// <summary>Figma: connecting accounts, linking files, rendering frames once per file version, and who can see them.</summary>
@@ -423,11 +431,253 @@ public sealed class FigmaTests(PinmeldApiFactory factory)
 
         var key = Key();
         var version = "500";
+        InstallPrototype(key, () => version);
+
+        await viewer.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = $"https://www.figma.com/proto/{key}/Shop" }).ExpectAsync(HttpStatusCode.Forbidden);
+        await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = "https://example.com/proto/x" }).ExpectAsync(HttpStatusCode.BadRequest);
+        await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { }).ExpectAsync(HttpStatusCode.BadRequest); // nothing to build again yet
+
+        var reads = factory.Outbound.To($"{Api}/v1/files/{key}").Count() + factory.Outbound.To($"{Api}/v1/images/{key}").Count();
+        using (var built = await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = $"https://www.figma.com/proto/{key}/Shop?node-id=0-2" }))
+        {
+            var upload = await built.ReadAsync<SiteUploadDto>(HttpStatusCode.Created);
+            Assert.Equal((1, "clean"), (upload.Version!.Number, upload.Version.ScanStatus));
+        }
+
+        // Three questions to Figma: the pages, the frames' contents, their pictures.
+        Assert.Equal(reads + 3, factory.Outbound.To($"{Api}/v1/files/{key}").Count() + factory.Outbound.To($"{Api}/v1/images/{key}").Count());
+
+        // The prototype's starting point is index.html; the other frames are named by node id. The notes page isn't in it.
+        var site = await (await viewer.GetAsync(new Uri($"/api/docs/{siteId}/site", UriKind.Relative))).ReadAsync<FigmaSiteDto>();
+        Assert.Equal((1, key, "500"), (site.LiveVersion, site.Figma!.FileKey, site.Figma.Version));
+        Assert.Equal(["index.html:2:1", "2-2.html:2:2", "2-3.html:2:3"], site.Figma.Screens.Select(s => $"{s.Path}:{s.NodeId}"));
+
+        var home = await SiteFileAsync(siteId, 1, "index.html");
+        Assert.Contains("<img src=\"figma/2-1.png\" alt=\"Home\" width=\"400\" height=\"800\">", home);
+        Assert.Contains("<a class=\"hot\" href=\"2-2.html\" style=\"left:20px;top:100px;width:120px;height:40px\" aria-label=\"Shop now\"", home);
+        Assert.Contains("href=\"https://example.com/docs\" target=\"_blank\" rel=\"noopener noreferrer\"", home);
+        Assert.Contains(">Shop now</p>", home);
+        Assert.DoesNotContain("javascript:", home);
+        Assert.DoesNotContain("2-3.html", home); // the hidden layer's link
+
+        // Back goes to the one page that leads here; the old-style link still works.
+        var product = await SiteFileAsync(siteId, 1, "2-2.html");
+        Assert.Contains("href=\"./\" style=\"left:10px;top:10px;width:24px;height:24px\" aria-label=\"Back\"", product);
+        Assert.Contains("href=\"2-3.html\"", product);
+
+        // Text from Figma is only ever text, and no page has any script.
+        var about = await SiteFileAsync(siteId, 1, "2-3.html");
+        Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt; &amp; more", about);
+        foreach (var page in new[] { home, product, about })
+        {
+            Assert.DoesNotContain("<script", page, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Equal(Png($"/{key}/500/2-1.png"), await SiteBytesAsync(siteId, 1, "figma/2-1.png"));
+
+        // Built again from the same file and frame, at the file's new version.
+        version = "501";
+        using (var again = await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { }))
+        {
+            Assert.Equal(2, (await again.ReadAsync<SiteUploadDto>(HttpStatusCode.Created)).Version!.Number);
+        }
+
+        Assert.Equal(Png($"/{key}/501/2-1.png"), await SiteBytesAsync(siteId, 2, "figma/2-1.png"));
+    }
+
+    [Fact]
+    public async Task A_sites_comments_are_kept_in_step_with_its_figma_files_both_ways_without_echoes()
+    {
+        InstallMe();
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        var projectId = (await Scenario.CreateProjectAsync(admin, org.Id)).Id;
+        using var _a = admin;
+        await admin.PutJsonAsync($"/api/orgs/{org.Id}/figma", new { token = "figd_renders" }).ExpectAsync(HttpStatusCode.OK);
+        var key = Key();
+        InstallPrototype(key, () => "700");
+
+        // Figma's comments on the file: what it has, what Pinmeld posts, and what Pinmeld deletes.
+        var figma = new List<Dictionary<string, object?>>();
+        var next = 100;
+        Dictionary<string, object?> FigmaComment(string id, string? parent, string message, string user, object? meta = null) => new()
+        {
+            ["id"] = id, ["parent_id"] = parent ?? "", ["message"] = message, ["created_at"] = "2026-12-13T09:00:00Z", ["resolved_at"] = null,
+            ["user"] = new { id = user, handle = user == "u-dana" ? "dana" : "pinmeld", img_url = "https://s3.figma.test/dana.png" }, ["client_meta"] = meta,
+        };
+        factory.Outbound.Responders[$"{Api}/v1/files/{key}/comments"] = (request, body) =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                lock (figma)
+                {
+                    return Json(new { comments = figma.ToList() });
+                }
+            }
+
+            if (request.Method == HttpMethod.Delete)
+            {
+                return Json(new { });
+            }
+
+            var posted = JsonDocument.Parse(body).RootElement;
+            var parent = posted.TryGetProperty("comment_id", out var p) ? p.GetString() : null;
+            var made = FigmaComment($"c{next++}", parent, posted.GetProperty("message").GetString()!, "u-pinmeld",
+                posted.TryGetProperty("client_meta", out var meta) ? JsonSerializer.Deserialize<object>(meta.GetRawText()) : null);
+            lock (figma)
+            {
+                figma.Add(made);
+            }
+
+            return Json(made);
+        };
+
+        // A site in General can't sync: comments from Figma need a product.
+        using (var general = await admin.PostJsonAsync($"/api/orgs/{org.Id}/docs", new { title = $"General {Guid.NewGuid():N}", kind = "site" }))
+        {
+            var generalId = (await general.ReadAsync<DocSummaryDto>(HttpStatusCode.Created)).Id;
+            await admin.PostJsonAsync($"/api/figma/sites/{generalId}", new { url = $"https://www.figma.com/proto/{key}/Shop" }).ExpectAsync(HttpStatusCode.Created);
+            await admin.PutJsonAsync($"/api/figma/sites/{generalId}/sync", new { syncComments = true }).ExpectAsync(HttpStatusCode.Conflict);
+        }
+
+        using var created = await admin.PostJsonAsync($"/api/orgs/{org.Id}/docs", new { title = $"Shop {Guid.NewGuid():N}", kind = "site", projectId });
+        var siteId = (await created.ReadAsync<DocSummaryDto>(HttpStatusCode.Created)).Id;
+        await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = $"https://www.figma.com/proto/{key}/Shop" }).ExpectAsync(HttpStatusCode.Created);
+        var siteUrl = (await (await admin.GetAsync(new Uri($"/api/docs/{siteId}/site", UriKind.Relative))).ReadAsync<SiteDto>()).Url;
+
+        // Dana commented in Figma on Product, and replied to herself.
+        lock (figma)
+        {
+            figma.Add(FigmaComment("c1", null, "Price is too small", "u-dana", new { node_id = "2:2", node_offset = new { x = 100.0, y = 200.0 } }));
+            figma.Add(FigmaComment("c2", "c1", "And grey", "u-dana"));
+        }
+
+        using (var on = await admin.PutJsonAsync($"/api/figma/sites/{siteId}/sync", new { syncComments = true }))
+        {
+            var sync = await on.ReadAsync<FigmaSyncDto>();
+            Assert.Equal((true, false, true), (sync.SyncComments, sync.Webhook, sync.CanSync)); // no https address for Figma to call here
+        }
+
+        var syncs = factory.Services.GetRequiredService<Pinmeld.Api.Features.Figma.FigmaCommentSyncService>();
+        await syncs.RunOneAsync(siteId, CancellationToken.None);
+
+        async Task<List<SyncedCommentDto>> PageAsync(string path)
+        {
+            using var page = await admin.GetAsync(new Uri($"/api/live/annotations?url={Uri.EscapeDataString($"http://localhost{siteUrl}{path}")}", UriKind.Relative));
+            return [.. (await page.ReadAsync<List<SyncedPageDto>>()).SelectMany(p => p.Annotations)];
+        }
+
+        var fromFigma = Assert.Single(await PageAsync("2-2.html"));
+        Assert.Equal(("Price is too small", "Figma", "dana", Guid.Empty), (fromFigma.Body, fromFigma.Via, fromFigma.Author.DisplayName, fromFigma.Author.Id));
+        Assert.Equal(0.25, fromFigma.Geometry.GetProperty("point").GetProperty("x").GetDouble()); // 100 of the frame's 400
+        var danaReply = Assert.Single(fromFigma.Replies);
+        Assert.Equal(("And grey", "dana"), (danaReply.Body, danaReply.Author.DisplayName));
+
+        // Pinmeld replies and comments go to Figma, signed, as the admin has no Figma account of their own.
+        await admin.PostJsonAsync($"/api/annotations/{fromFigma.Id}/replies", new { body = "Fixing it" }).ExpectAsync(HttpStatusCode.Created);
+        using (var mine = await admin.PostJsonAsync($"/api/projects/{projectId}/live/annotations", new
+        {
+            url = $"http://localhost{siteUrl}", kind = "Pin", body = "Hero needs a photo", viewportWidth = 1000,
+            anchor = new { element = new { path = new[] { "main.frame" }, tag = "main", box = new { x = 300, y = 0, width = 400, height = 800 } } },
+            geometry = new { kind = "Pin", point = new { x = 0.5, y = 0.25 } },
+        }))
+        {
+            mine.EnsureSuccessStatusCode();
+        }
+
+        await syncs.RunOneAsync(siteId, CancellationToken.None);
+        Dictionary<string, object?>[] Posted()
+        {
+            lock (figma)
+            {
+                return [.. figma.Where(c => (string)c["id"]! is not ("c1" or "c2"))];
+            }
+        }
+
+        var posts = Posted();
+        Assert.Equal(2, posts.Length);
+        var reply = posts.Single(c => (string)c["parent_id"]! == "c1");
+        Assert.StartsWith("Fixing it\n\n— ", (string)reply["message"]!);
+        Assert.EndsWith(" via Pinmeld", (string)reply["message"]!);
+        var hero = posts.Single(c => (string)c["parent_id"]! == "");
+        var at = JsonSerializer.Serialize(hero["client_meta"]);
+        Assert.Contains("\"node_id\":\"2:1\"", at);
+        Assert.Contains("\"x\":200", at); // the frame is centred in a 1000px window: 300 + 200 - 300
+        Assert.Contains("\"y\":200", at);
+
+        // What Pinmeld posted isn't brought back.
+        await syncs.RunOneAsync(siteId, CancellationToken.None);
+        Assert.Equal(["Hero needs a photo"], (await PageAsync("")).Select(c => c.Body));
+        Assert.Equal(["And grey", "Fixing it"], (await PageAsync("2-2.html")).Single().Replies.Select(r => r.Body).Order());
+        Assert.Equal(2, Posted().Length);
+
+        // Resolved in Pinmeld: said in Figma. Resolved in Figma: resolved in Pinmeld.
+        await admin.PatchJsonAsync($"/api/annotations/{fromFigma.Id}", new { version = fromFigma.Version, status = "Resolved" }).ExpectAsync(HttpStatusCode.OK);
+        lock (figma)
+        {
+            figma.Single(c => (string)c["id"]! == (string)hero["id"]!)["resolved_at"] = "2026-12-13T10:00:00Z";
+        }
+
+        await syncs.RunOneAsync(siteId, CancellationToken.None);
+        Assert.Contains(Posted(), c => (string)c["parent_id"]! == "c1" && ((string)c["message"]!).StartsWith("Resolved in Pinmeld by ", StringComparison.Ordinal));
+        Assert.Equal("Resolved", (await PageAsync("")).Single().Status);
+        await syncs.RunOneAsync(siteId, CancellationToken.None);
+        Assert.Equal(3, Posted().Length); // said once
+
+        // Deleting Pinmeld's reply deletes it in Figma.
+        var fixing = (await PageAsync("2-2.html")).Single().Replies.Single(r => r.Body == "Fixing it");
+        await admin.DeleteAsync(new Uri($"/api/replies/{fixing.Id}?version={fixing.Version}", UriKind.Relative)).ExpectAsync(HttpStatusCode.NoContent);
+        await syncs.RunOneAsync(siteId, CancellationToken.None);
+        Assert.Contains(factory.Outbound.To($"{Api}/v1/files/{key}/comments/{reply["id"]}"), r => r.Request.Method == HttpMethod.Delete);
+    }
+
+    [Fact]
+    public async Task Figmas_webhook_is_believed_only_with_its_passcode()
+    {
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        using var _a = admin;
+        using var created = await admin.PostJsonAsync($"/api/orgs/{org.Id}/docs", new { title = $"Hooked {Guid.NewGuid():N}", kind = "site" });
+        var siteId = (await created.ReadAsync<DocSummaryDto>(HttpStatusCode.Created)).Id;
+        var webhookId = $"{Random.Shared.Next(1_000_000, 9_999_999)}";
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Pinmeld.Infrastructure.Persistence.PinmeldDbContext>();
+            var secrets = scope.ServiceProvider.GetRequiredService<Pinmeld.Api.Features.Notifications.IntegrationSecrets>();
+            db.FigmaSiteSources.Add(new Pinmeld.Domain.Figma.FigmaSiteSource
+            {
+                DocId = siteId, OrganizationId = org.Id, FileKey = Key(), FileName = "Shop", ImportedByUserId = Guid.NewGuid(), SyncComments = true,
+                WebhookId = webhookId, ProtectedWebhookPasscode = secrets.Protect("right-passcode"),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        // Figma's servers send no cookie, no CSRF header and no Origin.
+        using var figma = factory.CreateClient();
+        async Task<HttpStatusCode> SendAsync(object body)
+        {
+            using var response = await figma.PostAsync(new Uri("/api/figma/webhook", UriKind.Relative),
+                new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+            return response.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, await SendAsync(new { event_type = "FILE_COMMENT", webhook_id = webhookId, passcode = "wrong" }));
+        Assert.Equal(HttpStatusCode.BadRequest, await SendAsync(new { event_type = "FILE_COMMENT", webhook_id = "123", passcode = "right-passcode" }));
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(new { event_type = "PING", webhook_id = webhookId, passcode = "right-passcode" }));
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(new { event_type = "FILE_COMMENT", webhook_id = webhookId, passcode = "right-passcode", file_key = "x" }));
+    }
+
+    /// <summary>
+    /// A fake Figma prototype: a notes page, then a flow page starting at Home (2:1), whose button goes to Product (2:2),
+    /// which goes Back and (old-style) to About (2:3).
+    /// </summary>
+    private void InstallPrototype(string key, Func<string> version)
+    {
         static object Box(double x, double y, double w, double h) => new { x, y, width = w, height = h };
         static object Click(params object[] actions) => new { trigger = new { type = "ON_CLICK" }, actions };
         factory.Outbound.Responders[$"{Api}/v1/files/{key}"] = (_, _) => Json(new
         {
-            name = "Shop", version,
+            name = "Shop", version = version(),
             document = new
             {
                 children = new object[]
@@ -497,57 +747,6 @@ public sealed class FigmaTests(PinmeldApiFactory factory)
         };
         factory.Outbound.Responders[$"{ImageHost}/{key}/"] = (request, _) =>
             new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Png(request.RequestUri!.AbsolutePath)) };
-
-        await viewer.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = $"https://www.figma.com/proto/{key}/Shop" }).ExpectAsync(HttpStatusCode.Forbidden);
-        await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = "https://example.com/proto/x" }).ExpectAsync(HttpStatusCode.BadRequest);
-        await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { }).ExpectAsync(HttpStatusCode.BadRequest); // nothing to build again yet
-
-        var reads = factory.Outbound.To($"{Api}/v1/files/{key}").Count() + factory.Outbound.To($"{Api}/v1/images/{key}").Count();
-        using (var built = await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = $"https://www.figma.com/proto/{key}/Shop?node-id=0-2" }))
-        {
-            var upload = await built.ReadAsync<SiteUploadDto>(HttpStatusCode.Created);
-            Assert.Equal((1, "clean"), (upload.Version!.Number, upload.Version.ScanStatus));
-        }
-
-        // Three questions to Figma: the pages, the frames' contents, their pictures.
-        Assert.Equal(reads + 3, factory.Outbound.To($"{Api}/v1/files/{key}").Count() + factory.Outbound.To($"{Api}/v1/images/{key}").Count());
-
-        // The prototype's starting point is index.html; the other frames are named by node id. The notes page isn't in it.
-        var site = await (await viewer.GetAsync(new Uri($"/api/docs/{siteId}/site", UriKind.Relative))).ReadAsync<FigmaSiteDto>();
-        Assert.Equal((1, key, "500"), (site.LiveVersion, site.Figma!.FileKey, site.Figma.Version));
-        Assert.Equal(["index.html:2:1", "2-2.html:2:2", "2-3.html:2:3"], site.Figma.Screens.Select(s => $"{s.Path}:{s.NodeId}"));
-
-        var home = await SiteFileAsync(siteId, 1, "index.html");
-        Assert.Contains("<img src=\"figma/2-1.png\" alt=\"Home\" width=\"400\" height=\"800\">", home);
-        Assert.Contains("<a class=\"hot\" href=\"2-2.html\" style=\"left:20px;top:100px;width:120px;height:40px\" aria-label=\"Shop now\"", home);
-        Assert.Contains("href=\"https://example.com/docs\" target=\"_blank\" rel=\"noopener noreferrer\"", home);
-        Assert.Contains(">Shop now</p>", home);
-        Assert.DoesNotContain("javascript:", home);
-        Assert.DoesNotContain("2-3.html", home); // the hidden layer's link
-
-        // Back goes to the one page that leads here; the old-style link still works.
-        var product = await SiteFileAsync(siteId, 1, "2-2.html");
-        Assert.Contains("href=\"index.html\" style=\"left:10px;top:10px;width:24px;height:24px\" aria-label=\"Back\"", product);
-        Assert.Contains("href=\"2-3.html\"", product);
-
-        // Text from Figma is only ever text, and no page has any script.
-        var about = await SiteFileAsync(siteId, 1, "2-3.html");
-        Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt; &amp; more", about);
-        foreach (var page in new[] { home, product, about })
-        {
-            Assert.DoesNotContain("<script", page, StringComparison.OrdinalIgnoreCase);
-        }
-
-        Assert.Equal(Png($"/{key}/500/2-1.png"), await SiteBytesAsync(siteId, 1, "figma/2-1.png"));
-
-        // Built again from the same file and frame, at the file's new version.
-        version = "501";
-        using (var again = await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { }))
-        {
-            Assert.Equal(2, (await again.ReadAsync<SiteUploadDto>(HttpStatusCode.Created)).Version!.Number);
-        }
-
-        Assert.Equal(Png($"/{key}/501/2-1.png"), await SiteBytesAsync(siteId, 2, "figma/2-1.png"));
     }
 
     private async Task<byte[]> SiteBytesAsync(Guid siteId, int version, string path)

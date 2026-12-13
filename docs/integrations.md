@@ -333,6 +333,14 @@ Setting it up takes three steps.
 
 Each site page shows its frame's picture. The prototype's click actions become real links: *Navigate to*, *Swap*, *Open overlay* (opened as its own page), *Back* and *Open link*. Back goes to the one page that leads there, or to the front page when several do. The frame's text is laid over the picture, see-through, so it can be selected and commented on. The pages contain no script, and the site is checked and served like any uploaded site. **Build again** makes a new version from the file as it is now. Pages are named after their frames' node ids, so a renamed frame keeps its page and its comments. A site has at most 60 pages.
 
+**Comments in step with Figma:** on a site built from Figma, **Keep comments in step with Figma** brings the Figma file's comments onto the site, and sends the site's comments to Figma.
+- **From Figma:** each comment shows on the page of the frame it's pinned to, marked *via Figma*, and its replies come with it. If the person who wrote it has connected their Figma account, it shows as theirs; otherwise it shows their Figma name. A comment resolved in Figma is resolved in Pinmeld.
+- **To Figma:** comments made on the site after sync is turned on, and replies to synced comments, are posted at the same place in the frame. They're posted as the author's own Figma account if they connected one, or otherwise through the organisation's account, signed with their name.
+- **Resolving:** Figma's API can't resolve comments, so resolving a synced comment in Pinmeld adds a "Resolved in Pinmeld by …" reply in Figma.
+- **Deleting:** deleting in Pinmeld deletes the Figma copy when Pinmeld posted it. Figma lets only a comment's author delete it.
+
+Sync needs the site to be in a product's space. Pinmeld asks Figma to tell it about new comments (a webhook), which works when Pinmeld is reachable over https and the account rendering frames can edit the file. Otherwise it checks every minute; set `Figma__CommentSyncSeconds` to change how often.
+
 The rendered frames count towards your storage, as **Figma frames**. Unlinking a file deletes them.
 
 ## Notifications
