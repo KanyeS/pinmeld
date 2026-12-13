@@ -9,8 +9,8 @@ import {
   type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
-import { ChartLine, createElement as createIcon, MessageSquare, Snowflake } from "lucide";
-import { LINK_PATTERN, parseLink } from "../docMarkdown";
+import { ChartLine, createElement as createIcon, MessageSquare, Snowflake, Table2 } from "lucide";
+import { LINK_PATTERN, parseLink, type WikiLink } from "../docMarkdown";
 import type { EditorHooks } from "./hooks";
 
 /**
@@ -225,22 +225,27 @@ class ChartChip extends WidgetType {
   constructor(
     readonly label: string,
     readonly detail: string,
-    readonly frozen: boolean,
+    readonly kind: "live" | "frozen" | "table",
   ) {
     super();
   }
 
   override eq(other: ChartChip) {
-    return other.label === this.label && other.detail === this.detail && other.frozen === this.frozen;
+    return other.label === this.label && other.detail === this.detail && other.kind === this.kind;
   }
 
   toDOM() {
     const chip = document.createElement("span");
     chip.className = "cm-chart-chip";
-    chip.title = this.frozen ? "A frozen chart: its numbers don't change" : "A live chart, drawn when reading";
+    chip.title =
+      this.kind === "frozen"
+        ? "A frozen chart: its numbers don't change"
+        : this.kind === "table"
+          ? "A data source's table or diagram, drawn when reading"
+          : "A live chart, drawn when reading";
     const icon = document.createElement("span");
     icon.className = "cm-comment-chip-icon";
-    icon.append(createIcon(this.frozen ? Snowflake : ChartLine));
+    icon.append(createIcon(this.kind === "frozen" ? Snowflake : this.kind === "table" ? Table2 : ChartLine));
     const text = document.createElement("span");
     text.className = "cm-chip-text";
     text.textContent = this.label;
@@ -255,22 +260,30 @@ class ChartChip extends WidgetType {
   }
 }
 
-/** ![[metric:Name@30d]] and ![[snapshot:id]] show as chips: the chart's name and range, or that it's frozen. */
+/**
+ * ![[metric:Name@30d]] and ![[snapshot:id]] show as chips: the chart's name and range, or that it's frozen; ![[table:...]]
+ * and ![[schema:...]] the table (or source) and what it is.
+ */
 export function chartChips(): Extension {
   return chipPlugin((text, offset) => {
     const chips: Chip[] = [];
     for (const m of text.matchAll(new RegExp(LINK_PATTERN.source, "g"))) {
       const from = offset + m.index;
       const to = from + m[0].length;
-      const link = parseLink(m[2] ?? "", Boolean(m[1]), from, to);
-      if (link?.metric) {
-        chips.push({ from, to, widget: new ChartChip(link.alias ?? link.metric, link.range ?? "", false) });
-      } else if (link?.snapshotId) {
-        chips.push({ from, to, widget: new ChartChip(link.alias ?? "Frozen chart", "", true) });
-      }
+      const widget = chartChip(parseLink(m[2] ?? "", Boolean(m[1]), from, to));
+      if (widget) chips.push({ from, to, widget });
     }
     return chips;
   });
+}
+
+function chartChip(link: WikiLink | null): ChartChip | null {
+  if (link?.metric) return new ChartChip(link.alias ?? link.metric, link.range ?? "", "live");
+  if (link?.snapshotId) return new ChartChip(link.alias ?? "Frozen chart", "", "frozen");
+  const ref = link?.schemaRef;
+  if (!ref) return null;
+  const detail = ref.kind === "table" ? ref.source : ref.table ? `diagram, ${ref.hops} away` : "diagram";
+  return new ChartChip(link.alias ?? ref.table ?? ref.source, detail, "table");
 }
 
 class MentionChip extends WidgetType {

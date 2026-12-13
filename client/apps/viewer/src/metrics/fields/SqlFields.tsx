@@ -5,6 +5,7 @@ import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-
 import { useQuery } from "@tanstack/react-query";
 import { ErrorText } from "@/components/Layout";
 import { type CatalogEntry, metricQueries } from "../metricsApi";
+import { schemaPath } from "../schema/schemaApi";
 import { Chips, Choose, type KindFieldProps, ModeSwitch, type Option, OverSelect, RawQuery, text } from "./common";
 
 interface Measure {
@@ -102,6 +103,15 @@ function SqlBuilderFields({ space, sourceId, query, set, onChart }: Omit<KindFie
         }))}
         onChange={(t) => set({ table: t, measures: [{ fn: "count" }], over })}
       />
+      <a
+        className="self-end pb-2 text-xs text-muted-foreground underline-offset-2 hover:underline"
+        href={schemaPath(space, sourceId, table || undefined)}
+        target="_blank"
+        rel="noreferrer"
+        title="The tables, their columns and how they relate, in a new tab"
+      >
+        Schema map
+      </a>
       {table && (
         <>
           <Chips

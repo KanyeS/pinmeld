@@ -131,6 +131,19 @@
 .doc-reading .doc-metric-embed .metric-chart {
   height: 240px;
 }
+/* ![[table:Source/schema.table]] and ![[schema:Source]]: a data source's table, or its diagram, in a frame. */
+.doc-reading .doc-schema-embed {
+  display: block;
+  margin: 0.6em 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.6em 0.8em;
+  font-size: 0.9rem;
+}
+.doc-reading .doc-schema-embed table {
+  margin: 0;
+  font-size: 0.85rem;
+}
 .doc-comment-card {
   display: block;
   text-decoration: none !important;

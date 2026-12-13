@@ -52,6 +52,7 @@ import {
 } from "./boardModel";
 import { useBoardRange } from "./boardRange";
 import { setText, shiftPosition } from "./noteText";
+import { TableCardNode } from "./TableCard";
 
 /** What a card's node carries: the card as stored. */
 export type CardNode = Node<{ card: Card }, Card["type"]>;
@@ -73,7 +74,7 @@ function Handles() {
 }
 
 /** A card's frame: the outline others' selections show in, handles for arrows, and the resize grips when selected. */
-function Frame({
+export function Frame({
   id,
   selected,
   minWidth = 140,
@@ -702,5 +703,6 @@ export const nodeTypes = {
   column: ColumnCardNode,
   task: TaskCardNode,
   chart: ChartCardNode,
+  table: TableCardNode,
   comment: CommentNodeView,
 };

@@ -43,6 +43,10 @@ function portableLink(link: WikiLink, context: ExportContext): string {
     // A block of its own, so its table is a table even when the link sat inside a line.
     return chart ? `\n\n${chart}\n\n` : linkText(link.alias ?? link.metric ?? "Chart");
   }
+  if (link.schemaRef) {
+    const ref = link.schemaRef;
+    return linkText(link.alias ?? (ref.table ? `${ref.source} ${ref.table}` : ref.source));
+  }
   if (link.commentId) {
     const comment = context.comment(link.commentId);
     return `[${linkText(link.alias ?? comment.label)}](${linkUrl(comment.url)})`;

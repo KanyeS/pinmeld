@@ -35,6 +35,12 @@ internal sealed class SchemaMaps(PinmeldDbContext db, MetricQueryService queries
     /// <summary>The source's map row, made if it has none.</summary>
     public async Task<DataSourceSchema> RowAsync(Guid sourceId, CancellationToken ct)
     {
+        // One made in this request and not saved yet is only in the context's own copy.
+        if (db.DataSourceSchemas.Local.FirstOrDefault(s => s.DataSourceId == sourceId) is { } made)
+        {
+            return made;
+        }
+
         if (await db.DataSourceSchemas.SingleOrDefaultAsync(s => s.DataSourceId == sourceId, ct) is { } row)
         {
             return row;

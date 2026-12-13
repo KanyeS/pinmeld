@@ -292,6 +292,16 @@ export function renderMarkdown(text: string, resolver: LinkResolver): string {
   return md.render(text, { sourceLines: resolver.sourceLines });
 }
 
+/** ![[table:...]] and ![[schema:...]]: a placeholder the viewer draws the table or diagram in; for guests, what it is. */
+function schemaEmbed(link: WikiLink, guest: boolean): string {
+  const ref = link.schemaRef!;
+  const shown = escapeHtml(link.alias ?? (ref.table ? `${ref.source} ${ref.table}` : ref.source));
+  // Structure of a data source is for people in the space: guests see what it is.
+  if (guest)
+    return `<span class="doc-wikilink-text">${shown} (${ref.kind === "table" ? "table" : "schema diagram"})</span>`;
+  return `<span class="doc-schema-embed" data-kind="${ref.kind}" data-source="${escapeHtml(ref.source)}" data-table="${escapeHtml(ref.table ?? "")}" data-hops="${ref.hops}">${shown}</span>`;
+}
+
 /** Charts, comments and tasks: links that aren't to docs. Null for a link to a doc. */
 function specialLink(link: WikiLink, raw: string, guest: boolean): string | null {
   if (link.metric) {
@@ -300,6 +310,7 @@ function specialLink(link: WikiLink, raw: string, guest: boolean): string | null
     if (guest) return `<span class="doc-wikilink-text">${shown} (chart)</span>`;
     return `<span class="doc-metric-embed" data-metric="${escapeHtml(link.metric)}" data-range="${escapeHtml(link.range ?? "")}" data-raw="${escapeHtml(raw)}">${shown}</span>`;
   }
+  if (link.schemaRef) return schemaEmbed(link, guest);
   if (link.snapshotId) {
     return `<span class="doc-metric-embed" data-snapshot-id="${escapeHtml(link.snapshotId)}">${escapeHtml(link.alias ?? "Chart")}</span>`;
   }

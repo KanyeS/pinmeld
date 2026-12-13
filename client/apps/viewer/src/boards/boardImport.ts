@@ -53,7 +53,7 @@ export function isBoardJson(value: unknown): boolean {
 
 const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
-const TYPES: CardType[] = ["doc", "note", "image", "link", "column", "task", "chart"];
+const TYPES: CardType[] = ["doc", "note", "image", "link", "column", "task", "chart", "table"];
 
 /** The board in our JSON export, checked: unknown card types and arrows to missing cards are left out. */
 export function boardFromJson(value: unknown): ImportedBoard {
@@ -145,6 +145,9 @@ function placeCard(
     case "chart":
       // Its numbers came from a data source this board may not reach: it comes back as what it showed.
       return note("Chart");
+    case "table":
+      // Its data source may not be this organisation's: it comes back as the columns it listed.
+      return note("Table");
     default:
       return note("Picture");
   }

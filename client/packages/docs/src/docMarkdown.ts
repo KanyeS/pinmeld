@@ -4,6 +4,8 @@
  * <li><code>[[Title]]</code>, <code>[[Folder/Title]]</code>, <code>[[Title#Heading]]</code>, <code>[[Title|shown text]]</code>, <code>![[embed]]</code></li>
  * <li><code>[[comment:&lt;id&gt;]]</code> links a page comment; <code>[[task:WEB-12]]</code> a task on a kanban</li>
  * <li><code>![[metric:Signups]]</code> (or <code>![[metric:Signups@30d]]</code>) shows a live chart; <code>![[snapshot:&lt;id&gt;]]</code> a frozen one</li>
+ * <li><code>![[table:Shop DB/public.orders]]</code> shows a table's columns from a data source's schema map;
+ * <code>![[schema:Shop DB]]</code> (or <code>![[schema:Shop DB/public.orders~2]]</code>, a table and what's two relations away) its diagram</li>
  * <li><code>#tag</code> at the start of a line or after a space; not headings, not all digits</li>
  * </ul>
  * Nothing in fenced code blocks or inline code counts.
@@ -25,10 +27,23 @@ export interface WikiLink {
   range?: string | null;
   /** For [[snapshot:<id>]]: the frozen chart's id, in lowercase. */
   snapshotId?: string | null;
+  /** For [[table:Source/schema.table]] and [[schema:Source/schema.table~2]]: a data source's table, or its diagram. */
+  schemaRef?: SchemaRef | null;
   embed: boolean;
   /** Where the whole [[…]] is in the text. */
   from: number;
   to: number;
+}
+
+/** A data source's table or diagram, as a doc link names it. */
+export interface SchemaRef {
+  kind: "table" | "schema";
+  /** The data source's name, as written. */
+  source: string;
+  /** schema.table; for a diagram, the table it centres on, if any. */
+  table: string | null;
+  /** For a diagram centred on a table: how many relations away it goes (1 to 3). */
+  hops: number;
 }
 
 export const LINK_PATTERN = /(!)?\[\[([^[\]\n]+?)\]\]/g;
@@ -38,6 +53,8 @@ export const COMMENT_PREFIX = "comment:";
 export const TASK_PREFIX = "task:";
 export const METRIC_PREFIX = "metric:";
 export const SNAPSHOT_PREFIX = "snapshot:";
+export const TABLE_PREFIX = "table:";
+export const SCHEMA_PREFIX = "schema:";
 /** A chart's range in a link: a number and a unit (h, d or y), as the server takes them. */
 export const METRIC_RANGE = /^[0-9]{1,3}[hdy]$/;
 /** A task's key: its kanban's prefix (2–10 capitals or digits, starting with a letter), a dash and a number. */
@@ -70,6 +87,11 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
     const id = inner.slice(SNAPSHOT_PREFIX.length).trim();
     return GUID.test(id) ? { ...NO_TARGET, alias, snapshotId: id.toLowerCase(), embed, from, to } : null;
   }
+  if (lower.startsWith(TABLE_PREFIX) || lower.startsWith(SCHEMA_PREFIX)) {
+    const kind = lower.startsWith(TABLE_PREFIX) ? "table" : "schema";
+    const schemaRef = schemaLink(kind, inner.slice(kind.length + 1));
+    return schemaRef ? { ...NO_TARGET, alias, schemaRef, embed, from, to } : null;
+  }
   let heading: string | null = null;
   const hash = inner.indexOf("#");
   if (hash >= 0) {
@@ -101,6 +123,22 @@ function metricLink(rest: string, alias: string | null, embed: boolean, from: nu
       : null;
   if (!name || name.length > 100 || (range !== null && !METRIC_RANGE.test(range))) return null;
   return { ...NO_TARGET, alias, metric: name, range, embed, from, to };
+}
+
+/** [[table:Source/table]] (a table is required) or [[schema:Source]], [[schema:Source/table]], [[schema:Source/table~2]]. */
+function schemaLink(kind: "table" | "schema", rest: string): SchemaRef | null {
+  let text = rest.trim();
+  let hops = 1;
+  const tilde = /~([1-3])$/.exec(text);
+  if (tilde && kind === "schema") {
+    hops = Number(tilde[1]);
+    text = text.slice(0, -2).trim();
+  }
+  const slash = text.lastIndexOf("/");
+  const source = (slash >= 0 ? text.slice(0, slash) : text).trim();
+  const table = slash >= 0 ? text.slice(slash + 1).trim() || null : null;
+  if (!source || source.length > 100 || (kind === "table" && !table)) return null;
+  return { kind, source, table, hops };
 }
 
 /** Ranges of the text that are code (fenced blocks and inline code), where links and tags don't count. */

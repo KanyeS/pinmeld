@@ -13,7 +13,9 @@ import type { Project } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
+import { navigate } from "@/lib/router";
 import { type DataSource, type DataSourceKind, metricQueries, metricsApi } from "@/metrics/metricsApi";
+import { SCHEMA_KINDS, schemaPath } from "@/metrics/schema/schemaApi";
 
 interface Spaces {
   general: boolean;
@@ -76,6 +78,16 @@ export function DataSourcesSection({ orgId }: { orgId: string }) {
                   {tested[s.id] && <p className="text-xs">{tested[s.id]}</p>}
                 </div>
                 <div className="flex items-center gap-1">
+                  {SCHEMA_KINDS.has(s.kind) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title="Its tables and how they relate"
+                      onClick={() => navigate(schemaPath({ orgId, projectId: null }, s.id))}
+                    >
+                      Schema
+                    </Button>
+                  )}
                   <Button variant="ghost" size="sm" onClick={() => void test(s)}>
                     Test
                   </Button>

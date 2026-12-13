@@ -11,7 +11,7 @@
 
 import * as Y from "yjs";
 
-export type CardType = "doc" | "note" | "image" | "link" | "column" | "task" | "chart";
+export type CardType = "doc" | "note" | "image" | "link" | "column" | "task" | "chart" | "table";
 
 interface CardBase {
   id: string;
@@ -77,7 +77,15 @@ export interface ChartCard extends CardBase {
   range?: string;
 }
 
-export type Card = DocCard | NoteCard | ImageCard | LinkCard | ColumnCard | TaskCard | ChartCard;
+/** A table from a data source's schema map: its columns, live from the stored map. */
+export interface TableCard extends CardBase {
+  type: "table";
+  dataSourceId: string;
+  /** schema.table, or the table alone where the source has no schemas. */
+  table: string;
+}
+
+export type Card = DocCard | NoteCard | ImageCard | LinkCard | ColumnCard | TaskCard | ChartCard | TableCard;
 
 export interface Arrow {
   id: string;
@@ -105,6 +113,7 @@ export const CARD_SIZES: Record<CardType, { w: number; h: number }> = {
   column: { w: 300, h: 400 },
   task: { w: 260, h: 110 },
   chart: { w: 420, h: 260 },
+  table: { w: 260, h: 220 },
 };
 
 /** A kanban's doc card, made big enough to show its columns. */
@@ -203,6 +212,11 @@ export function readCard(id: string, map: Y.Map<unknown>): Card | null {
       const metricId = str(map.get("metricId"));
       return metricId ? { ...base, type, metricId, range: str(map.get("range")) } : null;
     }
+    case "table": {
+      const dataSourceId = str(map.get("dataSourceId"));
+      const table = str(map.get("table"));
+      return dataSourceId && table ? { ...base, type, dataSourceId, table } : null;
+    }
     default:
       return null;
   }
@@ -255,7 +269,8 @@ type NewCard =
   | { type: "link"; url: string; title?: string; description?: string; image?: string }
   | { type: "column"; title?: string }
   | { type: "task"; kanbanId: string; taskId: string; key: string }
-  | { type: "chart"; metricId: string; range?: string };
+  | { type: "chart"; metricId: string; range?: string }
+  | { type: "table"; dataSourceId: string; table: string; h?: number };
 
 /** Adds a card with its top-left corner at (x, y), on top of the others. Returns its id. */
 export function addCard(doc: Y.Doc, at: { x: number; y: number }, card: NewCard): string {
@@ -307,6 +322,10 @@ function setFields(map: Y.Map<unknown>, card: NewCard): void {
     case "chart":
       map.set("metricId", card.metricId);
       if (card.range) map.set("range", card.range);
+      break;
+    case "table":
+      map.set("dataSourceId", card.dataSourceId);
+      map.set("table", card.table);
       break;
   }
 }

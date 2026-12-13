@@ -161,6 +161,18 @@ public sealed class SchemaMapTests(PinmeldApiFactory factory)
         Assert.Equal(3, made.Tables); // orders, customers (confirmed) and categories (suggested, still drawn)
         Assert.Equal("Shop shop.orders", made.Title);
 
+        // A source whose map was never read is read when first opened; this one can't be reached, so it says why.
+        using var other = await admin.PostJsonAsync($"/api/orgs/{org.Id}/data-sources", new
+        {
+            kind = "mysql", name = "Other", settings = new { host = "127.0.0.1", database = "shop", username = "reader" }, secrets = new { },
+            spaces = new { general = true, projectIds = Array.Empty<Guid>() },
+        });
+        var otherSource = await other.ReadAsync<DataSourceDto>(HttpStatusCode.Created);
+        var unread = await (await commenter.GetAsync(new Uri($"/api/orgs/{org.Id}/data-sources/{otherSource.Id}/schema", UriKind.Relative))).ReadAsync<SchemaMapDto>();
+        Assert.Null(unread.ReadAt);
+        Assert.Contains("private network", unread.Error, StringComparison.Ordinal);
+        Assert.Empty(unread.Tables);
+
         // New settings may be another database: the map is read again when opened. This one can't be reached, so the last read stays, with why.
         await admin.PatchJsonAsync($"/api/orgs/{org.Id}/data-sources/{source.Id}", new { settings = new { host = "127.0.0.2", database = "shop", username = "reader" } })
             .ExpectAsync(HttpStatusCode.OK);

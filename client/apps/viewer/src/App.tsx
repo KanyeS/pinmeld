@@ -25,6 +25,7 @@ import { SignInPage } from "./pages/SignInPage";
 const DocsPage = lazy(() => import("./docs/DocsPage").then((m) => ({ default: m.DocsPage })));
 const GraphPage = lazy(() => import("./docs/GraphPage").then((m) => ({ default: m.GraphPage })));
 const TasksPage = lazy(() => import("./kanban/TasksPage").then((m) => ({ default: m.TasksPage })));
+const SchemaPage = lazy(() => import("./metrics/schema/SchemaPage").then((m) => ({ default: m.SchemaPage })));
 const SitesPage = lazy(() => import("./sites/SitesPage").then((m) => ({ default: m.SitesPage })));
 // Share links: for guests, with nothing of the signed-in app.
 const SharePage = lazy(() => import("./pages/SharePage").then((m) => ({ default: m.SharePage })));
@@ -134,6 +135,11 @@ function routes(me: Me): Route<(params: Params) => ReactNode>[] {
       enabled: docsOn,
       page: (p) => <DocsPage key={p.orgId} orgId={param(p, "orgId")} deleted />,
     },
+    {
+      pattern: "/orgs/:orgId/data-sources/:sourceId/schema",
+      enabled: () => !!me.features.dataSources,
+      page: (p) => <SchemaPage orgId={param(p, "orgId")} sourceId={param(p, "sourceId")} />,
+    },
     { pattern: "/orgs/:orgId/graph", enabled: docsOn, page: (p) => <GraphPage orgId={param(p, "orgId")} /> },
     {
       pattern: "/orgs/:orgId/docs/:docId",
@@ -149,13 +155,23 @@ function pageFor(path: string, me: Me): ReactNode {
   const found = findRoute(routes(me), path);
   if (!found) return <NotFound />;
   if (found.route.enabled && !found.route.enabled())
-    return <TurnedOff what={found.route.pattern.startsWith("/tasks") ? "Kanbans are" : "Docs are"} />;
+    return (
+      <TurnedOff
+        what={
+          found.route.pattern.startsWith("/tasks")
+            ? "Kanbans are"
+            : found.route.pattern.includes("/data-sources/")
+              ? "Data sources are"
+              : "Docs are"
+        }
+      />
+    );
   return found.route.page(found.params);
 }
 
 /** Docs and the graph use the whole window; other pages sit in a centred column. */
 function isWide(path: string): boolean {
-  return path.startsWith("/orgs/") && /\/(docs|graph)(\/|$)/.test(path);
+  return path.startsWith("/orgs/") && /\/(docs|graph|schema)(\/|$)/.test(path);
 }
 
 function TurnedOff({ what }: { what: string }) {

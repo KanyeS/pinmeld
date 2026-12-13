@@ -215,8 +215,8 @@ Pinmeld reads PostgreSQL, MySQL (and MariaDB) and SQL Server (and Azure SQL) dat
 **Making a chart.** Pick a **table**, then what to **measure**: a count of rows, or a column's sum, average, largest,
 smallest or distinct values. Then choose over time, along a **date column** (hour by hour for up to three days, else a
 day at a time, in UTC), or as totals. **By** breaks it down by a column of the table, or of a table it refers to:
-Pinmeld follows the foreign keys (up to three, such as orders → customers → regions) and writes the joins, so each row
-of the table is counted once. **Only where** keeps rows whose column is, or contains, a value. Pinmeld writes the SQL,
+Pinmeld follows the foreign keys, and relations an Admin confirmed on the schema map (up to three, such as orders →
+customers → regions), and writes the joins, so each row of the table is counted once. **Only where** keeps rows whose column is, or contains, a value. Pinmeld writes the SQL,
 checking every name against the database's schema, so anyone who can make charts can use the builder.
 
 **Writing SQL.** Organisation Admins can write the query themselves. `@from` and `@to` are the chart's range. A time
@@ -234,6 +234,39 @@ GitHub releases or deployments, drawn as marks on other charts so a dip can be m
 
 A made-up shop's traffic, orders, errors and page times, with no connection needed. It's what the public demo uses, and
 it's handy for trying charts out.
+
+## Schema maps
+
+Databases and Power BI datasets have a **schema map**: their tables and views, columns, keys, indexes and how the
+tables relate. It's structure only, never the data. Open it with **Schema** on the source (in the organisation's
+**Data sources** settings), or **Schema map** in a chart's table picker.
+
+- **Reading it.** Pinmeld reads the database's catalog (never its rows; row counts are the database's own estimates)
+  when the map is first opened, again every day, and whenever an Admin clicks **Read again**. Changing the source's
+  settings reads it again next time it's opened. A map keeps up to 2,000 tables; choose **Schemas** in the source's
+  settings for bigger databases.
+- **What changed.** Each read is compared with the one before: tables and columns added or removed, columns whose type
+  changed or that can now be empty, and foreign keys added or removed. The last 200 changes are listed under
+  **Changes**, and a table card shows *changed* for two weeks after its table did.
+- **Suggested relations.** Many databases don't declare their foreign keys. Pinmeld suggests them from names: a column
+  called `customer_id` or `CustomerId` refers to a table `customer`, `customers`, … whose primary key is one column of the
+  same kind of type. Suggestions are dashed on the diagram and not used by the chart builder until an Admin **confirms**
+  them; an Admin can also **dismiss** them.
+- **Hiding tables.** Admins can hide tables (such as `auth.users`): only Admins see them on the map, and the chart
+  builder doesn't offer them.
+- **Describing tables and columns.** Anyone who can comment in a space the source is shared with can write what a table
+  or column holds. The notes are kept in Pinmeld, not the database, and shown wherever the table is: on the map, on
+  table cards and in docs, so the map is a data dictionary too.
+- **Who sees it.** People in the spaces a source is shared with; organisation Admins see every source's map. Guests and
+  people reading a shared doc from another organisation see what an embed is, not the table.
+
+**On boards.** **Board of the schema** makes a board with a card for each table (up to 80) and an arrow for each
+relation; with a table chosen, **Board** makes one of that table and its neighbours. Table cards show the columns as
+the map last read them, so they keep up as the database changes. Add notes, docs and charts next to them.
+
+**In docs.** `![[table:Shop DB/public.orders]]` shows a table's columns, with their descriptions;
+`![[schema:Shop DB]]` the whole diagram (up to 150 tables), and `![[schema:Shop DB/public.orders~2]]` a table and the
+tables up to two relations away. `Shop DB` is the data source's name.
 
 ## Limits
 

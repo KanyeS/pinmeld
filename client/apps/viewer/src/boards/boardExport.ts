@@ -386,6 +386,11 @@ function outlineLine(item: BoardItem): string[] {
       return [
         `- Chart: ${mdText(item.title)}${item.meta ? ` · ${mdText(item.meta)}` : ""}${body ? ` — ${mdText(body)}` : ""}`,
       ];
+    case "table":
+      return [
+        `- Table: ${mdText(item.title)}${item.meta ? ` · ${mdText(item.meta)}` : ""}`,
+        ...body.split("\n").map((l) => `  - ${mdText(l)}`),
+      ];
     default: {
       const [first = "", ...rest] = body.split("\n");
       return [`- Note: ${mdText(first)}`, ...rest.map((l) => (l.trim() ? `  ${mdText(l)}` : ""))];
@@ -475,12 +480,17 @@ interface Lookups {
   tasks: Map<string, TaskSummary>;
   pictures: Map<string, string | null>;
   charts: Map<string, Pick<BoardItem, "title" | "body" | "meta" | "chart">>;
+  tables: Map<string, Pick<BoardItem, "title" | "body" | "meta">>;
 }
 
 type Placement = Pick<BoardItem, "id" | "type" | "x" | "y" | "w" | "h" | "column">;
 
 /** A card's content, for drawing and listing. */
-function toItem(card: Card, base: Placement, { orgId, origin, docInfo, tasks, pictures, charts }: Lookups): BoardItem {
+function toItem(
+  card: Card,
+  base: Placement,
+  { orgId, origin, docInfo, tasks, pictures, charts, tables }: Lookups,
+): BoardItem {
   switch (card.type) {
     case "doc": {
       const info = docInfo.get(card.docId);
@@ -520,6 +530,8 @@ function toItem(card: Card, base: Placement, { orgId, origin, docInfo, tasks, pi
       const chart = charts.get(card.id);
       return chart ? { ...base, ...chart } : { ...base, title: "A chart you can't see", body: "" };
     }
+    case "table":
+      return { ...base, ...(tables.get(card.id) ?? { title: card.table, body: "" }) };
     default:
       return { ...base, color: card.color, title: card.title, body: "" };
   }
@@ -546,7 +558,8 @@ export async function gatherBoard(options: {
   const docIds = [...new Set(cards.flatMap((c) => (c.type === "doc" ? [c.docId] : [])))];
   const kanbanIds = [...new Set(cards.flatMap((c) => (c.type === "task" ? [c.kanbanId] : [])))];
   const chartCards = cards.flatMap((c) => (c.type === "chart" ? [c] : []));
-  const [previews, graph, taskLists, images, chartList] = await Promise.all([
+  const tableCards = cards.flatMap((c) => (c.type === "table" ? [c] : []));
+  const [previews, graph, taskLists, images, chartList, tables] = await Promise.all([
     docIds.length ? boardApi.cards(boardId, docIds).catch(() => []) : Promise.resolve([]),
     docsApi.graph(orgId).catch(() => null),
     Promise.all(kanbanIds.map((id) => kanbanApi.boardTasks(id).catch(() => [] as TaskSummary[]))),
@@ -564,13 +577,16 @@ export async function gatherBoard(options: {
           ),
         )
       : Promise.resolve([]),
+    tableCards.length
+      ? import("@/metrics/schema/boardTableExport").then((m) => m.tableCardItems(orgId, boardId, tableCards))
+      : Promise.resolve(new Map<string, { title: string; body: string; meta?: string }>()),
   ]);
   const docInfo = new Map(previews.map((d) => [d.id, d]));
   const tasks = new Map(taskLists.flat().map((t) => [`${t.kanbanId}/${t.taskId}`, t]));
   const pictures = new Map(images);
 
   const charts = new Map(chartList.flatMap(([id, item]) => (item ? [[id, item] as const] : [])));
-  const lookups: Lookups = { orgId, origin, docInfo, tasks, pictures, charts };
+  const lookups: Lookups = { orgId, origin, docInfo, tasks, pictures, charts, tables };
   const items: BoardItem[] = cards.map((card) => {
     const at = absolutePosition(card, byId);
     const size = sizes.get(card.id) ?? { w: card.w, h: card.h };

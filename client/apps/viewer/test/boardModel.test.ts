@@ -64,6 +64,17 @@ describe("cards and arrows", () => {
     expect(readCards(doc)).toEqual([]);
   });
 
+  it("keeps a table card's source and table, as the server writes them for a schema's board", () => {
+    const doc = new Y.Doc();
+    const id = addCard(doc, { x: 10, y: 20 }, { type: "table", dataSourceId: "s1", table: "shop.orders" });
+    expect(readCards(doc)).toMatchObject([{ id, type: "table", dataSourceId: "s1", table: "shop.orders", w: 260 }]);
+    const noTable = new Y.Map<unknown>();
+    noTable.set("type", "table");
+    noTable.set("dataSourceId", "s1");
+    cardsOf(doc).set("z", noTable);
+    expect(readCards(doc)).toHaveLength(1);
+  });
+
   it("two people typing in one note both keep their words", () => {
     const { a, b } = pair();
     const id = addCard(a, { x: 0, y: 0 }, { type: "note", text: "plan" });

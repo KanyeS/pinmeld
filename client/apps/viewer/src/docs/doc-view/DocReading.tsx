@@ -123,6 +123,14 @@ export function DocReading(props: DocReadingProps) {
         });
       });
     }
+    // Data sources' tables and diagrams, from their schema maps.
+    let undoSchemas: (() => void) | undefined;
+    if (root.querySelector(".doc-schema-embed")) {
+      void import("@/metrics/schema/DocSchema").then(({ mountDocSchemas }) => {
+        if (gone) return;
+        undoSchemas = mountDocSchemas(root, { orgId, projectId: spaceOf(props.tree, session.docId) });
+      });
+    }
     // Maths, diagrams and code colours.
     void enhance(root, { toBoard: diagramToBoard.current && ((source) => diagramToBoard.current?.(source)) }).then(
       () => {
@@ -135,6 +143,7 @@ export function DocReading(props: DocReadingProps) {
     return () => {
       gone = true;
       undoCharts?.();
+      undoSchemas?.();
     };
   }, [html]);
 
