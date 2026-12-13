@@ -69,7 +69,7 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
 
         if (user.IsSystemAdmin)
         {
-            return await db.Organizations.AnyAsync(o => o.Id == organizationId, cancellationToken) ? Role.Owner : null;
+            return await db.Organizations.AdminCanOpen(user.Id).AnyAsync(o => o.Id == organizationId, cancellationToken) ? Role.Owner : null;
         }
 
         return await db.OrganizationMembers
@@ -283,7 +283,7 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
     internal static async Task<List<(Project Project, Role Role, string OrganizationName)>> VisibleProjectsAsync(User user, PinmeldDbContext db, CancellationToken ct)
     {
         var orgRoles = user.IsSystemAdmin
-            ? await db.Organizations.ToDictionaryAsync(o => o.Id, _ => Role.Owner, ct)
+            ? await db.Organizations.AdminCanOpen(user.Id).ToDictionaryAsync(o => o.Id, _ => Role.Owner, ct)
             : await db.OrganizationMembers.Where(m => m.UserId == user.Id).ToDictionaryAsync(m => m.OrganizationId, m => m.Role, ct);
         var orgIds = orgRoles.Keys.ToList();
         var orgNames = await db.Organizations.Where(o => orgIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Name, ct);

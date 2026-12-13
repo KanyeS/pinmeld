@@ -12,7 +12,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Pinmeld.Api.Features.Live;
 
 /// <summary>A project the caller can use on live pages. Viewers see comments; Commenters and above can add them.</summary>
-public sealed record LiveProjectResponse(Guid Id, string Name, Guid OrganizationId, string OrganizationName, Role MyRole, bool CanComment);
+/// <param name="InVault">Whether it's a product in the person's own vault: comments there are only ever theirs.</param>
+public sealed record LiveProjectResponse(Guid Id, string Name, Guid OrganizationId, string OrganizationName, Role MyRole, bool CanComment, bool InVault = false);
 
 /// <summary>One project's annotations on a live page stored under one key (<see cref="PageUrl"/>), e.g. <c>/watch</c> or <c>/watch?v=…</c>.</summary>
 public sealed record LivePageAnnotationsResponse(Guid ProjectId, string PageUrl, IReadOnlyList<AnnotationResponse> Annotations);
@@ -90,8 +91,11 @@ internal static class LiveEndpoints
             return TypedResults.Unauthorized();
         }
 
+        var orgIds = visible.Select(v => v.Project.OrganizationId).Distinct().ToList();
+        var vaults = (await db.Organizations.AsNoTracking().Where(o => orgIds.Contains(o.Id) && o.PersonalUserId != null).Select(o => o.Id).ToListAsync(ct)).ToHashSet();
         return TypedResults.Ok(visible.Select(v => new LiveProjectResponse(
-            v.Project.Id, v.Project.Name, v.Project.OrganizationId, v.OrganizationName, v.Role, v.Role.Grants(Permission.Comment))).ToList());
+            v.Project.Id, v.Project.Name, v.Project.OrganizationId, v.OrganizationName, v.Role, v.Role.Grants(Permission.Comment),
+            vaults.Contains(v.Project.OrganizationId))).ToList());
     }
 
     internal static async Task<IResult> ListAsync(string? url, CurrentUser currentUser, PinmeldDbContext db, Issues.IssueSyncService sync, CancellationToken ct)

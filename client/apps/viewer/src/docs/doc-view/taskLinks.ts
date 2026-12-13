@@ -1,10 +1,13 @@
 import type { EditorHooks } from "@pinmeld/docs/editor";
 import { kanbanApi, type TaskSummary } from "@/kanban/kanbanApi";
+import { queries } from "@/lib/queries";
+import { queryClient } from "@/lib/query";
 import { navigate } from "@/lib/router";
 import { docPath } from "../docsApi";
 
 /**
- * [[task:WEB-12]] in docs: the task, looked up by key in the reader's organisation (once a minute at most), shown as a
+ * [[task:WEB-12]] in docs: the task, looked up by key in the reader's organisation (or, from a vault, in your organisations
+ * when the vault has none with that key; once a minute at most), shown as a
  * chip in the editor and a line with its status in reading view, and opened on its kanban.
  */
 
@@ -77,9 +80,18 @@ export function taskHooks(orgId: string, refresh: () => void): Pick<EditorHooks,
       return label || undefined;
     },
     openTask: (key, newTab) => void openTask(orgId, key, newTab),
+    // In a vault, your organisations' tasks too (they're what its task links reach), saying which organisation.
     tasks: async (query) => {
-      const found = await kanbanApi.tasks(orgId, { status: "all", ...(query ? { q: query } : {}) });
-      return found.slice(0, 20).map((t) => ({ key: t.key, title: t.title, detail: `${t.kanbanTitle} · ${t.column}` }));
+      const found = await kanbanApi.tasks(orgId, { status: "all", reach: true, ...(query ? { q: query } : {}) });
+      const me = queryClient.getQueryData(queries.me().queryKey);
+      const orgName = (id: string) => me?.organizations.find((o) => o.id === id)?.name;
+      return found.slice(0, 20).map((t) => ({
+        key: t.key,
+        title: t.title,
+        detail: [t.organizationId !== orgId && orgName(t.organizationId), t.kanbanTitle, t.column]
+          .filter(Boolean)
+          .join(" · "),
+      }));
     },
   };
 }

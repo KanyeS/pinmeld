@@ -77,6 +77,13 @@ internal static class PinmeldTools
           server's crawler) and check each page for broken links and accessibility problems. read_site_map gives a run's routes,
           findings and what changed since the run before; read_site_map_page gives one page with the CSS selectors of the
           elements at fault. run_site_map runs one again on the server (organisation Admins and Owners only).
+        - A person may have a vault (isVault in whoami; open_vault makes it): an organisation only they are ever in, for private
+          notes and drafts. Its docs, boards and kanbans work like any organisation's, and [[Title]], [[task:KEY]], ![[Title]]
+          (shows a doc inside another), search_docs and list_tasks with reach also reach what they can see in their organisations
+          when nothing in the vault matches (list_docs lists those docs under elsewhere). Nothing in a vault is shared or
+          invited into. move_doc_to_organization moves a vault doc into an organisation, never the other way: it returns a
+          warning first; show it to the person and only move it once they say so. Don't put an organisation's material in the
+          vault, or vault notes in an organisation, unless they ask.
         - You act as the signed-in person: you can do what their role allows (Viewers read; Commenters and above reply,
           resolve and edit docs). Start with whoami to see their organisations.
         """;
@@ -475,7 +482,8 @@ internal static class PinmeldTools
 
     [McpServerTool(Name = "rename_or_move_doc", OpenWorld = false), Description(
         "Rename a doc, move it to another folder, and/or move it to another space: a product's (only people with access to that product see it) " +
-        "or the organisation's General space. [[Links]] to it in other docs and in comments are updated.")]
+        "or the organisation's General space. [[Links]] to it in other docs and in comments are updated. It stays in its organisation: " +
+        "to move a doc from the person's vault into an organisation, use move_doc_to_organization.")]
     public static async Task<string> RenameOrMoveDoc(
         [Description("Doc id")] Guid docId,
         AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, DocText docText, TimeProvider clock, CancellationToken ct,
@@ -519,6 +527,46 @@ internal static class PinmeldTools
         }
 
         return ToolResults.ToJson(new { after.Id, after.Folder, after.Title, ProductId = after.ProjectId, UpdatedLinksIn = changed.RelinkDocs.Count });
+    }
+
+    [McpServerTool(Name = "open_vault", Idempotent = true, OpenWorld = false), Description(
+        "The person's vault: an organisation only they are ever in, for private notes and drafts that can link to and show what they can see in " +
+        "their organisations. Made the first time; after that, the same one. Its id works as orgId in every doc tool.")]
+    public static async Task<string> OpenVault(CurrentUser currentUser, PinmeldDbContext db, Auditing.AuditLog audit, TimeProvider clock, CancellationToken ct) =>
+        ToolResults.ToJson(ToolResults.Value<MyOrganization>(await MeEndpoints.OpenVaultAsync(currentUser, db, audit, clock, ct)));
+
+    [McpServerTool(Name = "move_doc_to_organization", Destructive = true, OpenWorld = false), Description(
+        "Move a doc, board or kanban from the person's vault into one of their organisations (into General, or a product's space), with its " +
+        "history, links and tasks. It can't be moved back, and everyone who can see that space will see it and its history. Call it without " +
+        "acknowledged first: it moves nothing and returns what would change (warnings) and what stops it (blockers). Show the warnings to " +
+        "the person, and call it again with acknowledged true only once they've agreed.")]
+    public static async Task<string> MoveDocToOrganization(
+        [Description("Doc id (in the vault)")] Guid docId, [Description("The organisation to move it to (from whoami)")] Guid organizationId,
+        AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, DocEditBuffer edits, Auditing.AuditLog audit, TimeProvider clock,
+        IHttpContextAccessor http, CancellationToken ct,
+        [Description("A product id (from list_projects) for its space; omit for General")] Guid? productId = null,
+        [Description("True once the person has read the warnings and wants it moved")] bool acknowledged = false)
+    {
+        var preview = ToolResults.Value<MovePreviewResponse>(await DocMoveEndpoints.PreviewAsync(docId, organizationId, productId, access, db, ct));
+        if (!acknowledged || preview.Blockers.Count > 0)
+        {
+            return ToolResults.ToJson(new
+            {
+                Moved = false, preview.Title, preview.Destination, preview.Warnings, preview.Blockers,
+                Next = preview.Blockers.Count > 0
+                    ? "It can't be moved as it is: tell the person what blocks it."
+                    : "Nothing has moved. Show these warnings to the person; if they still want it moved, call again with acknowledged: true.",
+            });
+        }
+
+        var version = await db.Docs.AsNoTracking().Where(d => d.Id == docId).Select(d => d.Version).SingleAsync(ct);
+        var moved = ToolResults.Value<DocChangedResponse>(await DocMoveEndpoints.MoveAsync(
+            docId, new MoveToOrganizationRequest(organizationId, productId, version, true), access, currentUser, db, indexer, edits, audit, clock, ct));
+        return ToolResults.ToJson(new
+        {
+            Moved = true, moved.Doc.Id, moved.Doc.OrganizationId, moved.Doc.Folder, moved.Doc.Title, Space = moved.Doc.ProjectName ?? "General",
+            Url = DocUrl(http, moved.Doc.OrganizationId, moved.Doc.Id),
+        });
     }
 
     [McpServerTool(Name = "delete_doc", Destructive = true, OpenWorld = false), Description("Delete a doc. Links to it show as missing; its history is kept, and it can be restored from Deleted docs in the docs sidebar.")]
@@ -605,7 +653,7 @@ internal static class PinmeldTools
 
     private const string PathHelp = "Instead of docId: the doc's path, Folder/Sub/Title (as glob_docs and grep_docs give it), or its title alone if that's unique";
     private const string SpaceHelp = "With path: its space (a product's name or id, or general), when the same path is in more than one";
-    private const string OrgIdHelp = "With path: the organisation id (from whoami); needed only if the person is in more than one";
+    private const string OrgIdHelp = "With path: the organisation id (from whoami; their vault is one too); needed only if the person is in more than one organisation";
 
     /// <summary>The doc a tool names, by id or by path.</summary>
     private static async Task<Guid> DocIdAsync(Guid? docId, string? path, string? space, Guid? orgId, DocFiles files, CancellationToken ct) =>

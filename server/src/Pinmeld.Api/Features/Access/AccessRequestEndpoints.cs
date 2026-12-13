@@ -59,7 +59,7 @@ internal static class AccessRequestEndpoints
         }
 
         var caller = await access.GetCallerAsync(project.OrganizationId, ct);
-        if (caller.OrganizationRole is null)
+        if (caller.OrganizationRole is null || await Vaults.IsVaultAsync(db, project.OrganizationId, ct))
         {
             return TypedResults.NotFound();
         }

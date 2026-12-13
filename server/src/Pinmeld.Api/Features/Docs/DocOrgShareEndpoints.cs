@@ -40,6 +40,10 @@ internal static class DocOrgShareEndpoints
         }
 
         var homeId = check.Access!.OrganizationId;
+        if (await Vaults.IsVaultAsync(db, homeId, ct) || await Vaults.IsVaultAsync(db, orgId, ct))
+        {
+            return Vaults.OnlyForYou("its docs aren't shared with organisations, and theirs aren't shared into it (move a doc to an organisation instead)");
+        }
         if (orgId == homeId)
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["organizationId"] = ["The doc is already in this organisation."] });

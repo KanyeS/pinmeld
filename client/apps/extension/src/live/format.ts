@@ -112,3 +112,10 @@ export function networkLine(n: ShownContext["network"][number]): string {
 export function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
+
+/**
+ * A product's organisation as the panel names it: a product in the person's own vault says its comments are only theirs,
+ * so a private note is never mistaken for one the team will see.
+ */
+export const organizationLabel = (p: { organizationName: string; inVault?: boolean }): string =>
+  p.inVault ? `${p.organizationName} (only you)` : p.organizationName;

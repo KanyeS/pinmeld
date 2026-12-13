@@ -6,7 +6,7 @@ import { readCards } from "@/boards/boardModel";
 import { kanbanApi, type TaskSummary } from "@/kanban/kanbanApi";
 import { fromBase64 } from "../collab";
 import type { DocSummary, DocTree } from "../docsApi";
-import { pathOf, resolveLink, spaceOf } from "../links";
+import { linkTarget, pathOf, reachableDocs, spaceOf } from "../links";
 
 /**
  * Pinmeld data for a doc's logic (docs(), tasks(), board()), fetched as the person reading, so a doc only ever shows
@@ -96,15 +96,14 @@ function taskValue(t: TaskSummary): Value {
 
 export function logicSources(orgId: string, tree: DocTree, docId: string): LogicSources {
   const space = spaceOf(tree, docId);
-  const find = (name: string, kind: "board" | "kanban"): DocSummary => {
+  // By name, like a link: this organisation's first, then (in a vault) those in your organisations.
+  const find = (name: string, kind: "board" | "kanban"): { id: string } => {
     const link = parseLink(name, false, 0, 0);
-    const found = link
-      ? resolveLink(
-          tree.docs.filter((d) => d.kind === kind),
-          link,
-          space,
-        )
-      : null;
+    const ofKind = {
+      docs: tree.docs.filter((d) => d.kind === kind),
+      elsewhere: tree.elsewhere?.filter((d) => d.kind === kind),
+    };
+    const found = link ? linkTarget(ofKind, orgId, link, space) : null;
     if (!found) throw new LogicError(`There's no ${kind} called “${name}” that you can open.`);
     return found;
   };
@@ -117,18 +116,21 @@ export function logicSources(orgId: string, tree: DocTree, docId: string): Logic
     },
     tasks: (kanban) => {
       if (kanban === undefined)
-        return cached(`${orgId}/tasks`, async () => (await kanbanApi.tasks(orgId, { status: "open" })).map(taskValue));
+        // In a vault, your organisations' open tasks too.
+        return cached(`${orgId}/tasks`, async () =>
+          (await kanbanApi.tasks(orgId, { status: "open", reach: true })).map(taskValue),
+        );
       const found = find(kanban, "kanban");
       return cached(`kanban/${found.id}`, async () => (await kanbanApi.boardTasks(found.id)).map(taskValue));
     },
     board: (name) => {
       const found = find(name, "board");
-      return cached(`board/${found.id}`, () => boardCards(found.id, tree.docs));
+      return cached(`board/${found.id}`, () => boardCards(found.id, reachableDocs(tree)));
     },
   };
 }
 
-async function boardCards(boardId: string, all: DocSummary[]): Promise<Value[]> {
+async function boardCards(boardId: string, all: Pick<DocSummary, "id" | "title" | "folder">[]): Promise<Value[]> {
   const { state, updates } = await boardApi.state(boardId);
   const doc = new Y.Doc();
   try {

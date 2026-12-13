@@ -84,6 +84,11 @@ internal static class OrganizationEndpoints
         }
 
         var organization = await db.Organizations.Include(o => o.Domains).SingleAsync(o => o.Id == orgId, ct);
+        if (organization.IsPersonal && (request.DefaultRole is not null || request.AllowedDomains is not null))
+        {
+            return Vaults.OnlyForYou("nobody can join it by their email domain");
+        }
+
         if (request.Name is not null)
         {
             organization.Name = request.Name.Trim();
@@ -143,6 +148,11 @@ internal static class OrganizationEndpoints
             return check.Denied!;
         }
 
+        if (await Vaults.RefuseIfVaultAsync(db, orgId, "its members can't change", ct) is { } vault)
+        {
+            return vault;
+        }
+
         var member = await db.OrganizationMembers.SingleOrDefaultAsync(m => m.OrganizationId == orgId && m.UserId == userId, ct);
         if (member is null)
         {
@@ -179,6 +189,11 @@ internal static class OrganizationEndpoints
         if (!check.IsAllowed)
         {
             return check.Denied!;
+        }
+
+        if (await Vaults.RefuseIfVaultAsync(db, orgId, "you can't leave it", ct) is { } vault)
+        {
+            return vault;
         }
 
         var member = await db.OrganizationMembers.SingleOrDefaultAsync(m => m.OrganizationId == orgId && m.UserId == userId, ct);
@@ -240,6 +255,11 @@ internal static class OrganizationEndpoints
         if (!check.IsAllowed)
         {
             return check.Denied!;
+        }
+
+        if (await Vaults.RefuseIfVaultAsync(db, orgId, "nobody else can be invited", ct) is { } vault)
+        {
+            return vault;
         }
 
         var role = request.Role!.Value;

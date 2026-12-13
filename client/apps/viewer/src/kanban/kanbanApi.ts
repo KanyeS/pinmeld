@@ -27,6 +27,8 @@ export const kanbanApi = {
       tag?: string;
       due?: "overdue" | "week";
       q?: string;
+      /** In a vault: also the tasks you can see in your organisations, after the vault's. Ignored elsewhere. */
+      reach?: boolean;
     } = {},
   ) => api.get("/api/orgs/{orgId}/tasks", { params: { path: { orgId }, query } }),
   trackerChoices: (kanbanId: string) => api.get("/api/kanbans/{kanbanId}/tracker/choices", kanban(kanbanId)),

@@ -58,14 +58,15 @@ internal static class KanbanTools
 
     [McpServerTool(Name = "list_tasks", ReadOnly = true), Description(
         "Tasks across an organisation's kanbans (as of their last save, a few seconds ago): by default the open tasks assigned to the " +
-        "signed-in person, soonest due first.")]
+        "signed-in person, soonest due first. In the person's vault, reach adds the tasks they can see in their organisations.")]
     public static async Task<string> ListTasks(
         [Description("Organisation id")] Guid orgId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, TimeProvider clock, CancellationToken ct,
         [Description("\"me\" (the default), a user id, or \"anyone\"")] string? assignee = "me",
         [Description("open (the default), done or all")] string? status = null, [Description("Only tasks with this tag")] string? tag = null,
-        [Description("overdue, or week (due within 7 days)")] string? due = null, [Description("Words in the title or key")] string? query = null)
+        [Description("overdue, or week (due within 7 days)")] string? due = null, [Description("Words in the title or key")] string? query = null,
+        [Description("In a vault: also tasks in the person's organisations")] bool reach = false)
     {
-        var result = await KanbanEndpoints.TasksAsync(orgId, assignee == "anyone" ? null : assignee, status, tag, due, query, 100, access, currentUser, db, clock, ct);
+        var result = await KanbanEndpoints.TasksAsync(orgId, assignee == "anyone" ? null : assignee, status, tag, due, query, 100, reach, access, currentUser, db, clock, ct);
         return ToolResults.ToJson(ToolResults.Value<object>(result));
     }
 

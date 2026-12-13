@@ -19,6 +19,16 @@ public sealed class Organization
     /// <summary>How the organisation's docs look by default (picker colours, and icons and colours per kind); null to use the instance's.</summary>
     public Settings.DocTheme? DocTheme { get; set; }
 
+    /// <summary>
+    /// For a personal vault, the one person it belongs to; null for an ordinary organisation. A vault is an organisation
+    /// with exactly one member, its owner, as Owner: nobody else can join it, be invited or be given access, instance
+    /// administrators included, and nothing in it can be shared. Its docs can link to and show what its owner can see in
+    /// their other organisations, and can be moved into one of those (never the other way).
+    /// </summary>
+    public Guid? PersonalUserId { get; init; }
+
+    public bool IsPersonal => PersonalUserId is not null;
+
     public List<OrganizationDomain> Domains { get; init; } = [];
 
     public List<OrganizationMember> Members { get; init; } = [];

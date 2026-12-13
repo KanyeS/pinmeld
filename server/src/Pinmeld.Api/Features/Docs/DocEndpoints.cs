@@ -43,11 +43,19 @@ public sealed record DocSpaceResponse(Guid? ProjectId, string Name, bool CanEdit
 /// <param name="Tags">Every #tag in use in the docs the caller can see, with how many have it and its icon and colour.</param>
 /// <param name="Shared">Docs other organisations share with this one, by title.</param>
 /// <param name="Spaces">General, then each product the caller can see, by name.</param>
+/// <param name="Elsewhere">For a vault: the docs its owner can see in their organisations, which its links can point at; null otherwise.</param>
 public sealed record DocTreeResponse(
     IReadOnlyList<string> Folders, IReadOnlyList<DocSummaryResponse> Docs, bool CanEdit, IReadOnlyList<DocTagCountResponse>? Tags = null,
-    IReadOnlyList<SharedDocResponse>? Shared = null, IReadOnlyList<DocSpaceResponse>? Spaces = null);
+    IReadOnlyList<SharedDocResponse>? Shared = null, IReadOnlyList<DocSpaceResponse>? Spaces = null, IReadOnlyList<ElsewhereDocResponse>? Elsewhere = null);
 
-public sealed record DocLinkResponse(string Text, Guid? DocId, string? Title, string? Folder);
+/// <summary>A doc in another organisation that a vault's docs can link to and show.</summary>
+/// <param name="ProjectId">The product whose space it's in there, or null for General.</param>
+public sealed record ElsewhereDocResponse(
+    Guid Id, DocOrganizationResponse Organization, string Folder, string Title, DateTime UpdatedAt,
+    [property: AllowedValues("doc", "board", "kanban", "site", "sitemap")] string Kind, Guid? ProjectId, string? Icon = null, string? Color = null);
+
+/// <param name="Organization">For a vault's link to a doc in another organisation: that organisation.</param>
+public sealed record DocLinkResponse(string Text, Guid? DocId, string? Title, string? Folder, DocOrganizationResponse? Organization = null);
 
 public sealed record DocCommentLinkResponse(Guid AnnotationId, Guid ProjectId, string ProjectName, string? PageUrl, string Body, [property: AllowedValues("Open", "Resolved")] string Status, DocActor Author);
 
@@ -76,6 +84,11 @@ public sealed record DocResponse(
 
 /// <param name="Id">The organisation.</param>
 public sealed record DocOrganizationResponse(Guid Id, string Name);
+
+/// <summary>A doc's text, to show it inside another doc.</summary>
+/// <param name="Organization">The organisation it's in.</param>
+/// <param name="ProjectId">The product whose space it's in, or null for General.</param>
+public sealed record DocTextResponse(Guid Id, DocOrganizationResponse Organization, Guid? ProjectId, string Folder, string Title, DateTime UpdatedAt, string Content);
 
 /// <summary>An organisation a doc is shared with.</summary>
 /// <param name="CanEdit">Whether its Commenters and above edit the text, or everyone there only reads it.</param>
@@ -137,7 +150,8 @@ public sealed record DocRevisionContentResponse(
 public sealed record DeletedDocResponse(
     Guid Id, string Folder, string Title, DateTime DeletedAt, DocActor DeletedBy, string? Icon = null, string? Color = null, Guid? ProjectId = null);
 
-public sealed record DocSearchResultResponse(Guid Id, string Folder, string Title, string Snippet, Guid? ProjectId = null);
+/// <param name="Organization">For a vault's search: the organisation a hit is in, when it isn't the vault.</param>
+public sealed record DocSearchResultResponse(Guid Id, string Folder, string Title, string Snippet, Guid? ProjectId = null, DocOrganizationResponse? Organization = null);
 
 /// <param name="Icon">The tag's Lucide icon, or null for none.</param>
 /// <param name="Color">The tag's colour, <c>#rrggbb</c>, or null for the theme's.</param>
@@ -171,7 +185,8 @@ internal static class DocEndpoints
         byOrg.MapDelete("/folders", DeleteFolderAsync).Produces(StatusCodes.Status204NoContent).WithSummary("Delete an empty folder: ?path= (and ?projectId= for a product's space)");
         byOrg.MapGet("/deleted", DeletedAsync).Produces<List<DeletedDocResponse>>().WithSummary("Deleted docs, most recently deleted first, for restoring");
         byOrg.MapGet("/search", SearchAsync).Produces<List<DocSearchResultResponse>>().WithSummary("Full-text search: ?q=");
-        byOrg.MapGet("/lookup", LookupAsync).Produces<List<DocSummaryResponse>>().WithSummary("Docs whose title matches ?q=, for link suggestions");
+        byOrg.MapGet("/lookup", LookupAsync).Produces<List<DocSummaryResponse>>()
+            .WithSummary("Docs whose title matches ?q=, for link suggestions; a vault's go on to docs in its owner's organisations");
         byOrg.MapGet("/tags", TagsAsync).Produces<List<DocTagCountResponse>>().WithSummary("Tags with how many docs have each, and each tag's icon and colour");
         byOrg.MapPut("/tags/{tag}", SetTagStyleAsync).Produces<DocTagCountResponse>().WithSummary("Set a #tag's icon and colour (Commenter and above); both empty for the defaults");
         byOrg.MapGet("/graph", GraphAsync).Produces<DocGraphResponse>().WithSummary("Docs and comments as nodes, links as edges");
@@ -187,10 +202,13 @@ internal static class DocEndpoints
         docs.MapPut("/{docId:guid}/appearance", SetAppearanceAsync).Produces<DocResponse>().WithSummary("Set the doc's icon and colour (Commenter and above)");
         docs.MapDelete("/{docId:guid}", DeleteAsync).Produces(StatusCodes.Status204NoContent).WithSummary("Delete a doc: ?version=");
         docs.MapPost("/{docId:guid}/restore", RestoreAsync).Produces<DocSummaryResponse>().WithSummary("Bring back a deleted doc where it was (Commenter and above)");
+        docs.MapGet("/{docId:guid}/text", TextAsync).Produces<DocTextResponse>()
+            .WithSummary("A doc's current text (live edits included), to show it inside another doc with ![[Title]]");
         docs.MapGet("/{docId:guid}/history", HistoryAsync).Produces<List<DocRevisionResponse>>();
         docs.MapGet("/{docId:guid}/history/{revisionId:guid}", RevisionAsync).Produces<DocRevisionContentResponse>();
         DocOrgShareEndpoints.Map(docs);
         DocCopyEndpoints.Map(docs);
+        DocMoveEndpoints.Map(docs);
         return app;
     }
 
@@ -217,7 +235,22 @@ internal static class DocEndpoints
             check.Role.Grants(Permission.Comment),
             await TagCountsAsync(db, orgId, ids, ct),
             await DocOrgShareEndpoints.SharedWithAsync(db, orgId, check.Role, ct),
-            spaces));
+            spaces,
+            await ElsewhereAsync(db, orgId, ct)));
+    }
+
+    /// <summary>For a vault, the docs its owner can see in their organisations (see <see cref="VaultReach"/>); null for an organisation.</summary>
+    private static async Task<List<ElsewhereDocResponse>?> ElsewhereAsync(PinmeldDbContext db, Guid orgId, CancellationToken ct)
+    {
+        if (!await Vaults.IsVaultAsync(db, orgId, ct))
+        {
+            return null;
+        }
+
+        var docs = await VaultReach.DocsAsync(db, await VaultReach.OrganizationsAsync(db, orgId, ct),
+            q => q.Select(d => new { d.Id, d.Folder, d.Title, d.UpdatedAt, d.Kind, d.ProjectId, d.Icon, d.Color }), ct);
+        return [.. docs.Select(x => new ElsewhereDocResponse(x.Doc.Id, new DocOrganizationResponse(x.Organization.Id, x.Organization.Name),
+            x.Doc.Folder, x.Doc.Title, x.Doc.UpdatedAt, x.Doc.Kind, x.Doc.ProjectId, x.Doc.Icon, x.Doc.Color))];
     }
 
     /// <summary>General, then each product the caller can see (archived ones only if they hold docs), with their folders.</summary>
@@ -960,8 +993,26 @@ internal static class DocEndpoints
         var ids = hits.Select(h => h.DocId).ToList();
         var scope = await access.GetDocScopeAsync(orgId, ct);
         var docs = await scope.Filter(db.Docs.AsNoTracking()).Where(d => ids.Contains(d.Id) && d.DeletedAt == null).ToDictionaryAsync(d => d.Id, ct);
-        return TypedResults.Ok(hits.Where(h => docs.ContainsKey(h.DocId)).Take(30)
-            .Select(h => new DocSearchResultResponse(h.DocId, docs[h.DocId].Folder, docs[h.DocId].Title, h.Snippet, docs[h.DocId].ProjectId)).ToList());
+        var results = hits.Where(h => docs.ContainsKey(h.DocId)).Take(30)
+            .Select(h => new DocSearchResultResponse(h.DocId, docs[h.DocId].Folder, docs[h.DocId].Title, h.Snippet, docs[h.DocId].ProjectId)).ToList();
+
+        // A vault's search also finds what its owner can see in their organisations, after the vault's own hits.
+        foreach (var org in await VaultReach.OrganizationsAsync(db, orgId, ct))
+        {
+            if (results.Count >= 50)
+            {
+                break;
+            }
+
+            var theirs = await indexer.SearchAsync(org.Id, q ?? "", 120, ct);
+            var theirIds = theirs.Select(h => h.DocId).ToList();
+            var found = await org.Scope.Filter(db.Docs.AsNoTracking()).Where(d => theirIds.Contains(d.Id) && d.DeletedAt == null).ToDictionaryAsync(d => d.Id, ct);
+            var from = new DocOrganizationResponse(org.Id, org.Name);
+            results.AddRange(theirs.Where(h => found.ContainsKey(h.DocId)).Take(50 - results.Count)
+                .Select(h => new DocSearchResultResponse(h.DocId, found[h.DocId].Folder, found[h.DocId].Title, h.Snippet, found[h.DocId].ProjectId, from)));
+        }
+
+        return TypedResults.Ok(results);
     }
 
     private static async Task<IResult> LookupAsync(Guid orgId, string? q, AccessService access, PinmeldDbContext db, CancellationToken ct)
@@ -978,12 +1029,28 @@ internal static class DocEndpoints
             .Where(d => d.DeletedAt == null && (term.Length == 0 || d.TitleKey.Contains(term)))
             .Select(d => new { d.Id, d.ProjectId, d.Folder, d.Title, d.TitleKey, d.UpdatedAt, d.Icon, d.Color, d.Kind })
             .ToListAsync(ct);
-        return TypedResults.Ok(docs
+        var found = docs
             .OrderBy(d => d.TitleKey.StartsWith(term, StringComparison.Ordinal) ? 0 : 1)
             .ThenByDescending(d => d.UpdatedAt)
             .Take(10)
             .Select(d => new DocSummaryResponse(d.Id, d.Folder, d.Title, d.UpdatedAt, [], d.Icon, d.Color, d.Kind, d.ProjectId))
-            .ToList());
+            .ToList();
+
+        // A vault's suggestions go on to what its owner can see in their organisations, which its links reach.
+        if (found.Count < 10)
+        {
+            var elsewhere = await VaultReach.DocsAsync(db, await VaultReach.OrganizationsAsync(db, orgId, ct),
+                q => q.Where(d => term.Length == 0 || d.TitleKey.Contains(term))
+                    .Select(d => new { d.Id, d.ProjectId, d.Folder, d.Title, d.TitleKey, d.UpdatedAt, d.Icon, d.Color, d.Kind }), ct);
+            found.AddRange(elsewhere.Select(x => x.Doc)
+                .Where(d => !found.Any(f => f.Title.Equals(d.Title, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(d => d.TitleKey.StartsWith(term, StringComparison.Ordinal) ? 0 : 1)
+                .ThenByDescending(d => d.UpdatedAt)
+                .Take(10 - found.Count)
+                .Select(d => new DocSummaryResponse(d.Id, d.Folder, d.Title, d.UpdatedAt, [], d.Icon, d.Color, d.Kind, d.ProjectId)));
+        }
+
+        return TypedResults.Ok(found);
     }
 
     internal static async Task<IResult> TagsAsync(Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct)
@@ -1214,9 +1281,13 @@ internal static class DocEndpoints
         var outgoing = await db.DocLinks.AsNoTracking().Where(l => l.SourceDocId == doc.Id).ToListAsync(ct);
         var targetIds = outgoing.Select(l => l.TargetDocId).OfType<Guid>().Where(visible.Contains).ToList();
         var targets = await db.Docs.AsNoTracking().Where(d => targetIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, ct);
+        // A vault's links can lead into its owner's organisations: say which.
+        var otherOrgIds = targets.Values.Select(t => t.OrganizationId).Where(o => o != doc.OrganizationId).Distinct().ToList();
+        var otherOrgs = otherOrgIds.Count == 0 ? [] : await db.Organizations.AsNoTracking().Where(o => otherOrgIds.Contains(o.Id))
+            .ToDictionaryAsync(o => o.Id, o => new DocOrganizationResponse(o.Id, o.Name), ct);
         var links = outgoing.Where(l => l.TargetAnnotationId is null)
             .Select(l => l.TargetDocId is { } id && targets.TryGetValue(id, out var t)
-                ? new DocLinkResponse(l.Text, id, t.Title, t.Folder)
+                ? new DocLinkResponse(l.Text, id, t.Title, t.Folder, otherOrgs.GetValueOrDefault(t.OrganizationId))
                 : new DocLinkResponse(l.Text, null, null, null))
             .ToList();
         var commentLinks = outgoing.Select(l => l.TargetAnnotationId).OfType<Guid>().Distinct().ToList();
@@ -1234,6 +1305,35 @@ internal static class DocEndpoints
             doc.FeatureId,
             doc.FeatureId is { } featureId ? await db.ProductFeatures.AsNoTracking().Where(f => f.Id == featureId).Select(f => f.Name).SingleOrDefaultAsync(ct) : null,
             doc.IsLocked, access.CanLock, doc.IsTemplate);
+    }
+
+    /// <summary>
+    /// A doc's text as it is now, for an embed (<c>![[Title]]</c>): to anyone who can open the doc, which for a vault's embeds of
+    /// its owner's organisations' docs is the owner. Docs only: boards are drawn from their own endpoint.
+    /// </summary>
+    internal static async Task<IResult> TextAsync(Guid docId, AccessService access, PinmeldDbContext db, DocText text, CancellationToken ct)
+    {
+        var check = await access.CheckDocAsync(docId, Permission.View, ct);
+        if (!check.IsAllowed)
+        {
+            return check.Denied!;
+        }
+
+        var doc = await db.Docs.AsNoTracking().Where(d => d.Id == docId)
+            .Select(d => new { d.Id, d.OrganizationId, d.ProjectId, d.Folder, d.Title, d.UpdatedAt, d.Kind }).SingleAsync(ct);
+        if (doc.Kind != DocKinds.Doc)
+        {
+            return Invalid("docId", "Only docs can be shown inside another doc.");
+        }
+
+        var content = await text.ReadAsync(docId, ct);
+        if (content is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var organization = await db.Organizations.AsNoTracking().Where(o => o.Id == doc.OrganizationId).Select(o => new DocOrganizationResponse(o.Id, o.Name)).SingleAsync(ct);
+        return TypedResults.Ok(new DocTextResponse(doc.Id, organization, doc.ProjectId, doc.Folder, doc.Title, doc.UpdatedAt, content));
     }
 
     /// <summary>Why a doc can't be put in <paramref name="featureId"/>: it must be a feature of the doc's product. Null when it can.</summary>

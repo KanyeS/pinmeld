@@ -88,16 +88,20 @@ export function SignedIn({
       <>
         <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Open Pinmeld in</h2>
         <div className="flex flex-col gap-1">
-          {me.organizations.map((o) => (
-            <Button
-              key={o.id}
-              variant="ghost"
-              className="justify-start"
-              onClick={() => void openInNewTab(`${serverUrl}/orgs/${encodeURIComponent(o.id)}/docs`)}
-            >
-              {o.name}
-            </Button>
-          ))}
+          {/* Organisations first, then the vault, which says it's only yours. */}
+          {[...me.organizations]
+            .sort((a, b) => Number(!!a.isVault) - Number(!!b.isVault))
+            .map((o) => (
+              <Button
+                key={o.id}
+                variant="ghost"
+                className="justify-start"
+                onClick={() => void openInNewTab(`${serverUrl}/orgs/${encodeURIComponent(o.id)}/docs`)}
+              >
+                {o.name}
+                {o.isVault && <span className="text-muted-foreground">(only you)</span>}
+              </Button>
+            ))}
         </div>
         <Button variant="link" size="sm" className="self-start px-0" onClick={() => onPanel("tools")}>
           Back

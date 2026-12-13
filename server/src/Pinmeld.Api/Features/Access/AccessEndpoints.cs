@@ -147,6 +147,11 @@ internal static class AccessEndpoints
             return found.Check.Denied!;
         }
 
+        if (await Vaults.RefuseIfVaultAsync(db, found.Check.OrganizationId, "nobody else can be given access", ct) is { } vault)
+        {
+            return vault;
+        }
+
         var role = request.Role!.Value;
         if (!PermissionPolicy.IsGrantable(role))
         {

@@ -5,8 +5,9 @@ import { type ChangeEvent, type MouseEvent, type RefObject, useEffect, useRef, u
 import { navigate } from "@/lib/router";
 import type { DocSession } from "../collab";
 import { type DocTree, docPath } from "../docsApi";
-import { resolveLink, spaceOf } from "../links";
+import { type LinkTarget, linkTarget, spaceOf } from "../links";
 import { commentCard, loadComment } from "./comments";
+import { showDocEmbeds } from "./docEmbeds";
 import { setTaskChecked } from "./docViewText";
 import { logicSources, onLogicData } from "./logicSources";
 import { coordsInReading, textPosAtPoint } from "./readingPositions";
@@ -24,7 +25,7 @@ export interface DocReadingProps {
   tree: DocTree;
   canEdit: boolean;
   onTag: (tag: string) => void;
-  openLink: (target: string | null, resolvedId: string | null, newTab: boolean) => Promise<void>;
+  openLink: (target: string | null, resolved: LinkTarget | null, newTab: boolean) => Promise<void>;
   person: (id: string) => { displayName: string; fullName: string } | undefined;
   /** Makes a board of a flowchart in the doc; without it, diagrams don't offer to. */
   diagramToBoard?: (source: string) => Promise<void>;
@@ -46,8 +47,16 @@ function useRenderedHtml({ orgId, session, tree, canEdit, person }: DocReadingPr
         renderMarkdown(session.text.toString(), {
           sources,
           doc: (link) => {
-            const doc = resolveLink(tree.docs, link, spaceOf(tree, session.docId));
-            return doc ? { href: docPath(orgId, doc.id), board: doc.kind === "board" ? doc.id : undefined } : null;
+            const doc = linkTarget(tree, orgId, link, spaceOf(tree, session.docId));
+            if (!doc) return null;
+            // Boards are drawn from this organisation's; another's (from a vault) is a link to it.
+            const board = doc.kind === "board" && doc.orgId === orgId ? doc.id : undefined;
+            return {
+              href: docPath(doc.orgId, doc.id),
+              board,
+              embed: doc.kind === "doc" ? doc.id : undefined,
+              elsewhere: doc.elsewhere,
+            };
           },
           person,
           tickable: canEdit,
@@ -111,6 +120,8 @@ export function DocReading(props: DocReadingProps) {
         })
         .catch(() => undefined);
     }
+    // ![[Doc]]: its text, kept up to date while it's showing.
+    const stopEmbeds = showDocEmbeds(root);
     // Task links: the task's title and status.
     for (const el of root.querySelectorAll<HTMLAnchorElement>("a[data-task-key]")) {
       const key = el.dataset.taskKey ?? "";
@@ -125,6 +136,7 @@ export function DocReading(props: DocReadingProps) {
         target.scrollIntoView({ block: "center" });
       },
     );
+    return stopEmbeds;
   }, [html]);
 
   // Ticking a checkbox ticks it in the doc's text, on its line, for everyone.

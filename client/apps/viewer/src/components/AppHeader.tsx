@@ -20,6 +20,7 @@ import {
   House,
   LayoutGrid,
   ListChecks,
+  LockKeyhole,
   LogOut,
   type LucideIcon,
   MessageSquare,
@@ -33,6 +34,7 @@ import { homeGraph, setLastOrg, setOrgScope, useCurrentOrg, useProductFilter } f
 import { forgetCache } from "@/lib/persistCache";
 import { queries } from "@/lib/queries";
 import { Link, navigate, usePath } from "@/lib/router";
+import { openVault, organizationsOf, vaultOf } from "@/lib/vault";
 import { dragRegion, trafficLightRoom, WindowControls } from "./WindowControls";
 
 /**
@@ -169,6 +171,8 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
   const picked = choices.filter((p) => products.ids.includes(p.id));
 
   const go = (orgId: string) => switchOrg(orgId, section, me.features.docs);
+  const vault = vaultOf(me);
+  const inVault = current.isVault === true;
 
   const toggle = (projectId: string) =>
     products.set(
@@ -183,11 +187,15 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
             variant="ghost"
             size="sm"
             className={cn("max-w-72 font-medium", section === "products" && "bg-muted")}
-            title="Switch organisation, pick products, or manage the organisation"
+            title={
+              inVault
+                ? "Your vault: only you see it. Switch organisation here."
+                : "Switch organisation, pick products, or manage the organisation"
+            }
           />
         }
       >
-        <Building2 data-icon="inline-start" />
+        {inVault ? <LockKeyhole data-icon="inline-start" /> : <Building2 data-icon="inline-start" />}
         <span className="truncate">{current.name}</span>
         {picked.length > 0 && (
           <span className="truncate font-normal text-muted-foreground">
@@ -201,7 +209,9 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
           <Settings className="mt-0.5 text-muted-foreground" />
           <span className="flex min-w-0 flex-col">
             <span className="font-medium">Manage {current.name}</span>
-            <span className="text-xs text-muted-foreground">Products, members, teams and settings</span>
+            <span className="text-xs text-muted-foreground">
+              {inVault ? "Its name and products. Only you are ever in it." : "Products, members, teams and settings"}
+            </span>
           </span>
         </DropdownMenuItem>
         {choices.length > 0 && (
@@ -234,13 +244,25 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
         )}
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Switch organisation</DropdownMenuLabel>
-        {me.organizations.map((o) => (
+        {organizationsOf(me).map((o) => (
           <DropdownMenuItem key={o.id} onClick={() => go(o.id)}>
             <span className="min-w-0 flex-1 truncate">{o.name}</span>
             <span className="text-xs text-muted-foreground">{o.role}</span>
             <Check className={cn(o.id !== current.id && "invisible")} />
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="items-start gap-2.5 py-2"
+          onClick={() => (vault ? go(vault.id) : void openVault())}
+        >
+          <LockKeyhole className="mt-0.5 text-muted-foreground" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-medium">{vault?.name ?? "My vault"}</span>
+            <span className="text-xs text-muted-foreground">Only you. Links to all your organisations.</span>
+          </span>
+          <Check className={cn("mt-0.5", !inVault && "invisible")} />
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate("/")}>
           <LayoutGrid />

@@ -100,6 +100,34 @@
   display: block;
   margin: 0.6em 0;
 }
+/* ![[Doc]]: the doc's text, read-only and kept up to date, in a frame with its name (and organisation) leading to it. */
+.doc-reading .doc-doc-embed {
+  display: block;
+  margin: 0.6em 0;
+}
+.doc-reading .doc-doc-embed.filled {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 12px;
+  padding: 0.2em 1em 0.6em;
+}
+.doc-reading .doc-doc-embed > .doc-embed-caption {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  font-size: 0.85em;
+  margin: 0.4em 0 0.2em;
+  color: var(--muted-foreground);
+}
+.doc-reading .doc-doc-embed > .doc-embed-body > :first-child {
+  margin-top: 0.2em;
+}
+/* A vault's link to a doc in one of your organisations. */
+.doc-reading .doc-wikilink-elsewhere::after {
+  content: " ↗";
+  font-size: 0.8em;
+  opacity: 0.7;
+}
 .doc-reading .doc-board-picture {
   border: 1px solid var(--border);
   border-radius: 12px;
