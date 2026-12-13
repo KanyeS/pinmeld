@@ -15,6 +15,10 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
     {
         builder.HasKey(o => o.Id);
         builder.Property(o => o.Name).HasMaxLength(200);
+        builder.Ignore(o => o.IsPersonal);
+        // One vault per person.
+        builder.HasIndex(o => o.PersonalUserId).IsUnique().HasFilter("\"PersonalUserId\" IS NOT NULL");
+        builder.HasOne<User>().WithMany().HasForeignKey(o => o.PersonalUserId).OnDelete(DeleteBehavior.Cascade);
         // Stored as JSON: it's only ever read and written whole. Set again (not changed in place) to save a change.
         builder.Property(o => o.DocTheme).HasConversion(
             theme => theme == null ? null : JsonSerializer.Serialize(theme, Json),

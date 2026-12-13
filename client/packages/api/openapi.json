@@ -945,6 +945,36 @@
         }
       }
     },
+    "/api/me/vault": {
+      "post": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Your personal vault: a space like an organisation that\u0027s only ever yours. Made the first time you ask.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyOrganization"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyOrganization"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/sessions/revoke": {
       "post": {
         "tags": [
@@ -5661,7 +5691,7 @@
         "tags": [
           "Docs"
         ],
-        "summary": "Docs whose title matches ?q=, for link suggestions",
+        "summary": "Docs whose title matches ?q=, for link suggestions; a vault\u0027s go on to docs in its owner\u0027s organisations",
         "parameters": [
           {
             "name": "orgId",
@@ -6066,6 +6096,37 @@
         }
       }
     },
+    "/api/docs/{docId}/text": {
+      "get": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "A doc\u0027s current text (live edits included), to show it inside another doc with ![[Title]]",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocTextResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/docs/{docId}/history": {
       "get": {
         "tags": [
@@ -6287,6 +6348,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DocResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/move-to-organization": {
+      "get": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "What moving a doc from your vault to an organisation would do, to warn about it first: ?organizationId= (\u0026projectId=)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "organizationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovePreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "Move a doc, board or kanban from your vault to an organisation, after reading the warning (acknowledged: true). It can\u0027t be moved back.",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveToOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocChangedResponse"
                 }
               }
             }
@@ -6696,7 +6844,7 @@
         "tags": [
           "Kanban"
         ],
-        "summary": "Tasks across the organisation\u0027s kanbans (and those shared with it): ?assignee=me|none|\u003CuserId\u003E, ?status=open|done|all, ?tag=, ?due=overdue|week, ?q=",
+        "summary": "Tasks across the organisation\u0027s kanbans (and those shared with it): ?assignee=me|none|\u003CuserId\u003E, ?status=open|done|all, ?tag=, ?due=overdue|week, ?q=. For a vault, ?reach=true adds the tasks its owner can see in their organisations, after the vault\u0027s own.",
         "parameters": [
           {
             "name": "orgId",
@@ -6748,6 +6896,13 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "reach",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -12026,6 +12181,16 @@
               "null",
               "string"
             ]
+          },
+          "organization": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocOrganizationResponse"
+              }
+            ]
           }
         }
       },
@@ -12401,6 +12566,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "organization": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocOrganizationResponse"
+              }
+            ]
           }
         }
       },
@@ -12575,6 +12750,47 @@
           }
         }
       },
+      "DocTextResponse": {
+        "required": [
+          "id",
+          "organization",
+          "projectId",
+          "folder",
+          "title",
+          "updatedAt",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/DocOrganizationResponse"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "content": {
+            "type": "string"
+          }
+        }
+      },
       "DocTheme": {
         "type": "object",
         "properties": {
@@ -12674,6 +12890,75 @@
             "items": {
               "$ref": "#/components/schemas/DocSpaceResponse"
             }
+          },
+          "elsewhere": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ElsewhereDocResponse"
+            }
+          }
+        }
+      },
+      "ElsewhereDocResponse": {
+        "required": [
+          "id",
+          "organization",
+          "folder",
+          "title",
+          "updatedAt",
+          "kind",
+          "projectId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/DocOrganizationResponse"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "enum": [
+              "doc",
+              "board",
+              "kanban",
+              "site",
+              "sitemap"
+            ],
+            "type": "string"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14308,6 +14593,10 @@
           },
           "canComment": {
             "type": "boolean"
+          },
+          "inVault": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14694,6 +14983,92 @@
           }
         }
       },
+      "MovePreviewResponse": {
+        "required": [
+          "docId",
+          "title",
+          "destination",
+          "warnings",
+          "blockers"
+        ],
+        "type": "object",
+        "properties": {
+          "docId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MoveWarningResponse"
+            }
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MoveToOrganizationRequest": {
+        "required": [
+          "organizationId",
+          "version",
+          "acknowledged"
+        ],
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "acknowledged": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MoveWarningResponse": {
+        "required": [
+          "kind",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "MyOrganization": {
         "required": [
           "id",
@@ -14711,6 +15086,10 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "isVault": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

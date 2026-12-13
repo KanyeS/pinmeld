@@ -12,7 +12,7 @@ import type * as Y from "yjs";
 import { DocSession, editDoc } from "@/docs/collab";
 import { taskHooks } from "@/docs/doc-view/taskLinks";
 import { type DocSummary, docPath, docsApi } from "@/docs/docsApi";
-import { pathOf, resolveLink, spaceOf } from "@/docs/links";
+import { linkTarget, linkTitles, pathOf, spaceOf } from "@/docs/links";
 import { lookupPeople } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { CATEGORY_LABELS } from "./KanbanColumns";
@@ -535,12 +535,12 @@ function useEditorHooks(): EditorHooks {
   treeRef.current = tree;
   return useMemo<EditorHooks>(
     () => ({
-      titles: () => treeRef.current.docs,
+      titles: () => linkTitles(treeRef.current),
       openLink: (link, newTab) => {
-        const target = resolveLink(treeRef.current.docs, link, spaceOf(treeRef.current, kanbanId));
+        const target = linkTarget(treeRef.current, orgId, link, spaceOf(treeRef.current, kanbanId));
         if (!target) return;
-        if (newTab) window.open(docPath(orgId, target.id), "_blank", "noopener");
-        else navigate(docPath(orgId, target.id));
+        if (newTab) window.open(docPath(target.orgId, target.id), "_blank", "noopener");
+        else navigate(docPath(target.orgId, target.id));
       },
       openComment: (id) => navigate(`/comments/${id}`),
       commentLabel: () => undefined,

@@ -3,7 +3,7 @@ import type { DemoInfo } from "@pinmeld/api";
 import type { Tool } from "@pinmeld/overlay";
 import type { ComponentChild } from "preact";
 import type { LiveProject } from "../../lib/live";
-import { type Scope, type ScopeOption, scopeOptions } from "../format";
+import { organizationLabel, type Scope, type ScopeOption, scopeOptions } from "../format";
 import type { ImproveControls, ImproveHint } from "../improve";
 import { COLORS, TOOLS, toolHint } from "../labels";
 import { SuggestBox, type TextDraft } from "../suggestions";
@@ -35,13 +35,16 @@ export function toolbar(o: ToolbarOptions): ComponentChild {
           <select value={o.target.id} onChange={(e) => o.onTarget((e.currentTarget as HTMLSelectElement).value)}>
             {o.commentable.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.organizationName} / {p.name}
+                {organizationLabel(p)} / {p.name}
               </option>
             ))}
           </select>
         </label>
       ) : (
-        <p className="hint">New comments go to {o.target.name}.</p>
+        <p className="hint">
+          New comments go to {o.target.name}
+          {o.target.inVault ? ", in your vault: only you see them." : "."}
+        </p>
       )}
       <div className="tools">
         {TOOLS.filter((t) => !o.hiddenTools?.includes(t.tool)).map((t) => (

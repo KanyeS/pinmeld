@@ -1059,6 +1059,51 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/me/vault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Your personal vault: a space like an organisation that's only ever yours. Made the first time you ask. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyOrganization"];
+                    };
+                };
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyOrganization"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/sessions/revoke": {
         parameters: {
             query?: never;
@@ -5862,7 +5907,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Docs whose title matches ?q=, for link suggestions */
+        /** Docs whose title matches ?q=, for link suggestions; a vault's go on to docs in its owner's organisations */
         get: {
             parameters: {
                 query?: {
@@ -6264,6 +6309,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/docs/{docId}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A doc's current text (live edits included), to show it inside another doc with ![[Title]] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocTextResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/docs/{docId}/history": {
         parameters: {
             query?: never;
@@ -6479,6 +6562,73 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/move-to-organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What moving a doc from your vault to an organisation would do, to warn about it first: ?organizationId= (&projectId=) */
+        get: {
+            parameters: {
+                query: {
+                    organizationId: string;
+                    projectId?: string;
+                };
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MovePreviewResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Move a doc, board or kanban from your vault to an organisation, after reading the warning (acknowledged: true). It can't be moved back. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MoveToOrganizationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocChangedResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -6909,7 +7059,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tasks across the organisation's kanbans (and those shared with it): ?assignee=me|none|<userId>, ?status=open|done|all, ?tag=, ?due=overdue|week, ?q= */
+        /** Tasks across the organisation's kanbans (and those shared with it): ?assignee=me|none|<userId>, ?status=open|done|all, ?tag=, ?due=overdue|week, ?q=. For a vault, ?reach=true adds the tasks its owner can see in their organisations, after the vault's own. */
         get: {
             parameters: {
                 query?: {
@@ -6919,6 +7069,7 @@ export interface paths {
                     due?: string;
                     q?: string;
                     limit?: number;
+                    reach?: boolean;
                 };
                 header?: never;
                 path: {
@@ -9733,6 +9884,7 @@ export interface components {
             docId: null | string;
             title: null | string;
             folder: null | string;
+            organization?: null | components["schemas"]["DocOrganizationResponse"];
         };
         DocLockRequest: {
             locked: boolean;
@@ -9836,6 +9988,7 @@ export interface components {
             snippet: string;
             /** Format: uuid */
             projectId?: null | string;
+            organization?: null | components["schemas"]["DocOrganizationResponse"];
         };
         DocSpaceFeatureResponse: {
             /** Format: uuid */
@@ -9884,6 +10037,18 @@ export interface components {
         DocTemplateRequest: {
             isTemplate: boolean;
         };
+        DocTextResponse: {
+            /** Format: uuid */
+            id: string;
+            organization: components["schemas"]["DocOrganizationResponse"];
+            /** Format: uuid */
+            projectId: null | string;
+            folder: string;
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+            content: string;
+        };
         DocTheme: {
             palette?: null | string[];
             icons?: null | {
@@ -9903,6 +10068,22 @@ export interface components {
             tags?: null | components["schemas"]["DocTagCountResponse"][];
             shared?: null | components["schemas"]["SharedDocResponse"][];
             spaces?: null | components["schemas"]["DocSpaceResponse"][];
+            elsewhere?: null | components["schemas"]["ElsewhereDocResponse"][];
+        };
+        ElsewhereDocResponse: {
+            /** Format: uuid */
+            id: string;
+            organization: components["schemas"]["DocOrganizationResponse"];
+            folder: string;
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @enum {string} */
+            kind: "doc" | "board" | "kanban" | "site" | "sitemap";
+            /** Format: uuid */
+            projectId: null | string;
+            icon?: null | string;
+            color?: null | string;
         };
         EmailSetupResponse: {
             configured: boolean;
@@ -10344,6 +10525,8 @@ export interface components {
             organizationName: string;
             myRole: components["schemas"]["Role"];
             canComment: boolean;
+            /** @default false */
+            inVault?: boolean;
         };
         MarkReadRequest: {
             ids?: null | string[];
@@ -10452,11 +10635,35 @@ export interface components {
             /** Format: uuid */
             toProjectId?: null | string;
         };
+        MovePreviewResponse: {
+            /** Format: uuid */
+            docId: string;
+            title: string;
+            destination: string;
+            warnings: components["schemas"]["MoveWarningResponse"][];
+            blockers: string[];
+        };
+        MoveToOrganizationRequest: {
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId?: null | string;
+            /** Format: int32 */
+            version: number;
+            acknowledged: boolean;
+        };
+        MoveWarningResponse: {
+            kind: string;
+            message: string;
+            items?: null | string[];
+        };
         MyOrganization: {
             /** Format: uuid */
             id: string;
             name: string;
             role: components["schemas"]["Role"];
+            /** @default false */
+            isVault?: boolean;
         };
         NetworkAccessResponse: {
             allowedNetworks: string[];
@@ -11826,9 +12033,11 @@ export type DocSpaceResponse = components['schemas']['DocSpaceResponse'];
 export type DocSummaryResponse = components['schemas']['DocSummaryResponse'];
 export type DocTagCountResponse = components['schemas']['DocTagCountResponse'];
 export type DocTemplateRequest = components['schemas']['DocTemplateRequest'];
+export type DocTextResponse = components['schemas']['DocTextResponse'];
 export type DocTheme = components['schemas']['DocTheme'];
 export type DocThemeResponse = components['schemas']['DocThemeResponse'];
 export type DocTreeResponse = components['schemas']['DocTreeResponse'];
+export type ElsewhereDocResponse = components['schemas']['ElsewhereDocResponse'];
 export type EmailSetupResponse = components['schemas']['EmailSetupResponse'];
 export type FeatureMatchResponse = components['schemas']['FeatureMatchResponse'];
 export type FeatureResponse = components['schemas']['FeatureResponse'];
@@ -11882,6 +12091,9 @@ export type MetricResponse = components['schemas']['MetricResponse'];
 export type MetricSnapshotResponse = components['schemas']['MetricSnapshotResponse'];
 export type MoveDocSpaceRequest = components['schemas']['MoveDocSpaceRequest'];
 export type MoveFolderRequest = components['schemas']['MoveFolderRequest'];
+export type MovePreviewResponse = components['schemas']['MovePreviewResponse'];
+export type MoveToOrganizationRequest = components['schemas']['MoveToOrganizationRequest'];
+export type MoveWarningResponse = components['schemas']['MoveWarningResponse'];
 export type MyOrganization = components['schemas']['MyOrganization'];
 export type NetworkAccessResponse = components['schemas']['NetworkAccessResponse'];
 export type NetworkEntry = components['schemas']['NetworkEntry'];

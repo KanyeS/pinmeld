@@ -52,7 +52,10 @@ internal sealed partial class DocFiles(AccessService access, CurrentUser current
         return [.. orgs.OrderBy(o => o.JoinedAt).Select(o => (o.Id, o.Name))];
     }
 
-    /// <summary>The organisation a tool works in: the one given, or the person's only one.</summary>
+    /// <summary>
+    /// The organisation a tool works in: the one given, or the person's only one. Their vault doesn't count as a second one
+    /// (it's named by its id like any other), so opening a vault doesn't make every path need an orgId.
+    /// </summary>
     public async Task<Guid> OrganizationAsync(Guid? orgId, CancellationToken ct)
     {
         if (orgId is { } given)
@@ -61,11 +64,16 @@ internal sealed partial class DocFiles(AccessService access, CurrentUser current
         }
 
         var orgs = await OrganizationsAsync(ct);
-        return orgs.Count switch
+        var vaults = currentUser.Id is { } userId
+            ? (await db.Organizations.AsNoTracking().Where(o => o.PersonalUserId == userId).Select(o => o.Id).ToListAsync(ct)).ToHashSet()
+            : [];
+        var ordinary = orgs.Where(o => !vaults.Contains(o.Id)).ToList();
+        return (ordinary.Count, orgs.Count) switch
         {
-            1 => orgs[0].Id,
-            0 => throw new McpException("You aren't in an organisation."),
-            _ => throw new McpException("You're in more than one organisation: pass orgId (whoami lists them)."),
+            (1, _) => ordinary[0].Id,
+            (0, 1) => orgs[0].Id,
+            (_, 0) => throw new McpException("You aren't in an organisation."),
+            _ => throw new McpException("You're in more than one organisation: pass orgId (whoami lists them; isVault marks your vault)."),
         };
     }
 

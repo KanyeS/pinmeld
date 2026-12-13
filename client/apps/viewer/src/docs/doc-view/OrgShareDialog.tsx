@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useMe } from "@/App";
 import { ErrorText } from "@/components/Layout";
 import { useAction } from "@/lib/query";
+import { isVault, organizationsOf } from "@/lib/vault";
 import { type DocInfo, docsApi } from "../docsApi";
 
 /** Organisation roles that can create docs there, so can share a doc into it. */
@@ -27,7 +28,9 @@ export function useOrgShareOptions(info: DocInfo) {
   const { me } = useMe();
   const shares = info.sharedWith ?? [];
   const shared = new Set(shares.map((s) => s.organizationId));
-  const candidates = me.organizations.filter(
+  // A vault's docs aren't shared, and nothing is shared into a vault: they move to an organisation instead.
+  if (isVault(me, info.organizationId)) return null;
+  const candidates = organizationsOf(me).filter(
     (o) => o.id !== info.organizationId && CAN_SHARE_INTO.has(o.role) && !shared.has(o.id),
   );
   if (!info.canManage || (shares.length === 0 && candidates.length === 0)) return null;

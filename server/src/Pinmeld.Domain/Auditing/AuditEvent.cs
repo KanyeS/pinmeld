@@ -56,6 +56,7 @@ public static class AuditActions
     public const string AccessRequestDeclined = "access.request_declined";
     public const string DocSharedWithOrganization = "doc.shared_with_org";
     public const string DocUnsharedWithOrganization = "doc.unshared_with_org";
+    public const string DocMovedFromVault = "doc.moved_from_vault";
     public const string UserDisabled = "user.disabled";
     public const string UserEnabled = "user.enabled";
     public const string NetworkAccessChanged = "network.changed";

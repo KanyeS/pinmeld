@@ -121,6 +121,11 @@ internal static class ShareEndpoints
             }
         }
 
+        if (await Vaults.RefuseIfVaultAsync(db, organizationId, "nothing in it can be shared by link", ct) is { } vault)
+        {
+            return vault;
+        }
+
         var token = Base64UrlToken();
         var created = clock.GetUtcNow().UtcDateTime;
         var share = new ShareLink

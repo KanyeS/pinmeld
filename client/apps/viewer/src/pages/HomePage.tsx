@@ -10,6 +10,7 @@ import { MyTasks } from "@/kanban/MyTasks";
 import { homeGraph, useCurrentOrg } from "@/lib/orgs";
 import { queries } from "@/lib/queries";
 import { Link } from "@/lib/router";
+import { organizationsOf, vaultOf } from "@/lib/vault";
 
 /** Sections that used to sit on Home and now live in Settings; older links (the extension, the server) use these anchors. */
 const MOVED_TO_SETTINGS = ["connected-apps", "tracker-accounts"];
@@ -24,12 +25,14 @@ export function HomePage() {
   const graph = homeGraph(me.features.docs, useCurrentOrg("/")?.id);
   useForwardMovedSections(graph);
   if (graph) return null;
-  const items: CardItem[] = me.organizations.map((o) => ({
+  const items: CardItem[] = organizationsOf(me).map((o) => ({
     key: o.id,
     to: `/orgs/${o.id}`,
     title: o.name,
     badge: o.role,
   }));
+  const vault = vaultOf(me);
+  if (vault) items.push({ key: vault.id, to: `/orgs/${vault.id}/docs`, title: vault.name, badge: "Only you" });
   return (
     <Page>
       <PageTitle>Organisations</PageTitle>

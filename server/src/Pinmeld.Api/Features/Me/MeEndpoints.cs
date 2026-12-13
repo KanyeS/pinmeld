@@ -20,6 +20,9 @@ internal static class MeEndpoints
         me.MapGet("/", MeAsync).Produces<MeResponse>().WithName("GetMe").WithSummary("The signed-in user and their organisations");
         me.MapPatch("/", UpdateAsync).Produces<MeResponse>().WithSummary("Change the name you're shown as (empty: your real name, from your sign-in provider)");
 
+        me.MapPost("/vault", OpenVaultAsync).Produces<MyOrganization>().Produces<MyOrganization>(StatusCodes.Status201Created)
+            .WithSummary("Your personal vault: a space like an organisation that's only ever yours. Made the first time you ask.");
+
         me.MapPost("/sessions/revoke", RevokeAllSessionsAsync).Produces(StatusCodes.Status204NoContent)
             .WithSummary("Sign out everywhere: ends every browser session and extension token for this user");
 
@@ -35,16 +38,54 @@ internal static class MeEndpoints
         }
 
         var organizations = user.IsSystemAdmin
-            ? await db.Organizations.OrderBy(o => o.Name).Select(o => new MyOrganization(o.Id, o.Name, Role.Owner)).ToListAsync(ct)
+            ? await db.Organizations.AdminCanOpen(user.Id).OrderBy(o => o.Name).Select(o => new MyOrganization(o.Id, o.Name, Role.Owner, o.PersonalUserId != null)).ToListAsync(ct)
             : await db.OrganizationMembers.Where(m => m.UserId == user.Id)
-                .Join(db.Organizations, m => m.OrganizationId, o => o.Id, (m, o) => new { o.Id, o.Name, m.Role })
+                .Join(db.Organizations, m => m.OrganizationId, o => o.Id, (m, o) => new { o.Id, o.Name, m.Role, IsVault = o.PersonalUserId != null })
                 .OrderBy(x => x.Name)
-                .Select(x => new MyOrganization(x.Id, x.Name, x.Role))
+                .Select(x => new MyOrganization(x.Id, x.Name, x.Role, x.IsVault))
                 .ToListAsync(ct);
 
         return TypedResults.Ok(new MeResponse(user.Id, user.Email, user.Name, user.AvatarUrl, user.IsSystemAdmin, organizations,
             FeaturesResponse.From(await features.StatesAsync(ct)) with { Demo = demo.Info(limited: !user.IsSystemAdmin) },
             user.DisplayName, user.PreferredName, user.EmailNotifications));
+    }
+
+    /// <summary>
+    /// Opens the caller's vault, making it the first time: an organisation with them as its only member (Owner), no domains
+    /// and Viewer as its default role (which nobody ever gets, as nobody else can join).
+    /// </summary>
+    internal static async Task<IResult> OpenVaultAsync(CurrentUser currentUser, PinmeldDbContext db, AuditLog audit, TimeProvider clock, CancellationToken ct)
+    {
+        var user = await currentUser.GetAsync(ct);
+        if (user is null || user.IsDisabled)
+        {
+            return Results.Unauthorized();
+        }
+
+        var existing = await db.Organizations.AsNoTracking().Where(o => o.PersonalUserId == user.Id).Select(o => new MyOrganization(o.Id, o.Name, Role.Owner, true)).SingleOrDefaultAsync(ct);
+        if (existing is not null)
+        {
+            return TypedResults.Ok(existing);
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var vault = new Domain.Organizations.Organization { Name = Vaults.DefaultName, PersonalUserId = user.Id, CreatedAt = now };
+        vault.Members.Add(new Domain.Organizations.OrganizationMember { OrganizationId = vault.Id, UserId = user.Id, Role = Role.Owner, JoinedAt = now });
+        db.Organizations.Add(vault);
+        audit.Record(AuditActions.OrganizationCreated, vault.Id, "organization", vault.Id, new { vault.Name, Vault = true });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Opened twice at once: the other request made it.
+            db.ChangeTracker.Clear();
+            var made = await db.Organizations.AsNoTracking().Where(o => o.PersonalUserId == user.Id).Select(o => new MyOrganization(o.Id, o.Name, Role.Owner, true)).SingleOrDefaultAsync(ct);
+            return made is null ? throw new InvalidOperationException("The vault couldn't be made.") : TypedResults.Ok(made);
+        }
+
+        return TypedResults.Created("/api/me/vault", new MyOrganization(vault.Id, vault.Name, Role.Owner, true));
     }
 
     private static async Task<IResult> UpdateAsync(UpdateMeRequest request, CurrentUser currentUser, PinmeldDbContext db, FeatureSwitches features, Demo.DemoPolicy demo, CancellationToken ct)
@@ -107,7 +148,8 @@ internal static class MeEndpoints
     }
 }
 
-internal sealed record MyOrganization(Guid Id, string Name, Role Role);
+/// <param name="IsVault">Whether it's their personal vault (only ever theirs; see <c>POST /api/me/vault</c>).</param>
+internal sealed record MyOrganization(Guid Id, string Name, Role Role, bool IsVault = false);
 
 /// <param name="DisplayName">The name they're shown as: their chosen name, or their real name.</param>
 /// <param name="Features">Which major features are on (docs, live cursors, AI assistants).</param>

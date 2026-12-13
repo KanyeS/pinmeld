@@ -33,9 +33,11 @@ import { type FigmaRef, figmaUrl, parseLink, type WikiLink } from "./docMarkdown
 export interface LinkResolver {
   /**
    * The doc a link points to, or null if it doesn't exist yet. `board` is its id when it's a board, so `![[Board]]` can
-   * show a picture of it (the page draws it into the placeholder).
+   * show a picture of it (the page draws it into the placeholder); `embed` is its id when it's a doc, so `![[Doc]]` can
+   * show its text, kept up to date (the page fills the placeholder). `elsewhere` names the organisation it's in when that
+   * isn't the reader's (a vault's links to your organisations).
    */
-  doc(link: WikiLink): { href: string; board?: string } | null;
+  doc(link: WikiLink): { href: string; board?: string; embed?: string; elsewhere?: string } | null;
   /** The name (and real name) of a mentioned person. */
   person?(id: string): { displayName: string; fullName: string } | undefined;
   /** For guests on a share link: links to docs they can't open, comment embeds and #tags are shown as plain text. */
@@ -410,6 +412,15 @@ function linkHtml(link: WikiLink, resolver: LinkResolver, raw = ""): string {
   if (link.embed && target?.board && !resolver.guest) {
     // The link until the picture is drawn (and if it can't be).
     return `<span class="doc-board-embed" data-board-id="${escapeHtml(target.board)}" data-title="${escapeHtml(shown)}"><a class="doc-wikilink" href="${escapeHtml(target.href)}">${escapeHtml(shown)}</a></span>`;
+  }
+  if (link.embed && target?.embed && !resolver.guest) {
+    // The link until the doc's text is shown (and if it can't be).
+    return `<span class="doc-doc-embed" data-embed-id="${escapeHtml(target.embed)}" data-title="${escapeHtml(shown)}"${
+      target.elsewhere ? ` data-elsewhere="${escapeHtml(target.elsewhere)}"` : ""
+    }><a class="doc-wikilink" href="${escapeHtml(target.href)}">${escapeHtml(shown)}</a></span>`;
+  }
+  if (target?.elsewhere) {
+    return `<a class="doc-wikilink doc-wikilink-elsewhere" href="${escapeHtml(target.href)}" title="${escapeHtml(`In ${target.elsewhere}`)}">${escapeHtml(shown)}</a>`;
   }
   return target
     ? `<a class="doc-wikilink" href="${escapeHtml(target.href)}">${escapeHtml(shown)}</a>`

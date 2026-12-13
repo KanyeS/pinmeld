@@ -48,6 +48,7 @@ import { timeAgo } from "@/lib/format";
 import { personTitle } from "@/lib/people";
 import { refreshAll } from "@/lib/query";
 import { navigate } from "@/lib/router";
+import { isVault } from "@/lib/vault";
 import type { DocSession, Peer, SessionStatus } from "../collab";
 import { DocIcon } from "../docIcons";
 import { type DocInfo, type DocTree, docsApi } from "../docsApi";
@@ -57,6 +58,7 @@ import { TagBar } from "../tags";
 import { CopyMenuItems, TemplateBadge, useTemplateToggle } from "./CopyActions";
 import { type ExportFormat, exportDoc } from "./docExports";
 import { statusDotClass, statusLabel } from "./docViewText";
+import { MoveToOrgDialog, useCanMoveToOrg } from "./MoveToOrgDialog";
 import { OrgShareDialog, useOrgShareOptions } from "./OrgShareDialog";
 import { SpaceMenu } from "./SpaceMenu";
 import { useSessionState } from "./useSessionState";
@@ -222,10 +224,13 @@ function DocTools({
 }: DocHeaderProps & { onError: (e: Error | null) => void }) {
   const { me } = useMe();
   const [orgShareOpen, setOrgShareOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const canMoveToOrg = useCanMoveToOrg(info);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const orgShare = useOrgShareOptions(info);
   const template = useTemplateToggle(info, onError);
-  const publicLinks = me.features.sharing && !info.sharedFrom;
+  // A vault's docs are only yours: no public links.
+  const publicLinks = me.features.sharing && !info.sharedFrom && !isVault(me, info.organizationId);
   const publicLink = useDocPublicLink(info.id, publicLinks);
   const live = publicLinks ? publicLink.live : undefined;
   const canPublish = publicLinks && !live && !!info.canManage;
@@ -315,6 +320,12 @@ function DocTools({
             Markdown with pictures (.zip)
           </DropdownMenuItem>
           <DropdownMenuSeparator />
+          {canMoveToOrg && (
+            <DropdownMenuItem onClick={() => setMoveOpen(true)}>
+              <Building2 />
+              Move to an organisation…
+            </DropdownMenuItem>
+          )}
           {orgShare && (
             <DropdownMenuItem onClick={() => setOrgShareOpen(true)}>
               <Building2 />
@@ -361,6 +372,7 @@ function DocTools({
       </DropdownMenu>
       <ErrorText error={publicLinks ? publicLink.error : null} />
       <OrgShareDialog info={info} open={orgShareOpen} onOpenChange={setOrgShareOpen} />
+      {canMoveToOrg && <MoveToOrgDialog info={info} open={moveOpen} onOpenChange={setMoveOpen} />}
       {template.dialog}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>

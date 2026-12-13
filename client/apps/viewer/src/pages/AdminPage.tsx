@@ -39,6 +39,7 @@ import { timeAgo } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
 import { navigate } from "@/lib/router";
+import { organizationsOf } from "@/lib/vault";
 
 /** The admin pages, grouped the way an administrator thinks about them: who, how they get in, what the server does. */
 function adminGroups(me: Me): NavGroup[] {
@@ -123,11 +124,11 @@ function OrganisationsSection() {
   return (
     <section>
       <SectionTitle>Organisations</SectionTitle>
-      {me.organizations.length > 0 && (
+      {organizationsOf(me).length > 0 && (
         <>
           <p className="mb-3 max-w-2xl text-sm text-muted-foreground">The organisations you belong to.</p>
           <LinkCards
-            items={me.organizations.map((o) => ({ key: o.id, to: `/orgs/${o.id}`, title: o.name, badge: o.role }))}
+            items={organizationsOf(me).map((o) => ({ key: o.id, to: `/orgs/${o.id}`, title: o.name, badge: o.role }))}
           />
         </>
       )}

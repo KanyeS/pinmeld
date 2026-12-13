@@ -4,6 +4,7 @@ import { useEffect, useRef } from "preact/hooks";
 import type { LiveProject } from "../../lib/live";
 import { remember } from "../call";
 import type { PageAnnotation } from "../context";
+import { organizationLabel } from "../format";
 import { icon } from "../icons";
 
 export interface ProductFilterOptions {
@@ -89,7 +90,7 @@ function ProductFilter(o: ProductFilterOptions) {
   );
   const orgs = new Map<string, { name: string; projects: LiveProject[] }>();
   for (const p of listed) {
-    const org = orgs.get(p.organizationId) ?? { name: p.organizationName, projects: [] };
+    const org = orgs.get(p.organizationId) ?? { name: organizationLabel(p), projects: [] };
     org.projects.push(p);
     orgs.set(p.organizationId, org);
   }

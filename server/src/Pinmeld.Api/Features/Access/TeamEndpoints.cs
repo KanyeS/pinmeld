@@ -62,6 +62,11 @@ internal static class TeamEndpoints
             return check.Denied!;
         }
 
+        if (await Vaults.RefuseIfVaultAsync(db, orgId, "it has no teams", ct) is { } vault)
+        {
+            return vault;
+        }
+
         var name = request.Name.Trim();
         if (await NameTakenAsync(db, orgId, name, null, ct))
         {

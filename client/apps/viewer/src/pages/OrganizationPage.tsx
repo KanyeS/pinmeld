@@ -34,6 +34,7 @@ import { personTitle } from "@/lib/people";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
 import { Link, navigate } from "@/lib/router";
+import { isVault } from "@/lib/vault";
 
 /** The tab named in the address (`?tab=storage`), so links such as the storage warning open the right one. */
 const tabInUrl = () => new URLSearchParams(window.location.search).get("tab") ?? "projects";
@@ -55,6 +56,8 @@ function useUrlTab() {
 export function OrganizationPage({ orgId }: { orgId: string }) {
   const [tab, setTab] = useUrlTab();
   const { me } = useMe();
+  // A vault has only you in it: no members, teams, announcements or domains to manage.
+  const vault = isVault(me, orgId);
   const org = useQuery(queries.org(orgId));
   const projects = useQuery(queries.orgProjects(orgId));
 
@@ -75,7 +78,7 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
   const canSeeMaps = isAdmin || (projects.data?.some((p) => p.myRole === "Manager") ?? false);
   // Admins announce to everyone or any product; product Managers to their products.
   const announceTo = (projects.data ?? []).filter((p) => !p.isArchived && atLeast(p.myRole, "Manager"));
-  const canAnnounce = isAdmin || announceTo.length > 0;
+  const canAnnounce = !vault && (isAdmin || announceTo.length > 0);
 
   return (
     <Page>
@@ -90,12 +93,21 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <PageTitle badge={<Badge variant="secondary">{org.data.myRole}</Badge>}>{org.data.name}</PageTitle>
+      <PageTitle badge={<Badge variant="secondary">{vault ? "Only you" : org.data.myRole}</Badge>}>
+        {org.data.name}
+      </PageTitle>
+      {vault && (
+        <p className="mb-4 max-w-2xl text-sm text-muted-foreground">
+          Your vault is only ever yours: nobody else can join it or be given access, administrators included. Its docs
+          can link to, search and show what you can see in your organisations, and can be moved into one when they're
+          ready.
+        </p>
+      )}
       <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
         <TabsList variant="line" className="mb-4">
           <TabsTrigger value="projects">Products</TabsTrigger>
-          <TabsTrigger value="members">Members</TabsTrigger>
-          <TabsTrigger value="teams">Teams</TabsTrigger>
+          {!vault && <TabsTrigger value="members">Members</TabsTrigger>}
+          {!vault && <TabsTrigger value="teams">Teams</TabsTrigger>}
           {canAnnounce && <TabsTrigger value="announcements">Announcements</TabsTrigger>}
           {isAdmin && <TabsTrigger value="integrations">Integrations</TabsTrigger>}
           {isAdmin && me.features.dataSources && <TabsTrigger value="data-sources">Data sources</TabsTrigger>}
@@ -158,7 +170,7 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
         )}
         {isAdmin && (
           <TabsContent value="settings">
-            <Settings org={org.data} />
+            <Settings org={org.data} vault={vault} />
           </TabsContent>
         )}
       </Tabs>
@@ -347,7 +359,7 @@ function Members({ org, canSeeMaps }: { org: Organization; canSeeMaps: boolean }
   );
 }
 
-function Settings({ org }: { org: Organization }) {
+function Settings({ org, vault }: { org: Organization; vault: boolean }) {
   const [name, setName] = useState(org.name);
   const [domains, setDomains] = useState(org.allowedDomains.join(", "));
   const [defaultRole, setDefaultRole] = useState<Role>(org.defaultRole);
@@ -359,7 +371,7 @@ function Settings({ org }: { org: Organization }) {
     const done = await run(() =>
       api.patch("/api/orgs/{orgId}", {
         params: { path: { orgId: org.id } },
-        body: { name, defaultRole, allowedDomains: domains.split(/[\s,]+/).filter(Boolean) },
+        body: vault ? { name } : { name, defaultRole, allowedDomains: domains.split(/[\s,]+/).filter(Boolean) },
       }),
     );
     setSaved(done.ok);
@@ -371,28 +383,32 @@ function Settings({ org }: { org: Organization }) {
           <FieldLabel htmlFor="org-name">Name</FieldLabel>
           <Input id="org-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
         </Field>
-        <Field>
-          <FieldLabel htmlFor="org-domains">Email domains that join automatically</FieldLabel>
-          <Input
-            id="org-domains"
-            value={domains}
-            onChange={(e) => setDomains(e.target.value)}
-            placeholder="acme.com, acme.co.uk"
-          />
-          <FieldDescription>Google Workspace, or a domain your SSO provider is verified for.</FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="org-default-role">Role for people who join through a domain</FieldLabel>
-          <NativeSelect
-            id="org-default-role"
-            value={defaultRole}
-            onChange={(e) => setDefaultRole(e.target.value as Role)}
-          >
-            {(["Viewer", "Commenter", "Editor"] as Role[]).map((r) => (
-              <NativeSelectOption key={r}>{r}</NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </Field>
+        {!vault && (
+          <>
+            <Field>
+              <FieldLabel htmlFor="org-domains">Email domains that join automatically</FieldLabel>
+              <Input
+                id="org-domains"
+                value={domains}
+                onChange={(e) => setDomains(e.target.value)}
+                placeholder="acme.com, acme.co.uk"
+              />
+              <FieldDescription>Google Workspace, or a domain your SSO provider is verified for.</FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="org-default-role">Role for people who join through a domain</FieldLabel>
+              <NativeSelect
+                id="org-default-role"
+                value={defaultRole}
+                onChange={(e) => setDefaultRole(e.target.value as Role)}
+              >
+                {(["Viewer", "Commenter", "Editor"] as Role[]).map((r) => (
+                  <NativeSelectOption key={r}>{r}</NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+          </>
+        )}
         <div className="flex items-center gap-3">
           <Button type="submit">Save</Button>
           {saved && <span className="text-sm text-muted-foreground">Saved.</span>}

@@ -52,7 +52,10 @@ export function useCurrentOrg(path: string): Org | undefined {
   }, [fromPage]);
 
   const wanted = fromPage ?? last;
-  return me.organizations.find((o) => o.id === wanted) ?? me.organizations[0];
+  // Without one picked, an organisation rather than the vault.
+  return (
+    me.organizations.find((o) => o.id === wanted) ?? me.organizations.find((o) => !o.isVault) ?? me.organizations[0]
+  );
 }
 
 /** Where Home goes: the organisation's graph, or null when there's none to show. */

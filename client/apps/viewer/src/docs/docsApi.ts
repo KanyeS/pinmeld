@@ -51,6 +51,19 @@ export const docsApi = {
     }),
   /** Deleted docs, most recently deleted first. */
   deleted: (orgId: string) => api.get("/api/orgs/{orgId}/docs/deleted", org(orgId)),
+  /** A doc's current text, for showing it inside another doc (![[Doc]]). */
+  text: (docId: string) => api.get("/api/docs/{docId}/text", doc(docId)),
+  /** What moving a doc from your vault to an organisation (and a space there) would do, to warn about it first. */
+  moveToOrganizationPreview: (docId: string, organizationId: string, projectId: string | null) =>
+    api.get("/api/docs/{docId}/move-to-organization", {
+      params: { path: { docId }, query: projectId ? { organizationId, projectId } : { organizationId } },
+    }),
+  /** Moves a doc from your vault to an organisation, once the warning was read. */
+  moveToOrganization: (docId: string, organizationId: string, projectId: string | null, version: number) =>
+    api.post("/api/docs/{docId}/move-to-organization", {
+      ...doc(docId),
+      body: { organizationId, projectId, version, acknowledged: true },
+    }),
   search: (orgId: string, q: string) =>
     api.get("/api/orgs/{orgId}/docs/search", { params: { path: { orgId }, query: { q } } }),
   tags: (orgId: string) => api.get("/api/orgs/{orgId}/docs/tags", org(orgId)),

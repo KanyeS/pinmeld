@@ -20,10 +20,14 @@ export function summaryDocs(tree: Pick<DocTree, "docs">, space: string | null): 
  * Paths repeat across spaces, so a doc in `fromSpace` (the linking doc's product, or null for General) wins, then
  * General, then other products. Only docs the reader can see are in `docs`, so others never match.
  */
-export function resolveLink(docs: DocSummary[], link: WikiLink, fromSpace: string | null = null): DocSummary | null {
+export function resolveLink<T extends Pick<DocSummary, "title" | "folder" | "projectId">>(
+  docs: T[],
+  link: WikiLink,
+  fromSpace: string | null = null,
+): T | null {
   if (!link.target) return null;
   const key = link.target.toLowerCase();
-  const near = (d: DocSummary) => ((d.projectId ?? null) === fromSpace ? 0 : d.projectId ? 2 : 1);
+  const near = (d: T) => ((d.projectId ?? null) === fromSpace ? 0 : d.projectId ? 2 : 1);
   if (key.includes("/")) {
     return docs.filter((d) => pathOf(d).toLowerCase() === key).sort((a, b) => near(a) - near(b))[0] ?? null;
   }
@@ -35,6 +39,50 @@ export function resolveLink(docs: DocSummary[], link: WikiLink, fromSpace: strin
     )[0] ?? null
   );
 }
+
+/** Where a link leads: a doc in this organisation, or (from a vault) in one of your organisations. */
+export interface LinkTarget {
+  id: string;
+  orgId: string;
+  kind: string;
+  title: string;
+  /** For a doc in another organisation: that organisation's name. */
+  elsewhere?: string;
+}
+
+/**
+ * The doc a link means, like the server works it out: one of this organisation's (see {@link resolveLink}); and in a vault,
+ * when none of its docs match, one you can see in your organisations, trying them by name (the order `elsewhere` lists them).
+ */
+export function linkTarget(
+  tree: Pick<DocTree, "docs" | "elsewhere">,
+  orgId: string,
+  link: WikiLink,
+  fromSpace: string | null = null,
+): LinkTarget | null {
+  const own = resolveLink(tree.docs, link, fromSpace);
+  if (own) return { id: own.id, orgId, kind: own.kind ?? "doc", title: own.title };
+  const byOrg = new Map<string, NonNullable<DocTree["elsewhere"]>>();
+  for (const d of tree.elsewhere ?? []) byOrg.set(d.organization.id, [...(byOrg.get(d.organization.id) ?? []), d]);
+  for (const docs of byOrg.values()) {
+    const found = resolveLink(docs, link);
+    if (found)
+      return {
+        id: found.id,
+        orgId: found.organization.id,
+        kind: found.kind,
+        title: found.title,
+        elsewhere: found.organization.name,
+      };
+  }
+  return null;
+}
+
+/** Every doc a doc here can name: this organisation's, then (in a vault) those in your organisations. */
+export const reachableDocs = (tree: Pick<DocTree, "docs" | "elsewhere">) => [...tree.docs, ...(tree.elsewhere ?? [])];
+
+/** What [[ suggests: this organisation's docs, then (in a vault) those in your organisations. */
+export const linkTitles = reachableDocs;
 
 export const pathOf = (d: { folder: string; title: string }) => (d.folder ? `${d.folder}/${d.title}` : d.title);
 

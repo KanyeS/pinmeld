@@ -3,7 +3,7 @@ import { extractLinks } from "@pinmeld/docs/docMarkdown";
 import { publicOrigin } from "@pinmeld/docs/host";
 import type { DocSession } from "../collab";
 import { type DocInfo, type DocTree, docPath } from "../docsApi";
-import { resolveLink, spaceOf } from "../links";
+import { linkTarget, spaceOf } from "../links";
 import { loadComment } from "./comments";
 import { commentChipLabel } from "./docViewText";
 import { loadTask, taskHref } from "./taskLinks";
@@ -43,8 +43,8 @@ export async function exportContext(
       : null;
   return {
     doc: (link) => {
-      const doc = resolveLink(tree.docs, link);
-      return doc ? { title: doc.title, url: origin + docPath(orgId, doc.id) } : null;
+      const doc = linkTarget(tree, orgId, link);
+      return doc ? { title: doc.title, url: origin + docPath(doc.orgId, doc.id) } : null;
     },
     comment: (id) => ({ label: comments.get(id) || "Comment", url: `${origin}/comments/${id}` }),
     task: (key) => tasks.get(key) ?? null,

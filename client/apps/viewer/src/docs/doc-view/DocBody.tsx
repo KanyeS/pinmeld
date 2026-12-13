@@ -9,7 +9,7 @@ import { docMetrics } from "@/metrics/metricsApi";
 import type { DocSession } from "../collab";
 import { type DocTree, docPath } from "../docsApi";
 import { FormatToolbar } from "../FormatToolbar";
-import { createFromLink, resolveLink, spaceOf } from "../links";
+import { createFromLink, type LinkTarget, linkTarget, linkTitles, spaceOf } from "../links";
 import { loadComment } from "./comments";
 import type { Mode } from "./DocHeader";
 import { DocReading } from "./DocReading";
@@ -55,15 +55,15 @@ export function DocBody(props: DocBodyProps) {
 
   /** Opens a [[link]]: creates the doc first if it doesn't exist yet (and the user may). */
   const openLink = useCallback(
-    async (target: string | null, resolvedId: string | null, newTab: boolean) => {
-      let id = resolvedId;
-      if (!id && target && canEdit) {
-        id = (await createFromLink(orgId, target, spaceOf(treeRef.current, session.docId))).id;
+    async (target: string | null, resolved: LinkTarget | null, newTab: boolean) => {
+      let place = resolved && { id: resolved.id, orgId: resolved.orgId };
+      if (!place && target && canEdit) {
+        place = { id: (await createFromLink(orgId, target, spaceOf(treeRef.current, session.docId))).id, orgId };
         await refreshAll();
       }
-      if (!id) return;
-      if (newTab) window.open(docPath(orgId, id), "_blank", "noopener");
-      else navigate(docPath(orgId, id));
+      if (!place) return;
+      if (newTab) window.open(docPath(place.orgId, place.id), "_blank", "noopener");
+      else navigate(docPath(place.orgId, place.id));
     },
     [orgId, canEdit, session.docId],
   );
@@ -100,11 +100,11 @@ export function DocBody(props: DocBodyProps) {
   useEffect(() => {
     if (mode === "read" || !host.current) return;
     const editor = createEditor(host.current, session, {
-      titles: () => treeRef.current.docs,
+      titles: () => linkTitles(treeRef.current),
       openLink: (link, newTab) =>
         void openLink(
           link.target,
-          resolveLink(treeRef.current.docs, link, spaceOf(treeRef.current, session.docId))?.id ?? null,
+          linkTarget(treeRef.current, orgId, link, spaceOf(treeRef.current, session.docId)),
           newTab,
         ),
       openComment: (id) => navigate(`/comments/${id}`),

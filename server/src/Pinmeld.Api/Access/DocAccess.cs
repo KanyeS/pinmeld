@@ -97,7 +97,8 @@ internal static class DocAccess
             return DocScope.None(orgId);
         }
 
-        var orgRole = user.IsSystemAdmin
+        // Administrators are Owners of every organisation but other people's vaults.
+        var orgRole = user.IsSystemAdmin && await db.Organizations.AdminCanOpen(userId).AnyAsync(o => o.Id == orgId, ct)
             ? Role.Owner
             : await db.OrganizationMembers.Where(m => m.OrganizationId == orgId && m.UserId == userId).Select(m => (Role?)m.Role).SingleOrDefaultAsync(ct);
         if (orgRole is null)

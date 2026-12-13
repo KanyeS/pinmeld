@@ -65,7 +65,8 @@ internal static class KanbanEndpoints
 
         var orgs = app.MapGroup("/api/orgs/{orgId:guid}/tasks").WithTags("Kanban").RequireAuthorization();
         orgs.MapGet("", TasksAsync).Produces<List<TaskSummaryResponse>>()
-            .WithSummary("Tasks across the organisation's kanbans (and those shared with it): ?assignee=me|none|<userId>, ?status=open|done|all, ?tag=, ?due=overdue|week, ?q=");
+            .WithSummary("Tasks across the organisation's kanbans (and those shared with it): ?assignee=me|none|<userId>, ?status=open|done|all, ?tag=, ?due=overdue|week, ?q=. "
+                + "For a vault, ?reach=true adds the tasks its owner can see in their organisations, after the vault's own.");
         orgs.MapGet("/{key}", TaskByKeyAsync).Produces<TaskSummaryResponse>().WithSummary("A task by its key, e.g. WEB-12, for links to it from docs");
         return app;
     }
@@ -263,7 +264,7 @@ internal static class KanbanEndpoints
     }
 
     internal static async Task<IResult> TasksAsync(
-        Guid orgId, string? assignee, string? status, string? tag, string? due, string? q, int? limit,
+        Guid orgId, string? assignee, string? status, string? tag, string? due, string? q, int? limit, bool? reach,
         AccessService access, CurrentUser currentUser, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
@@ -273,50 +274,69 @@ internal static class KanbanEndpoints
         }
 
         var userId = currentUser.Id!.Value;
-        var query = VisibleTasks(db, await access.GetDocScopeAsync(orgId, ct));
-        if (assignee == "none")
+        var take = Math.Clamp(limit ?? 100, 1, 500);
+        var tasks = await DescribeAsync(db, Filter(VisibleTasks(db, await access.GetDocScopeAsync(orgId, ct))), take, ct);
+        if (reach == true)
         {
-            query = query.Where(t => !t.Assignees.Any());
-        }
-        else if (assignee is { Length: > 0 })
-        {
-            var person = assignee == "me" ? userId : Guid.TryParse(assignee, out var id) ? id : Guid.Empty;
-            query = query.Where(t => t.Assignees.Any(a => a.UserId == person));
+            foreach (var org in await VaultReach.OrganizationsAsync(db, orgId, ct))
+            {
+                if (tasks.Count >= take)
+                {
+                    break;
+                }
+
+                var theirs = Filter(VisibleTasks(db, org.Scope).Where(t => t.OrganizationId == org.Id));
+                tasks.AddRange(await DescribeAsync(db, theirs, take - tasks.Count, ct));
+            }
         }
 
-        query = status switch
-        {
-            "done" => query.Where(t => t.Category == KanbanCategories.Done),
-            "all" => query,
-            _ => query.Where(t => t.Category != KanbanCategories.Done),
-        };
-        if (tag is { Length: > 0 })
-        {
-            var normal = DocAppearance.NormalizeTag(tag, out _) ?? "";
-            query = query.Where(t => t.Tags.Any(x => x.Tag == normal));
-        }
-
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        if (due == "overdue")
-        {
-            query = query.Where(t => t.Due != null && t.Due < today);
-        }
-        else if (due == "week")
-        {
-            var week = today.AddDays(7);
-            query = query.Where(t => t.Due != null && t.Due <= week);
-        }
-
-        if (q is { Length: > 0 })
-        {
-            // SQLite's LIKE ignores case (for ASCII letters).
-            var pattern = "%" + q.Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
-            query = query.Where(t => EF.Functions.Like(t.Title, pattern, "\\") || EF.Functions.Like(t.Key, pattern, "\\"));
-        }
-
-        var tasks = await DescribeAsync(db, query, Math.Clamp(limit ?? 100, 1, 500), ct);
         var visible = await DocAccess.VisibleAsync(db, userId, [.. tasks.Select(t => t.KanbanId).Distinct()], ct);
-        return TypedResults.Ok(tasks.Where(t => visible.Contains(t.KanbanId)).ToList());
+        return TypedResults.Ok(tasks.Where(t => visible.Contains(t.KanbanId)).DistinctBy(t => (t.KanbanId, t.TaskId)).ToList());
+
+        IQueryable<KanbanTask> Filter(IQueryable<KanbanTask> query)
+        {
+            if (assignee == "none")
+            {
+                query = query.Where(t => !t.Assignees.Any());
+            }
+            else if (assignee is { Length: > 0 })
+            {
+                var person = assignee == "me" ? userId : Guid.TryParse(assignee, out var id) ? id : Guid.Empty;
+                query = query.Where(t => t.Assignees.Any(a => a.UserId == person));
+            }
+
+            query = status switch
+            {
+                "done" => query.Where(t => t.Category == KanbanCategories.Done),
+                "all" => query,
+                _ => query.Where(t => t.Category != KanbanCategories.Done),
+            };
+            if (tag is { Length: > 0 })
+            {
+                var normal = DocAppearance.NormalizeTag(tag, out _) ?? "";
+                query = query.Where(t => t.Tags.Any(x => x.Tag == normal));
+            }
+
+            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            if (due == "overdue")
+            {
+                query = query.Where(t => t.Due != null && t.Due < today);
+            }
+            else if (due == "week")
+            {
+                var week = today.AddDays(7);
+                query = query.Where(t => t.Due != null && t.Due <= week);
+            }
+
+            if (q is { Length: > 0 })
+            {
+                // SQLite's LIKE ignores case (for ASCII letters).
+                var pattern = "%" + q.Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
+                query = query.Where(t => EF.Functions.Like(t.Title, pattern, "\\") || EF.Functions.Like(t.Key, pattern, "\\"));
+            }
+
+            return query;
+        }
     }
 
     private static async Task<IResult> TaskByKeyAsync(Guid orgId, string key, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
@@ -332,6 +352,20 @@ internal static class KanbanEndpoints
         var visible = await DocAccess.VisibleAsync(db, currentUser.Id!.Value, [.. found.Select(t => t.KanbanId).Distinct()], ct);
         // The organisation's own kanban first: keys are unique within an organisation.
         var task = found.Where(t => visible.Contains(t.KanbanId)).OrderBy(t => t.OrganizationId == orgId ? 0 : 1).FirstOrDefault();
+
+        // A vault's task links also reach its owner's organisations, by name, when the vault has no task with the key.
+        if (task is null)
+        {
+            foreach (var org in await VaultReach.OrganizationsAsync(db, orgId, ct))
+            {
+                task = (await DescribeAsync(db, VisibleTasks(db, org.Scope).Where(t => t.Key == wanted && t.OrganizationId == org.Id), 1, ct)).FirstOrDefault();
+                if (task is not null)
+                {
+                    break;
+                }
+            }
+        }
+
         return task is null ? TypedResults.NotFound() : TypedResults.Ok(task);
     }
 

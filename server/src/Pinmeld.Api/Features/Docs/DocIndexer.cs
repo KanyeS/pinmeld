@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Pinmeld.Api.Access;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
@@ -12,6 +13,7 @@ namespace Pinmeld.Api.Features.Docs;
 /// <c>[[Folder/Title]]</c> by path, <c>[[Title]]</c> by title (a top-level doc wins, then the first by path). Paths repeat
 /// across spaces, so a link prefers a doc in its source's own space (a doc's product or General, a comment's product), then
 /// General, then any other product. Whether the reader can see the target is checked when links are shown, not here.
+/// A vault's links also reach its owner's organisations (<see cref="VaultReach"/>) when nothing in the vault matches.
 /// </summary>
 public sealed partial class DocIndexer(PinmeldDbContext db)
 {
@@ -79,10 +81,27 @@ public sealed partial class DocIndexer(PinmeldDbContext db)
         }, ct);
     }
 
-    /// <summary>Resolves links again after docs with these keys were created, renamed, moved or deleted.</summary>
+    /// <summary>
+    /// Resolves links again after docs with these keys were created, renamed, moved or deleted: in their organisation, and in
+    /// the vaults of its members, whose docs can link to its docs.
+    /// </summary>
     public async Task RelinkAsync(Guid organizationId, IEnumerable<string> keys, CancellationToken ct)
     {
         var distinct = keys.Where(k => !k.StartsWith(DocMarkdown.TaskPrefix, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+        if (distinct.Count == 0)
+        {
+            return;
+        }
+
+        await RelinkInAsync(organizationId, distinct, ct);
+        foreach (var vault in await VaultReach.VaultsReachingAsync(db, organizationId, ct))
+        {
+            await RelinkInAsync(vault, distinct, ct);
+        }
+    }
+
+    private async Task RelinkInAsync(Guid organizationId, List<string> distinct, CancellationToken ct)
+    {
         var links = await db.DocLinks.Where(l => l.OrganizationId == organizationId && l.TargetAnnotationId == null && distinct.Contains(l.TargetKey)).ToListAsync(ct);
         if (links.Count == 0)
         {
@@ -94,18 +113,71 @@ public sealed partial class DocIndexer(PinmeldDbContext db)
         var docSpaces = await db.Docs.AsNoTracking().Where(d => docIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.ProjectId, ct);
         var commentSpaces = await db.Annotations.AsNoTracking().Where(a => commentIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => (Guid?)a.ProjectId, ct);
         var candidates = await CandidatesAsync(organizationId, distinct, ct);
+        Dictionary<string, Guid>? elsewhere = null;
         foreach (var link in links)
         {
             var space = link.SourceDocId is { } d ? docSpaces.GetValueOrDefault(d) : link.SourceAnnotationId is { } a ? commentSpaces.GetValueOrDefault(a) : null;
             link.TargetDocId = Pick(candidates, link.TargetKey, space);
+            if (link.TargetDocId is null)
+            {
+                elsewhere ??= await ElsewhereAsync(organizationId, distinct, ct);
+                link.TargetDocId = elsewhere.TryGetValue(link.TargetKey, out var found) ? found : null;
+            }
         }
+    }
+
+    /// <summary>
+    /// For a vault: the doc each key means among those its owner can see in their organisations, which it falls back on when
+    /// nothing in the vault has the key. Organisations are tried by name; within one, its usual rule (<see cref="Pick"/>, from General).
+    /// Empty for an ordinary organisation.
+    /// </summary>
+    private async Task<Dictionary<string, Guid>> ElsewhereAsync(Guid organizationId, IReadOnlyCollection<string> keys, CancellationToken ct)
+    {
+        var found = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        if (keys.Count == 0)
+        {
+            return found;
+        }
+
+        foreach (var org in await VaultReach.OrganizationsAsync(db, organizationId, ct))
+        {
+            var wanted = keys.Where(k => !found.ContainsKey(k)).ToList();
+            if (wanted.Count == 0)
+            {
+                break;
+            }
+
+            var candidates = await org.Scope.Filter(db.Docs.AsNoTracking())
+                .Where(d => d.DeletedAt == null && (wanted.Contains(d.PathKey) || wanted.Contains(d.TitleKey)))
+                .Select(d => new Candidate(d.Id, d.ProjectId, d.PathKey, d.TitleKey, d.Folder))
+                .ToListAsync(ct);
+            foreach (var key in wanted)
+            {
+                if (Pick(candidates, key, null) is { } id)
+                {
+                    found[key] = id;
+                }
+            }
+        }
+
+        return found;
     }
 
     /// <summary>The doc each key refers to, for keys that resolve, seen from a doc or comment in <paramref name="fromProject"/>'s space (null for General).</summary>
     public async Task<Dictionary<string, Guid?>> ResolveAsync(Guid organizationId, IReadOnlyCollection<string> keys, Guid? fromProject, CancellationToken ct)
     {
         var candidates = await CandidatesAsync(organizationId, keys, ct);
-        return keys.ToDictionary(k => k, k => Pick(candidates, k, fromProject), StringComparer.Ordinal);
+        var resolved = keys.ToDictionary(k => k, k => Pick(candidates, k, fromProject), StringComparer.Ordinal);
+        var missing = resolved.Where(r => r.Value is null).Select(r => r.Key).ToList();
+        if (missing.Count > 0)
+        {
+            foreach (var (key, id) in await ElsewhereAsync(organizationId, missing, ct))
+            {
+                resolved[key] = id;
+            }
+        }
+
+        return resolved;
     }
 
     private sealed record Candidate(Guid Id, Guid? ProjectId, string PathKey, string TitleKey, string Folder);
@@ -158,6 +230,15 @@ public sealed partial class DocIndexer(PinmeldDbContext db)
         var kanbans = prefixes.Count == 0 ? [] : await db.KanbanBoards.AsNoTracking()
             .Where(k => k.OrganizationId == organizationId && prefixes.Contains(k.KeyPrefix) && db.Docs.Any(d => d.Id == k.DocId && d.DeletedAt == null))
             .ToDictionaryAsync(k => k.KeyPrefix, k => k.DocId, StringComparer.Ordinal, ct);
+        var unknownPrefixes = prefixes.Where(p => !kanbans.ContainsKey(p)).ToList();
+        if (unknownPrefixes.Count > 0)
+        {
+            foreach (var (prefix, kanban) in await KanbansElsewhereAsync(organizationId, unknownPrefixes, ct))
+            {
+                kanbans[prefix] = kanban;
+            }
+        }
+
         var rows = new List<DocLink>();
         foreach (var link in links.DistinctBy(l => (l.Key, l.CommentId, l.TaskKey)).Take(500))
         {
@@ -168,6 +249,26 @@ public sealed partial class DocIndexer(PinmeldDbContext db)
         }
 
         return rows;
+    }
+
+    /// <summary>For a vault: the kanbans with these key prefixes that its owner can see in their organisations (by name, first wins).</summary>
+    internal async Task<Dictionary<string, Guid>> KanbansElsewhereAsync(Guid organizationId, IReadOnlyCollection<string> prefixes, CancellationToken ct)
+    {
+        var found = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        foreach (var org in await VaultReach.OrganizationsAsync(db, organizationId, ct))
+        {
+            var visible = org.Scope.Filter(db.Docs).Where(d => d.DeletedAt == null).Select(d => d.Id);
+            var kanbans = await db.KanbanBoards.AsNoTracking()
+                .Where(k => k.OrganizationId == org.Id && prefixes.Contains(k.KeyPrefix) && visible.Contains(k.DocId))
+                .Select(k => new { k.KeyPrefix, k.DocId })
+                .ToListAsync(ct);
+            foreach (var k in kanbans)
+            {
+                found.TryAdd(k.KeyPrefix, k.DocId);
+            }
+        }
+
+        return found;
     }
 
     /// <summary>How a link to a task is stored: <c>task:web-12</c>, pointing at its kanban. <see cref="RelinkAsync"/> leaves these alone.</summary>

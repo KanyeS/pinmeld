@@ -115,7 +115,7 @@ internal static class ActivityEndpoints
         if (kinds.Contains(ActivityKinds.Docs))
         {
             var orgIds = user.IsSystemAdmin
-                ? await db.Organizations.Select(o => o.Id).ToListAsync(ct)
+                ? await db.Organizations.AdminCanOpen(user.Id).Select(o => o.Id).ToListAsync(ct)
                 : await db.OrganizationMembers.Where(m => m.UserId == user.Id).Select(m => m.OrganizationId).ToListAsync(ct);
             items.AddRange(await DocsAsync(db, user.Id, orgIds, cursor, take, showEmails, ct));
         }

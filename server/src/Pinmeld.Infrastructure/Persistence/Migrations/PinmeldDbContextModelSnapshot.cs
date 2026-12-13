@@ -2850,10 +2850,17 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("PersonalUserId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("StorageLimitBytes")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PersonalUserId")
+                        .IsUnique()
+                        .HasFilter("\"PersonalUserId\" IS NOT NULL");
 
                     b.ToTable("Organizations");
                 });
@@ -3840,6 +3847,14 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Pinmeld.Domain.Organizations.Organization", b =>
+                {
+                    b.HasOne("Pinmeld.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("PersonalUserId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("Pinmeld.Domain.Organizations.OrganizationDomain", b =>
