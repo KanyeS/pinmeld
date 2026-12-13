@@ -27,6 +27,7 @@ import { Avatars } from "@/kanban/pickers";
 import { DueChip, PriorityIcon, TypeIcon } from "@/kanban/TaskCard";
 import { lookupPeople } from "@/lib/api";
 import { navigate } from "@/lib/router";
+import { useChartComments } from "@/metrics/ChartComments";
 import { readView } from "@/metrics/chartModel";
 import { MetricChart } from "@/metrics/MetricChart";
 import { MetricEditor } from "@/metrics/MetricEditor";
@@ -616,6 +617,7 @@ export function ChartCardNode({ id, data, selected }: NodeProps<CardNode>) {
   const result = useQuery({ ...metricQueries.result(card.metricId, range), enabled: metric.isSuccess });
   const [editing, setEditing] = useState(false);
   const view = useMemo(() => readView(metric.data?.view), [metric.data?.view]);
+  const { comments, popover } = useChartComments(metric.data?.id, !!metric.data?.canEdit);
 
   return (
     <Frame id={id} selected={selected} minWidth={220} minHeight={140}>
@@ -656,7 +658,7 @@ export function ChartCardNode({ id, data, selected }: NodeProps<CardNode>) {
           {metric.isError ? (
             <p className="text-sm text-muted-foreground">This chart was deleted, or you can't see it.</p>
           ) : result.data ? (
-            <MetricChart result={result.data} view={view} />
+            <MetricChart result={result.data} view={view} comments={comments} />
           ) : result.error ? (
             <p className="text-sm text-destructive">{result.error.message}</p>
           ) : (
@@ -664,6 +666,7 @@ export function ChartCardNode({ id, data, selected }: NodeProps<CardNode>) {
           )}
         </div>
       </div>
+      {popover}
       {editing && metric.data && (
         <MetricEditor
           space={{ orgId, projectId: spaceOf(tree, boardId) }}

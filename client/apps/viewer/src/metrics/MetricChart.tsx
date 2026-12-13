@@ -19,11 +19,41 @@ import "./metric-chart.css";
 
 const color = (slot: number) => `var(--series-${slot + 1})`;
 
+/** A comment thread on a point of the chart, drawn as a dot there. */
+export interface ChartPin {
+  id: string;
+  /** Unix ms. */
+  time: number;
+  /** The line it's on; null for the moment as a whole. */
+  series: string | null;
+  /** Comments in the thread. */
+  count: number;
+  resolved: boolean;
+  /** What the dot's tooltip says. */
+  preview: string;
+}
+
+/** Comments on the chart's points: dots to open, and (for people who can comment) points to comment on. */
+export interface ChartComments {
+  pins: ChartPin[];
+  onOpen: (pin: ChartPin, at: { x: number; y: number }) => void;
+  /** Clicking a point starts a comment on it; absent when the person can't comment. */
+  onPick?: (point: { time: number; series: string | null }, at: { x: number; y: number }) => void;
+}
+
 /**
  * A data source's answer, drawn: line, area, bars, a single number, or a table. Fills its container's width; hover shows
  * every series' value at that moment. Two or more series get a legend; the table view shows every value.
  */
-export function MetricChart({ result, view }: { result: QueryResult; view: MetricView }) {
+export function MetricChart({
+  result,
+  view,
+  comments,
+}: {
+  result: QueryResult;
+  view: MetricView;
+  comments?: ChartComments;
+}) {
   const plot = useMemo(() => toPlot(result, view.unit), [result, view.unit]);
   const [asTable, setAsTable] = useState(false);
   const kind: ChartKind = view.chart ?? (plot?.kind === "category" ? "bar" : "line");
@@ -56,7 +86,12 @@ export function MetricChart({ result, view }: { result: QueryResult; view: Metri
 
   return (
     <div className="metric-chart h-full">
-      <XYChart plot={plot} kind={kind} markers={result.markers ?? []} />
+      <XYChart
+        plot={plot}
+        kind={kind}
+        markers={result.markers ?? []}
+        comments={plot.kind === "time" ? comments : undefined}
+      />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {plot.series.length > 1 &&
           plot.series.map((s) => (
@@ -108,10 +143,12 @@ function XYChart({
   plot,
   kind,
   markers,
+  comments,
 }: {
   plot: Plot;
   kind: "line" | "area" | "bar";
   markers: NonNullable<QueryResult["markers"]>;
+  comments?: ChartComments;
 }) {
   const { ref, width, height } = useSize();
   const [hover, setHover] = useState<number | null>(null);
@@ -142,6 +179,29 @@ function XYChart({
     const px = e.clientX - box.left;
     if (kind === "bar" || plot.kind === "category") setHover(Math.min(count - 1, Math.max(0, Math.floor(px / band))));
     else setHover(nearestIndex(plot.times, t0 + (px / innerW) * (t1 - t0)));
+  };
+
+  // A comment's dot: at its moment, on its line's value there (or at the top, for the moment as a whole).
+  const pinAt = (pin: ChartPin) => {
+    if (pin.time < t0 || pin.time > t1) return null;
+    const i = nearestIndex(plot.times, pin.time);
+    const px = kind === "bar" ? x(i) : left + ((pin.time - t0) / (t1 - t0 || 1)) * innerW;
+    const v = pin.series === null ? null : plot.series.find((s) => s.name === pin.series)?.values[i];
+    return { x: px, y: v == null ? PAD.top + 8 : y(v) };
+  };
+  // Clicking a point: the line nearest the pointer at that moment (or the moment as a whole, away from every line).
+  const pick = (e: PointerEvent<SVGRectElement>) => {
+    if (!comments?.onPick || hover === null) return;
+    const py = e.clientY - e.currentTarget.getBoundingClientRect().top + PAD.top;
+    let best: { name: string; d: number } | null = null;
+    for (const s of plot.series) {
+      const v = s.values[hover];
+      if (v == null) continue;
+      const d = Math.abs(y(v) - py);
+      if (!best || d < best.d) best = { name: s.name, d };
+    }
+    const series = best && (best.d < 30 || plot.series.length === 1) ? best.name : null;
+    comments.onPick({ time: plot.times[hover] ?? t0, series }, { x: e.clientX, y: e.clientY });
   };
 
   const xTicks =
@@ -234,10 +294,39 @@ function XYChart({
             width={innerW}
             height={innerH}
             fill="transparent"
-            className="nodrag"
+            className={comments?.onPick ? "nodrag cursor-crosshair" : "nodrag"}
             onPointerMove={onMove}
             onPointerLeave={() => setHover(null)}
-          />
+            onClick={comments?.onPick ? pick : undefined}
+          >
+            {comments?.onPick && <title>Click a point to comment on it</title>}
+          </rect>
+          {comments?.pins.map((pin) => {
+            const at = pinAt(pin);
+            return at ? (
+              // biome-ignore lint/a11y/useSemanticElements: an SVG mark; a <button> can't go in an SVG
+              <g
+                key={pin.id}
+                className={pin.resolved ? "chart-pin nodrag resolved" : "chart-pin nodrag"}
+                transform={`translate(${at.x},${at.y})`}
+                role="button"
+                tabIndex={0}
+                aria-label={`Comment: ${pin.preview}`}
+                onClick={(e) => comments.onOpen(pin, { x: e.clientX, y: e.clientY })}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  const box = e.currentTarget.getBoundingClientRect();
+                  comments.onOpen(pin, { x: box.right, y: box.bottom });
+                }}
+              >
+                <circle r={8} />
+                <text dy="0.35em" textAnchor="middle">
+                  {pin.count}
+                </text>
+                <title>{pin.preview}</title>
+              </g>
+            ) : null;
+          })}
         </svg>
       )}
       {hover !== null && (

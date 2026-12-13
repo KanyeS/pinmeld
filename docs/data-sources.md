@@ -292,6 +292,16 @@ the map last read them, so they keep up as the database changes. Add notes, docs
 `![[schema:Shop DB]]` the whole diagram (up to 150 tables), and `![[schema:Shop DB/public.orders~2]]` a table and the
 tables up to two relations away. `Shop DB` is the data source's name.
 
+## Comments on charts
+
+Click a point on a live chart, on a board or in a doc, to leave a comment on that moment, for example "the newsletter
+went out". The comment belongs to the chart's metric, not the board or doc, so a dot marks it on that chart wherever
+it appears. Click a dot to read the thread, reply, or resolve it; resolved threads stop showing a dot.
+
+Anyone who can comment in the chart's space can comment on its points; people who can only view see the dots and
+threads. Authors edit their own comments, and authors or organisation Admins delete them. Frozen charts don't show
+comments.
+
 ## Limits
 
 - Each query has 20 seconds and returns up to 10,000 rows and 50 series. Answers over 5 MB are refused.

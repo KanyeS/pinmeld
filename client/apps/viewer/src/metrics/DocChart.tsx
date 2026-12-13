@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { api } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { queryClient } from "@/lib/query";
+import { useChartComments } from "./ChartComments";
 import { readView } from "./chartModel";
 import { MetricChart } from "./MetricChart";
 import { type MetricSnapshot, metricQueries, metricsApi, rangeName, type Space } from "./metricsApi";
@@ -70,6 +71,7 @@ function LiveDocChart({
   const shown = range ?? metric?.defaultRange ?? "7d";
   const result = useQuery({ ...metricQueries.result(metric?.id ?? "", shown), enabled: !!metric });
   const view = useMemo(() => readView(metric?.view), [metric?.view]);
+  const { comments, popover } = useChartComments(metric?.id, !!metric?.canEdit);
   const freeze = useMutation({
     mutationFn: () => metricsApi.snapshot(metric?.id ?? "", shown),
     onSuccess: (snapshot) => context.freeze?.(raw, snapshot.id),
@@ -101,12 +103,13 @@ function LiveDocChart({
           There's no chart called “{name}” in this space. Make one on a board, or check the name.
         </p>
       ) : result.data ? (
-        <MetricChart result={result.data} view={view} />
+        <MetricChart result={result.data} view={view} comments={comments} />
       ) : result.error || metrics.error ? (
         <p className="text-sm text-destructive">{(result.error ?? metrics.error)?.message}</p>
       ) : (
         <p className="text-sm text-muted-foreground">Loading…</p>
       )}
+      {popover}
     </div>
   );
 }

@@ -58,6 +58,20 @@ internal sealed class MetricConfiguration : IEntityTypeConfiguration<Metric>
     }
 }
 
+internal sealed class MetricCommentConfiguration : IEntityTypeConfiguration<MetricComment>
+{
+    public void Configure(EntityTypeBuilder<MetricComment> builder)
+    {
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Text).HasMaxLength(MetricComment.MaxTextLength);
+        builder.Property(c => c.Series).HasMaxLength(MetricComment.MaxSeriesLength);
+        builder.HasIndex(c => new { c.MetricId, c.Time });
+        builder.HasIndex(c => c.ParentId);
+        builder.HasOne<Metric>().WithMany().HasForeignKey(c => c.MetricId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<MetricComment>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class MetricSnapshotConfiguration : IEntityTypeConfiguration<MetricSnapshot>
 {
     public void Configure(EntityTypeBuilder<MetricSnapshot> builder)

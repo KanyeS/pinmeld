@@ -240,6 +240,7 @@ internal static class FeatureSwitchExtensions
                     || IsDocPart(path, "site") ? [[Feature.Docs], [Feature.Sites]]
                 : path.StartsWithSegments("/api/sitemaps", StringComparison.OrdinalIgnoreCase) || IsDocPart(path, "sitemap") ? [[Feature.Docs], [Feature.SiteMaps]]
                 : path.StartsWithSegments("/api/metrics", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/metric-snapshots", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWithSegments("/api/metric-comments", StringComparison.OrdinalIgnoreCase)
                     || IsOrgPart(path, "metrics") || IsOrgPart(path, "data-sources") ? [[Feature.Docs], [Feature.DataSources]]
                 : path.StartsWithSegments("/api/kanbans", StringComparison.OrdinalIgnoreCase) && (path.Value ?? "").Contains("/tracker", StringComparison.OrdinalIgnoreCase)
                     ? [[Feature.Docs], [Feature.Kanban], [Feature.IssueTrackers]]

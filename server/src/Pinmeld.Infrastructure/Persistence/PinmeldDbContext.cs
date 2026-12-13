@@ -77,6 +77,8 @@ public sealed class PinmeldDbContext(DbContextOptions<PinmeldDbContext> options)
 
     public DbSet<MetricSnapshot> MetricSnapshots => Set<MetricSnapshot>();
 
+    public DbSet<MetricComment> MetricComments => Set<MetricComment>();
+
     public DbSet<Announcement> Announcements => Set<Announcement>();
 
     public DbSet<AnnouncementDismissal> AnnouncementDismissals => Set<AnnouncementDismissal>();

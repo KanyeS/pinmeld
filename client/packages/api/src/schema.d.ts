@@ -7228,6 +7228,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metrics/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comments on the metric's chart, with their replies: ?from=&to= for the threads in a range */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricCommentResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Comment on a point of the chart, or answer a comment */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateMetricCommentRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricCommentResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metric-comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a comment (and, for a thread's first, its replies) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change your comment's text, or resolve its thread */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMetricCommentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricCommentResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/orgs/{orgId}/data-sources/{id}/dashboards": {
         parameters: {
             query?: never;
@@ -8858,6 +8987,14 @@ export interface components {
             /** Format: uuid */
             featureId?: null | string;
         };
+        CreateMetricCommentRequest: {
+            /** Format: date-time */
+            time: string;
+            series?: null | string;
+            text: string;
+            /** Format: uuid */
+            parentId?: null | string;
+        };
         CreateMetricRequest: {
             /** Format: uuid */
             projectId?: null | string;
@@ -9572,6 +9709,25 @@ export interface components {
             fullName: string;
             preferredName: null | string;
             emailNotifications: boolean;
+        };
+        MetricCommentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            time: string;
+            series: null | string;
+            /** Format: uuid */
+            parentId: null | string;
+            text: string;
+            author: components["schemas"]["DocActor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            /** Format: date-time */
+            resolvedAt: null | string;
+            canEdit: boolean;
+            canDelete: boolean;
         };
         MetricResponse: {
             /** Format: uuid */
@@ -10775,6 +10931,10 @@ export interface components {
             preferredName?: null | string;
             emailNotifications?: null | boolean;
         };
+        UpdateMetricCommentRequest: {
+            text?: null | string;
+            resolved?: null | boolean;
+        };
         UpdateMetricRequest: {
             name?: null | string;
             description?: null | string;
@@ -10925,6 +11085,7 @@ export type CreateIntegrationRequest = components['schemas']['CreateIntegrationR
 export type CreateInvitationRequest = components['schemas']['CreateInvitationRequest'];
 export type CreateIssueRequest = components['schemas']['CreateIssueRequest'];
 export type CreateLiveAnnotationRequest = components['schemas']['CreateLiveAnnotationRequest'];
+export type CreateMetricCommentRequest = components['schemas']['CreateMetricCommentRequest'];
 export type CreateMetricRequest = components['schemas']['CreateMetricRequest'];
 export type CreateOrganizationRequest = components['schemas']['CreateOrganizationRequest'];
 export type CreatePersonalIssueRequest = components['schemas']['CreatePersonalIssueRequest'];
@@ -11001,6 +11162,7 @@ export type MarkReadRequest = components['schemas']['MarkReadRequest'];
 export type MediaResponse = components['schemas']['MediaResponse'];
 export type MemberResponse = components['schemas']['MemberResponse'];
 export type MeResponse = components['schemas']['MeResponse'];
+export type MetricCommentResponse = components['schemas']['MetricCommentResponse'];
 export type MetricResponse = components['schemas']['MetricResponse'];
 export type MetricSnapshotResponse = components['schemas']['MetricSnapshotResponse'];
 export type MoveDocSpaceRequest = components['schemas']['MoveDocSpaceRequest'];
@@ -11136,6 +11298,7 @@ export type UpdateInstall = components['schemas']['UpdateInstall'];
 export type UpdateIntegrationRequest = components['schemas']['UpdateIntegrationRequest'];
 export type UpdateKanbanSettingsRequest = components['schemas']['UpdateKanbanSettingsRequest'];
 export type UpdateMeRequest = components['schemas']['UpdateMeRequest'];
+export type UpdateMetricCommentRequest = components['schemas']['UpdateMetricCommentRequest'];
 export type UpdateMetricRequest = components['schemas']['UpdateMetricRequest'];
 export type UpdateNetworkAccessRequest = components['schemas']['UpdateNetworkAccessRequest'];
 export type UpdateOrganizationRequest = components['schemas']['UpdateOrganizationRequest'];

@@ -113,6 +113,7 @@ try
     app.MapKanbanTrackerEndpoints();
     app.MapDataSourceEndpoints();
     app.MapMetricEndpoints();
+    app.MapMetricCommentEndpoints();
     app.MapGrafanaEndpoints();
     app.MapSiteMapSearchEndpoints();
     app.MapSchemaEndpoints();
