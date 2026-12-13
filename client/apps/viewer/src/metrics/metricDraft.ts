@@ -53,6 +53,8 @@ export const OTHER_KINDS: Record<string, (q: Record<string, unknown>) => boolean
   postgres: (q) => sqlReady(q),
   mysql: (q) => sqlReady(q),
   sqlserver: (q) => sqlReady(q),
+  crux: (q) => metricsReady(q),
+  sentry: (q) => metricsReady(q),
 };
 
 /** Hand-written SQL, or a table with something to measure (and a date column, over time). */

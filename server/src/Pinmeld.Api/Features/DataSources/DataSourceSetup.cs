@@ -18,6 +18,8 @@ internal static class DataSourceSetup
         services.AddSingleton<IDataSourceAdapter, PlausibleAdapter>();
         services.AddSingleton<IDataSourceAdapter, UmamiAdapter>();
         services.AddSingleton<IDataSourceAdapter, HttpJsonAdapter>();
+        services.AddSingleton<IDataSourceAdapter, CruxAdapter>();
+        services.AddSingleton<IDataSourceAdapter, SentryAdapter>();
         services.AddSingleton<IDataSourceAdapter, PostgresAdapter>();
         services.AddSingleton<IDataSourceAdapter, MySqlAdapter>();
         services.AddSingleton<IDataSourceAdapter, SqlServerAdapter>();

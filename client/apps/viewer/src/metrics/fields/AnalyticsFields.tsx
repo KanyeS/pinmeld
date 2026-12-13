@@ -40,6 +40,12 @@ const KIND_OPTIONS: Record<string, BuilderOptions> = {
     matches: [],
     note: "Over time, Umami has pageviews and visitors. Broken down, it counts one thing a row.",
   },
+  crux: {
+    breakdownOverTime: true,
+    matches: [],
+    note: "A point a week, each the 28 days up to it, for about the last nine months. Totals are the latest week.",
+  },
+  sentry: { breakdownOverTime: true, matches: [], note: "Ranges of up to three days are shown hour by hour." },
 };
 
 /** Metrics, over time or totals, by a dimension, filtered: for kinds with a fixed list of each. */
@@ -50,9 +56,10 @@ export function MetricsBuilderFields({
   set,
   onChart,
   kind,
-}: KindFieldProps & { kind: string }) {
+  metricShown,
+}: KindFieldProps & { kind: string; metricShown?: (entry: CatalogEntry) => boolean }) {
   const catalog = useQuery(metricQueries.catalog(space, sourceId, ""));
-  const entries = catalog.data?.entries ?? [];
+  const entries = (catalog.data?.entries ?? []).filter((e) => e.kind !== "metric" || !metricShown || metricShown(e));
   const opts = KIND_OPTIONS[kind] ?? KIND_OPTIONS.plausible;
   const over = query.over === "total" ? "total" : "time";
   const breakdown = text(query.breakdown);

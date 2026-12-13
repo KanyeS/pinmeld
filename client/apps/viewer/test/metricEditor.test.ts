@@ -145,6 +145,8 @@ describe("the chart editor's SQL queries", () => {
       ready("mysql", fromQuery({ table: "orders", measures: [{ fn: "count" }], over: "time", date: "created_at" })),
     ).toBe(true);
     expect(ready("sqlserver", fromQuery({ sql: "SELECT 1" }))).toBe(true);
+    expect(ready("crux", fromQuery({ metrics: ["largest_contentful_paint"], url: "https://a.example/" }))).toBe(true);
+    expect(ready("sentry", fromQuery({ dataset: "errors", metrics: [] }))).toBe(false);
   });
 
   it("offers sums and averages of number columns only", () => {

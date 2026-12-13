@@ -222,6 +222,30 @@ checking every name against the database's schema, so anyone who can make charts
 **Writing SQL.** Organisation Admins can write the query themselves. `@from` and `@to` are the chart's range. A time
 column in the answer becomes the chart's time axis, and the other columns its series.
 
+### Core Web Vitals (Chrome UX Report)
+
+Real Chrome visitors' Core Web Vitals, week by week, from the Chrome UX Report's history: a site's or one page's 75th
+percentile of Largest Contentful Paint, Interaction to Next Paint, Cumulative Layout Shift, First Contentful Paint and
+Time to First Byte, and the share of visits that were good. Each point covers the 28 days up to that week, for about the
+last nine months; Google adds a week every Monday or so.
+
+- **Site**: the site charts are about, unless a chart names one of its pages.
+- **Google API key**: a key of a Google Cloud project with the *Chrome UX Report API* turned on. Leave it empty to use the
+  server's PageSpeed key (`Pinmeld__SiteMaps__PageSpeedApiKey`), if it has one.
+- Charts can show **all devices** or one kind, or break them down **by device**. Chrome only has numbers for sites and
+  pages with enough visitors; a kind of device without them is left out.
+
+### Sentry
+
+Errors and transactions from a Sentry organization (sentry.io, its EU region at `https://de.sentry.io`, or self-hosted).
+
+- **Organization**: its slug, as in its address.
+- **Auth token**: an organization token or an internal integration's, with `org:read`, `project:read` and `event:read`.
+- Chart **errors** (events, users affected, issues) or **transactions** (also failure rate, Apdex and duration
+  percentiles), for one project or all of them, over time (hour by hour for up to three days) or as totals, by release,
+  environment, transaction, level, browser, operating system or page. **Search** takes Sentry's own search, such as
+  `level:error browser.name:Chrome`.
+
 ### GitHub releases and deploys
 
 GitHub releases or deployments, drawn as marks on other charts so a dip can be matched to a release.

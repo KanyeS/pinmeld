@@ -35,6 +35,12 @@ public static class DataSourceKinds
     /// <summary>A SQL Server or Azure SQL database, read-only.</summary>
     public const string SqlServer = "sqlserver";
 
+    /// <summary>Real Chrome visitors' Core Web Vitals, week by week, from the Chrome UX Report.</summary>
+    public const string Crux = "crux";
+
+    /// <summary>A Sentry organisation's errors and transactions.</summary>
+    public const string Sentry = "sentry";
+
     /// <summary>A GitHub repository's releases or deployments: marks on charts.</summary>
     public const string GitHub = "github";
 
