@@ -25,7 +25,7 @@ public sealed class TrackerAppTests(PinmeldApiFactory factory)
         var github = apps.EnumerateArray().Single(a => a.GetProperty("kind").GetString() == TrackerKinds.GitHub);
         Assert.Equal("Config", github.GetProperty("source").GetString());
         Assert.Equal("http://localhost/api/me/tracker-accounts/github/callback", github.GetProperty("callbackUrl").GetString());
-        Assert.Equal(6, apps.GetArrayLength());
+        Assert.Equal(TrackerAccounts.Kinds.Length, apps.GetArrayLength());
         Assert.DoesNotContain("gh-secret", apps.GetRawText(), StringComparison.Ordinal);
         Assert.DoesNotContain("gh-client", apps.GetRawText(), StringComparison.Ordinal);
     }

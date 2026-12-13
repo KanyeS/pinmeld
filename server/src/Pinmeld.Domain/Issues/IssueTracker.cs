@@ -11,11 +11,17 @@ public static class TrackerKinds
     /// <summary>Forgejo and Gitea, which share an API: Codeberg, and self-hosted instances.</summary>
     public const string Forgejo = "forgejo";
 
+    /// <summary>
+    /// Figma: not an issue tracker, so not in <see cref="All"/>. People connect their Figma accounts the way they connect tracker
+    /// accounts, through an OAuth app an Admin sets up, for frames, design comparisons and comment sync.
+    /// </summary>
+    public const string Figma = "figma";
+
     public static readonly string[] All = [GitHub, Jira, Linear, AzureDevOps, GitLab, Forgejo];
 
     public static string Name(string kind) => kind switch
     {
-        GitHub => "GitHub", Jira => "Jira", Linear => "Linear", AzureDevOps => "Azure DevOps", GitLab => "GitLab", Forgejo => "Forgejo", _ => kind,
+        GitHub => "GitHub", Jira => "Jira", Linear => "Linear", AzureDevOps => "Azure DevOps", GitLab => "GitLab", Forgejo => "Forgejo", Figma => "Figma", _ => kind,
     };
 }
 

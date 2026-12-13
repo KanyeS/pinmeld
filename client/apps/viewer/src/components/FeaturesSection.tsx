@@ -21,6 +21,7 @@ const ENV_NAMES: Record<FeatureSetting["feature"], string> = {
   kanban: "PINMELD_FEATURE_KANBAN",
   sites: "PINMELD_FEATURE_SITES",
   siteMaps: "PINMELD_FEATURE_SITE_MAPS",
+  figma: "PINMELD_FEATURE_FIGMA",
 };
 
 /** Instance admins turn major features on or off for everyone. Changes apply straight away. */

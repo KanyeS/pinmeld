@@ -443,6 +443,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/figma/frames/{frameId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A frame's picture, rendered from Figma when first asked for and kept until the file changes */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    frameId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/shares": {
         parameters: {
             query?: never;
@@ -4484,6 +4520,334 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{orgId}/figma": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's Figma settings (organisation Admins) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FigmaConnectionResponse"];
+                    };
+                };
+            };
+        };
+        /** Choose the Figma account Pinmeld reads files and renders frames with, and the projects that can link Figma files */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveFigmaConnectionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FigmaConnectionResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/figma/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Figma files linked to the project, with the frames shown */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FigmaFileResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Link a Figma file to the project (project Admins), and list its frames to choose from */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkFigmaFileRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FigmaFileLinkedResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/figma/files/{fileId}/available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The frames the file has now, to choose from (project Admins) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FigmaAvailableFrameResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/figma/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the file's feature and the frames to show, with the pages each is a design for (project Admins) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateFigmaFileRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FigmaFileResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/figma/files/{fileId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Figma whether the file changed; changed frames are rendered again when next shown */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FigmaFileResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/figma/designs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The frames that are designs for a page address, for comparing the page with its design */
+        get: {
+            parameters: {
+                query?: {
+                    url?: string;
+                };
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FigmaDesignResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shares": {
         parameters: {
             query?: never;
@@ -7680,6 +8044,10 @@ export interface components {
             state: null | string;
             updates: string[];
         };
+        ChosenFigmaFrame: {
+            nodeId: null | string;
+            pagePatterns: null | string[];
+        };
         ConnectKanbanTrackerRequest: {
             /** Format: uuid */
             connectionId: string;
@@ -8179,7 +8547,77 @@ export interface components {
             sites?: boolean;
             /** @default false */
             siteMaps?: boolean;
+            /** @default false */
+            figma?: boolean;
             demo?: null | components["schemas"]["DemoInfo"];
+        };
+        FigmaAvailableFrameResponse: {
+            nodeId: string;
+            name: string;
+            page: string;
+            /** Format: double */
+            width: number;
+            /** Format: double */
+            height: number;
+            chosen: boolean;
+        };
+        FigmaConnectionResponse: {
+            appAvailable: boolean;
+            exists: boolean;
+            hasToken: boolean;
+            tokenLogin: null | string;
+            /** Format: date-time */
+            tokenExpiresAt: null | string;
+            tokenExpiresSoon: boolean;
+            /** Format: uuid */
+            renderUserId: null | string;
+            renderUserName: null | string;
+            allProjects: boolean;
+            projectIds: string[];
+            lastError: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        FigmaDesignResponse: {
+            /** Format: uuid */
+            fileId: string;
+            fileName: string;
+            frame: components["schemas"]["FigmaFrameResponse"];
+        };
+        FigmaFileLinkedResponse: {
+            file: components["schemas"]["FigmaFileResponse"];
+            available: components["schemas"]["FigmaAvailableFrameResponse"][];
+        };
+        FigmaFileResponse: {
+            /** Format: uuid */
+            id: string;
+            fileKey: string;
+            name: string;
+            url: string;
+            /** Format: uuid */
+            featureId: null | string;
+            version: null | string;
+            /** Format: date-time */
+            lastModified: null | string;
+            /** Format: date-time */
+            checkedAt: null | string;
+            lastError: null | string;
+            frames: components["schemas"]["FigmaFrameResponse"][];
+        };
+        FigmaFrameResponse: {
+            /** Format: uuid */
+            id: string;
+            nodeId: string;
+            name: string;
+            /** Format: double */
+            width: number;
+            /** Format: double */
+            height: number;
+            pagePatterns: string[];
+            imageUrl: string;
+            figmaUrl: string;
+            /** Format: date-time */
+            renderedAt: null | string;
         };
         FinishSiteMapRunRequest: {
             /** @enum {string} */
@@ -8374,6 +8812,11 @@ export interface components {
             suggestedMap: {
                 [key: string]: string;
             };
+        };
+        LinkFigmaFileRequest: {
+            url?: null | string;
+            /** Format: uuid */
+            featureId?: null | string;
         };
         LinkIssueRequest: {
             /** Format: uuid */
@@ -8739,6 +9182,17 @@ export interface components {
         };
         /** @enum {unknown} */
         Role: "Viewer" | "Commenter" | "Editor" | "Manager" | "Admin" | "Owner";
+        SaveFigmaConnectionRequest: {
+            token?: null | string;
+            clearToken: boolean;
+            /** Format: date-time */
+            tokenExpiresAt?: null | string;
+            /** Format: uuid */
+            renderUserId?: null | string;
+            /** @default true */
+            allProjects?: boolean;
+            projectIds?: null | string[];
+        };
         SaveSignInProviderRequest: {
             id?: null | string;
             displayName?: null | string;
@@ -9293,7 +9747,7 @@ export interface components {
         };
         TrackerAccountResponse: {
             /** @enum {string} */
-            kind: "github" | "jira" | "linear" | "azuredevops" | "gitlab" | "forgejo";
+            kind: "github" | "jira" | "linear" | "azuredevops" | "gitlab" | "forgejo" | "figma";
             name: string;
             login: null | string;
             url: null | string;
@@ -9303,7 +9757,7 @@ export interface components {
         };
         TrackerAppResponse: {
             /** @enum {string} */
-            kind: "github" | "jira" | "linear" | "azuredevops" | "gitlab" | "forgejo";
+            kind: "github" | "jira" | "linear" | "azuredevops" | "gitlab" | "forgejo" | "figma";
             name: string;
             source: components["schemas"]["TrackerAppSource"];
             callbackUrl: string;
@@ -9430,6 +9884,12 @@ export interface components {
             kanban?: null | boolean;
             sites?: null | boolean;
             siteMaps?: null | boolean;
+            figma?: null | boolean;
+        };
+        UpdateFigmaFileRequest: {
+            /** Format: uuid */
+            featureId?: null | string;
+            frames?: null | components["schemas"]["ChosenFigmaFrame"][];
         };
         UpdateInstall: {
             from: string;
@@ -9571,6 +10031,7 @@ export type BoardCardsRequest = components['schemas']['BoardCardsRequest'];
 export type BoardDocCardResponse = components['schemas']['BoardDocCardResponse'];
 export type BoardMediaResponse = components['schemas']['BoardMediaResponse'];
 export type BoardStateResponse = components['schemas']['BoardStateResponse'];
+export type ChosenFigmaFrame = components['schemas']['ChosenFigmaFrame'];
 export type ConnectKanbanTrackerRequest = components['schemas']['ConnectKanbanTrackerRequest'];
 export type ConnectedAppResponse = components['schemas']['ConnectedAppResponse'];
 export type ConsoleEntry = components['schemas']['ConsoleEntry'];
@@ -9626,6 +10087,12 @@ export type FeatureResponse = components['schemas']['FeatureResponse'];
 export type FeatureSettingResponse = components['schemas']['FeatureSettingResponse'];
 export type FeatureSource = components['schemas']['FeatureSource'];
 export type FeaturesResponse = components['schemas']['FeaturesResponse'];
+export type FigmaAvailableFrameResponse = components['schemas']['FigmaAvailableFrameResponse'];
+export type FigmaConnectionResponse = components['schemas']['FigmaConnectionResponse'];
+export type FigmaDesignResponse = components['schemas']['FigmaDesignResponse'];
+export type FigmaFileLinkedResponse = components['schemas']['FigmaFileLinkedResponse'];
+export type FigmaFileResponse = components['schemas']['FigmaFileResponse'];
+export type FigmaFrameResponse = components['schemas']['FigmaFrameResponse'];
 export type FinishSiteMapRunRequest = components['schemas']['FinishSiteMapRunRequest'];
 export type FolderRequest = components['schemas']['FolderRequest'];
 export type FoundIssue = components['schemas']['FoundIssue'];
@@ -9646,6 +10113,7 @@ export type KanbanSyncResult = components['schemas']['KanbanSyncResult'];
 export type KanbanTrackerChoiceResponse = components['schemas']['KanbanTrackerChoiceResponse'];
 export type KanbanTrackerResponse = components['schemas']['KanbanTrackerResponse'];
 export type KanbanTrackerStatusesResponse = components['schemas']['KanbanTrackerStatusesResponse'];
+export type LinkFigmaFileRequest = components['schemas']['LinkFigmaFileRequest'];
 export type LinkIssueRequest = components['schemas']['LinkIssueRequest'];
 export type LinkPreviewResponse = components['schemas']['LinkPreviewResponse'];
 export type LivePageAnnotationsResponse = components['schemas']['LivePageAnnotationsResponse'];
@@ -9686,6 +10154,7 @@ export type ReplyResponse = components['schemas']['ReplyResponse'];
 export type ReserveKeysRequest = components['schemas']['ReserveKeysRequest'];
 export type ReservedKeysResponse = components['schemas']['ReservedKeysResponse'];
 export type Role = components['schemas']['Role'];
+export type SaveFigmaConnectionRequest = components['schemas']['SaveFigmaConnectionRequest'];
 export type SaveSignInProviderRequest = components['schemas']['SaveSignInProviderRequest'];
 export type SaveTrackerAppRequest = components['schemas']['SaveTrackerAppRequest'];
 export type SetAudienceRequest = components['schemas']['SetAudienceRequest'];
@@ -9764,6 +10233,7 @@ export type UpdateDocRequest = components['schemas']['UpdateDocRequest'];
 export type UpdateDocThemeRequest = components['schemas']['UpdateDocThemeRequest'];
 export type UpdateFeatureRequest = components['schemas']['UpdateFeatureRequest'];
 export type UpdateFeaturesRequest = components['schemas']['UpdateFeaturesRequest'];
+export type UpdateFigmaFileRequest = components['schemas']['UpdateFigmaFileRequest'];
 export type UpdateInstall = components['schemas']['UpdateInstall'];
 export type UpdateIntegrationRequest = components['schemas']['UpdateIntegrationRequest'];
 export type UpdateKanbanSettingsRequest = components['schemas']['UpdateKanbanSettingsRequest'];

@@ -29,7 +29,7 @@ internal sealed record TrackerAccountData(string? RedirectUri, List<JiraSite>? S
 internal sealed class TrackerAccounts(PinmeldDbContext db, IntegrationSecrets secrets, TrackerOAuth oauth, TimeProvider clock)
 {
     /// <summary>Trackers people can connect their own accounts to, when the server has the OAuth app.</summary>
-    public static readonly string[] Kinds = [TrackerKinds.GitHub, TrackerKinds.GitLab, TrackerKinds.Forgejo, TrackerKinds.Jira, TrackerKinds.Linear, TrackerKinds.AzureDevOps];
+    public static readonly string[] Kinds = [TrackerKinds.GitHub, TrackerKinds.GitLab, TrackerKinds.Forgejo, TrackerKinds.Jira, TrackerKinds.Linear, TrackerKinds.AzureDevOps, TrackerKinds.Figma];
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -72,7 +72,7 @@ internal sealed class TrackerAccounts(PinmeldDbContext db, IntegrationSecrets se
         await ForUserAsync(connection, userId, ct) ?? throw new TrackerAccountNeededException(NeededMessage(connection.Kind));
 
     public static string NeededMessage(string kind) =>
-        $"Connect your {TrackerKinds.Name(kind)} account to Pinmeld first (under Settings → Tracker accounts), or ask a project Admin to add a shared account.";
+        $"Connect your {TrackerKinds.Name(kind)} account to Pinmeld first (under Settings → Connected accounts), or ask a project Admin to add a shared account.";
 
     /// <summary>
     /// For work no one is doing right now (checking issues): the shared account, else the first of <paramref name="people"/>

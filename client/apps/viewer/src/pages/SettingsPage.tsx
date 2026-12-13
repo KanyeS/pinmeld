@@ -31,8 +31,8 @@ export function SettingsPage({ section }: { section?: string }) {
       sections: [
         { id: "connected-apps", label: "AI assistants", icon: Bot, render: () => <ConnectedApps /> },
         { id: "browser-reviews", label: "Browser reviews", icon: MousePointerClick, render: () => <BrowserReviews /> },
-        ...(me.features.issueTrackers
-          ? [{ id: "tracker-accounts", label: "Tracker accounts", icon: Link2, render: () => <TrackerAccounts /> }]
+        ...(me.features.issueTrackers || me.features.figma
+          ? [{ id: "tracker-accounts", label: "Connected accounts", icon: Link2, render: () => <TrackerAccounts /> }]
           : []),
       ],
     },

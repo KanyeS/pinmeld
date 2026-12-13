@@ -41,7 +41,10 @@ export function CreateIssueButton({ commentId, projectId }: { commentId: string;
 
   const list = choices.data ?? [];
   // Trackers you've connected your own account to: you can create issues anywhere it can.
-  const own = (accounts.data ?? []).filter((a) => a.login);
+  // Figma accounts are for designs, not issues.
+  const own = (accounts.data ?? []).filter(
+    (a): a is typeof a & { kind: TrackerKind } => a.kind !== "figma" && !!a.login,
+  );
   const first = list[0];
   if (!choices.data || (!first && own.length === 0)) return null;
   const chosen = connectionId || first?.id || `${PLACE}${own[0]?.kind}`;
@@ -198,7 +201,7 @@ function TrackerSelect({
   onChange,
 }: {
   list: TrackerChoiceResponse[];
-  own: TrackerAccountResponse[];
+  own: (TrackerAccountResponse & { kind: TrackerKind })[];
   value: string;
   onChange: (value: string) => void;
 }) {

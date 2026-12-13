@@ -15,6 +15,7 @@ export type GuideSection =
   | "jira-cloud"
   | "linear"
   | "azure-devops"
+  | "figma"
   | "notifications"
   | "email"
   | "slack"

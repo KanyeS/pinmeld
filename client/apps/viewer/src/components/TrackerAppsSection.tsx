@@ -46,6 +46,11 @@ const TRACKERS: Record<
       "Microsoft Entra ID → App registrations → New registration, with the Azure DevOps user_impersonation permission.",
     guide: "azure-devops",
   },
+  figma: {
+    where:
+      "figma.com/developers/apps → Create a new app, in the team or organisation your designers use. Private apps work for people in it without Figma's review.",
+    guide: "figma",
+  },
 };
 
 const SOURCE: Record<TrackerApp["source"], string> = {
@@ -55,7 +60,7 @@ const SOURCE: Record<TrackerApp["source"], string> = {
 };
 
 /**
- * Instance admins set up the OAuth apps that people connect their own tracker accounts through (Settings → Tracker
+ * Instance admins set up the OAuth apps that people connect their own tracker accounts through (Settings → Connected
  * accounts), without editing the server's configuration or restarting it.
  */
 export function TrackerAppsSection() {
@@ -72,9 +77,9 @@ export function TrackerAppsSection() {
     <section>
       <SectionTitle>Tracker apps</SectionTitle>
       <p className="mb-3 max-w-2xl text-sm text-muted-foreground">
-        Set up a tracker here and people can connect their own account to it under Settings → Tracker accounts, so what
-        they do from Pinmeld shows as them. It works as soon as you save. Apps set in the server's configuration are
-        changed there. <GuideLink section="registering-the-oauth-apps" />
+        Set up a tracker here and people can connect their own account to it under Settings → Connected accounts, so
+        what they do from Pinmeld shows as them. It works as soon as you save. Apps set in the server's configuration
+        are changed there. <GuideLink section="registering-the-oauth-apps" />
       </p>
       <Table>
         <TableHeader>

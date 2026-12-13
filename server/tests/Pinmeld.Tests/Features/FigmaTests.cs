@@ -1,0 +1,302 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Web;
+using Pinmeld.Tests.Infrastructure;
+
+namespace Pinmeld.Tests.Features;
+
+public sealed record FigmaFrameDto(Guid Id, string NodeId, string Name, double Width, double Height, List<string> PagePatterns, string ImageUrl, string FigmaUrl);
+
+public sealed record FigmaFileDto(Guid Id, string FileKey, string Name, string Url, Guid? FeatureId, string? Version, string? LastError, List<FigmaFrameDto> Frames);
+
+public sealed record FigmaAvailableDto(string NodeId, string Name, string Page, double Width, double Height, bool Chosen);
+
+public sealed record FigmaLinkedDto(FigmaFileDto File, List<FigmaAvailableDto> Available);
+
+public sealed record FigmaDesignDto(Guid FileId, string FileName, FigmaFrameDto Frame);
+
+public sealed record FigmaConnectionDto(bool AppAvailable, bool Exists, bool HasToken, string? TokenLogin, bool AllProjects, List<Guid> ProjectIds);
+
+/// <summary>Figma: connecting accounts, linking files, rendering frames once per file version, and who can see them.</summary>
+[Collection(ApiTestGroup.Name)]
+public sealed class FigmaTests(PinmeldApiFactory factory)
+{
+    private const string Api = "https://api.figma.com";
+    private const string ImageHost = "https://figma-images.test";
+
+    /// <summary>Not a real PNG, but enough to tell renders apart.</summary>
+    private static byte[] Png(string text) => [0x89, (byte)'P', (byte)'N', (byte)'G', .. Encoding.UTF8.GetBytes(text)];
+
+    private static HttpResponseMessage Json(object body, HttpStatusCode status = HttpStatusCode.OK) =>
+        new(status) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+
+    /// <summary>
+    /// A fake Figma file with two frames on one page. <paramref name="version"/> is read each time, so a test can change the
+    /// file. Each render answers with an address naming the version and node.
+    /// </summary>
+    private void InstallFile(string key, Func<string> version)
+    {
+        factory.Outbound.Responders[$"{Api}/v1/files/{key}"] = (_, _) => Json(new
+        {
+            name = "Checkout", version = version(), lastModified = "2026-12-01T10:00:00Z",
+            document = new
+            {
+                children = new object[]
+                {
+                    new
+                    {
+                        name = "Web", type = "CANVAS",
+                        children = new object[]
+                        {
+                            new { id = "1:2", name = "Cart", type = "FRAME", absoluteBoundingBox = new { width = 1440.0, height = 900.0 } },
+                            new { id = "1:3", name = "Pay", type = "FRAME", absoluteBoundingBox = new { width = 1440.0, height = 1200.0 } },
+                            new { id = "1:4", name = "a note", type = "TEXT" },
+                        },
+                    },
+                },
+            },
+        });
+        factory.Outbound.Responders[$"{Api}/v1/files/{key}/meta"] = (_, _) => Json(new { file = new { name = "Checkout", version = version() } });
+        factory.Outbound.Responders[$"{Api}/v1/images/{key}"] = (request, _) =>
+        {
+            var query = HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            var ids = query["ids"]!.Split(',');
+            return Json(new { err = (string?)null, images = ids.ToDictionary(id => id, id => $"{ImageHost}/{key}/{query["version"]}/{id.Replace(':', '-')}.png") });
+        };
+        factory.Outbound.Responders[$"{ImageHost}/{key}/"] = (request, _) =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Png(request.RequestUri!.AbsolutePath)) };
+    }
+
+    /// <summary>Personal access tokens starting <c>figd_</c> are accepted, and belong to the handle after it.</summary>
+    private void InstallMe() =>
+        factory.Outbound.Responders[$"{Api}/v1/me"] = (request, _) =>
+            request.Headers.TryGetValues("X-Figma-Token", out var tokens) && tokens.Single() is var token && token.StartsWith("figd_", StringComparison.Ordinal)
+                ? Json(new { id = "u-" + token, handle = token[5..] })
+                : request.Headers.Authorization is { Scheme: "Bearer", Parameter: { } bearer } && bearer.StartsWith("fgo_", StringComparison.Ordinal)
+                    ? Json(new { id = "u-" + bearer, handle = bearer[4..] })
+                    : new HttpResponseMessage(HttpStatusCode.Forbidden);
+
+    private static string Key() => $"F{Guid.NewGuid():N}"[..22];
+
+    [Fact]
+    public async Task People_connect_their_Figma_accounts_with_basic_client_auth_and_tokens_are_refreshed_at_figmas_own_address()
+    {
+        InstallMe();
+        var refreshes = 0;
+        factory.Outbound.Responders[$"{Api}/v1/oauth/token"] = (request, body) =>
+        {
+            var form = HttpUtility.ParseQueryString(body);
+            var basic = Encoding.UTF8.GetString(Convert.FromBase64String(request.Headers.Authorization!.Parameter!));
+            return request.Headers.Authorization.Scheme == "Basic" && basic == "fg-client:fg-secret" && form["client_secret"] is null
+                && form["grant_type"] == "authorization_code" && form["code_verifier"] is { Length: > 40 } && form["code"] is { } code
+                ? Json(new { access_token = $"fgo_{code[5..]}", token_type = "bearer", expires_in = 60, refresh_token = "fgr_1" })
+                : Json(new { error = "invalid_client" }, HttpStatusCode.BadRequest);
+        };
+        factory.Outbound.Responders[$"{Api}/v1/oauth/refresh"] = (request, body) =>
+        {
+            refreshes++;
+            var form = HttpUtility.ParseQueryString(body);
+            return request.Headers.Authorization!.Scheme == "Basic" && form["refresh_token"] == "fgr_1" && form["grant_type"] is null
+                ? Json(new { access_token = "fgo_ana", token_type = "bearer", expires_in = 7_776_000 })
+                : Json(new { error = "invalid_grant" }, HttpStatusCode.BadRequest);
+        };
+
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        var projectId = (await Scenario.CreateProjectAsync(admin, org.Id)).Id;
+        using var _ = admin;
+
+        using var start = await admin.GetAsync(new Uri("/api/me/tracker-accounts/figma/connect?returnTo=/settings", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        var authorize = start.Headers.Location!;
+        Assert.StartsWith("https://www.figma.com/oauth?", authorize.ToString(), StringComparison.Ordinal);
+        var query = HttpUtility.ParseQueryString(authorize.Query);
+        Assert.Equal(("fg-client", "S256", "code"), (query["client_id"], query["code_challenge_method"], query["response_type"]));
+        Assert.Contains("file_comments:write", query["scope"], StringComparison.Ordinal);
+        Assert.DoesNotContain("files:read", query["scope"], StringComparison.Ordinal);
+
+        using (var back = await admin.GetAsync(new Uri($"/api/me/tracker-accounts/figma/callback?code=code-ana&state={Uri.EscapeDataString(query["state"]!)}", UriKind.Relative)))
+        {
+            Assert.Equal("/settings", back.Headers.Location!.ToString());
+        }
+
+        using (var accounts = await admin.GetAsync(new Uri("/api/me/tracker-accounts", UriKind.Relative)))
+        {
+            var figma = Assert.Single(await accounts.ReadAsync<List<TrackerAccountDto>>(), a => a.Kind == "figma");
+            Assert.Equal(("Figma", "ana"), (figma.Name, figma.Login));
+        }
+
+        // Figma isn't somewhere issues are made.
+        await admin.GetAsync(new Uri("/api/me/tracker-accounts/figma/places", UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+
+        // The token expires within two minutes, so linking a file (which reads it with the admin's own account) refreshes it first,
+        // keeping the refresh token Figma doesn't send again.
+        var key = Key();
+        InstallFile(key, () => "100");
+        using (var linked = await admin.PostJsonAsync($"/api/projects/{projectId}/figma/files", new { url = $"https://www.figma.com/design/{key}/Checkout" }))
+        {
+            Assert.Equal(HttpStatusCode.Created, linked.StatusCode);
+        }
+
+        Assert.Equal(1, refreshes);
+        Assert.Equal("Bearer fgo_ana", factory.Outbound.To($"{Api}/v1/files/{key}").Last().Request.Headers.Authorization!.ToString());
+    }
+
+    [Fact]
+    public async Task Frames_are_rendered_once_per_file_version_and_shown_only_to_people_who_can_see_the_project()
+    {
+        InstallMe();
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        var projectId = (await Scenario.CreateProjectAsync(admin, org.Id)).Id;
+        var (viewer, _) = await Scenario.AddProjectMemberAsync(factory, admin, org.Id, "Viewer");
+        var otherOrg = await Scenario.CreateOrganizationAsync(admin);
+        var (outsider, _) = await Scenario.AddMemberAsync(factory, admin, otherOrg.Id, "Admin");
+        using var _a = admin;
+        using var _v = viewer;
+        using var _o = outsider;
+
+        // Without an account to read files with, linking says so.
+        var key = Key();
+        var version = "200";
+        InstallFile(key, () => version);
+        await admin.PostJsonAsync($"/api/projects/{projectId}/figma/files", new { url = $"https://www.figma.com/design/{key}/Checkout" }).ExpectAsync(HttpStatusCode.Conflict);
+
+        // The organisation's shared token is checked with Figma before it's saved.
+        await admin.PutJsonAsync($"/api/orgs/{org.Id}/figma", new { token = "nope" }).ExpectAsync(HttpStatusCode.BadRequest);
+        using (var saved = await admin.PutJsonAsync($"/api/orgs/{org.Id}/figma", new { token = "figd_renders" }))
+        {
+            var connection = await saved.ReadAsync<FigmaConnectionDto>();
+            Assert.Equal((true, true, "renders", true), (connection.AppAvailable, connection.HasToken, connection.TokenLogin, connection.AllProjects));
+        }
+
+        await viewer.GetAsync(new Uri($"/api/orgs/{org.Id}/figma", UriKind.Relative)).ExpectAsync(HttpStatusCode.Forbidden);
+        await viewer.PostJsonAsync($"/api/projects/{projectId}/figma/files", new { url = key }).ExpectAsync(HttpStatusCode.Forbidden);
+        await admin.PostJsonAsync($"/api/projects/{projectId}/figma/files", new { url = "https://example.com/design/x" }).ExpectAsync(HttpStatusCode.BadRequest);
+
+        // A frame's address links the file and chooses that frame; only frames at the top of a page are offered.
+        using var linked = await admin.PostJsonAsync($"/api/projects/{projectId}/figma/files", new { url = $"https://www.figma.com/design/{key}/Checkout?node-id=1-2&t=abc" });
+        var link = await linked.ReadAsync<FigmaLinkedDto>(HttpStatusCode.Created);
+        Assert.Equal(("Checkout", "200"), (link.File.Name, link.File.Version));
+        Assert.Equal(["1:2", "1:3"], link.Available.Select(a => a.NodeId));
+        var cart = Assert.Single(link.File.Frames);
+        Assert.Equal(("1:2", "Cart", 1440.0), (cart.NodeId, cart.Name, cart.Width));
+        Assert.Equal($"https://www.figma.com/design/{key}?node-id=1-2", cart.FigmaUrl);
+        Assert.Equal("figd_renders", factory.Outbound.To($"{Api}/v1/files/{key}").Last().Request.Headers.GetValues("X-Figma-Token").Single());
+
+        // Both frames, Pay first, Pay a design for the pay page.
+        using (var updated = await admin.PutJsonAsync($"/api/projects/{projectId}/figma/files/{link.File.Id}",
+            new { frames = new object[] { new { nodeId = "1:3", pagePatterns = new[] { "shop.test/pay*" } }, new { nodeId = "1:2" } } }))
+        {
+            Assert.Equal(["Pay", "Cart"], (await updated.ReadAsync<FigmaFileDto>()).Frames.Select(f => f.Name));
+        }
+
+        await admin.PutJsonAsync($"/api/projects/{projectId}/figma/files/{link.File.Id}", new { frames = new[] { new { nodeId = "9:9" } } })
+            .ExpectAsync(HttpStatusCode.BadRequest);
+
+        // Seeing a frame renders the file's frames in one request, once; the viewer sees the same picture without asking Figma again.
+        var renders = factory.Outbound.To($"{Api}/v1/images/{key}").Count();
+        var first = await ImageAsync(admin, cart.ImageUrl);
+        Assert.Equal($"/{key}/200/1-2.png", first);
+        Assert.Equal(first, await ImageAsync(viewer, cart.ImageUrl));
+        Assert.Equal(renders + 1, factory.Outbound.To($"{Api}/v1/images/{key}").Count());
+        var request = HttpUtility.ParseQueryString(factory.Outbound.To($"{Api}/v1/images/{key}").Last().Request.RequestUri!.Query);
+        Assert.Equal(("png", "2", "200"), (request["format"], request["scale"], request["version"]));
+        Assert.Equal(["1:3", "1:2"], request["ids"]!.Split(','));
+
+        // People outside the organisation can't see it.
+        await outsider.GetAsync(new Uri(cart.ImageUrl, UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+        await outsider.GetAsync(new Uri($"/api/projects/{projectId}/figma/files", UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+
+        // The file changes in Figma: a check notices, and the next look renders again at the new version.
+        version = "201";
+        using (var checkedFile = await viewer.PostAsync(new Uri($"/api/projects/{projectId}/figma/files/{link.File.Id}/check", UriKind.Relative), null))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, checkedFile.StatusCode); // Viewers can't ask Figma
+        }
+
+        await admin.PostAsync(new Uri($"/api/projects/{projectId}/figma/files/{link.File.Id}/check", UriKind.Relative), null).ExpectAsync(HttpStatusCode.OK);
+        Assert.Equal($"/{key}/201/1-2.png", await ImageAsync(viewer, cart.ImageUrl));
+
+        // The pay page's design is Pay; other pages have none.
+        using (var designs = await viewer.GetAsync(new Uri($"/api/projects/{projectId}/figma/designs?url={Uri.EscapeDataString("https://shop.test/pay?step=2")}", UriKind.Relative)))
+        {
+            Assert.Equal(["Pay"], (await designs.ReadAsync<List<FigmaDesignDto>>()).Select(d => d.Frame.Name));
+        }
+
+        using (var none = await viewer.GetAsync(new Uri($"/api/projects/{projectId}/figma/designs?url={Uri.EscapeDataString("https://shop.test/cart")}", UriKind.Relative)))
+        {
+            Assert.Empty(await none.ReadAsync<List<FigmaDesignDto>>());
+        }
+
+        // Unlinking takes the pictures with it.
+        await admin.DeleteAsync(new Uri($"/api/projects/{projectId}/figma/files/{link.File.Id}", UriKind.Relative)).ExpectAsync(HttpStatusCode.NoContent);
+        await admin.GetAsync(new Uri(cart.ImageUrl, UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task An_account_with_a_view_seat_hitting_figmas_monthly_limit_is_told_what_seat_renders_need()
+    {
+        InstallMe();
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        var projectId = (await Scenario.CreateProjectAsync(admin, org.Id)).Id;
+        using var _ = admin;
+        await admin.PutJsonAsync($"/api/orgs/{org.Id}/figma", new { token = "figd_viewer" }).ExpectAsync(HttpStatusCode.OK);
+
+        var key = Key();
+        factory.Outbound.Responders[$"{Api}/v1/files/{key}"] = (_, _) =>
+        {
+            var limited = Json(new { status = 429, err = "Rate limit exceeded" }, HttpStatusCode.TooManyRequests);
+            limited.Headers.Add("X-Figma-Rate-Limit-Type", "low");
+            limited.Headers.Add("Retry-After", "86400");
+            return limited;
+        };
+
+        using var response = await admin.PostJsonAsync($"/api/projects/{projectId}/figma/files", new { url = key });
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("figma-low-seat", problem.GetProperty("type").GetString());
+        Assert.Contains("Full or Dev seat", problem.GetProperty("title").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Figma_addresses_are_off_while_the_feature_is_off()
+    {
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        using var _ = admin;
+        await admin.PutJsonAsync("/api/admin/features", new { figma = false }).ExpectAsync(HttpStatusCode.OK);
+        try
+        {
+            await admin.GetAsync(new Uri($"/api/orgs/{org.Id}/figma", UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+            using var accounts = await admin.GetAsync(new Uri("/api/me/tracker-accounts", UriKind.Relative));
+            Assert.DoesNotContain(await accounts.ReadAsync<List<TrackerAccountDto>>(), a => a.Kind == "figma");
+        }
+        finally
+        {
+            await admin.PutJsonAsync("/api/admin/features", new { figma = true }).ExpectAsync(HttpStatusCode.OK);
+        }
+    }
+
+    [Theory]
+    [InlineData("https://www.figma.com/design/AbCdEf1234567890xyz/Checkout?node-id=1-2", "AbCdEf1234567890xyz")]
+    [InlineData("https://figma.com/file/AbCdEf1234567890xyz", "AbCdEf1234567890xyz")]
+    [InlineData("https://www.figma.com/proto/AbCdEf1234567890xyz/Flow", "AbCdEf1234567890xyz")]
+    [InlineData("AbCdEf1234567890xyz", "AbCdEf1234567890xyz")]
+    [InlineData("http://www.figma.com/design/AbCdEf1234567890xyz", null)]
+    [InlineData("https://figma.com.evil.test/design/AbCdEf1234567890xyz", null)]
+    [InlineData("https://www.figma.com/community/file/123", null)]
+    public void File_keys_come_only_from_figma_addresses(string text, string? key) =>
+        Assert.Equal(key, Pinmeld.Api.Features.Figma.FigmaClient.FileKey(text));
+
+    private static async Task<string> ImageAsync(HttpClient client, string url)
+    {
+        using var response = await client.GetAsync(new Uri(url, UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("image/png", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("default-src 'none'; sandbox", response.Headers.GetValues("Content-Security-Policy").Single());
+        return Encoding.UTF8.GetString((await response.Content.ReadAsByteArrayAsync())[4..]);
+    }
+}

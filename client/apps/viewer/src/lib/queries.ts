@@ -141,6 +141,28 @@ export const queries = {
       queryKey: ["projects", projectId, "issue-trackers"],
       queryFn: () => api.get("/api/projects/{projectId}/issue-trackers", project(projectId)),
     }),
+  /** The organisation's Figma settings: the account frames are rendered with, and the projects that can link files. */
+  figmaConnection: (orgId: string) =>
+    queryOptions({
+      queryKey: ["orgs", orgId, "figma"],
+      queryFn: () => api.get("/api/orgs/{orgId}/figma", org(orgId)),
+    }),
+  /** The Figma files linked to a project, with the frames shown. */
+  figmaFiles: (projectId: string) =>
+    queryOptions({
+      queryKey: ["projects", projectId, "figma", "files"],
+      queryFn: () => api.get("/api/projects/{projectId}/figma/files", project(projectId)),
+    }),
+  /** The frames a linked file has now (asks Figma), to choose from. */
+  figmaAvailable: (projectId: string, fileId: string) =>
+    queryOptions({
+      queryKey: ["projects", projectId, "figma", "files", fileId, "available"],
+      queryFn: () =>
+        api.get("/api/projects/{projectId}/figma/files/{fileId}/available", {
+          params: { path: { projectId, fileId } },
+        }),
+      staleTime: 5 * 60_000,
+    }),
   issueTrackerChoices: (projectId: string) =>
     queryOptions({
       queryKey: ["projects", projectId, "issue-trackers", "choices"],

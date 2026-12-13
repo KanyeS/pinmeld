@@ -17,6 +17,7 @@ import { type FormEvent, useState } from "react";
 import { useMe } from "@/App";
 import { AccessSection } from "@/components/access/AccessSection";
 import { RequestAccess } from "@/components/access/RequestAccess";
+import { ProjectFigmaSection } from "@/components/FigmaSections";
 import { FeaturesSection } from "@/components/features/FeaturesSection";
 import { IssueTrackersSection } from "@/components/Issues";
 import { ErrorText, Loading, Page, PageTitle } from "@/components/Layout";
@@ -96,6 +97,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
             <TabsContent value="settings">
               <Settings project={project.data} />
               {me.features.issueTrackers && <IssueTrackersSection projectId={project.data.id} />}
+              {me.features.figma && <ProjectFigmaSection projectId={project.data.id} />}
             </TabsContent>
           )}
         </Tabs>

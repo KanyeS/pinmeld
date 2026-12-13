@@ -30,7 +30,7 @@ internal sealed class TrackerPlaces(TrackerAccounts accounts, TrackerOAuth oauth
     public async Task<TrackerPlacesResponse> ListAsync(string kind, Guid userId, string? query, string? site, CancellationToken ct)
     {
         var account = await accounts.AccountAsync(userId, kind, ct)
-            ?? throw new TrackerAccountNeededException($"Connect your {TrackerKinds.Name(kind)} account first, under Settings → Tracker accounts.");
+            ?? throw new TrackerAccountNeededException($"Connect your {TrackerKinds.Name(kind)} account first, under Settings → Connected accounts.");
         var q = (query ?? "").Trim();
         var (places, note) = kind switch
         {
@@ -52,7 +52,7 @@ internal sealed class TrackerPlaces(TrackerAccounts accounts, TrackerOAuth oauth
 
     private async Task<TrackerAuth> AuthAsync(TrackerAccount account, TrackerSettings settings, CancellationToken ct) =>
         (await accounts.TokenAsync(account, settings, ct)
-            ?? throw new TrackerAccountNeededException($"Your {TrackerKinds.Name(account.Kind)} account needs connecting again, under Settings → Tracker accounts.")).Auth;
+            ?? throw new TrackerAccountNeededException($"Your {TrackerKinds.Name(account.Kind)} account needs connecting again, under Settings → Connected accounts.")).Auth;
 
     private async Task<JsonNode?> GetAsync(string url, TrackerAuth auth, CancellationToken ct, string accept = "application/json")
     {

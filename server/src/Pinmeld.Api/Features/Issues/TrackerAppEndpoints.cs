@@ -15,7 +15,7 @@ namespace Pinmeld.Api.Features.Issues;
 /// <param name="Accounts">How many people have connected their own account through it.</param>
 /// <param name="NeedsSecret">Its client secret can't be decrypted (the database was restored without the server's keys): enter it again.</param>
 public sealed record TrackerAppResponse(
-    [property: AllowedValues(TrackerKinds.GitHub, TrackerKinds.Jira, TrackerKinds.Linear, TrackerKinds.AzureDevOps, TrackerKinds.GitLab, TrackerKinds.Forgejo)] string Kind,
+    [property: AllowedValues(TrackerKinds.GitHub, TrackerKinds.Jira, TrackerKinds.Linear, TrackerKinds.AzureDevOps, TrackerKinds.GitLab, TrackerKinds.Forgejo, TrackerKinds.Figma)] string Kind,
     string Name, TrackerAppSource Source, string CallbackUrl, int Accounts,
     string? ClientId = null, bool HasClientSecret = false, string? Url = null, string? TenantId = null, bool NeedsSecret = false);
 

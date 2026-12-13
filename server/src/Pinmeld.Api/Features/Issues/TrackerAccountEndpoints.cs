@@ -15,12 +15,12 @@ namespace Pinmeld.Api.Features.Issues;
 /// <param name="Login">The connected account's name in the tracker; null when not connected.</param>
 /// <param name="Site">The instance accounts are on (GitHub, GitLab, Forgejo): only connections to it use them.</param>
 public sealed record TrackerAccountResponse(
-    [property: AllowedValues(TrackerKinds.GitHub, TrackerKinds.Jira, TrackerKinds.Linear, TrackerKinds.AzureDevOps, TrackerKinds.GitLab, TrackerKinds.Forgejo)] string Kind,
+    [property: AllowedValues(TrackerKinds.GitHub, TrackerKinds.Jira, TrackerKinds.Linear, TrackerKinds.AzureDevOps, TrackerKinds.GitLab, TrackerKinds.Forgejo, TrackerKinds.Figma)] string Kind,
     string Name, string? Login, string? Url, DateTime? ConnectedAt, string? Site);
 
 /// <summary>
-/// "Tracker accounts": people connect their own accounts (GitHub, GitLab, Forgejo, Jira, Linear, Azure DevOps) with OAuth,
-/// so the issues, replies and closes they make from Pinmeld show as them rather than as a shared account. Connecting is a
+/// "Tracker accounts": people connect their own accounts (GitHub, GitLab, Forgejo, Jira, Linear, Azure DevOps, and Figma) with
+/// OAuth, so the issues, replies and closes they make from Pinmeld show as them rather than as a shared account. Connecting is a
 /// browser round trip: <c>connect</c> redirects to the tracker, which sends the person back to <c>callback</c>. The state is encrypted, tied to the person and to a
 /// cookie in their browser, and uses PKCE.
 /// </summary>
@@ -47,11 +47,13 @@ internal static class TrackerAccountEndpoints
         return app;
     }
 
-    private static async Task<IResult> ListAsync(CurrentUser currentUser, PinmeldDbContext db, TrackerOAuth oauth, CancellationToken ct)
+    private static async Task<IResult> ListAsync(
+        CurrentUser currentUser, PinmeldDbContext db, TrackerOAuth oauth, Hosting.FeatureSwitches features, CancellationToken ct)
     {
         var userId = currentUser.Id!.Value;
         var mine = await db.TrackerAccounts.AsNoTracking().Where(a => a.UserId == userId).ToListAsync(ct);
-        return TypedResults.Ok(TrackerAccounts.Kinds.Where(oauth.Available).Select(kind =>
+        var figma = await features.IsEnabledAsync(Hosting.Feature.Figma, ct);
+        return TypedResults.Ok(TrackerAccounts.Kinds.Where(oauth.Available).Where(kind => figma || kind != TrackerKinds.Figma).Select(kind =>
         {
             var account = mine.Find(a => a.Kind == kind);
             return new TrackerAccountResponse(kind, TrackerKinds.Name(kind), account?.Login, account?.ProfileUrl, account?.CreatedAt, oauth.Instance(kind));
@@ -144,7 +146,8 @@ internal static class TrackerAccountEndpoints
     private static async Task<IResult> PlacesAsync(
         string kind, string? q, string? site, CurrentUser currentUser, TrackerPlaces places, Hosting.FeatureSwitches features, CancellationToken ct)
     {
-        if (!TrackerAccounts.Kinds.Contains(kind) || !await features.IsEnabledAsync(Hosting.Feature.IssueTrackers, ct))
+        // Figma has no places to create issues in.
+        if (!TrackerAccounts.Kinds.Contains(kind) || kind == TrackerKinds.Figma || !await features.IsEnabledAsync(Hosting.Feature.IssueTrackers, ct))
         {
             return TypedResults.NotFound();
         }

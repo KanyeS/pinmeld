@@ -1,0 +1,124 @@
+namespace Pinmeld.Domain.Figma;
+
+/// <summary>
+/// An organisation's link to Figma: the shared account Pinmeld reads files and renders frames with. Figma counts file reads
+/// and renders per account, and View or Collab seats get only a handful a month, so renders go through one account with a
+/// Full or Dev seat: a personal access token pasted here (<see cref="ProtectedToken"/>), else the connected Figma account of
+/// <see cref="RenderUserId"/>. People still post comments to Figma as their own connected accounts. One per organisation,
+/// used by every project in it (<see cref="AllProjects"/>) or by the ones chosen (<see cref="ProjectIds"/>).
+/// </summary>
+public sealed class FigmaConnection
+{
+    public const int MaxProjects = 500;
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public required Guid OrganizationId { get; init; }
+
+    /// <summary>A Figma personal access token, encrypted. Null when renders go through <see cref="RenderUserId"/>'s account.</summary>
+    public string? ProtectedToken { get; set; }
+
+    /// <summary>The Figma account the token belongs to (its handle), as Figma gave it when the token was saved.</summary>
+    public string? TokenLogin { get; set; }
+
+    /// <summary>When the token stops working, as the Admin entered it (Figma doesn't say). Admins are warned before then.</summary>
+    public DateTime? TokenExpiresAt { get; set; }
+
+    /// <summary>Without a token: the person whose connected Figma account renders frames for everyone.</summary>
+    public Guid? RenderUserId { get; set; }
+
+    public bool AllProjects { get; set; } = true;
+
+    /// <summary>The projects that can link Figma files, when not <see cref="AllProjects"/>.</summary>
+    public IReadOnlyList<Guid> ProjectIds { get; set; } = [];
+
+    public required Guid CreatedByUserId { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    public DateTime UpdatedAt { get; set; }
+
+    public string? LastError { get; set; }
+
+    public DateTime? LastErrorAt { get; set; }
+
+    public bool Covers(Guid projectId) => AllProjects || ProjectIds.Contains(projectId);
+}
+
+/// <summary>
+/// A Figma file linked to a project, optionally to one of its product features (so the feature's pages are compared with the
+/// file's frames). Only the frames chosen (<see cref="FigmaFrame"/>) are rendered and shown.
+/// </summary>
+public sealed class FigmaFileLink
+{
+    public const int MaxKeyLength = 64;
+    public const int MaxNameLength = 200;
+    public const int MaxFrames = 100;
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public required Guid OrganizationId { get; init; }
+
+    public required Guid ProjectId { get; init; }
+
+    public Guid? FeatureId { get; set; }
+
+    /// <summary>The file's key, from its address (<c>figma.com/design/&lt;key&gt;/…</c>).</summary>
+    public required string FileKey { get; init; }
+
+    /// <summary>The file's name in Figma, kept up to date when it's checked.</summary>
+    public required string Name { get; set; }
+
+    /// <summary>The file's version when it was last checked; frames rendered at another version are rendered again.</summary>
+    public string? Version { get; set; }
+
+    /// <summary>When the file last changed in Figma.</summary>
+    public DateTime? LastModified { get; set; }
+
+    public required Guid CreatedByUserId { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    public DateTime? CheckedAt { get; set; }
+
+    public string? LastError { get; set; }
+
+    public List<FigmaFrame> Frames { get; init; } = [];
+}
+
+/// <summary>A frame of a linked Figma file, chosen to be shown in Pinmeld, with its rendered picture.</summary>
+public sealed class FigmaFrame
+{
+    public const int MaxNodeIdLength = 64;
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public required Guid FileLinkId { get; init; }
+
+    /// <summary>The frame's node id in the file, such as <c>12:34</c>.</summary>
+    public required string NodeId { get; init; }
+
+    public required string Name { get; set; }
+
+    /// <summary>The frame's size in Figma, in its own pixels.</summary>
+    public double Width { get; set; }
+
+    public double Height { get; set; }
+
+    /// <summary>
+    /// The page addresses the frame is a design for, with <c>*</c> for any run of characters (as a feature's patterns are).
+    /// Empty: those of the file link's feature, if it has one.
+    /// </summary>
+    public IReadOnlyList<string> PagePatterns { get; set; } = [];
+
+    /// <summary>The order frames are listed in.</summary>
+    public int Position { get; set; }
+
+    /// <summary>Where the rendered picture is in the media store; null until it has been rendered.</summary>
+    public string? ImageKey { get; set; }
+
+    /// <summary>The file version the picture was rendered at.</summary>
+    public string? RenderedVersion { get; set; }
+
+    public DateTime? RenderedAt { get; set; }
+}

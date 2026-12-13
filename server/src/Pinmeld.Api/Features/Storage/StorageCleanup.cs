@@ -84,6 +84,7 @@ internal static class StorageCategories
     public const string Unattached = "unattached";
     public const string Docs = "docs";
     public const string Sites = "sites";
+    public const string FigmaFrames = "figma";
 
     public static string[] FileKinds(string category) => category switch
     {
@@ -92,6 +93,7 @@ internal static class StorageCategories
         BoardImages => [StoredObjectKinds.BoardImage],
         Unattached => [StoredObjectKinds.Unattached],
         Sites => [StoredObjectKinds.SiteFile],
+        FigmaFrames => [StoredObjectKinds.FigmaFrame],
         _ => [],
     };
 
@@ -101,6 +103,7 @@ internal static class StorageCategories
         StoredObjectKinds.BoardImage => BoardImages,
         StoredObjectKinds.Unattached => Unattached,
         StoredObjectKinds.SiteFile => Sites,
+        StoredObjectKinds.FigmaFrame => FigmaFrames,
         _ => Captures,
     };
 }
@@ -180,6 +183,8 @@ internal sealed partial class StorageCleanup(
 
         list.Add(new(StorageCategories.Sites, "Hosted sites", "The files of uploaded sites (the live version and up to two before it). Delete a site to free this.",
             FileBytes(StorageCategories.Sites), FileCount(StorageCategories.Sites), false));
+        list.Add(new(StorageCategories.FigmaFrames, "Figma frames", "Pictures of Figma frames shown in Pinmeld, kept until the file changes. Unlink a Figma file to free this.",
+            FileBytes(StorageCategories.FigmaFrames), FileCount(StorageCategories.FigmaFrames), false));
         list.Add(new(StorageCategories.Docs, "Docs", "Docs and boards as they are now. Delete docs themselves to free this.", docBytes, docCount, false));
         return list;
     }
