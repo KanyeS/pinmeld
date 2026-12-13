@@ -145,6 +145,55 @@ Things Power BI refuses, and what to do:
 - **"Power BI refused the app"**: one of the two tenant settings is off, or the app isn't in the workspace.
 - Power BI allows 120 queries a minute per app, and 100,000 rows per query. Pinmeld keeps answers for 10 minutes.
 
+### PostHog
+
+- **Address**: `https://us.posthog.com` or `https://eu.posthog.com` for PostHog Cloud, or your own PostHog's. Empty
+  means US Cloud.
+- **Project ID**: Settings → Project.
+- **Personal API key**: Settings → Personal API keys → **Create**, limited to this project, with the **Query** and
+  **Event definitions** scopes set to Read.
+
+**Making a chart.** Pick up to five events, count them or their **unique users**, over time (hour by hour for up to
+three days) or as totals, and break one event down **by** a property such as `$browser`. Organisation Admins can write
+**HogQL** instead; `{{from}}` and `{{to}}` are the chart's range.
+
+### Plausible
+
+- **Address**: empty for plausible.io, or your own Plausible's.
+- **Site**: the domain, as Plausible lists it.
+- **Stats API key**: Account settings → API keys → **New API key**, of the Stats API kind.
+
+Charts pick Plausible's metrics (visitors, visits, pageviews, bounce rate, visit duration...), over time or as totals,
+**by** a dimension such as source, page or country, and **only where** a dimension is or contains a value.
+
+### Umami
+
+- **API address**: `https://api.umami.is/v1` for Umami Cloud, or your own Umami's address followed by `/api`.
+- **Website ID**: Settings → Websites → Edit.
+- Umami Cloud: an **API key** (Settings → API keys). Your own Umami: a **username and password**; a view-only user is
+  enough.
+
+Over time, Umami charts pageviews and visitors. As totals, it has its stats (pageviews, visitors, visits, bounces and
+time on site) or the top pages, referrers, browsers, countries or events.
+
+### Any JSON API
+
+For anything else with an HTTP API that answers JSON. The Admin gives the **address**, and charts may ask any path under
+it, never above it or on another host, so end the address where charts may start (`https://api.example.com/v1/stats/`
+rather than `https://api.example.com/`). An **Authorization header**, or another header such as `X-API-Key`, is sent
+with every request.
+
+Each chart says:
+
+- the **path** under the address. `{{from}}` and `{{to}}` become the range as ISO 8601 dates and times; `{{fromUnix}}`
+  and `{{toUnix}}`, in seconds;
+- where the **rows** are in the answer, like `data.items` or `results[0].rows`. Empty means the answer is the list. The
+  editor suggests the lists it finds at the address;
+- the **time field**, if each row has one. Dates and Unix times, in seconds or milliseconds, both work;
+- the **fields to keep**. Without them, every field is a column.
+
+Numbers written as strings (`"12.5"`) count as numbers.
+
 ### GitHub releases and deploys
 
 GitHub releases or deployments, drawn as marks on other charts so a dip can be matched to a release.

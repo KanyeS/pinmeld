@@ -14,6 +14,18 @@ public static class DataSourceKinds
     /// <summary>A Power BI semantic model, queried with DAX as an Entra app.</summary>
     public const string PowerBi = "powerbi";
 
+    /// <summary>A PostHog project: trends, or HogQL that Admins write.</summary>
+    public const string PostHog = "posthog";
+
+    /// <summary>A Plausible site, through its Stats API.</summary>
+    public const string Plausible = "plausible";
+
+    /// <summary>An Umami website.</summary>
+    public const string Umami = "umami";
+
+    /// <summary>Any API that answers with JSON, rows read from where they are in the answer.</summary>
+    public const string HttpJson = "http-json";
+
     /// <summary>A GitHub repository's releases or deployments: marks on charts.</summary>
     public const string GitHub = "github";
 

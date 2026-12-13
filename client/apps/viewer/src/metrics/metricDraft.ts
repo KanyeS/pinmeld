@@ -45,7 +45,18 @@ export const OTHER_KINDS: Record<string, (q: Record<string, unknown>) => boolean
       : Array.isArray(q.measures) &&
         q.measures.length > 0 &&
         (q.over === "total" || (typeof q.date === "object" && q.date !== null)),
+  posthog: (q) =>
+    typeof q.hogql === "string" ? q.hogql.trim().length > 0 : Array.isArray(q.events) && q.events.length > 0,
+  plausible: (q) => metricsReady(q),
+  umami: (q) => metricsReady(q),
+  "http-json": (q) => typeof q.path === "string" || typeof q.rows === "string",
 };
+
+/** A builder query of metrics: one to five, and one when broken down over time. */
+function metricsReady(q: Record<string, unknown>) {
+  const n = Array.isArray(q.metrics) ? q.metrics.length : 0;
+  return n > 0 && n <= 5 && !(q.breakdown && q.over !== "total" && n > 1);
+}
 
 function googleQuery(d: Draft): Record<string, unknown> {
   const q: Record<string, unknown> = { api: d.googleApi, metrics: d.googleMetrics, over: d.googleOver };

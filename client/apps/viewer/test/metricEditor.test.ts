@@ -109,3 +109,25 @@ describe("the chart editor's Power BI queries", () => {
     expect(columnRef("nothing")).toBeNull();
   });
 });
+
+describe("the chart editor's web analytics queries", () => {
+  it("needs events or HogQL for PostHog", () => {
+    expect(ready("posthog", fromQuery({ events: ["$pageview"], over: "time" }))).toBe(true);
+    expect(ready("posthog", fromQuery({ events: [] }))).toBe(false);
+    expect(ready("posthog", fromQuery({ hogql: "SELECT 1" }))).toBe(true);
+  });
+
+  it("needs one metric when Plausible or Umami break a chart down over time", () => {
+    expect(ready("plausible", fromQuery({ metrics: ["visitors", "pageviews"], over: "time" }))).toBe(true);
+    expect(ready("plausible", fromQuery({ metrics: ["visitors", "pageviews"], breakdown: "visit:source" }))).toBe(
+      false,
+    );
+    expect(ready("umami", fromQuery({ metrics: ["visitors", "pageviews"], breakdown: "url", over: "total" }))).toBe(
+      true,
+    );
+    expect(toQuery("umami", fromQuery({ metrics: ["visitors"], over: "total" }))).toEqual({
+      metrics: ["visitors"],
+      over: "total",
+    });
+  });
+});

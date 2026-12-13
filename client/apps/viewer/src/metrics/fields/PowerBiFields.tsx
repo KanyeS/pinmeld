@@ -134,7 +134,13 @@ function Builder({
         {typed ? (
           <>
             <TypedColumn id="metric-pbi-date" label="Date column" value={date} onChange={(c) => update({ date: c })} />
-            <TypedColumn id="metric-pbi-by" label="By" value={breakdown} onChange={(c) => update({ breakdown: c })} />
+            <TypedColumn
+              id="metric-pbi-by"
+              label="By"
+              placeholder="'Product'[Category]"
+              value={breakdown}
+              onChange={(c) => update({ breakdown: c })}
+            />
           </>
         ) : (
           <>
@@ -177,9 +183,11 @@ function TypedColumn({
   label,
   value,
   onChange,
+  placeholder = "'Date'[Date]",
 }: {
   id: string;
   label: string;
+  placeholder?: string;
   value: ColumnRef | null;
   onChange: (c: ColumnRef | null) => void;
 }) {
@@ -188,7 +196,7 @@ function TypedColumn({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
         id={id}
-        placeholder="'Date'[Date]"
+        placeholder={placeholder}
         defaultValue={value ? `'${value.table}'[${value.column}]` : ""}
         onBlur={(e) => onChange(columnRef(e.target.value))}
       />

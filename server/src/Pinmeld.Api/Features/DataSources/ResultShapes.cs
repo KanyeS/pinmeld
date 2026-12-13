@@ -69,15 +69,57 @@ internal static class ResultShapes
         };
     }
 
+    /// <summary>Named series of points as one time table: a column per series (at most <paramref name="max"/>), a row per moment.</summary>
+    public static QueryResult Series(IReadOnlyList<(string Name, IReadOnlyList<(long? Time, double? Value)> Points)> series, int max, string? unit = null)
+    {
+        var shown = series.Take(max).ToList();
+        var byTime = new SortedDictionary<long, object?[]>();
+        for (var i = 0; i < shown.Count; i++)
+        {
+            foreach (var (time, value) in shown[i].Points)
+            {
+                if (time is not { } t)
+                {
+                    continue;
+                }
+
+                if (!byTime.TryGetValue(t, out var cells))
+                {
+                    byTime[t] = cells = new object?[shown.Count + 1];
+                    cells[0] = t;
+                }
+
+                cells[i + 1] = value;
+            }
+        }
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var columns = shown.Select(s => new ResultColumn(names.Add(s.Name) ? s.Name : $"{s.Name} ({names.Count})", ColumnType.Number, unit));
+        return new QueryResult([new ResultColumn("time", ColumnType.Time), .. columns], [.. byTime.Values]) { Truncated = series.Count > shown.Count };
+    }
+
     /// <summary>
     /// Any table (a hand-written query's answer): each column is a number if every value in it is one, a time if every
     /// value is a date or a date and time, and text otherwise. The first time column moves to the front, so it charts as a series.
     /// Cells may be numbers, strings, booleans, dates and times, or null.
     /// </summary>
-    public static QueryResult FromCells(IReadOnlyList<string> names, IReadOnlyList<IReadOnlyList<object?>> rows, int maxRows = MetricQueryService.MaxRows)
+    /// <param name="timeColumn">A column that holds times whatever they look like (Unix seconds or ms included), if one is known.</param>
+    /// <param name="readNumbers">Whether strings that are numbers ("12.5") count as numbers: APIs often write them so.</param>
+    public static QueryResult FromCells(IReadOnlyList<string> names, IReadOnlyList<IReadOnlyList<object?>> rows, string? timeColumn = null, bool readNumbers = false)
     {
-        var kept = rows.Take(maxRows).ToList();
-        var types = names.Select((_, i) => TypeOf(kept.Select(r => i < r.Count ? r[i] : null))).ToList();
+        var kept = rows.Take(MetricQueryService.MaxRows).ToList();
+        if (readNumbers)
+        {
+            kept = [.. kept.Select(r => (IReadOnlyList<object?>)[.. r.Select(c =>
+                c is string s && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? n : c)])];
+        }
+        var forced = timeColumn is null ? -1 : names.ToList().IndexOf(timeColumn);
+        if (forced >= 0)
+        {
+            kept = [.. kept.Select(r => (IReadOnlyList<object?>)[.. r.Select((c, i) => i == forced ? AnyTime(c) : c)])];
+        }
+
+        var types = names.Select((_, i) => i == forced ? ColumnType.Time : TypeOf(kept.Select(r => i < r.Count ? r[i] : null))).ToList();
         var cells = kept.Select(r => (IReadOnlyList<object?>)[.. names.Select((_, i) => Convert(i < r.Count ? r[i] : null, types[i]))]).ToList();
         var columns = names.Select((n, i) => new ResultColumn(n, types[i])).ToList();
         var time = types.IndexOf(ColumnType.Time);
@@ -92,7 +134,8 @@ internal static class ResultShapes
     }
 
     /// <summary><see cref="FromCells"/> for JSON objects (an API's rows): the columns are their properties, in the order first seen.</summary>
-    public static QueryResult FromObjects(IReadOnlyList<JsonElement> rows, Func<string, string>? rename = null)
+    public static QueryResult FromObjects(
+        IReadOnlyList<JsonElement> rows, Func<string, string>? rename = null, string? timeColumn = null, IReadOnlyList<string>? only = null, bool readNumbers = false)
     {
         var names = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -104,8 +147,13 @@ internal static class ResultShapes
             }
         }
 
+        if (only is { Count: > 0 })
+        {
+            names = [.. only];
+        }
+
         var cells = rows.Select(r => (IReadOnlyList<object?>)[.. names.Select(n => r.ValueKind == JsonValueKind.Object && r.TryGetProperty(n, out var v) ? Cell(v) : null)]).ToList();
-        return FromCells([.. names.Select(n => rename?.Invoke(n) ?? n)], cells);
+        return FromCells([.. names.Select(n => rename?.Invoke(n) ?? n)], cells, timeColumn, readNumbers);
     }
 
     /// <summary>A JSON value as a cell: numbers, strings and booleans as they are; objects and arrays as their JSON.</summary>
@@ -129,6 +177,12 @@ internal static class ResultShapes
             && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var t) => t.ToUnixTimeMilliseconds(),
         _ => null,
     };
+
+    /// <summary>A time however it's written: a date string, or a Unix time in seconds or milliseconds.</summary>
+    public static long? AnyTime(object? value) =>
+        Number(value) is { } n ? (long)(Math.Abs(n) < 100_000_000_000 ? n * 1000 : n)
+        : value is string s && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? (long)(Math.Abs(d) < 100_000_000_000 ? d * 1000 : d)
+        : Time(value);
 
     public static double? Number(object? value) => value switch
     {
@@ -158,7 +212,7 @@ internal static class ResultShapes
     private static object? Convert(object? value, ColumnType type) => value is null ? null : type switch
     {
         ColumnType.Number => Number(value),
-        ColumnType.Time => Time(value),
+        ColumnType.Time => value is long l ? l : Time(value),
         _ => value switch
         {
             string s => s.Length > 1000 ? s[..1000] : s,

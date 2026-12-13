@@ -13,6 +13,10 @@ internal static class DataSourceSetup
         services.AddSingleton<IDataSourceAdapter, GrafanaAdapter>();
         services.AddSingleton<IDataSourceAdapter, GoogleAdapter>();
         services.AddSingleton<IDataSourceAdapter, PowerBiAdapter>();
+        services.AddSingleton<IDataSourceAdapter, PostHogAdapter>();
+        services.AddSingleton<IDataSourceAdapter, PlausibleAdapter>();
+        services.AddSingleton<IDataSourceAdapter, UmamiAdapter>();
+        services.AddSingleton<IDataSourceAdapter, HttpJsonAdapter>();
         services.AddSingleton<IDataSourceAdapter, SampleAdapter>();
         services.AddSingleton<MetricQueryService>();
         MetricQueryService.AddHttpClient(services);

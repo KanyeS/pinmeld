@@ -357,7 +357,7 @@ internal sealed partial class PowerBiAdapter(TimeProvider clock) : IDataSourceAd
             }),
         };
         using var json = await AdapterHttp.SendJsonAsync(context.Http, request, ct, e =>
-            Text(e, "error_description") is { Length: > 0 } d ? $"Microsoft refused the app: {d.Split('\n')[0].Trim()}" : null);
+            Text(e, "error_description") is { Length: > 0 } d ? $"Microsoft refused the app: {d.Split('\n')[0].Split(" Trace ID:")[0].Trim()}" : null);
         var token = Text(json.RootElement, "access_token") ?? throw new DataSourceException("Microsoft didn't give an access token.");
         var lifetime = json.RootElement.TryGetProperty("expires_in", out var e) && e.TryGetInt32(out var s) ? s : 3600;
         _tokens[cacheKey] = (token, now.AddSeconds(Math.Max(60, lifetime - 300)));

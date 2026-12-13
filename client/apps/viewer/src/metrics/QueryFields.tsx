@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type JSX, type KeyboardEvent, useEffect, useState } from "react";
 import { ErrorText } from "@/components/Layout";
 import type { ChartKind } from "./chartModel";
+import { HttpJsonFields, PlausibleFields, PostHogFields, UmamiFields } from "./fields/AnalyticsFields";
 import type { KindFieldProps } from "./fields/common";
 import { PowerBiFields } from "./fields/PowerBiFields";
 import { type Draft, EMPTY, EXPR_TYPES, grafanaQueries } from "./metricDraft";
@@ -94,6 +95,10 @@ function PromFields({
 /** The fields of kinds whose query the editor holds as it's sent (`Draft.other`). */
 const KIND_FIELDS: Record<string, (props: KindFieldProps) => JSX.Element> = {
   powerbi: PowerBiFields,
+  posthog: PostHogFields,
+  plausible: PlausibleFields,
+  umami: UmamiFields,
+  "http-json": HttpJsonFields,
 };
 
 /** The query's fields for the source's kind. */
