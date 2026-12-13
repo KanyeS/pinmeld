@@ -47,6 +47,14 @@ export const theme = EditorView.theme({
     textUnderlineOffset: "3px",
     cursor: "pointer",
   },
+  ".cm-logic": {
+    color: "#7c3aed",
+    backgroundColor: "color-mix(in oklab, #7c3aed 8%, transparent)",
+    borderRadius: "4px",
+  },
+  ".cm-logic-tag": {
+    fontWeight: "600",
+  },
   ".cm-doctag": {
     color: "var(--primary)",
     backgroundColor: "color-mix(in oklab, var(--primary) 10%, transparent)",

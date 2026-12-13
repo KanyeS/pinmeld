@@ -1010,3 +1010,18 @@ details.context li.error {
   border-radius: 8px;
   background: #000;
 }
+details.comments-section > summary {
+  cursor: pointer;
+  padding: 4px 0;
+  font-weight: 600;
+}
+details.comments-section[open] > summary {
+  margin-bottom: 6px;
+}
+/* The comments scroll in a box of their own, so opening the section or a comment doesn't make the panel jump. */
+details.comments-section > .list {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}

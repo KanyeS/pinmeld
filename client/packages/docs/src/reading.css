@@ -592,3 +592,55 @@
 .doc-task-missing {
   opacity: 0.6;
 }
+
+/* A doc's logic (docLogic.ts): a {{ }} or {% %} that can't be worked out says why, where it is. */
+.doc-reading .doc-logic-error {
+  display: inline;
+  color: #b91c1c;
+  background: color-mix(in oklab, #dc2626 8%, transparent);
+  border-radius: 4px;
+  padding: 0 0.3em;
+  font-size: 0.9em;
+}
+.dark .doc-reading .doc-logic-error {
+  color: #fca5a5;
+}
+.doc-reading .doc-logic-error > code {
+  background: none;
+  padding: 0;
+  color: inherit;
+}
+.doc-reading .doc-logic-error-text {
+  font-style: italic;
+}
+.doc-reading .doc-logic-pending {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+/* ```json data=name: folded away; it's for {{ }} and {% for %}. */
+.doc-reading details.doc-data {
+  margin: 0.75em 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.35em 0.75em;
+  font-size: 0.9em;
+}
+.doc-reading details.doc-data > summary {
+  cursor: pointer;
+  color: var(--muted-foreground);
+}
+.doc-reading details.doc-data[open] > summary {
+  margin-bottom: 0.5em;
+}
+.doc-reading details.doc-data.doc-data-error {
+  border-color: color-mix(in oklab, #dc2626 40%, transparent);
+}
+.doc-reading .doc-data-size {
+  opacity: 0.8;
+}
+.doc-reading details.doc-data .doc-logic-error-text {
+  color: #b91c1c;
+}
+.dark .doc-reading details.doc-data .doc-logic-error-text {
+  color: #fca5a5;
+}

@@ -12,6 +12,7 @@ import {
   chartChips,
   commentChips,
   linkMarks,
+  logicMarks,
   mentionChips,
   openModifier,
   tagMarks,
@@ -68,6 +69,7 @@ export function createEditor(parent: HTMLElement, session: EditorSession, hooks:
           activateOnTypingDelay: 40,
         }),
         linkMarks,
+        logicMarks,
         tagMarks,
         commentChips(hooks),
         taskChips(hooks),
@@ -100,6 +102,31 @@ function editableExtensions(value: boolean) {
  * ⌘/Ctrl+click opens links; pointer moves are shared (throttled) as a text position; a pasted link to a page comment
  * becomes [[comment:…]].
  */
+/** The biggest .json file dropped in as a data block (as docLogic.ts reads them). */
+const MAX_JSON_BYTES = 256 * 1024;
+
+/**
+ * A dropped .json file as a ```json data=name block, named after the file. Valid JSON is tidily indented; anything else
+ * goes in as it is, and the reading view says what's wrong with it. Too big a file is a warning instead.
+ */
+async function jsonDataBlock(file: File): Promise<string> {
+  if (file.size > MAX_JSON_BYTES)
+    return `> [!warning] ${file.name} is too big to add\n> Data blocks can be at most ${MAX_JSON_BYTES / 1024} KB.`;
+  const text = await file.text();
+  let body = text.trim();
+  try {
+    body = JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    // shown as it is: the reading view says it isn't valid JSON
+  }
+  const base = file.name
+    .replace(/\.json$/i, "")
+    .replace(/[^A-Za-z0-9_]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  const name = /^[A-Za-z_]/.test(base) ? base : `data_${base || "file"}`;
+  return `\`\`\`json data=${name}\n${body}\n\`\`\``;
+}
+
 function editorEvents(hooks: EditorHooks) {
   let pointerTimer = 0;
   const extension = EditorView.domEventHandlers({
@@ -132,6 +159,23 @@ function editorEvents(hooks: EditorHooks) {
     mouseleave() {
       hooks.onPointer(null);
       return false;
+    },
+    drop(event, view) {
+      // A .json file becomes a data block where it's dropped, for {{ }} and {% for %} to read.
+      const file = [...(event.dataTransfer?.files ?? [])].find(
+        (f) => f.type === "application/json" || f.name.toLowerCase().endsWith(".json"),
+      );
+      if (!file || !view.state.facet(EditorView.editable)) return false;
+      event.preventDefault();
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head;
+      void jsonDataBlock(file).then((block) => {
+        const line = view.state.doc.lineAt(Math.min(pos, view.state.doc.length));
+        // On a line of its own, after the line it was dropped on.
+        const at = line.to;
+        const insert = `${line.length ? "\n" : ""}${block}\n`;
+        view.dispatch({ changes: { from: at, insert }, selection: { anchor: at + insert.length } });
+      });
+      return true;
     },
     paste(event, view) {
       const text = event.clipboardData?.getData("text/plain").trim() ?? "";

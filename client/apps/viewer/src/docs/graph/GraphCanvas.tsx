@@ -9,6 +9,7 @@ import {
   forceRoom,
   type Highlight,
   LABEL_PX,
+  layoutForces,
   type Node,
   neighboursOf,
   nodeAt,
@@ -22,6 +23,11 @@ import {
 const CLICK_SLOP_PX = 3;
 /** How long the view takes to glide to a node chosen from the search. */
 const GLIDE_MS = 350;
+/**
+ * How long the layout may run before the graph is first drawn, so it opens settled instead of flying into place. A
+ * graph too big to settle in this time finishes live, with only small moves left.
+ */
+const SETTLE_FIRST_MS = 200;
 
 /** A node chosen from the search; `seq` changes on every choice, so choosing the same node again glides back to it. */
 export interface GraphFocus {
@@ -38,6 +44,12 @@ export interface GraphCanvasProps {
   focus: GraphFocus | null;
   /** A click on empty space: let go of the chosen node. */
   onClearFocus: () => void;
+  /** How big nodes are drawn, as a multiple of their usual radius. */
+  nodeSize: number;
+  /** How far apart nodes settle, as a multiple of the usual. */
+  spacing: number;
+  /** Titles at every zoom, not only when zoomed in. */
+  allTitles: boolean;
 }
 
 interface Drag {
@@ -53,7 +65,8 @@ interface Drag {
  * The force-directed graph on a canvas: drag to pan, scroll to zoom, drag a node to move it, click to open it. A node
  * chosen from the search is glided to and lit.
  */
-export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanvasProps) {
+export function GraphCanvas(props: GraphCanvasProps) {
+  const { data, highlight, focus, onClearFocus, nodeSize, spacing, allTitles } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const highlightRef = useRef(highlight);
   highlightRef.current = highlight;
@@ -62,7 +75,15 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
   focusRef.current = focusId;
   const onClearFocusRef = useRef(onClearFocus);
   onClearFocusRef.current = onClearFocus;
+  const nodeSizeRef = useRef(nodeSize);
+  nodeSizeRef.current = nodeSize;
   const redraw = useRef<() => void>(() => undefined);
+  const resizeNodes = useRef<(size: number) => void>(() => undefined);
+  const allTitlesRef = useRef(allTitles);
+  allTitlesRef.current = allTitles;
+  const spacingRef = useRef(spacing);
+  spacingRef.current = spacing;
+  const respace = useRef<(spacing: number) => void>(() => undefined);
   const glideTo = useRef<(id: string) => void>(() => undefined);
   // The icon set loads after the page; until then nodes are plain dots.
   const library = useIcons();
@@ -86,6 +107,7 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
       highlight: null,
       palette: readPalette(),
       icons: null,
+      allTitles: allTitlesRef.current,
     };
     let dragging: Drag | null = null;
     let frame = 0;
@@ -96,6 +118,7 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
       scene.highlight = highlightRef.current;
       scene.selected = focusRef.current ? (byId.get(focusRef.current) ?? null) : null;
       scene.icons = libraryRef.current;
+      scene.allTitles = allTitlesRef.current;
       drawGraph(ctx, scene);
     };
     const schedule = () => {
@@ -117,22 +140,28 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
       draw();
     };
 
+    for (const n of nodes) n.size = nodeSizeRef.current;
     // Titles' widths, so the layout can leave room for them.
     ctx.font = `${LABEL_PX}px system-ui, sans-serif`;
     for (const n of nodes) n.labelWidth = n.kind === "comment" ? 0 : ctx.measureText(shortLabel(n.label)).width;
 
+    const forces = layoutForces(spacingRef.current);
+    const link = forceLink<Node, Edge>(edges)
+      .id((n) => n.id)
+      .distance(forces.linkDistance)
+      .strength(0.4);
+    const charge = forceManyBody<Node>().strength(forces.charge);
+    let laidOutAt = spacingRef.current;
     const simulation = forceSimulation(nodes)
-      .force(
-        "link",
-        forceLink<Node, Edge>(edges)
-          .id((n) => n.id)
-          .distance(70)
-          .strength(0.4),
-      )
-      .force("charge", forceManyBody().strength(-140))
+      .force("link", link)
+      .force("charge", charge)
       .force("center", forceCenter(0, 0))
       .force("room", forceRoom())
-      .on("tick", schedule);
+      .stop();
+    const settleBy = performance.now() + SETTLE_FIRST_MS;
+    while (simulation.alpha() > simulation.alphaMin() && performance.now() < settleBy) simulation.tick();
+    simulation.on("tick", schedule);
+    if (simulation.alpha() > simulation.alphaMin()) simulation.restart();
 
     const worldAt = (e: { clientX: number; clientY: number }) => {
       const rect = canvas.getBoundingClientRect();
@@ -224,7 +253,27 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
       schedule();
     };
 
+    /** Draws the nodes at a new size, and lets the layout settle again so bigger nodes make room for each other. */
+    const setNodeSize = (size: number) => {
+      if (nodes.every((n) => n.size === size)) return;
+      for (const n of nodes) n.size = size;
+      simulation.alpha(Math.max(simulation.alpha(), 0.2)).restart();
+      schedule();
+    };
+
+    /** Lets the layout settle again with longer or shorter links and a stronger or weaker push between nodes. */
+    const setSpacing = (next: number) => {
+      if (next === laidOutAt) return;
+      laidOutAt = next;
+      const f = layoutForces(next);
+      link.distance(f.linkDistance);
+      charge.strength(f.charge);
+      simulation.alpha(Math.max(simulation.alpha(), 0.3)).restart();
+    };
+
     redraw.current = schedule;
+    respace.current = setSpacing;
+    resizeNodes.current = setNodeSize;
     glideTo.current = glideToNode;
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
@@ -248,9 +297,12 @@ export function GraphCanvas({ data, highlight, focus, onClearFocus }: GraphCanva
     };
   }, [data]);
 
-  // Redraw when the search's results or chosen node change, and when the icons arrive.
+  // Redraw when the search's results or chosen node change, when the icons arrive, and when titles are turned on or off.
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are what the drawing depends on; redraw is a ref
-  useEffect(() => redraw.current(), [highlight, focusId, library]);
+  useEffect(() => redraw.current(), [highlight, focusId, library, allTitles]);
+
+  useEffect(() => resizeNodes.current(nodeSize), [nodeSize]);
+  useEffect(() => respace.current(spacing), [spacing]);
 
   // Glide to each node chosen from the search (again when the same one is chosen again).
   // biome-ignore lint/correctness/useExhaustiveDependencies: seq is what asks for a glide; glideTo is a ref

@@ -3,6 +3,17 @@ import MarkdownIt, { type StateBlock, type StateCore, type StateInline } from "m
 import { full as emoji } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
 import mark from "markdown-it-mark";
+import {
+  type Applied,
+  applyLogic,
+  format,
+  hasLogic,
+  type LogicSources,
+  MARK_PATTERN,
+  type Mark,
+  refOf,
+  type Value,
+} from "./docLogic";
 import { parseLink, type WikiLink } from "./docMarkdown";
 
 /**
@@ -14,6 +25,9 @@ import { parseLink, type WikiLink } from "./docMarkdown";
  * picture of the board.</li>
  * <li>Also: - [ ] checkboxes, ==highlights==, footnotes, :emoji:, &gt; [!note] callouts, $maths$ and mermaid diagrams.
  * Maths, diagrams and code highlighting are placeholders here; enhance.ts fills them in, loading what they need.</li>
+ * <li>A doc's logic (docLogic.ts) is worked out first: its header, {% if %} and {% for %} blocks and ```json data
+ * blocks. What a {{ }} comes to is always shown as text (escaped), or as a link when it's a doc or a task; never as
+ * Markdown or HTML, so data can't change the page around it.</li>
  * </ul>
  */
 export interface LinkResolver {
@@ -33,9 +47,31 @@ export interface LinkResolver {
    * others' pointers and selections over the reading view.
    */
   sourceLines?: boolean;
+  /** Pinmeld data for docs(), tasks() and board(), fetched as the reader. Left out, those say `noSources`. */
+  sources?: LogicSources;
+  noSources?: string;
+}
+
+interface Env {
+  sourceLines?: boolean;
+  /** The doc's logic, worked out; null or missing when it has none (and lines are the doc's own). */
+  logic?: Applied | null;
+  [key: string | symbol]: unknown;
 }
 
 let currentResolver: LinkResolver | null = null;
+let currentLogic: Applied | null = null;
+
+/** The doc's line a line of the rendered text came from. */
+function sourceLine(env: Env, line: number): number {
+  return env.logic ? (env.logic.source[line] ?? line) : line;
+}
+
+/** The text a mark stood for, as written: in code, maths and diagrams, {{ }} isn't worked out. */
+function unmark(text: string): string {
+  const logic = currentLogic;
+  return logic ? text.replace(MARK_PATTERN, (_, n: string) => logic.marks[Number(n)]?.raw ?? "") : text;
+}
 
 // breaks: a line break in the text is one in the doc, as it looks in the editor (not joined into the line above).
 const md = new MarkdownIt({ html: false, linkify: true, typographer: false, breaks: true });
@@ -58,28 +94,40 @@ md.core.ruler.after("inline", "task_lists", (state: StateCore) => {
     if (!first || !m) continue;
     first.content = first.content.slice(m[0].length);
     const box = new state.Token("task_checkbox", "input", 0);
-    // The source line, so the reading view can tick it in the doc's text.
-    box.meta = { checked: m[1] !== " ", line: item.map?.[0] ?? -1 };
+    // The source line, so the reading view can tick it in the doc's text. A loop's copies can't be ticked: they're
+    // all the one line.
+    const env = state.env as Env;
+    const at = item.map?.[0] ?? -1;
+    box.meta = {
+      checked: m[1] !== " ",
+      line: at < 0 ? -1 : sourceLine(env, at),
+      looped: at >= 0 && env.logic?.looped[at] === true,
+    };
     inline.children!.unshift(box);
     item.attrJoin("class", "task-item");
   }
 });
 
 md.renderer.rules.task_checkbox = (tokens, idx) => {
-  const { checked, line } = tokens[idx]!.meta as { checked: boolean; line: number };
-  const disabled = currentResolver?.tickable ? "" : " disabled";
+  const { checked, line, looped } = tokens[idx]!.meta as { checked: boolean; line: number; looped: boolean };
+  const disabled = currentResolver?.tickable && !looped ? "" : " disabled";
   return `<input type="checkbox" class="task-checkbox" data-line="${line}"${checked ? " checked" : ""}${disabled} aria-label="${checked ? "Done" : "To do"}"> `;
 };
 
 /* ------------------------------------------------------------------ source lines, on request */
 
 md.core.ruler.push("source_lines", (state: StateCore) => {
-  if (!(state.env as { sourceLines?: boolean } | undefined)?.sourceLines) return;
+  const env = state.env as Env;
+  if (!env.sourceLines) return;
   for (const token of state.tokens) {
     if (!token.block || !token.map || token.nesting === -1) continue;
     if (token.nesting === 0 && token.type !== "fence" && token.type !== "code_block") continue;
-    token.attrSet("data-src-line", String(token.map[0]));
-    token.attrSet("data-src-end", String(token.map[1]));
+    const [start, end] = token.map;
+    // The doc's lines this block came from; a loop's block maps back to its lines in the loop.
+    const from = sourceLine(env, start);
+    const to = Math.max(from + 1, sourceLine(env, Math.max(start, end - 1)) + 1);
+    token.attrSet("data-src-line", String(from));
+    token.attrSet("data-src-end", String(to));
   }
 });
 
@@ -191,16 +239,36 @@ md.block.ruler.before(
   },
 );
 
-md.renderer.rules.math_inline = (tokens, idx) =>
-  `<span class="math math-inline" data-tex="${escapeHtml(tokens[idx]!.content)}">${escapeHtml(tokens[idx]!.content)}</span>`;
-md.renderer.rules.math_block = (tokens, idx) =>
-  `<div class="math math-block" data-tex="${escapeHtml(tokens[idx]!.content)}">${escapeHtml(tokens[idx]!.content)}</div>\n`;
+md.renderer.rules.math_inline = (tokens, idx) => {
+  const tex = escapeHtml(unmark(tokens[idx]!.content));
+  return `<span class="math math-inline" data-tex="${tex}">${tex}</span>`;
+};
+md.renderer.rules.math_block = (tokens, idx) => {
+  const tex = escapeHtml(unmark(tokens[idx]!.content));
+  return `<div class="math math-block" data-tex="${tex}">${tex}</div>\n`;
+};
 
 /* ------------------------------------------------------------------ code: mermaid diagrams, and languages for highlighting */
 
 const fence = md.renderer.rules.fence!;
-md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+md.renderer.rules.fence = (tokens, idx, options, env: Env | undefined, self) => {
   const token = tokens[idx]!;
+  const data = /^json\s+data=([A-Za-z_][A-Za-z0-9_]*)\s*$/.exec(token.info.trim());
+  if (data) {
+    // A data block: folded away, it's for {{ }} and {% for %} to read.
+    const name = data[1]!;
+    const error = env?.logic?.dataErrors[name];
+    const value = env?.logic?.vars[name];
+    const size = Array.isArray(value)
+      ? `${value.length} item${value.length === 1 ? "" : "s"}`
+      : value !== null && typeof value === "object"
+        ? `${Object.keys(value).length} field${Object.keys(value).length === 1 ? "" : "s"}`
+        : "";
+    const src = token.attrGet("data-src-line")
+      ? ` data-src-line="${token.attrGet("data-src-line")}" data-src-end="${token.attrGet("data-src-end")}"`
+      : "";
+    return `<details class="doc-data${error ? " doc-data-error" : ""}"${src}><summary>Data: <code>${escapeHtml(name)}</code>${size ? ` <span class="doc-data-size">${size}</span>` : ""}${error ? ` <span class="doc-logic-error-text">${escapeHtml(error)}</span>` : ""}</summary><pre><code class="language-json">${escapeHtml(token.content)}</code></pre></details>\n`;
+  }
   if (token.info.trim().toLowerCase() === "mermaid") {
     // The diagram's text until it's drawn (and if it can't be).
     return `<div class="mermaid-diagram" data-source="${escapeHtml(token.content)}"><pre><code>${escapeHtml(token.content)}</code></pre></div>\n`;
@@ -208,8 +276,57 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   return fence(tokens, idx, options, env, self);
 };
 
-// [[Doc]], [[Folder/Doc#Heading|text]], ![[embed]], [[comment:id]], [[task:KEY]], ![[metric:Name@7d]] and
-// ![[snapshot:id]]. Runs before markdown's own links.
+md.renderer.rules.code_inline = (tokens, idx) => {
+  const token = tokens[idx]!;
+  return `<code${md.renderer.renderAttrs(token)}>${escapeHtml(unmark(token.content))}</code>`;
+};
+
+md.renderer.rules.code_block = (tokens, idx) => {
+  const token = tokens[idx]!;
+  return `<pre${md.renderer.renderAttrs(token)}><code>${escapeHtml(unmark(token.content))}</code></pre>\n`;
+};
+
+/* ------------------------------------------------------------------ what {{ }} came to */
+
+const text = md.renderer.rules.text!;
+md.renderer.rules.text = (tokens, idx, options, env, self) => {
+  const html = text(tokens, idx, options, env, self);
+  const logic = currentLogic;
+  if (!logic) return html;
+  return html.replace(MARK_PATTERN, (_, n: string) => markHtml(logic.marks[Number(n)]));
+};
+
+function markHtml(mark: Mark | undefined): string {
+  if (!mark) return "";
+  if (mark.kind === "pending") return `<span class="doc-logic-pending" title="${escapeHtml(mark.raw)}">Loading…</span>`;
+  if (mark.kind === "error")
+    return `<span class="doc-logic-error">${mark.raw ? `<code>${escapeHtml(mark.raw)}</code> ` : ""}<span class="doc-logic-error-text">${escapeHtml(mark.message)}</span></span>`;
+  return valueHtml(mark.value);
+}
+
+/** A value in the doc: as text, or linked when it's a doc or a task (and lists of them, one link each). */
+function valueHtml(value: Value): string {
+  const ref = refOf(value);
+  if (ref && currentResolver) {
+    const link = "task" in ref ? parseLink(`task:${ref.task}`, false, 0, 0) : parseLink(ref.doc, false, 0, 0);
+    if (link) return linkHtml({ ...link, alias: format(value) }, currentResolver);
+  }
+  if (Array.isArray(value) && value.some((v) => refOf(v))) return value.map(valueHtml).join(", ");
+  return escapeHtml(format(value));
+}
+
+/** A link's or picture's address with what its {{ }} came to (markdown-it has percent-encoded the marks by now). */
+function addressWithValues(url: string): string {
+  const logic = currentLogic;
+  if (!logic) return url;
+  return url.replace(/(?:\uE000|%EE%80%80)(\d+)(?:\uE000|%EE%80%80)/g, (_, n: string) => {
+    const mark = logic.marks[Number(n)];
+    return mark?.kind === "value" ? encodeURI(format(mark.value)) : "";
+  });
+}
+
+// [[Doc]], [[Folder/Doc#Heading|text]], ![[embed]], [[comment:id]], [[task:KEY]], ![[metric:Name@7d]],
+// ![[snapshot:id]], ![[table:...]] and ![[schema:...]]. Runs before markdown's own links.
 md.inline.ruler.before("link", "wikilink", (state: StateInline, silent: boolean) => {
   const src = state.src.slice(state.pos);
   const m = /^(!)?\[\[([^[\]\n]+?)\]\]/.exec(src);
@@ -249,7 +366,12 @@ md.inline.ruler.push("doctag", (state: StateInline, silent: boolean) => {
 
 // Links that leave the site open in a new tab.
 md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
-  const href = String(tokens[idx]!.attrGet("href") ?? "");
+  let href = String(tokens[idx]!.attrGet("href") ?? "");
+  if (/\uE000|%EE%80%80/.test(href)) {
+    // [text]({{ doc.url }}): the address it comes to, if that's a safe one.
+    href = safeUrl(addressWithValues(href), false) ?? "#";
+    tokens[idx]!.attrSet("href", href);
+  }
   if (/^https?:/i.test(href) && !href.startsWith(location.origin)) {
     tokens[idx]!.attrSet("target", "_blank");
     tokens[idx]!.attrSet("rel", "noopener noreferrer");
@@ -259,8 +381,14 @@ md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
 
 md.renderer.rules.image = (tokens, idx) => {
   const token = tokens[idx]!;
-  const src = safeUrl(String(token.attrGet("src") ?? ""), true);
-  const alt = token.children ? md.renderer.renderInlineAsText(token.children, md.options, {}) : token.content;
+  const src = safeUrl(addressWithValues(String(token.attrGet("src") ?? "")), true);
+  const alt = (token.children ? md.renderer.renderInlineAsText(token.children, md.options, {}) : token.content).replace(
+    MARK_PATTERN,
+    (_, n: string) => {
+      const mark = currentLogic?.marks[Number(n)];
+      return mark?.kind === "value" ? format(mark.value) : "";
+    },
+  );
   return src
     ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" referrerpolicy="no-referrer">`
     : escapeHtml(alt);
@@ -272,24 +400,42 @@ md.renderer.rules.doctag = (tokens, idx) => {
   return `<a class="doc-tag" href="#" data-tag="${escapeHtml(tag)}">${escapeHtml(raw)}</a>`;
 };
 
+/** A [[link]] as HTML: to a doc, a task, a comment, a chart or a table, or a doc that isn't there yet. */
+function linkHtml(link: WikiLink, resolver: LinkResolver, raw = ""): string {
+  const special = specialLink(link, raw, Boolean(resolver.guest));
+  if (special !== null) return special;
+  const shown = link.alias ?? (link.heading ? `${link.target} › ${link.heading}` : link.target!);
+  const target = resolver.doc(link);
+  if (!target && resolver.guest) return `<span class="doc-wikilink-text">${escapeHtml(shown)}</span>`;
+  if (link.embed && target?.board && !resolver.guest) {
+    // The link until the picture is drawn (and if it can't be).
+    return `<span class="doc-board-embed" data-board-id="${escapeHtml(target.board)}" data-title="${escapeHtml(shown)}"><a class="doc-wikilink" href="${escapeHtml(target.href)}">${escapeHtml(shown)}</a></span>`;
+  }
+  return target
+    ? `<a class="doc-wikilink" href="${escapeHtml(target.href)}">${escapeHtml(shown)}</a>`
+    : `<a class="doc-wikilink unresolved" href="#" data-create="${escapeHtml(link.target!)}" title="Create this doc">${escapeHtml(shown)}</a>`;
+}
+
+md.renderer.rules.wikilink = (tokens, idx) => {
+  const { link, raw } = tokens[idx]!.meta as { link: WikiLink; raw: string };
+  return currentResolver ? linkHtml(link, currentResolver, raw) : "";
+};
+
 export function renderMarkdown(text: string, resolver: LinkResolver): string {
   currentResolver = resolver;
-  md.renderer.rules.wikilink = (tokens, idx) => {
-    const { link, raw } = tokens[idx]!.meta as { link: WikiLink; raw: string };
-    const special = specialLink(link, raw, Boolean(resolver.guest));
-    if (special !== null) return special;
-    const shown = link.alias ?? (link.heading ? `${link.target} › ${link.heading}` : link.target!);
-    const target = resolver.doc(link);
-    if (!target && resolver.guest) return `<span class="doc-wikilink-text">${escapeHtml(shown)}</span>`;
-    if (link.embed && target?.board && !resolver.guest) {
-      // The link until the picture is drawn (and if it can't be).
-      return `<span class="doc-board-embed" data-board-id="${escapeHtml(target.board)}" data-title="${escapeHtml(shown)}"><a class="doc-wikilink" href="${escapeHtml(target.href)}">${escapeHtml(shown)}</a></span>`;
-    }
-    return target
-      ? `<a class="doc-wikilink" href="${escapeHtml(target.href)}">${escapeHtml(shown)}</a>`
-      : `<a class="doc-wikilink unresolved" href="#" data-create="${escapeHtml(link.target!)}" title="Create this doc">${escapeHtml(shown)}</a>`;
-  };
-  return md.render(text, { sourceLines: resolver.sourceLines });
+  const logic = hasLogic(text)
+    ? applyLogic(text, {
+        sources: resolver.guest ? undefined : resolver.sources,
+        noSources: resolver.noSources ?? (resolver.guest ? "Pinmeld data isn't shown on shared links." : undefined),
+      })
+    : null;
+  currentLogic = logic;
+  try {
+    const env: Env = { sourceLines: resolver.sourceLines, logic };
+    return md.render(logic ? logic.text : text, env);
+  } finally {
+    currentLogic = null;
+  }
 }
 
 /** ![[table:...]] and ![[schema:...]]: a placeholder the viewer draws the table or diagram in; for guests, what it is. */

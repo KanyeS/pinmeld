@@ -16,13 +16,21 @@ internal static class McpSetup
     {
         services.AddScoped<DocText>();
         services.AddScoped<BoardEditor>();
+        services.AddScoped<DocFiles>();
         services.AddMcpServer(o =>
             {
                 o.ServerInfo = new() { Name = "Pinmeld", Version = typeof(McpSetup).Assembly.GetName().Version?.ToString() ?? "1.0.0" };
                 o.ServerInstructions = PinmeldTools.Instructions;
             })
-            .WithHttpTransport(o => o.Stateless = true)
-            .WithTools([typeof(PinmeldTools), typeof(KanbanTools), typeof(SiteTools), typeof(SiteMapTools)])
+            .WithHttpTransport(o =>
+            {
+                o.Stateless = true;
+                o.ConfigureSessionOptions = DocResources.ConfigureSessionAsync;
+            })
+            .WithTools([typeof(PinmeldTools), typeof(DocFileTools), typeof(KanbanTools), typeof(SiteTools), typeof(SiteMapTools)])
+            .WithListResourcesHandler(DocResources.ListAsync)
+            .WithListResourceTemplatesHandler(DocResources.TemplatesAsync)
+            .WithReadResourceHandler(DocResources.ReadAsync)
             // Tools of a turned-off feature (docs, issue trackers) are hidden and refused.
             .WithRequestFilters(filters =>
             {
@@ -46,7 +54,7 @@ internal static class McpSetup
     {
         var states = await services.GetRequiredService<FeatureSwitches>().StatesAsync(ct);
         var off = new Dictionary<string, Feature>(StringComparer.Ordinal);
-        foreach (var (feature, tools) in new[] { (Feature.Docs, PinmeldTools.DocTools), (Feature.Docs, KanbanTools.Names), (Feature.Boards, PinmeldTools.BoardTools), (Feature.Kanban, KanbanTools.Names), (Feature.Docs, SiteTools.Names), (Feature.Sites, SiteTools.Names), (Feature.Docs, SiteMapTools.Names), (Feature.SiteMaps, SiteMapTools.Names), (Feature.IssueTrackers, PinmeldTools.IssueTools) })
+        foreach (var (feature, tools) in new[] { (Feature.Docs, PinmeldTools.DocTools), (Feature.Docs, DocFileTools.Names), (Feature.Docs, KanbanTools.Names), (Feature.Boards, PinmeldTools.BoardTools), (Feature.Kanban, KanbanTools.Names), (Feature.Docs, SiteTools.Names), (Feature.Sites, SiteTools.Names), (Feature.Docs, SiteMapTools.Names), (Feature.SiteMaps, SiteMapTools.Names), (Feature.IssueTrackers, PinmeldTools.IssueTools) })
         {
             if (!states[feature].Enabled)
             {
@@ -62,7 +70,17 @@ internal static class McpSetup
 
     public static IEndpointRouteBuilder MapPinmeldMcp(this IEndpointRouteBuilder app)
     {
-        app.MapMcp(McpResource.Path).RequireAuthorization(McpResource.Policy).ExcludeFromDescription();
+        app.MapMcp(McpResource.Path).RequireAuthorization(McpResource.Policy).ExcludeFromDescription()
+            .Add(endpoint =>
+            {
+                // The team's instructions are looked up only when a connection starts (see DocResources.ConfigureSessionAsync).
+                var next = endpoint.RequestDelegate!;
+                endpoint.RequestDelegate = async http =>
+                {
+                    await DocResources.NoteInitializeAsync(http);
+                    await next(http);
+                };
+            });
         return app;
     }
 }

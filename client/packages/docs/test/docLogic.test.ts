@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyLogic,
+  evaluate,
+  type LogicSources,
+  MAX_ITERATIONS,
+  Pending,
+  parseHeader,
+  type Value,
+  withRef,
+} from "../src/docLogic";
+import { renderMarkdown } from "../src/reading";
+
+const NOW = new Date(2026, 11, 13);
+const render = (text: string, extra: Partial<Parameters<typeof renderMarkdown>[1]> = {}) =>
+  renderMarkdown(text, { doc: (l) => (l.target ? { href: `/d/${l.target}` } : null), ...extra });
+const ev = (src: string, vars: Record<string, Value> = {}) => evaluate(src, (n) => vars[n]);
+/** The lines a doc comes to, with what each {{ }} came to. */
+const shown = (text: string) => {
+  const out = applyLogic(text, { now: NOW });
+  return out.text
+    .replace(/\uE000(\d+)\uE000/g, (_, n: string) => {
+      const mark = out.marks[Number(n)]!;
+      return mark.kind === "value" ? String(mark.value) : `!${mark.kind}`;
+    })
+    .split("\n")
+    .filter((l) => l !== "");
+};
+
+describe("the header", () => {
+  it("reads key: value lines", () => {
+    expect(parseHeader('---\nplan: pro\nseats: 12\nbeta: true\nname: "A: b"\ntags: [1, "x"]\n---\n# Hi')).toEqual({
+      vars: { plan: "pro", seats: 12, beta: true, name: "A: b", tags: [1, "x"] },
+      lines: 7,
+    });
+  });
+
+  it("isn't one when a line isn't key: value (a divider and a heading)", () => {
+    expect(parseHeader("---\nSome text\n---")).toBeNull();
+    expect(parseHeader("text\n---\na: b\n---")).toBeNull();
+  });
+
+  it("is hidden when the doc is shown", () => {
+    expect(render("---\nplan: pro\n---\nOn {{ plan }}.")).toBe("<p>On pro.</p>\n");
+  });
+});
+
+describe("expressions", () => {
+  it("does sums without float noise", () => {
+    expect(render("{{ 0.1 + 0.2 }} {{ 2 * (3 + 4) }} {{ 7 % 3 }} {{ -2 }}")).toBe("<p>0.3 14 1 -2</p>\n");
+  });
+
+  it("compares, and/or/not, ?:", () => {
+    expect(ev('plan == "pro" and seats > 10', { plan: "pro", seats: 12 })).toBe(true);
+    expect(ev("not beta || false", { beta: true })).toBe(false);
+    expect(ev('x ? "yes" : "no"', { x: 0 })).toBe("no");
+    expect(ev('"b" in ["a", "b"]')).toBe(true);
+    expect(ev('"ell" in "hello"')).toBe(true);
+    expect(ev('name or "nobody"', { name: "" })).toBe("nobody");
+  });
+
+  it("only works out what it needs", () => {
+    expect(ev("false and missing")).toBe(false);
+    expect(ev("true ? 1 : missing")).toBe(1);
+  });
+
+  it("reads fields and indexes", () => {
+    const vars = { o: { a: { b: [10, 20, 30] } } };
+    expect(ev("o.a.b[1]", vars)).toBe(20);
+    expect(ev("o.a.b[-1]", vars)).toBe(30);
+    expect(ev('o["a"].b.size', vars)).toBe(3);
+    expect(ev("o.nope", vars)).toBeNull();
+  });
+
+  it("has functions", () => {
+    expect(ev("round(2.456, 2)")).toBe(2.46);
+    expect(ev("sum([1, 2, 3])")).toBe(6);
+    expect(ev('join(map(where(xs, "on"), "n"), "+")', { xs: [{ n: 1, on: true }, { n: 2 }, { n: 3, on: 1 }] })).toBe(
+      "1+3",
+    );
+    expect(ev('sort_by(xs, "n")', { xs: [{ n: 3 }, { n: 1 }] })).toEqual([{ n: 1 }, { n: 3 }]);
+    expect(evaluate('days_until("2026-12-25")', () => undefined, { noSources: "", now: NOW })).toBe(12);
+  });
+
+  it("says what's wrong, in the doc", () => {
+    const html = render("Hi {{ nmae }}");
+    expect(html).toContain('class="doc-logic-error"');
+    expect(html).toContain("Nothing is called nmae");
+    expect(render("{{ a = 1 }}")).toContain("Use == to compare.");
+    expect(render("{{ 1 / 0 }}")).toContain("divide by zero");
+  });
+
+  it("shows data as text, never as Markdown or HTML", () => {
+    const html = render('---\nx: "<b>*hi*</b> [[Secret]]"\n---\n{{ x }}');
+    expect(html).toContain("&lt;b&gt;*hi*&lt;/b&gt; [[Secret]]");
+    expect(html).not.toContain("<b>");
+    expect(html).not.toContain("doc-wikilink");
+  });
+});
+
+describe("{% if %}", () => {
+  const doc = (plan: string) =>
+    `---\nplan: ${plan}\n---\n{% if plan == "pro" %}\nPro\n{% elif plan == "team" %}\nTeam\n{% else %}\nFree\n{% endif %}\nEnd`;
+
+  it("shows one branch", () => {
+    expect(shown(doc("pro"))).toEqual(["Pro", "End"]);
+    expect(shown(doc("team"))).toEqual(["Team", "End"]);
+    expect(shown(doc("free"))).toEqual(["Free", "End"]);
+  });
+
+  it("nests", () => {
+    const text = "{% if true %}\nA\n{% if false %}\nB\n{% endif %}\nC\n{% endif %}";
+    expect(shown(text)).toEqual(["A", "C"]);
+  });
+
+  it("joins the lines around it, as if it weren't there", () => {
+    expect(render("One\n{% if false %}\nTwo\n{% endif %}\nThree")).toBe("<p>One<br>\nThree</p>\n");
+  });
+
+  it("says when one isn't closed or is in the wrong place", () => {
+    expect(render("{% if true %}\nA")).toContain("has no {% endif %}");
+    expect(render("{% endif %}")).toContain("without a {% if %}");
+    expect(render("A {% if x %} B")).toContain("goes on a line of its own");
+    expect(render("{% if nope %}\nA\n{% endif %}")).toContain("Nothing is called nope");
+  });
+
+  it("leaves code alone", () => {
+    const html = render("```\n{% if false %}\n{{ 1 + 1 }}\n```\n`{{ 2 }}` and \\{{ 3 }}");
+    expect(html).toContain("{% if false %}\n{{ 1 + 1 }}");
+    expect(html).toContain("<code>{{ 2 }}</code>");
+    expect(html).toContain("{{ 3 }}");
+  });
+});
+
+describe("{% for %}", () => {
+  it("repeats lines for each item, with loop.index", () => {
+    const text =
+      '---\nsteps: ["Design", "Build", "Ship"]\n---\n{% for s in steps %}\n1. {{ s }} ({{ loop.index }} of {{ loop.length }})\n{% endfor %}';
+    expect(render(text)).toBe(
+      "<ol>\n<li>Design (1 of 3)</li>\n<li>Build (2 of 3)</li>\n<li>Ship (3 of 3)</li>\n</ol>\n",
+    );
+    // What {{ }} comes to is never Markdown, so it can't start a list.
+    expect(render("{% for s in [1] %}\n{{ loop.index }}. x\n{% endfor %}")).toBe("<p>1. x</p>\n");
+  });
+
+  it("takes limit, offset and reversed, and an else for nothing", () => {
+    const text = "{% for n in [1,2,3,4,5] offset: 1 limit: 2 reversed %}\n{{ n }}\n{% endfor %}";
+    expect(shown(text)).toEqual(["3", "2"]);
+    expect(shown("{% for n in [] %}\n{{ n }}\n{% else %}\nNone\n{% endfor %}")).toEqual(["None"]);
+  });
+
+  it("walks an object's keys and values", () => {
+    const text =
+      '```json data=prices\n{"basic": 5, "pro": 12}\n```\n{% for p in prices %}\n{{ p.key }} {{ p.value }}\n{% endfor %}';
+    expect(render(text)).toContain("<p>basic 5<br>\npro 12</p>");
+  });
+
+  it("stops after so many times round", () => {
+    const vars = Array.from({ length: 50 }, (_, i) => i);
+    const text = `---\nxs: ${JSON.stringify(vars)}\n---\n{% for a in xs %}\n{% for b in xs %}\n.\n{% endfor %}\n{% endfor %}`;
+    const out = applyLogic(text);
+    expect(out.text.split("\n").filter((l) => l === ".").length).toBeLessThan(MAX_ITERATIONS);
+    expect(render(text)).toContain(`Loops stop after ${MAX_ITERATIONS}`);
+  });
+
+  it("maps its lines back to the doc's, and its checkboxes can't be ticked", () => {
+    const text = "# T\n{% for t in [1, 2] %}\n- [ ] Item {{ t }}\n{% endfor %}\n- [ ] Own";
+    const html = render(text, { sourceLines: true, tickable: true });
+    expect(html.match(/data-line="2" disabled/g)?.length).toBe(2);
+    expect(html).toContain('data-line="4" aria-label');
+    expect(html).toContain('<h1 data-src-line="0" data-src-end="1">T</h1>');
+  });
+});
+
+describe("data blocks", () => {
+  it("are folded away and readable by name", () => {
+    const html = render('```json data=team\n[{"name": "Ada"}, {"name": "Lin"}]\n```\n{{ join(map(team, "name")) }}');
+    expect(html).toContain(
+      '<details class="doc-data"><summary>Data: <code>team</code> <span class="doc-data-size">2 items</span>',
+    );
+    expect(html).toContain("<p>Ada, Lin</p>");
+  });
+
+  it("say when they aren't JSON", () => {
+    expect(render("```json data=x\n{oops}\n```")).toContain("Not valid JSON");
+  });
+});
+
+describe("Pinmeld data", () => {
+  const sources = (pending = false): LogicSources => ({
+    docs: () => [withRef({ title: "Roadmap", folder: "Plans", tags: ["launch"] }, { doc: "Plans/Roadmap" })],
+    tasks: () => {
+      if (pending) throw new Pending();
+      return [withRef({ key: "WEB-1", title: "Fix nav", status: "todo" }, { task: "WEB-1" })];
+    },
+    board: () => [],
+  });
+
+  it("links docs and tasks", () => {
+    const html = render('{% for d in docs("#launch") %}\n- {{ d }}\n{% endfor %}\n{{ tasks("Web").first }}', {
+      sources: sources(),
+    });
+    expect(html).toContain('<a class="doc-wikilink" href="/d/Plans/Roadmap">Roadmap</a>');
+    expect(html).toContain('data-task-key="WEB-1">WEB-1 Fix nav</a>');
+  });
+
+  it("says Loading… until it's there", () => {
+    expect(render('{{ len(tasks("Web")) }}', { sources: sources(true) })).toContain("Loading…");
+    expect(render('{% for t in tasks("Web") %}\nx\n{% endfor %}', { sources: sources(true) })).toContain("Loading…");
+  });
+
+  it("isn't there on shared links", () => {
+    const html = render("{{ len(docs()) }}", { sources: sources(), guest: true });
+    expect(html).toContain("isn&#39;t shown on shared links");
+  });
+});

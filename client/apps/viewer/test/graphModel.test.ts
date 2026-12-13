@@ -6,16 +6,20 @@ import {
   FOCUS_ZOOM,
   footprint,
   forceRoom,
+  inRange,
   LABEL_PX,
   labelVisible,
+  layoutForces,
   MAX_ZOOM,
   MIN_ZOOM,
   matches,
+  NODE_SIZE,
   type Node,
   neighboursOf,
   nodeAt,
   placeLabels,
   radius,
+  SPACING,
   separation,
   shortLabel,
   toWorld,
@@ -105,6 +109,29 @@ describe("drawing decisions", () => {
     expect(radius(node({ kind: "comment" }))).toBe(8);
   });
 
+  it("scales every node with the Node size slider, and the room it takes and where it's hit with it", () => {
+    expect(radius(node({ degree: 4, size: 2 }))).toBeCloseTo(29.6);
+    expect(radius(node({ kind: "tag", size: 0.5 }))).toBe(4.5);
+    const big = node({ kind: "comment", size: 2, x: 0, y: 0 });
+    expect(footprint(big)).toEqual({ left: -16, top: -16, right: 16, bottom: 16 });
+    expect(nodeAt([big], { x: 15, y: 0 }, 1)).toBe(big);
+    expect(nodeAt([{ ...big, size: 1 }], { x: 15, y: 0 }, 1)).toBeNull();
+  });
+
+  it("keeps a stored slider value in the slider's range", () => {
+    expect(inRange(NODE_SIZE, "1.6")).toBe(1.6);
+    expect(inRange(NODE_SIZE, "9")).toBe(NODE_SIZE.max);
+    expect(inRange(SPACING, "0")).toBe(SPACING.min);
+    expect(inRange(NODE_SIZE, null)).toBe(NODE_SIZE.default);
+    expect(inRange(SPACING, "")).toBe(SPACING.default);
+    expect(inRange(SPACING, "far")).toBe(SPACING.default);
+  });
+
+  it("lengthens links and strengthens the push between nodes with Spacing", () => {
+    expect(layoutForces(1)).toEqual({ linkDistance: 70, charge: -140 });
+    expect(layoutForces(2)).toEqual({ linkDistance: 140, charge: -280 });
+  });
+
   it("shortens long labels", () => {
     expect(shortLabel("short")).toBe("short");
     expect(shortLabel("x".repeat(41))).toBe(`${"x".repeat(40)}…`);
@@ -126,6 +153,13 @@ describe("drawing decisions", () => {
     expect(labelVisible(node(), { ...base, zoom: 1 })).toBe(true);
     expect(labelVisible(node(), { ...base, highlight: new Set(["d:1"]) })).toBe(true);
     expect(labelVisible(node({ kind: "comment" }), { ...base, zoom: 2 })).toBe(false);
+  });
+
+  it("shows titles at every zoom with Always show titles, still never comments' and still only the hovered node's neighbours", () => {
+    const base = { hovered: false, focus: null, zoom: 0.5, highlight: null };
+    expect(labelVisible(node(), { ...base, zoom: 0.2, allTitles: true })).toBe(true);
+    expect(labelVisible(node({ kind: "comment" }), { ...base, zoom: 0.2, allTitles: true })).toBe(false);
+    expect(labelVisible(node(), { ...base, focus: new Set(["d:2"]), allTitles: true })).toBe(false);
   });
 });
 

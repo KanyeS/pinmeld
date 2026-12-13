@@ -39,6 +39,13 @@ internal static class PinmeldTools
           Each organisation has spaces: General (everyone in it) and one per product (only people with access to that product).
           Docs, boards, kanbans and sites go in General unless you pass productId; put product-specific work in its product's
           space. [[Title]] links prefer a doc in the same space, then General, then other products.
+        - Work with docs as with files in a repo. A doc's path is Folder/Sub/Title (no .md). glob_docs finds docs by path pattern
+          (Specs/**, **/*checkout*); grep_docs searches their text by regular expression, giving paths and line numbers;
+          read_doc and edit_doc take a path instead of docId; read_doc reads long docs a range of lines at a time (offset,
+          limit); edit_doc makes several exact replacements in one go (edits). Docs are also resources
+          (pinmeld://<organisation>/<space>/<path>.md) that the person can attach. search_docs is the app's word search.
+        - A doc titled CLAUDE (or AGENTS) at the top of a space holds the team's instructions for AI assistants there, like a
+          repo's CLAUDE.md. Those the person can see are at the end of these instructions; follow them.
         - Products have features (list_features): named parts with the page addresses that belong to them. Comments and
           docs in a product can be in one of its features; put product docs in the feature they're about (featureId).
         - Boards (kind "board" in list_docs) live among the docs: canvases of cards (docs, notes, links, columns) with arrows.
@@ -57,6 +64,11 @@ internal static class PinmeldTools
           take screenshots in, such as the Pinmeld review plugin's (open_page, then screenshot with selector
           [data-diagram="2"]). People download a diagram as PNG, animated GIF or SVG with the buttons on it in the doc. For
           things people will rearrange (brainstorms, maps of work), make a board instead of a diagram.
+        - Docs can hold logic, worked out when read (like Liquid; no loops that can run forever): a header of values at the very
+          top (`---`, `plan: pro` lines, `---`), `{{ seats * 8 }}` in text, `{% if plan == "pro" %}`/`{% elif … %}`/`{% else %}`/
+          `{% endif %}` and `{% for t in list limit: 5 %}`…`{% else %}`…`{% endfor %}` on lines of their own, and ```json
+          data=name blocks. docs("#tag"), tasks("Kanban") and board("Board") list Pinmeld data as the reader sees it, with
+          where, sort_by, map, join, len and more. read_doc gives the text as written, not what it comes to.
         - Hosted sites (kind "site") live among the docs too: built prototypes (static files) uploaded as a zip and served
           sandboxed, so people comment on them with the extension like any page. To publish one: create_site (or reuse one from
           list_sites, so the address and its comments stay), get_site_upload_url, then from the person's terminal build it, zip
@@ -269,18 +281,42 @@ internal static class PinmeldTools
         return ToolResults.ToJson(results.Select(r => r with { Snippet = r.Snippet.Replace("\u0002", "**", StringComparison.Ordinal).Replace("\u0003", "**", StringComparison.Ordinal) }));
     }
 
-    [McpServerTool(Name = "read_doc", ReadOnly = true), Description("A doc's current markdown (including edits people are making right now), with its address in Pinmeld (url), its tags, the docs and comments it links, what links to it, and any of its diagrams that can't be drawn (diagramProblems).")]
+    [McpServerTool(Name = "read_doc", ReadOnly = true), Description(
+        "A doc's current markdown (including edits people are making right now), with its path, its address in Pinmeld (url), its tags, " +
+        "the docs and comments it links, what links to it, and any of its diagrams that can't be drawn (diagramProblems). Name it by docId " +
+        "or by path. Long docs come 2000 lines at a time: offset and limit read a range of lines (lines says which), as grep_docs's line numbers.")]
     public static async Task<string> ReadDoc(
-        [Description("Doc id")] Guid docId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocText text, DiagramChecker diagrams,
-        IHttpContextAccessor http, CancellationToken ct)
+        AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocText text, DiagramChecker diagrams, DocFiles files,
+        IHttpContextAccessor http, CancellationToken ct,
+        [Description("Doc id; or give path instead")] Guid? docId = null,
+        [Description(PathHelp)] string? path = null, [Description(SpaceHelp)] string? space = null, [Description(OrgIdHelp)] Guid? orgId = null,
+        [Description("The first line to read, counted from 1")] int? offset = null,
+        [Description("How many lines to read (at most 2000)")] int? limit = null)
     {
-        var info = ToolResults.Value<DocResponse>(await DocEndpoints.GetAsync(docId, access, currentUser, db, ct));
-        var markdown = await text.ReadAsync(docId, ct) ?? throw new McpException("Not found, or you don't have access to it.");
+        var id = await DocIdAsync(docId, path, space, orgId, files, ct);
+        var info = ToolResults.Value<DocResponse>(await DocEndpoints.GetAsync(id, access, currentUser, db, ct));
+        var markdown = await text.ReadAsync(id, ct) ?? throw new McpException("Not found, or you don't have access to it.");
         var report = await diagrams.CheckAsync(markdown, ct);
+
+        // Whole when it fits and no range was asked for, so the markdown is exactly what edit_doc changes.
+        const int MaxLines = 2000;
+        var all = markdown.Split('\n');
+        object? range = null;
+        if (offset is not null || limit is not null || all.Length > MaxLines)
+        {
+            var from = Math.Clamp(offset ?? 1, 1, Math.Max(all.Length, 1));
+            var count = Math.Clamp(limit ?? MaxLines, 1, MaxLines);
+            var to = Math.Min(all.Length, from + count - 1);
+            markdown = string.Join('\n', all[(from - 1)..to]);
+            range = new { From = from, To = to, Total = all.Length, More = to < all.Length ? $"Lines {to + 1} to {all.Length} aren't shown: read on with offset {to + 1}." : null };
+        }
+
         return ToolResults.ToJson(new
         {
-            info.Id, info.OrganizationId, info.Folder, info.Title, info.Tags, info.UpdatedAt, info.UpdatedBy, info.CanEdit,
+            info.Id, info.OrganizationId, info.Folder, info.Title, Path = info.Folder.Length > 0 ? $"{info.Folder}/{info.Title}" : info.Title,
+            Space = info.ProjectName ?? "General", info.Tags, info.UpdatedAt, info.UpdatedBy, info.CanEdit,
             Url = DocUrl(http, info.OrganizationId, info.Id),
+            Lines = range,
             Markdown = markdown,
             DiagramProblems = report.Problems.Count > 0 ? report.Problems : null,
             LinksTo = info.Links, LinksToComments = info.CommentLinks,
@@ -331,16 +367,32 @@ internal static class PinmeldTools
     }
 
     [McpServerTool(Name = "edit_doc", OpenWorld = false), Description(
-        "Change a doc's markdown. Modes: replace_text swaps `find` (which must appear exactly once) for `text`; append adds `text` " +
-        "at the end on a new line; replace_all replaces the whole doc with `text`. Read the doc first. People editing it see the change live. " +
-        "The answer says which of the doc's mermaid diagrams can't be drawn, if any.")]
+        "Change a doc's markdown, named by docId or by path. Modes: replace_text swaps `find` (which must appear exactly once) for `text`; " +
+        "append adds `text` at the end on a new line; replace_all replaces the whole doc with `text`. Or, instead of mode, give `edits`: " +
+        "several find/text replacements made in order, each `find` appearing exactly once when its turn comes; all are made, or none. " +
+        "Read the doc first. People editing it see the change live. The answer says which of the doc's mermaid diagrams can't be drawn, if any.")]
     public static async Task<string> EditDoc(
-        [Description("Doc id")] Guid docId, [Description("replace_text, append or replace_all")] string mode, [Description("The new text")] string text,
-        AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocText docText, DiagramChecker diagrams, CancellationToken ct,
-        [Description("For replace_text: the exact text to replace")] string? find = null)
+        AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocText docText, DiagramChecker diagrams, DocFiles files, CancellationToken ct,
+        [Description("Doc id; or give path instead")] Guid? docId = null,
+        [Description(PathHelp)] string? path = null, [Description(SpaceHelp)] string? space = null, [Description(OrgIdHelp)] Guid? orgId = null,
+        [Description("replace_text, append or replace_all; leave it out when giving edits")] string? mode = null,
+        [Description("The new text")] string? text = null,
+        [Description("For replace_text: the exact text to replace")] string? find = null,
+        [Description("Instead of mode: replacements to make in order, all or none")] IReadOnlyList<DocReplacement>? edits = null)
     {
-        await RequireEditAsync(docId, access, db, ct);
-        var kind = await db.Docs.Where(d => d.Id == docId).Select(d => d.Kind).FirstOrDefaultAsync(ct);
+        Func<string, IReadOnlyList<TextEdit>> plan = edits is { Count: > 0 }
+            ? mode is null or "replace_text" ? before => [Minimal(before, ReplaceEach(before, edits))] : throw new McpException("Give either mode or edits, not both.")
+            : text is null ? throw new McpException("Give text (with mode), or edits.")
+            : mode switch
+            {
+                "replace_all" => before => [Minimal(before, text)],
+                "append" => before => [new TextEdit(before.Length, 0, (before.Length == 0 || before.EndsWith('\n') ? "" : "\n") + text)],
+                "replace_text" => before => [ReplaceOnce(before, find, text)],
+                _ => throw new McpException("mode must be replace_text, append or replace_all (or give edits)."),
+            };
+        var id = await DocIdAsync(docId, path, space, orgId, files, ct);
+        await RequireEditAsync(id, access, db, ct);
+        var kind = await db.Docs.Where(d => d.Id == id).Select(d => d.Kind).FirstOrDefaultAsync(ct);
         if (kind == DocKinds.Board)
         {
             throw new McpException("That's a board, not a doc: change it with edit_board (and read it with read_board).");
@@ -361,13 +413,7 @@ internal static class PinmeldTools
             throw new McpException("That's a site map, not a doc: it has no text to edit. Read what its runs found with read_site_map and read_site_map_page.");
         }
 
-        var result = await docText.EditAsync(docId, currentUser.Id!.Value, before => mode switch
-        {
-            "replace_all" => [Minimal(before, text)],
-            "append" => [new TextEdit(before.Length, 0, (before.Length == 0 || before.EndsWith('\n') ? "" : "\n") + text)],
-            "replace_text" => [ReplaceOnce(before, find, text)],
-            _ => throw new McpException("mode must be replace_text, append or replace_all."),
-        }, ct) ?? throw new McpException("Not found, or you don't have access to it.");
+        var result = await docText.EditAsync(id, currentUser.Id!.Value, plan, ct) ?? throw new McpException("Not found, or you don't have access to it.");
         return $"Saved. The doc is now {result.Length} characters." + DiagramNote(await diagrams.CheckAsync(result, ct));
     }
 
@@ -555,6 +601,37 @@ internal static class PinmeldTools
         {
             ToolResults.Ok(check.Denied!);
         }
+    }
+
+    private const string PathHelp = "Instead of docId: the doc's path, Folder/Sub/Title (as glob_docs and grep_docs give it), or its title alone if that's unique";
+    private const string SpaceHelp = "With path: its space (a product's name or id, or general), when the same path is in more than one";
+    private const string OrgIdHelp = "With path: the organisation id (from whoami); needed only if the person is in more than one";
+
+    /// <summary>The doc a tool names, by id or by path.</summary>
+    private static async Task<Guid> DocIdAsync(Guid? docId, string? path, string? space, Guid? orgId, DocFiles files, CancellationToken ct) =>
+        docId ?? (path is { Length: > 0 }
+            ? (await files.ResolveAsync(await files.OrganizationAsync(orgId, ct), path, space, ct)).Id
+            : throw new McpException("Give docId, or the doc's path."));
+
+    /// <summary>The text after each replacement in turn; throws, naming the one that can't be made, so none are.</summary>
+    private static string ReplaceEach(string text, IReadOnlyList<DocReplacement> edits)
+    {
+        for (var i = 0; i < edits.Count; i++)
+        {
+            TextEdit edit;
+            try
+            {
+                edit = ReplaceOnce(text, edits[i].Find, edits[i].Text ?? "");
+            }
+            catch (McpException e)
+            {
+                throw new McpException($"Edit {i + 1} of {edits.Count}: {e.Message} Nothing was changed.");
+            }
+
+            text = string.Concat(text.AsSpan(0, edit.Index), edit.Insert, text.AsSpan(edit.Index + edit.Delete));
+        }
+
+        return text;
     }
 
     private static TextEdit ReplaceOnce(string text, string? find, string replacement)
