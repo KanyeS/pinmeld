@@ -563,6 +563,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/figma/sites/{docId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build a hosted site from a Figma prototype, as the site's next version: a page per frame, with the prototype's links (Commenter and above) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ImportFigmaSiteRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteUploadResponse"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteUploadResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/shares": {
         parameters: {
             query?: never;
@@ -8718,6 +8769,25 @@ export interface components {
             /** Format: date-time */
             renderedAt: null | string;
         };
+        FigmaScreen: {
+            path: string;
+            nodeId: string;
+            name: string;
+            /** Format: double */
+            width: number;
+            /** Format: double */
+            height: number;
+        };
+        FigmaSiteSourceResponse: {
+            fileKey: string;
+            fileName: string;
+            figmaUrl: string;
+            startNodeId: null | string;
+            version: null | string;
+            /** Format: date-time */
+            importedAt: string;
+            screens: components["schemas"]["FigmaScreen"][];
+        };
         FinishSiteMapRunRequest: {
             /** @enum {string} */
             status: "done" | "stopped" | "failed";
@@ -8780,6 +8850,9 @@ export interface components {
             color?: null | string;
             /** Format: uuid */
             projectId?: null | string;
+        };
+        ImportFigmaSiteRequest: {
+            url?: null | string;
         };
         InboxResponse: {
             /** Format: int32 */
@@ -9619,6 +9692,7 @@ export interface components {
             canUpload: boolean;
             /** @default  */
             description?: string;
+            figma?: null | components["schemas"]["FigmaSiteSourceResponse"];
         };
         SiteUploadResponse: {
             version: null | components["schemas"]["SiteVersionResponse"];
@@ -10201,11 +10275,14 @@ export type FigmaDesignResponse = components['schemas']['FigmaDesignResponse'];
 export type FigmaFileLinkedResponse = components['schemas']['FigmaFileLinkedResponse'];
 export type FigmaFileResponse = components['schemas']['FigmaFileResponse'];
 export type FigmaFrameResponse = components['schemas']['FigmaFrameResponse'];
+export type FigmaScreen = components['schemas']['FigmaScreen'];
+export type FigmaSiteSourceResponse = components['schemas']['FigmaSiteSourceResponse'];
 export type FinishSiteMapRunRequest = components['schemas']['FinishSiteMapRunRequest'];
 export type FolderRequest = components['schemas']['FolderRequest'];
 export type FoundIssue = components['schemas']['FoundIssue'];
 export type GrantResponse = components['schemas']['GrantResponse'];
 export type HostedSiteSummaryResponse = components['schemas']['HostedSiteSummaryResponse'];
+export type ImportFigmaSiteRequest = components['schemas']['ImportFigmaSiteRequest'];
 export type InboxResponse = components['schemas']['InboxResponse'];
 export type IntegrationCreatedResponse = components['schemas']['IntegrationCreatedResponse'];
 export type IntegrationResponse = components['schemas']['IntegrationResponse'];

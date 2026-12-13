@@ -1,4 +1,5 @@
 using Pinmeld.Domain.Annotations;
+using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Figma;
 using Pinmeld.Domain.Organizations;
 using Pinmeld.Domain.Projects;
@@ -90,5 +91,21 @@ internal sealed class FigmaDesignRefConfiguration : IEntityTypeConfiguration<Fig
 
         // An unlinked frame leaves what it was on the comment.
         builder.HasOne<FigmaFrame>().WithMany().HasForeignKey(d => d.FrameId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class FigmaSiteSourceConfiguration : IEntityTypeConfiguration<FigmaSiteSource>
+{
+    public void Configure(EntityTypeBuilder<FigmaSiteSource> builder)
+    {
+        builder.HasKey(s => s.DocId);
+        builder.Property(s => s.FileKey).HasMaxLength(FigmaFileLink.MaxKeyLength);
+        builder.Property(s => s.FileName).HasMaxLength(FigmaFileLink.MaxNameLength);
+        builder.Property(s => s.StartNodeId).HasMaxLength(FigmaFrame.MaxNodeIdLength);
+        builder.Property(s => s.Version).HasMaxLength(64);
+        builder.Property(s => s.Screens).HasMaxLength(200_000);
+        builder.HasIndex(s => s.OrganizationId);
+        builder.HasIndex(s => s.FileKey);
+        builder.HasOne<Doc>().WithOne().HasForeignKey<FigmaSiteSource>(s => s.DocId).OnDelete(DeleteBehavior.Cascade);
     }
 }

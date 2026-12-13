@@ -509,6 +509,57 @@
         }
       }
     },
+    "/api/figma/sites/{docId}": {
+      "post": {
+        "tags": [
+          "Figma"
+        ],
+        "summary": "Build a hosted site from a Figma prototype, as the site\u0027s next version: a page per frame, with the prototype\u0027s links (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportFigmaSiteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteUploadResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/shares": {
       "get": {
         "tags": [
@@ -11455,6 +11506,80 @@
           }
         }
       },
+      "FigmaScreen": {
+        "required": [
+          "path",
+          "nodeId",
+          "name",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FigmaSiteSourceResponse": {
+        "required": [
+          "fileKey",
+          "fileName",
+          "figmaUrl",
+          "startNodeId",
+          "version",
+          "importedAt",
+          "screens"
+        ],
+        "type": "object",
+        "properties": {
+          "fileKey": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "figmaUrl": {
+            "type": "string"
+          },
+          "startNodeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "importedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "screens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FigmaScreen"
+            }
+          }
+        }
+      },
       "FinishSiteMapRunRequest": {
         "required": [
           "status"
@@ -11696,6 +11821,18 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "ImportFigmaSiteRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14991,6 +15128,16 @@
           "description": {
             "type": "string",
             "default": ""
+          },
+          "figma": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FigmaSiteSourceResponse"
+              }
+            ]
           }
         }
       },

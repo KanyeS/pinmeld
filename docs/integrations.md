@@ -326,6 +326,13 @@ Setting it up takes three steps.
 
 **Fit width** scales the frame to the page's width. The arrows move it a pixel at a time, or 10 with Shift. A comment made while the design is shown notes the frame and the point in it, and shows **vs. design**, which opens the frame in Figma.
 
+**Sites from Figma prototypes:** on a hosted site's page, **Or build it from a Figma prototype** takes a Figma file's address and builds the site from it. Each frame at the top of one Figma page becomes a page of the site. Which Figma page is used:
+- the page with the frame whose address you pasted (with `node-id=`); that frame becomes the site's front page;
+- otherwise, the first page with a prototype starting point, which becomes the front page;
+- otherwise, the first page with frames.
+
+Each site page shows its frame's picture. The prototype's click actions become real links: *Navigate to*, *Swap*, *Open overlay* (opened as its own page), *Back* and *Open link*. Back goes to the one page that leads there, or to the front page when several do. The frame's text is laid over the picture, see-through, so it can be selected and commented on. The pages contain no script, and the site is checked and served like any uploaded site. **Build again** makes a new version from the file as it is now. Pages are named after their frames' node ids, so a renamed frame keeps its page and its comments. A site has at most 60 pages.
+
 The rendered frames count towards your storage, as **Figma frames**. Unlinking a file deletes them.
 
 ## Notifications

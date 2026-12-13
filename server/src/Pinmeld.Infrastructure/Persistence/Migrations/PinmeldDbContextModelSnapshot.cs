@@ -1857,6 +1857,52 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.ToTable("FigmaFrames");
                 });
 
+            modelBuilder.Entity("Pinmeld.Domain.Figma.FigmaSiteSource", b =>
+                {
+                    b.Property<Guid>("DocId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ImportedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ImportedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Screens")
+                        .IsRequired()
+                        .HasMaxLength(200000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StartNodeId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Version")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("DocId");
+
+                    b.HasIndex("FileKey");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("FigmaSiteSources");
+                });
+
             modelBuilder.Entity("Pinmeld.Domain.Issues.AnnotationIssue", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3204,6 +3250,15 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.HasOne("Pinmeld.Domain.Figma.FigmaFileLink", null)
                         .WithMany("Frames")
                         .HasForeignKey("FileLinkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pinmeld.Domain.Figma.FigmaSiteSource", b =>
+                {
+                    b.HasOne("Pinmeld.Domain.Docs.Doc", null)
+                        .WithOne()
+                        .HasForeignKey("Pinmeld.Domain.Figma.FigmaSiteSource", "DocId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

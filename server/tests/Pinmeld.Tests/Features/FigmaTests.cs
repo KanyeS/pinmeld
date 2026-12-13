@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Web;
+using Microsoft.Extensions.DependencyInjection;
 using Pinmeld.Tests.Infrastructure;
 
 namespace Pinmeld.Tests.Features;
@@ -21,6 +22,12 @@ public sealed record CommentDesignDto(Guid? FrameId, string FileKey, string Node
 public sealed record DesignedCommentDto(Guid Id, CommentDesignDto? Design);
 
 public sealed record DesignedPageDto(List<DesignedCommentDto> Annotations);
+
+public sealed record FigmaScreenDto(string Path, string NodeId, string Name, double Width, double Height);
+
+public sealed record FigmaSiteSourceDto(string FileKey, string FileName, string? StartNodeId, string? Version, List<FigmaScreenDto> Screens);
+
+public sealed record FigmaSiteDto(int? LiveVersion, FigmaSiteSourceDto? Figma);
 
 public sealed record FigmaConnectionDto(bool AppAvailable, bool Exists, bool HasToken, string? TokenLogin, bool AllProjects, List<Guid> ProjectIds);
 
@@ -400,6 +407,160 @@ public sealed class FigmaTests(PinmeldApiFactory factory)
         var kept = await DesignAsync();
         Assert.Equal(("Cart", (Guid?)null, $"https://www.figma.com/design/{key}?node-id=1-2"), (kept!.FrameName, kept.FrameId, kept.FigmaUrl));
     }
+
+    [Fact]
+    public async Task A_prototype_becomes_a_site_of_script_free_pages_with_its_links_and_is_built_again_from_the_file()
+    {
+        InstallMe();
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        var (viewer, _) = await Scenario.AddMemberAsync(factory, admin, org.Id, "Viewer");
+        using var _a = admin;
+        using var _v = viewer;
+        await admin.PutJsonAsync($"/api/orgs/{org.Id}/figma", new { token = "figd_renders" }).ExpectAsync(HttpStatusCode.OK);
+        using var created = await admin.PostJsonAsync($"/api/orgs/{org.Id}/docs", new { title = $"Proto {Guid.NewGuid():N}", kind = "site" });
+        var siteId = (await created.ReadAsync<DocSummaryDto>(HttpStatusCode.Created)).Id;
+
+        var key = Key();
+        var version = "500";
+        static object Box(double x, double y, double w, double h) => new { x, y, width = w, height = h };
+        static object Click(params object[] actions) => new { trigger = new { type = "ON_CLICK" }, actions };
+        factory.Outbound.Responders[$"{Api}/v1/files/{key}"] = (_, _) => Json(new
+        {
+            name = "Shop", version,
+            document = new
+            {
+                children = new object[]
+                {
+                    new { id = "0:1", name = "Notes", type = "CANVAS", children = new object[] { new { id = "9:1", name = "Scratch", type = "FRAME", absoluteBoundingBox = Box(0, 0, 10, 10) } } },
+                    new
+                    {
+                        id = "0:2", name = "Flow", type = "CANVAS", flowStartingPoints = new[] { new { nodeId = "2:1", name = "Start" } },
+                        children = new object[]
+                        {
+                            new { id = "2:2", name = "Product", type = "FRAME", absoluteBoundingBox = Box(2000, 0, 400, 800) },
+                            new { id = "2:1", name = "Home", type = "FRAME", absoluteBoundingBox = Box(1000, 0, 400, 800) },
+                            new { id = "2:3", name = "About", type = "FRAME", absoluteBoundingBox = Box(3000, 0, 400, 800) },
+                        },
+                    },
+                },
+            },
+        });
+        factory.Outbound.Responders[$"{Api}/v1/files/{key}/nodes"] = (_, _) => Json(new
+        {
+            nodes = new Dictionary<string, object>
+            {
+                ["2:1"] = new { document = new
+                {
+                    id = "2:1", type = "FRAME", absoluteBoundingBox = Box(1000, 0, 400, 800), children = new object[]
+                    {
+                        new
+                        {
+                            id = "3:1", name = "Button", type = "INSTANCE", absoluteBoundingBox = Box(1020, 100, 120, 40),
+                            interactions = new[] { Click(new { type = "NODE", destinationId = "2:2", navigation = "NAVIGATE" }) },
+                            children = new object[] { new { id = "3:2", type = "TEXT", characters = "Shop now", absoluteBoundingBox = Box(1030, 110, 100, 20), style = new { fontSize = 16.0 } } },
+                        },
+                        new
+                        {
+                            id = "3:3", name = "Docs link", type = "RECTANGLE", absoluteBoundingBox = Box(1020, 200, 80, 20),
+                            interactions = new[] { Click(new { type = "URL", url = "https://example.com/docs" }) },
+                        },
+                        new
+                        {
+                            id = "3:4", name = "Bad link", type = "RECTANGLE", absoluteBoundingBox = Box(1020, 300, 80, 20),
+                            interactions = new[] { Click(new { type = "URL", url = "javascript:alert(1)" }) },
+                        },
+                        new { id = "3:5", name = "Hidden", type = "RECTANGLE", visible = false, absoluteBoundingBox = Box(1020, 400, 80, 20), transitionNodeID = "2:3" },
+                    },
+                } },
+                ["2:2"] = new { document = new
+                {
+                    id = "2:2", type = "FRAME", absoluteBoundingBox = Box(2000, 0, 400, 800), children = new object[]
+                    {
+                        new { id = "4:1", name = "Back arrow", type = "VECTOR", absoluteBoundingBox = Box(2010, 10, 24, 24), interactions = new[] { Click(new { type = "BACK" }) } },
+                        new { id = "4:2", name = "About", type = "FRAME", absoluteBoundingBox = Box(2010, 700, 100, 30), transitionNodeID = "2:3" },
+                    },
+                } },
+                ["2:3"] = new { document = new
+                {
+                    id = "2:3", type = "FRAME", absoluteBoundingBox = Box(3000, 0, 400, 800), children = new object[]
+                    {
+                        new { id = "5:1", type = "TEXT", characters = "<script>alert(1)</script> & more", absoluteBoundingBox = Box(3010, 10, 300, 40), style = new { fontSize = 20.0 } },
+                    },
+                } },
+            },
+        });
+        factory.Outbound.Responders[$"{Api}/v1/images/{key}"] = (request, _) =>
+        {
+            var query = HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            return Json(new { err = (string?)null, images = query["ids"]!.Split(',').ToDictionary(id => id, id => $"{ImageHost}/{key}/{query["version"]}/{id.Replace(':', '-')}.png") });
+        };
+        factory.Outbound.Responders[$"{ImageHost}/{key}/"] = (request, _) =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Png(request.RequestUri!.AbsolutePath)) };
+
+        await viewer.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = $"https://www.figma.com/proto/{key}/Shop" }).ExpectAsync(HttpStatusCode.Forbidden);
+        await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = "https://example.com/proto/x" }).ExpectAsync(HttpStatusCode.BadRequest);
+        await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { }).ExpectAsync(HttpStatusCode.BadRequest); // nothing to build again yet
+
+        var reads = factory.Outbound.To($"{Api}/v1/files/{key}").Count() + factory.Outbound.To($"{Api}/v1/images/{key}").Count();
+        using (var built = await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { url = $"https://www.figma.com/proto/{key}/Shop?node-id=0-2" }))
+        {
+            var upload = await built.ReadAsync<SiteUploadDto>(HttpStatusCode.Created);
+            Assert.Equal((1, "clean"), (upload.Version!.Number, upload.Version.ScanStatus));
+        }
+
+        // Three questions to Figma: the pages, the frames' contents, their pictures.
+        Assert.Equal(reads + 3, factory.Outbound.To($"{Api}/v1/files/{key}").Count() + factory.Outbound.To($"{Api}/v1/images/{key}").Count());
+
+        // The prototype's starting point is index.html; the other frames are named by node id. The notes page isn't in it.
+        var site = await (await viewer.GetAsync(new Uri($"/api/docs/{siteId}/site", UriKind.Relative))).ReadAsync<FigmaSiteDto>();
+        Assert.Equal((1, key, "500"), (site.LiveVersion, site.Figma!.FileKey, site.Figma.Version));
+        Assert.Equal(["index.html:2:1", "2-2.html:2:2", "2-3.html:2:3"], site.Figma.Screens.Select(s => $"{s.Path}:{s.NodeId}"));
+
+        var home = await SiteFileAsync(siteId, 1, "index.html");
+        Assert.Contains("<img src=\"figma/2-1.png\" alt=\"Home\" width=\"400\" height=\"800\">", home);
+        Assert.Contains("<a class=\"hot\" href=\"2-2.html\" style=\"left:20px;top:100px;width:120px;height:40px\" aria-label=\"Shop now\"", home);
+        Assert.Contains("href=\"https://example.com/docs\" target=\"_blank\" rel=\"noopener noreferrer\"", home);
+        Assert.Contains(">Shop now</p>", home);
+        Assert.DoesNotContain("javascript:", home);
+        Assert.DoesNotContain("2-3.html", home); // the hidden layer's link
+
+        // Back goes to the one page that leads here; the old-style link still works.
+        var product = await SiteFileAsync(siteId, 1, "2-2.html");
+        Assert.Contains("href=\"index.html\" style=\"left:10px;top:10px;width:24px;height:24px\" aria-label=\"Back\"", product);
+        Assert.Contains("href=\"2-3.html\"", product);
+
+        // Text from Figma is only ever text, and no page has any script.
+        var about = await SiteFileAsync(siteId, 1, "2-3.html");
+        Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt; &amp; more", about);
+        foreach (var page in new[] { home, product, about })
+        {
+            Assert.DoesNotContain("<script", page, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Equal(Png($"/{key}/500/2-1.png"), await SiteBytesAsync(siteId, 1, "figma/2-1.png"));
+
+        // Built again from the same file and frame, at the file's new version.
+        version = "501";
+        using (var again = await admin.PostJsonAsync($"/api/figma/sites/{siteId}", new { }))
+        {
+            Assert.Equal(2, (await again.ReadAsync<SiteUploadDto>(HttpStatusCode.Created)).Version!.Number);
+        }
+
+        Assert.Equal(Png($"/{key}/501/2-1.png"), await SiteBytesAsync(siteId, 2, "figma/2-1.png"));
+    }
+
+    private async Task<byte[]> SiteBytesAsync(Guid siteId, int version, string path)
+    {
+        var store = factory.Services.GetRequiredService<Pinmeld.Api.Features.Media.IMediaStore>();
+        await using var file = await store.GetAsync(Pinmeld.Api.Features.Sites.SiteEndpoints.FileKey(siteId, version, path), null, null, CancellationToken.None);
+        Assert.NotNull(file);
+        using var copy = new MemoryStream();
+        await file!.Content.CopyToAsync(copy);
+        return copy.ToArray();
+    }
+
+    private async Task<string> SiteFileAsync(Guid siteId, int version, string path) => Encoding.UTF8.GetString(await SiteBytesAsync(siteId, version, path));
 
     private static async Task<string> ImageAsync(HttpClient client, string url)
     {

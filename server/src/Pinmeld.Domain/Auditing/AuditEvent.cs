@@ -69,6 +69,7 @@ public static class AuditActions
     public const string FigmaConnectionRemoved = "figma.connection_removed";
     public const string FigmaFileLinked = "figma.file_linked";
     public const string FigmaFileUnlinked = "figma.file_unlinked";
+    public const string FigmaSiteImported = "figma.site_imported";
     public const string StorageDeleted = "storage.deleted";
     public const string StorageLimitsChanged = "storage.limits_changed";
     public const string AnnouncementCreated = "announcement.created";

@@ -619,7 +619,7 @@ internal static class FigmaEndpoints
         }
     }
 
-    private static IResult Failed(Exception ex) => ex switch
+    internal static IResult Failed(Exception ex) => ex switch
     {
         FigmaAccountNeededException => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: ex.Message, type: "figma-account-needed"),
         FigmaException { LowSeat: true } => TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: ex.Message, type: "figma-low-seat"),

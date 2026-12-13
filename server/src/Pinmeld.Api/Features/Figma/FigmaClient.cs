@@ -125,6 +125,28 @@ internal sealed partial class FigmaClient(IHttpClientFactory http)
         return new FigmaFileFrames(meta, frames);
     }
 
+    /// <summary>The file's pages and what's at the top of each, as Figma sends it (two levels deep).</summary>
+    public async Task<JsonNode> PagesAsync(FigmaAuth auth, string fileKey, CancellationToken ct) =>
+        await GetAsync(auth, $"/v1/files/{E(fileKey)}?depth=2", ct) ?? throw new FigmaException("Figma sent an empty file.");
+
+    /// <summary>Whole nodes of the file (each with everything in it), at <paramref name="version"/> if given, by id.</summary>
+    public async Task<IReadOnlyDictionary<string, JsonNode>> NodesAsync(
+        FigmaAuth auth, string fileKey, IReadOnlyCollection<string> nodeIds, string? version, CancellationToken ct)
+    {
+        var path = $"/v1/files/{E(fileKey)}/nodes?ids={E(string.Join(',', nodeIds))}" + (version is { Length: > 0 } ? $"&version={E(version)}" : "");
+        var nodes = (await GetAsync(auth, path, ct))?["nodes"]?.AsObject() ?? [];
+        var found = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
+        foreach (var (id, node) in nodes)
+        {
+            if (node?["document"] is { } document)
+            {
+                found[id] = document;
+            }
+        }
+
+        return found;
+    }
+
     /// <summary>Renders frames as PNGs at <paramref name="scale"/> and gives the addresses to download them from (null where a render failed).</summary>
     public async Task<IReadOnlyDictionary<string, string?>> RenderAsync(
         FigmaAuth auth, string fileKey, IReadOnlyCollection<string> nodeIds, double scale, string? version, CancellationToken ct)

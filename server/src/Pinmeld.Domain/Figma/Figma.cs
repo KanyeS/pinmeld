@@ -153,3 +153,32 @@ public sealed class FigmaDesignRef
 
     public DateTime CreatedAt { get; init; }
 }
+
+/// <summary>
+/// A hosted site built from a Figma file's prototype: one page per top-level frame of a Figma page, with the prototype's
+/// links as real links. Kept so the site can be built again from the file, and so a site page's comments know their frame.
+/// </summary>
+public sealed class FigmaSiteSource
+{
+    /// <summary>The site's doc.</summary>
+    public required Guid DocId { get; init; }
+
+    public required Guid OrganizationId { get; init; }
+
+    public required string FileKey { get; set; }
+
+    public required string FileName { get; set; }
+
+    /// <summary>The frame the site starts at (its index.html), as asked for; null to use the prototype's own starting point.</summary>
+    public string? StartNodeId { get; set; }
+
+    /// <summary>The file's version the site was last built from.</summary>
+    public string? Version { get; set; }
+
+    /// <summary>The site's pages and the frames they show, as JSON (<c>[{"path":"index.html","nodeId":"1:2","name":"Cart"}]</c>).</summary>
+    public string Screens { get; set; } = "[]";
+
+    public required Guid ImportedByUserId { get; set; }
+
+    public DateTime ImportedAt { get; set; }
+}
