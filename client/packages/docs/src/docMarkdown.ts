@@ -3,6 +3,7 @@
  * <ul>
  * <li><code>[[Title]]</code>, <code>[[Folder/Title]]</code>, <code>[[Title#Heading]]</code>, <code>[[Title|shown text]]</code>, <code>![[embed]]</code></li>
  * <li><code>[[comment:&lt;id&gt;]]</code> links a page comment; <code>[[task:WEB-12]]</code> a task on a kanban</li>
+ * <li><code>![[metric:Signups]]</code> (or <code>![[metric:Signups@30d]]</code>) shows a live chart; <code>![[snapshot:&lt;id&gt;]]</code> a frozen one</li>
  * <li><code>#tag</code> at the start of a line or after a space; not headings, not all digits</li>
  * </ul>
  * Nothing in fenced code blocks or inline code counts.
@@ -18,6 +19,12 @@ export interface WikiLink {
   commentId: string | null;
   /** For [[task:WEB-12]]: the task's key, in capitals. */
   taskKey: string | null;
+  /** For [[metric:Signups@30d]]: the chart's name, as written. */
+  metric?: string | null;
+  /** For [[metric:Signups@30d]]: the time range, if one is given. */
+  range?: string | null;
+  /** For [[snapshot:<id>]]: the frozen chart's id, in lowercase. */
+  snapshotId?: string | null;
   embed: boolean;
   /** Where the whole [[…]] is in the text. */
   from: number;
@@ -29,6 +36,10 @@ const TAG_PATTERN = /(^|\s)#([\p{L}\p{N}_/-]+)/gu;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const COMMENT_PREFIX = "comment:";
 export const TASK_PREFIX = "task:";
+export const METRIC_PREFIX = "metric:";
+export const SNAPSHOT_PREFIX = "snapshot:";
+/** A chart's range in a link: a number and a unit (h, d or y), as the server takes them. */
+export const METRIC_RANGE = /^[0-9]{1,3}[hdy]$/;
 /** A task's key: its kanban's prefix (2–10 capitals or digits, starting with a letter), a dash and a number. */
 export const TASK_KEY = /^[A-Z][A-Z0-9]{1,9}-[0-9]{1,9}$/;
 
@@ -53,6 +64,12 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
       ? { target: null, heading: null, alias, commentId: null, taskKey: key, embed, from, to }
       : null;
   }
+  const lower = inner.toLowerCase();
+  if (lower.startsWith(METRIC_PREFIX)) return metricLink(inner.slice(METRIC_PREFIX.length), alias, embed, from, to);
+  if (lower.startsWith(SNAPSHOT_PREFIX)) {
+    const id = inner.slice(SNAPSHOT_PREFIX.length).trim();
+    return GUID.test(id) ? { ...NO_TARGET, alias, snapshotId: id.toLowerCase(), embed, from, to } : null;
+  }
   let heading: string | null = null;
   const hash = inner.indexOf("#");
   if (hash >= 0) {
@@ -67,6 +84,23 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
     .join("/");
   if (target.toLowerCase().endsWith(".md")) target = target.slice(0, -3);
   return target ? { target, heading, alias, commentId: null, taskKey: null, embed, from, to } : null;
+}
+
+const NO_TARGET = { target: null, heading: null, commentId: null, taskKey: null } as const;
+
+/** [[metric:Name]] or [[metric:Name@30d]]. A range that isn't one is part of no link: the whole thing isn't a chart. */
+function metricLink(rest: string, alias: string | null, embed: boolean, from: number, to: number): WikiLink | null {
+  const at = rest.lastIndexOf("@");
+  const name = (at >= 0 ? rest.slice(0, at) : rest).trim();
+  const range =
+    at >= 0
+      ? rest
+          .slice(at + 1)
+          .trim()
+          .toLowerCase()
+      : null;
+  if (!name || name.length > 100 || (range !== null && !METRIC_RANGE.test(range))) return null;
+  return { ...NO_TARGET, alias, metric: name, range, embed, from, to };
 }
 
 /** Ranges of the text that are code (fenced blocks and inline code), where links and tags don't count. */

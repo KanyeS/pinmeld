@@ -110,6 +110,19 @@ export function DocReading(props: DocReadingProps) {
       const key = el.dataset.taskKey ?? "";
       void loadTask(orgId, key).then((t) => fillTaskLink(el, t, key));
     }
+    // Charts: live ones by name in the doc's space, frozen ones by id. Taken down before the next render.
+    let undoCharts: (() => void) | undefined;
+    let gone = false;
+    if (root.querySelector(".doc-metric-embed")) {
+      void import("@/metrics/DocChart").then(({ mountDocCharts }) => {
+        if (gone) return;
+        undoCharts = mountDocCharts(root, {
+          space: { orgId, projectId: spaceOf(props.tree, session.docId) },
+          docId: session.docId,
+          freeze: canEdit ? freezeChart : undefined,
+        });
+      });
+    }
     // Maths, diagrams and code colours.
     void enhance(root, { toBoard: diagramToBoard.current && ((source) => diagramToBoard.current?.(source)) }).then(
       () => {
@@ -119,7 +132,21 @@ export function DocReading(props: DocReadingProps) {
         target.scrollIntoView({ block: "center" });
       },
     );
+    return () => {
+      gone = true;
+      undoCharts?.();
+    };
   }, [html]);
+
+  // Freezing a live chart: its link becomes the snapshot's, for everyone.
+  const freezeChart = (raw: string, snapshotId: string) => {
+    const at = session.text.toString().indexOf(raw);
+    if (at < 0) return;
+    session.doc.transact(() => {
+      session.text.delete(at, raw.length);
+      session.text.insert(at, `![[snapshot:${snapshotId}]]`);
+    });
+  };
 
   // Ticking a checkbox ticks it in the doc's text, on its line, for everyone.
   const onChange = (e: ChangeEvent<HTMLDivElement>) => {

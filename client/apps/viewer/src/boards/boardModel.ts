@@ -11,7 +11,7 @@
 
 import * as Y from "yjs";
 
-export type CardType = "doc" | "note" | "image" | "link" | "column" | "task";
+export type CardType = "doc" | "note" | "image" | "link" | "column" | "task" | "chart";
 
 interface CardBase {
   id: string;
@@ -69,7 +69,15 @@ export interface TaskCard extends CardBase {
   key: string;
 }
 
-export type Card = DocCard | NoteCard | ImageCard | LinkCard | ColumnCard | TaskCard;
+/** A metric's live chart. Its time range is its own, else the board's. */
+export interface ChartCard extends CardBase {
+  type: "chart";
+  metricId: string;
+  /** A range like 24h or 7d; none follows the board's range. */
+  range?: string;
+}
+
+export type Card = DocCard | NoteCard | ImageCard | LinkCard | ColumnCard | TaskCard | ChartCard;
 
 export interface Arrow {
   id: string;
@@ -96,6 +104,7 @@ export const CARD_SIZES: Record<CardType, { w: number; h: number }> = {
   link: { w: 280, h: 120 },
   column: { w: 300, h: 400 },
   task: { w: 260, h: 110 },
+  chart: { w: 420, h: 260 },
 };
 
 /** A kanban's doc card, made big enough to show its columns. */
@@ -120,6 +129,23 @@ export function cardsOf(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
 
 export function arrowsOf(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
   return doc.getMap("arrows");
+}
+
+/** Settings for the whole board, e.g. `range`: the time its charts show unless a chart has its own. */
+export function metaOf(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap("meta");
+}
+
+/** The default time range of the board's charts. */
+export const DEFAULT_BOARD_RANGE = "7d";
+
+export function boardRange(doc: Y.Doc): string {
+  const range = metaOf(doc).get("range");
+  return typeof range === "string" && range ? range : DEFAULT_BOARD_RANGE;
+}
+
+export function setBoardRange(doc: Y.Doc, range: string): void {
+  doc.transact(() => metaOf(doc).set("range", range), LOCAL);
 }
 
 const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
@@ -173,6 +199,10 @@ export function readCard(id: string, map: Y.Map<unknown>): Card | null {
       const taskId = str(map.get("taskId"));
       return kanbanId && taskId ? { ...base, type, kanbanId, taskId, key: str(map.get("key")) ?? "" } : null;
     }
+    case "chart": {
+      const metricId = str(map.get("metricId"));
+      return metricId ? { ...base, type, metricId, range: str(map.get("range")) } : null;
+    }
     default:
       return null;
   }
@@ -224,7 +254,8 @@ type NewCard =
   | { type: "image"; mediaId: string; alt?: string; w?: number; h?: number }
   | { type: "link"; url: string; title?: string; description?: string; image?: string }
   | { type: "column"; title?: string }
-  | { type: "task"; kanbanId: string; taskId: string; key: string };
+  | { type: "task"; kanbanId: string; taskId: string; key: string }
+  | { type: "chart"; metricId: string; range?: string };
 
 /** Adds a card with its top-left corner at (x, y), on top of the others. Returns its id. */
 export function addCard(doc: Y.Doc, at: { x: number; y: number }, card: NewCard): string {
@@ -238,37 +269,46 @@ export function addCard(doc: Y.Doc, at: { x: number; y: number }, card: NewCard)
     map.set("w", "w" in card && card.w ? card.w : size.w);
     map.set("h", "h" in card && card.h ? card.h : size.h);
     map.set("z", topZ(doc));
-    switch (card.type) {
-      case "doc":
-        map.set("docId", card.docId);
-        break;
-      case "note": {
-        const text = new Y.Text();
-        if (card.text) text.insert(0, card.text);
-        map.set("text", text);
-        map.set("color", card.color ?? NOTE_COLORS[0]);
-        break;
-      }
-      case "image":
-        map.set("mediaId", card.mediaId);
-        if (card.alt) map.set("alt", card.alt);
-        break;
-      case "link":
-        map.set("url", card.url);
-        for (const key of ["title", "description", "image"] as const) if (card[key]) map.set(key, card[key]);
-        break;
-      case "column":
-        map.set("title", card.title ?? "Column");
-        break;
-      case "task":
-        map.set("kanbanId", card.kanbanId);
-        map.set("taskId", card.taskId);
-        map.set("key", card.key);
-        break;
-    }
+    setFields(map, card);
     cardsOf(doc).set(id, map);
   }, LOCAL);
   return id;
+}
+
+/** A new card's own fields, by its type. */
+function setFields(map: Y.Map<unknown>, card: NewCard): void {
+  switch (card.type) {
+    case "doc":
+      map.set("docId", card.docId);
+      break;
+    case "note": {
+      const text = new Y.Text();
+      if (card.text) text.insert(0, card.text);
+      map.set("text", text);
+      map.set("color", card.color ?? NOTE_COLORS[0]);
+      break;
+    }
+    case "image":
+      map.set("mediaId", card.mediaId);
+      if (card.alt) map.set("alt", card.alt);
+      break;
+    case "link":
+      map.set("url", card.url);
+      for (const key of ["title", "description", "image"] as const) if (card[key]) map.set(key, card[key]);
+      break;
+    case "column":
+      map.set("title", card.title ?? "Column");
+      break;
+    case "task":
+      map.set("kanbanId", card.kanbanId);
+      map.set("taskId", card.taskId);
+      map.set("key", card.key);
+      break;
+    case "chart":
+      map.set("metricId", card.metricId);
+      if (card.range) map.set("range", card.range);
+      break;
+  }
 }
 
 /** Changes some of a card's fields. `undefined` removes a field. */
@@ -277,7 +317,19 @@ export function updateCard(
   id: string,
   fields: Partial<
     Record<
-      "x" | "y" | "w" | "h" | "z" | "parent" | "color" | "expanded" | "title" | "description" | "image" | "alt",
+      | "x"
+      | "y"
+      | "w"
+      | "h"
+      | "z"
+      | "parent"
+      | "color"
+      | "expanded"
+      | "title"
+      | "description"
+      | "image"
+      | "alt"
+      | "range",
       unknown
     >
   >,

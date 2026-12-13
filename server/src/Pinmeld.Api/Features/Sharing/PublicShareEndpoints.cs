@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Pinmeld.Api.Access;
+using Pinmeld.Api.Features.DataSources;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Notifications;
 using Pinmeld.Api.Hosting;
@@ -22,7 +23,8 @@ public sealed record PublicCommentResponse(Guid Id, string Body, string Status, 
 public sealed record PublicReplyResponse(string Author, string Body, DateTime CreatedAt);
 
 /// <param name="Links">Docs this one links to that are public too, by their lowercase link target, with their link token.</param>
-public sealed record PublicDocResponse(string Markdown, DateTime UpdatedAt, IReadOnlyList<PublicDocLinkResponse> Links);
+/// <param name="Snapshots">The frozen charts the doc shows (<c>![[snapshot:id]]</c>), from its own space. Live charts aren't shared.</param>
+public sealed record PublicDocResponse(string Markdown, DateTime UpdatedAt, IReadOnlyList<PublicDocLinkResponse> Links, IReadOnlyList<MetricSnapshotResponse> Snapshots);
 
 public sealed record PublicDocLinkResponse(string Key, string Token);
 
@@ -110,9 +112,10 @@ internal static class PublicShareEndpoints
                                where s.RevokedAt == null && (s.ExpiresAt == null || s.ExpiresAt > now)
                                select new { l.TargetKey, s.ProtectedToken }).ToListAsync(ct);
             var secrets = http.RequestServices.GetRequiredService<IntegrationSecrets>();
+            var snapshots = await features.IsEnabledAsync(Feature.DataSources, ct) ? await MetricEndpoints.SnapshotsInAsync(db, doc, markdown, ct) : [];
             return TypedResults.Ok(new PublicShareResponse(share.Kind, doc.Title, share.ExpiresAt, null,
                 new PublicDocResponse(Mentions.ToNames(markdown, names), doc.UpdatedAt,
-                    [.. links.DistinctBy(l => l.TargetKey).Select(l => new PublicDocLinkResponse(l.TargetKey, secrets.Unprotect(l.ProtectedToken)))])));
+                    [.. links.DistinctBy(l => l.TargetKey).Select(l => new PublicDocLinkResponse(l.TargetKey, secrets.Unprotect(l.ProtectedToken)))], snapshots)));
         }
 
         var projectName = await db.Projects.AsNoTracking().Where(p => p.Id == share.ProjectId).Select(p => p.Name).SingleOrDefaultAsync(ct);

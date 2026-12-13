@@ -125,7 +125,7 @@ function usePeersOnBoard(session: DocSession) {
 }
 
 /** Cards whose height follows their content. The rest are as tall as stored. */
-const FIXED_HEIGHT = new Set<Card["type"]>(["image", "column"]);
+const FIXED_HEIGHT = new Set<Card["type"]>(["image", "column", "chart"]);
 
 export function toNode(card: Card, cardIds: Set<string>, previous: BoardNode | undefined, canEdit: boolean): CardNode {
   const fixed = FIXED_HEIGHT.has(card.type) || (card.type === "doc" && !!card.expanded);
@@ -615,6 +615,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
             showComments={showComments}
             setShowComments={setShowComments}
             undo={undo}
+            hasCharts={cards.some((c) => c.type === "chart")}
             folder={tree.docs.find((d) => d.id === boardId)?.folder ?? ""}
           />
           {liveCursors && (

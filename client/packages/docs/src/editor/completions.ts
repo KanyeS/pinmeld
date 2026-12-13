@@ -12,6 +12,7 @@ const LINK_TYPED = /\[\[[^[\]\n|#]*$/;
 const LINK_VALID = /^[^[\]\n|#]*$/;
 const MENTION_TYPED = /(?:^|\s)@[^\s@<>[\]]{0,30}$/;
 const TASK_TYPED = /\[\[task:[^[\]\n|]*$/i;
+const METRIC_TYPED = /\[\[metric:[^[\]\n|@]*$/i;
 
 export interface LinkOption {
   /** What gets inserted: the title, or folder/title when two docs share the title. */
@@ -50,7 +51,7 @@ export function linkCompletion(hooks: EditorHooks) {
     const before = context.matchBefore(LINK_TYPED);
     if (!before) return null;
     const typed = before.text.slice(2);
-    if (/^task:/i.test(typed)) return null; // taskCompletion's
+    if (/^(task|metric|snapshot):/i.test(typed)) return null; // taskCompletion's and metricCompletion's
     const docs = hooks.titles();
     const options: Completion[] = linkOptions(docs).map(({ target, folder }) => ({
       label: target,
@@ -86,6 +87,30 @@ export function taskCompletion(hooks: EditorHooks) {
           view.dispatch({
             changes: { from: start, to, insert: closed ? t.key : `${t.key}]]` },
             selection: { anchor: start + t.key.length + 2 },
+          });
+        },
+      })),
+    };
+  };
+}
+
+/** [[metric: suggests the space's charts by name; picking one writes its name and closes the link. */
+export function metricCompletion(hooks: EditorHooks) {
+  return async (context: CompletionContext): Promise<CompletionResult | null> => {
+    const before = context.matchBefore(METRIC_TYPED);
+    if (!before || !hooks.metrics) return null;
+    const from = before.from + "[[metric:".length;
+    const metrics = await hooks.metrics(before.text.slice("[[metric:".length).trim()).catch(() => []);
+    return {
+      from,
+      options: metrics.map((m) => ({
+        label: m.name,
+        detail: m.detail,
+        apply: (view, _completion, start, to) => {
+          const closed = view.state.sliceDoc(to, to + 2) === "]]";
+          view.dispatch({
+            changes: { from: start, to, insert: closed ? m.name : `${m.name}]]` },
+            selection: { anchor: start + m.name.length + 2 },
           });
         },
       })),

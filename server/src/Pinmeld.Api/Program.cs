@@ -5,6 +5,7 @@ using Pinmeld.Api.Endpoints;
 using Pinmeld.Api.Features.Access;
 using Pinmeld.Api.Features.Admin;
 using Pinmeld.Api.Features.Annotations;
+using Pinmeld.Api.Features.DataSources;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Issues;
 using Pinmeld.Api.Features.Kanban;
@@ -53,6 +54,7 @@ try
     Pinmeld.Api.Features.Sites.SiteSetup.AddPinmeldSites(builder.Services, builder.Configuration);
     Pinmeld.Api.Features.SiteMaps.SiteMapSetup.AddPinmeldSiteMaps(builder.Services, builder.Configuration, builder.Environment);
     Pinmeld.Api.Features.Docs.LinkPreviewer.Configure(builder.Services);
+    builder.Services.AddPinmeldDataSources(builder.Configuration);
     Pinmeld.Api.Features.Diagrams.DiagramService.Configure(builder.Services, builder.Configuration);
     builder.Services.AddValidation();
     builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -101,6 +103,8 @@ try
     app.MapBoardEndpoints();
     app.MapKanbanEndpoints();
     app.MapKanbanTrackerEndpoints();
+    app.MapDataSourceEndpoints();
+    app.MapMetricEndpoints();
     Pinmeld.Api.Features.Sites.SiteEndpoints.MapSiteEndpoints(app);
     Pinmeld.Api.Features.SiteMaps.SiteMapEndpoints.MapSiteMapEndpoints(app);
     Pinmeld.Api.Features.SiteMaps.SiteMapServerEndpoints.MapSiteMapServerEndpoints(app);

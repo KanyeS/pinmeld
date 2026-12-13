@@ -22,6 +22,7 @@ import { OrgDocLookSection } from "@/components/AppearanceSettings";
 import { AccessMapButton } from "@/components/access/AccessMap";
 import { TeamsSection } from "@/components/access/TeamsSection";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { DataSourcesSection } from "@/components/DataSourcesSection";
 import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { ErrorText, Loading, Page, PageTitle, SectionTitle } from "@/components/Layout";
 import { LinkCards } from "@/components/LinkCards";
@@ -52,6 +53,7 @@ function useUrlTab() {
 
 export function OrganizationPage({ orgId }: { orgId: string }) {
   const [tab, setTab] = useUrlTab();
+  const { me } = useMe();
   const org = useQuery(queries.org(orgId));
   const projects = useQuery(queries.orgProjects(orgId));
 
@@ -95,6 +97,7 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
           <TabsTrigger value="teams">Teams</TabsTrigger>
           {canAnnounce && <TabsTrigger value="announcements">Announcements</TabsTrigger>}
           {isAdmin && <TabsTrigger value="integrations">Integrations</TabsTrigger>}
+          {isAdmin && me.features.dataSources && <TabsTrigger value="data-sources">Data sources</TabsTrigger>}
           {isAdmin && <TabsTrigger value="storage">Storage</TabsTrigger>}
           {isAdmin && <TabsTrigger value="docs-look">Docs look</TabsTrigger>}
           {isAdmin && <TabsTrigger value="settings">Settings</TabsTrigger>}
@@ -134,6 +137,11 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
         {isAdmin && (
           <TabsContent value="integrations">
             <IntegrationsSection orgId={orgId} />
+          </TabsContent>
+        )}
+        {isAdmin && me.features.dataSources && (
+          <TabsContent value="data-sources">
+            <DataSourcesSection orgId={orgId} />
           </TabsContent>
         )}
         {isAdmin && (

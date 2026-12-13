@@ -21,6 +21,7 @@ public sealed record WikiLink(string? Target, string? Heading, string? Alias, Gu
 /// <list type="bullet">
 /// <item><c>[[Title]]</c>, <c>[[Folder/Title]]</c>, <c>[[Title#Heading]]</c>, <c>[[Title|shown text]]</c>, and <c>![[...]]</c> to embed.</item>
 /// <item><c>[[comment:&lt;id&gt;]]</c> links a page comment; <c>[[task:WEB-12]]</c> a task on a kanban.</item>
+/// <item><c>![[metric:Name]]</c> and <c>![[snapshot:&lt;id&gt;]]</c> are charts, not links (see <see cref="SnapshotIds"/>).</item>
 /// <item><c>#tag</c> and <c>#nested/tag</c>, at the start of a line or after a space; not headings, not all digits.</item>
 /// </list>
 /// Nothing inside fenced code blocks or inline code counts. The client has the same rules (<c>docMarkdown.ts</c>).
@@ -30,6 +31,9 @@ public static partial class DocMarkdown
     public const string CommentPrefix = "comment:";
 
     public const string TaskPrefix = "task:";
+
+    /// <summary><c>![[metric:Name]]</c> and <c>![[snapshot:&lt;id&gt;]]</c> are charts, drawn by the viewer: never links to docs.</summary>
+    public static readonly string[] ChartPrefixes = ["metric:", "snapshot:"];
 
     public static (IReadOnlyList<WikiLink> Links, IReadOnlyList<string> Tags) Extract(string? markdown)
     {
@@ -75,6 +79,28 @@ public static partial class DocMarkdown
             return $"{(link.Embed ? "!" : "")}[[{target}{(link.Heading is null ? "" : "#" + link.Heading)}{(link.Alias is null ? "" : "|" + link.Alias)}]]";
         });
 
+    /// <summary>The frozen charts (<c>![[snapshot:&lt;id&gt;]]</c>) in markdown, outside code, in order and once each.</summary>
+    public static IReadOnlyList<Guid> SnapshotIds(string? markdown)
+    {
+        var ids = new List<Guid>();
+        foreach (var line in ProseLines(markdown ?? ""))
+        {
+            foreach (Match m in LinkPattern().Matches(line))
+            {
+                var inner = m.Groups["inner"].Value;
+                var pipe = inner.IndexOf('|', StringComparison.Ordinal);
+                inner = (pipe >= 0 ? inner[..pipe] : inner).Trim();
+                if (inner.StartsWith("snapshot:", StringComparison.OrdinalIgnoreCase)
+                    && Guid.TryParse(inner["snapshot:".Length..].Trim(), out var id) && !ids.Contains(id))
+                {
+                    ids.Add(id);
+                }
+            }
+        }
+
+        return ids;
+    }
+
     /// <summary>The links in plain text, such as a comment body. Comments have no code blocks, but backticks still exclude.</summary>
     public static IReadOnlyList<WikiLink> Links(string? text) => Extract(text).Links;
 
@@ -98,6 +124,11 @@ public static partial class DocMarkdown
         {
             var key = inner[TaskPrefix.Length..].Trim().ToUpperInvariant();
             return TaskKey().IsMatch(key) ? new WikiLink(null, null, string.IsNullOrEmpty(alias) ? null : alias, null, embed, key) : null;
+        }
+
+        if (ChartPrefixes.Any(p => inner.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
         }
 
         string? heading = null;

@@ -9,7 +9,7 @@ import {
   type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
-import { createElement as createIcon, MessageSquare } from "lucide";
+import { ChartLine, createElement as createIcon, MessageSquare, Snowflake } from "lucide";
 import { LINK_PATTERN, parseLink } from "../docMarkdown";
 import type { EditorHooks } from "./hooks";
 
@@ -216,6 +216,58 @@ export function taskChips(hooks: EditorHooks): Extension {
       if (!link?.taskKey) continue;
       const label = link.alias ?? hooks.taskLabel?.(link.taskKey) ?? "";
       chips.push({ from, to, widget: new TaskChip(link.taskKey, label, hooks.openTask) });
+    }
+    return chips;
+  });
+}
+
+class ChartChip extends WidgetType {
+  constructor(
+    readonly label: string,
+    readonly detail: string,
+    readonly frozen: boolean,
+  ) {
+    super();
+  }
+
+  override eq(other: ChartChip) {
+    return other.label === this.label && other.detail === this.detail && other.frozen === this.frozen;
+  }
+
+  toDOM() {
+    const chip = document.createElement("span");
+    chip.className = "cm-chart-chip";
+    chip.title = this.frozen ? "A frozen chart: its numbers don't change" : "A live chart, drawn when reading";
+    const icon = document.createElement("span");
+    icon.className = "cm-comment-chip-icon";
+    icon.append(createIcon(this.frozen ? Snowflake : ChartLine));
+    const text = document.createElement("span");
+    text.className = "cm-chip-text";
+    text.textContent = this.label;
+    chip.append(icon, text);
+    if (this.detail) {
+      const detail = document.createElement("span");
+      detail.className = "cm-chart-chip-detail";
+      detail.textContent = this.detail;
+      chip.append(detail);
+    }
+    return chip;
+  }
+}
+
+/** ![[metric:Name@30d]] and ![[snapshot:id]] show as chips: the chart's name and range, or that it's frozen. */
+export function chartChips(): Extension {
+  return chipPlugin((text, offset) => {
+    const chips: Chip[] = [];
+    for (const m of text.matchAll(new RegExp(LINK_PATTERN.source, "g"))) {
+      const from = offset + m.index;
+      const to = from + m[0].length;
+      const link = parseLink(m[2] ?? "", Boolean(m[1]), from, to);
+      if (link?.metric) {
+        chips.push({ from, to, widget: new ChartChip(link.alias ?? link.metric, link.range ?? "", false) });
+      } else if (link?.snapshotId) {
+        chips.push({ from, to, widget: new ChartChip(link.alias ?? "Frozen chart", "", true) });
+      }
     }
     return chips;
   });

@@ -5,6 +5,7 @@ import { boardFromDiagram } from "@/boards/fromDiagram";
 import { lookupPeople } from "@/lib/api";
 import { refreshAll } from "@/lib/query";
 import { navigate } from "@/lib/router";
+import { docMetrics } from "@/metrics/metricsApi";
 import type { DocSession } from "../collab";
 import { type DocTree, docPath } from "../docsApi";
 import { FormatToolbar } from "../FormatToolbar";
@@ -70,6 +71,7 @@ export function DocBody(props: DocBodyProps) {
   // A flowchart in the doc can become a board next to it, for whoever may make boards here.
   const { me } = useMe();
   const boardsOn = me.features.boards && canEdit;
+  const chartsOn = me.features.dataSources;
   const diagramToBoard = useCallback(
     async (source: string) => {
       const doc = treeRef.current.docs.find((d) => d.id === session.docId);
@@ -115,6 +117,9 @@ export function DocBody(props: DocBodyProps) {
       person: (id) => names.current.get(id),
       onPointer: (pointer) => session.awareness.setLocalStateField("pointer", pointer),
       ...taskHooks(orgId, () => editorRef.current?.refreshChips()),
+      metrics: chartsOn
+        ? (q) => docMetrics({ orgId, projectId: spaceOf(treeRef.current, session.docId) }, q)
+        : undefined,
       diagramToBoard: boardsOn ? diagramToBoard : undefined,
     });
     editorRef.current = editor;
@@ -123,7 +128,7 @@ export function DocBody(props: DocBodyProps) {
       editor.destroy();
       editorRef.current = null;
     };
-  }, [mode, session, openLink, orgId, editorRef, boardsOn, diagramToBoard]);
+  }, [mode, session, openLink, orgId, editorRef, boardsOn, chartsOn, diagramToBoard]);
 
   useEffect(() => editorRef.current?.setEditable(canEdit), [canEdit, editorRef]);
 

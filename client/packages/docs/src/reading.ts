@@ -208,13 +208,14 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   return fence(tokens, idx, options, env, self);
 };
 
-// [[Doc]], [[Folder/Doc#Heading|text]], ![[embed]], [[comment:id]] and [[task:KEY]]. Runs before markdown's own links.
+// [[Doc]], [[Folder/Doc#Heading|text]], ![[embed]], [[comment:id]], [[task:KEY]], ![[metric:Name@7d]] and
+// ![[snapshot:id]]. Runs before markdown's own links.
 md.inline.ruler.before("link", "wikilink", (state: StateInline, silent: boolean) => {
   const src = state.src.slice(state.pos);
   const m = /^(!)?\[\[([^[\]\n]+?)\]\]/.exec(src);
   const link = m ? parseLink(m[2]!, Boolean(m[1]), 0, m[0].length) : null;
   if (!m || !link) return false;
-  if (!silent) state.push("wikilink", "", 0).meta = { link };
+  if (!silent) state.push("wikilink", "", 0).meta = { link, raw: m[0] };
   state.pos += m[0].length;
   return true;
 });
@@ -274,15 +275,9 @@ md.renderer.rules.doctag = (tokens, idx) => {
 export function renderMarkdown(text: string, resolver: LinkResolver): string {
   currentResolver = resolver;
   md.renderer.rules.wikilink = (tokens, idx) => {
-    const { link } = tokens[idx]!.meta as { link: WikiLink };
-    if (link.commentId) {
-      if (resolver.guest) return "";
-      return `<span class="doc-comment-embed" data-comment-id="${escapeHtml(link.commentId)}">${escapeHtml(link.alias ?? "Comment")}</span>`;
-    }
-    if (link.taskKey) {
-      if (resolver.guest) return `<span class="doc-wikilink-text">${escapeHtml(link.alias ?? link.taskKey)}</span>`;
-      return `<a class="doc-task-link" href="#" data-task-key="${escapeHtml(link.taskKey)}">${escapeHtml(link.alias ?? link.taskKey)}</a>`;
-    }
+    const { link, raw } = tokens[idx]!.meta as { link: WikiLink; raw: string };
+    const special = specialLink(link, raw, Boolean(resolver.guest));
+    if (special !== null) return special;
     const shown = link.alias ?? (link.heading ? `${link.target} › ${link.heading}` : link.target!);
     const target = resolver.doc(link);
     if (!target && resolver.guest) return `<span class="doc-wikilink-text">${escapeHtml(shown)}</span>`;
@@ -295,6 +290,28 @@ export function renderMarkdown(text: string, resolver: LinkResolver): string {
       : `<a class="doc-wikilink unresolved" href="#" data-create="${escapeHtml(link.target!)}" title="Create this doc">${escapeHtml(shown)}</a>`;
   };
   return md.render(text, { sourceLines: resolver.sourceLines });
+}
+
+/** Charts, comments and tasks: links that aren't to docs. Null for a link to a doc. */
+function specialLink(link: WikiLink, raw: string, guest: boolean): string | null {
+  if (link.metric) {
+    const shown = escapeHtml(link.alias ?? link.metric);
+    // Live charts are only for people in the space: guests see what it is.
+    if (guest) return `<span class="doc-wikilink-text">${shown} (chart)</span>`;
+    return `<span class="doc-metric-embed" data-metric="${escapeHtml(link.metric)}" data-range="${escapeHtml(link.range ?? "")}" data-raw="${escapeHtml(raw)}">${shown}</span>`;
+  }
+  if (link.snapshotId) {
+    return `<span class="doc-metric-embed" data-snapshot-id="${escapeHtml(link.snapshotId)}">${escapeHtml(link.alias ?? "Chart")}</span>`;
+  }
+  if (link.commentId) {
+    if (guest) return "";
+    return `<span class="doc-comment-embed" data-comment-id="${escapeHtml(link.commentId)}">${escapeHtml(link.alias ?? "Comment")}</span>`;
+  }
+  if (link.taskKey) {
+    if (guest) return `<span class="doc-wikilink-text">${escapeHtml(link.alias ?? link.taskKey)}</span>`;
+    return `<a class="doc-task-link" href="#" data-task-key="${escapeHtml(link.taskKey)}">${escapeHtml(link.alias ?? link.taskKey)}</a>`;
+  }
+  return null;
 }
 
 function safeUrl(url: string, image: boolean): string | null {

@@ -83,6 +83,21 @@ export const theme = EditorView.theme({
     backgroundColor: "color-mix(in oklab, #0ea5e9 10%, transparent)",
     border: "1px solid color-mix(in oklab, #0ea5e9 30%, transparent)",
   },
+  ".cm-chart-chip": {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "4px",
+    maxWidth: "28em",
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    verticalAlign: "bottom",
+    padding: "0 8px",
+    borderRadius: "8px",
+    fontSize: "0.9em",
+    backgroundColor: "color-mix(in oklab, #10b981 10%, transparent)",
+    border: "1px solid color-mix(in oklab, #10b981 30%, transparent)",
+  },
+  ".cm-chart-chip-detail": { flexShrink: "0", fontSize: "0.85em", opacity: "0.7" },
   // A flex box draws no ellipsis itself: the label is the part that shrinks and ends in "…".
   ".cm-chip-text": { minWidth: "0", overflow: "hidden", textOverflow: "ellipsis" },
   ".cm-task-chip-key": {

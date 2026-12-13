@@ -75,9 +75,23 @@ function SharedDoc({ title, doc }: { title: string; doc: NonNullable<PublicShare
     [doc],
   );
   const body = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: draws maths and diagrams again whenever the HTML changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: draws maths, diagrams and charts again whenever the HTML changes
   useEffect(() => {
-    if (body.current) void enhance(body.current);
+    const root = body.current;
+    if (!root) return;
+    void enhance(root);
+    // Frozen charts come with the share; live ones never reach guests.
+    let undo: (() => void) | undefined;
+    let gone = false;
+    if (doc.snapshots.length && root.querySelector(".doc-metric-embed[data-snapshot-id]")) {
+      void import("@/metrics/DocChart").then(({ mountSharedCharts }) => {
+        if (!gone) undo = mountSharedCharts(root, doc.snapshots);
+      });
+    }
+    return () => {
+      gone = true;
+      undo?.();
+    };
   }, [html]);
 
   return (

@@ -9,7 +9,7 @@ namespace Pinmeld.Api.Hosting;
 public sealed record FeatureSettingResponse(string Feature, string Name, string Description, bool Enabled, FeatureSource Source, bool Configured);
 
 /// <summary>Only the features given change.</summary>
-public sealed record UpdateFeaturesRequest(bool? Docs, bool? LiveCursors, bool? Mcp, bool? BugContext = null, bool? IssueTrackers = null, bool? Sharing = null, bool? Boards = null, bool? Kanban = null, bool? Sites = null, bool? SiteMaps = null);
+public sealed record UpdateFeaturesRequest(bool? Docs, bool? LiveCursors, bool? Mcp, bool? BugContext = null, bool? IssueTrackers = null, bool? Sharing = null, bool? Boards = null, bool? Kanban = null, bool? Sites = null, bool? SiteMaps = null, bool? DataSources = null);
 
 /// <summary>Which major features are on: everyone signed in can see; instance administrators change them (Admin panel).</summary>
 internal static class FeatureEndpoints
@@ -86,6 +86,11 @@ internal static class FeatureEndpoints
                 choices[Feature.SiteMaps] = siteMaps;
             }
 
+            if (request.DataSources is { } dataSources)
+            {
+                choices[Feature.DataSources] = dataSources;
+            }
+
             audit.Record(AuditActions.FeaturesChanged, null, "instance", (string?)null, choices.ToDictionary(c => c.Key.ToString(), c => c.Value));
             await switches.SaveAsync(choices, db, currentUser.Id, clock.GetUtcNow().UtcDateTime, ct);
             return TypedResults.Ok(Settings(await switches.StatesAsync(ct), options.Value));
@@ -112,6 +117,7 @@ internal static class FeatureEndpoints
         Feature.Kanban => "Kanban boards: Jira-style columns of tasks with assignees, due dates, tags, sub-tasks and links between them, synced with Jira if you like. Needs docs.",
         Feature.Sites => "Hosted sites: upload a built prototype (a zip of static files) and comment on it like any page. Each site runs sandboxed, away from Pinmeld's own pages and API. Needs docs.",
         Feature.SiteMaps => "Site maps: follow a site's links (from the extension in the person's own browser, or on the server's crawler when it has one) and map the pages reached, with broken links, pages nothing links to, accessibility problems and things keyboard users can't reach. Needs docs.",
+        Feature.DataSources => "Data sources and charts: organisation Admins connect Prometheus and other sources and share them with spaces, whose people chart them live on boards and in docs. Queries go from the server. Needs docs.",
         _ => "",
     };
 }

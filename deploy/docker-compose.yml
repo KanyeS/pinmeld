@@ -71,6 +71,7 @@ services:
       Pinmeld__Features__Boards: ${PINMELD_FEATURE_BOARDS:-true}
       Pinmeld__Features__Sites: ${PINMELD_FEATURE_SITES:-true}
       Pinmeld__Features__SiteMaps: ${PINMELD_FEATURE_SITE_MAPS:-true}
+      Pinmeld__Features__DataSources: ${PINMELD_FEATURE_DATA_SOURCES:-true}
       Pinmeld__SiteMaps__PageSpeedApiKey: ${PINMELD_SITEMAPS_PAGESPEED_API_KEY:-}
       # The site map crawler's key, shared with the crawler service below (32 characters or more: openssl rand -hex 32).
       # Empty: site maps run only from the extension.

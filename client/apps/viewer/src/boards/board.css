@@ -32,6 +32,11 @@
     @apply relative flex h-full min-h-10 flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm transition-shadow;
   }
 
+  /* The board's chart time picker, in the toolbar. BoardToolbar.tsx */
+  .board-range {
+    @apply h-8 rounded-md border-none bg-transparent px-1.5 text-xs text-muted-foreground hover:bg-muted disabled:opacity-100;
+  }
+
   .board-card-selected {
     @apply ring-2 ring-primary;
   }

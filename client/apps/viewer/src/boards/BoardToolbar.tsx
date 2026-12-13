@@ -1,11 +1,13 @@
 import { Input } from "@pinmeld/ui/components/input";
 import { cn } from "@pinmeld/ui/lib/utils";
+import { useQuery } from "@tanstack/react-query";
 import { Panel, useReactFlow } from "@xyflow/react";
 import {
   Columns3,
   FilePlus2,
   FileText,
   Image,
+  LineChart,
   Link2,
   MessageSquare,
   Network,
@@ -15,13 +17,17 @@ import {
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
+import { useMe } from "@/App";
 import { DocIcon } from "@/docs/docIcons";
 import { type DocTree, docsApi } from "@/docs/docsApi";
 import { fuzzyScore } from "@/docs/fuzzy";
 import { spaceOf } from "@/docs/links";
 import { refreshAll } from "@/lib/query";
+import { MetricEditor } from "@/metrics/MetricEditor";
+import { metricQueries, RANGES, rangeName } from "@/metrics/metricsApi";
 import { useBoard } from "./boardContext";
-import type { addCard } from "./boardModel";
+import { type addCard, setBoardRange } from "./boardModel";
+import { useBoardRange } from "./boardRange";
 import { addImage, addLink, asUrl } from "./media";
 
 type NewCard = Parameters<typeof addCard>[2];
@@ -40,9 +46,11 @@ export interface BoardToolbarProps {
   showComments: boolean;
   setShowComments: (on: boolean) => void;
   undo: Y.UndoManager;
+  /** Whether the board has charts (then it shows the time they cover). */
+  hasCharts: boolean;
 }
 
-type Popup = "doc" | "link" | null;
+type Popup = "doc" | "link" | "chart" | null;
 
 /** Add notes, docs, columns, links and pictures; show or hide the arrows for links and comments; undo and redo. */
 export function BoardToolbar(props: BoardToolbarProps) {
@@ -51,6 +59,8 @@ export function BoardToolbar(props: BoardToolbarProps) {
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const { doc, boardId } = useBoard();
+  const { me } = useMe();
+  const range = useBoardRange(doc);
   const flow = useReactFlow();
   const [, setStacks] = useState(0);
 
@@ -103,6 +113,15 @@ export function BoardToolbar(props: BoardToolbarProps) {
             <Tool title="Picture" onClick={() => file.current?.click()}>
               <Image />
             </Tool>
+            {me.features.dataSources && (
+              <Tool
+                title="Chart from a data source"
+                active={popup === "chart"}
+                onClick={() => setPopup(popup === "chart" ? null : "chart")}
+              >
+                <LineChart />
+              </Tool>
+            )}
             <input
               ref={file}
               type="file"
@@ -116,6 +135,22 @@ export function BoardToolbar(props: BoardToolbarProps) {
             />
             <span className="board-toolbar-gap" />
           </>
+        )}
+        {props.hasCharts && (
+          <select
+            className="board-range"
+            value={range}
+            disabled={!canEdit}
+            title="The time the board's charts show (a chart can have its own)"
+            aria-label="Time the charts show"
+            onChange={(e) => setBoardRange(doc, e.target.value)}
+          >
+            {RANGES.map((r) => (
+              <option key={r} value={r}>
+                {rangeName(r)}
+              </option>
+            ))}
+          </select>
         )}
         <Tool
           title="Arrows for [[links]] between docs"
@@ -144,6 +179,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
         )}
       </div>
       {popup === "doc" && <DocPicker {...props} onError={setError} onDone={() => setPopup(null)} />}
+      {popup === "chart" && <ChartPicker {...props} onDone={() => setPopup(null)} />}
       {popup === "link" && (
         <LinkForm
           onSubmit={(url) => {
@@ -300,5 +336,72 @@ function LinkForm({ onSubmit }: { onSubmit: (url: string) => void }) {
           : "That isn't a web address."}
       </p>
     </form>
+  );
+}
+
+/** Pick one of the space's charts to put on the board, or make a new one. */
+function ChartPicker({ orgId, tree, boardId, onAdd, onDone }: BoardToolbarProps & { onDone: () => void }) {
+  const space = { orgId, projectId: spaceOf(tree, boardId) };
+  const metrics = useQuery(metricQueries.metrics(space));
+  const [q, setQ] = useState("");
+  const [creating, setCreating] = useState(false);
+  const found = (metrics.data ?? []).filter((m) => m.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const add = (metricId: string) => {
+    onAdd({ type: "chart", metricId });
+    onDone();
+  };
+
+  return (
+    <div className="board-popup">
+      <Input
+        autoFocus
+        className="h-8"
+        placeholder="Find a chart"
+        aria-label="Find a chart"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onDone();
+          if (e.key === "Enter" && found[0]) add(found[0].id);
+        }}
+      />
+      <ul className="mt-1 max-h-72 overflow-y-auto">
+        {found.map((m) => (
+          <li key={m.id}>
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+              onClick={() => add(m.id)}
+            >
+              <LineChart className="size-4 shrink-0 text-muted-foreground" />
+              <span className="truncate">{m.name}</span>
+              <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{m.dataSourceName}</span>
+            </button>
+          </li>
+        ))}
+        {metrics.isSuccess && found.length === 0 && (
+          <li className="px-2 py-1.5 text-sm text-muted-foreground">
+            {q ? "No charts match." : "No charts in this space yet."}
+          </li>
+        )}
+      </ul>
+      <button
+        type="button"
+        className="mt-1 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium hover:bg-muted"
+        onClick={() => setCreating(true)}
+      >
+        <FilePlus2 className="size-4 shrink-0" /> New chart…
+      </button>
+      {creating && (
+        <MetricEditor
+          space={space}
+          open={creating}
+          onOpenChange={(open) => {
+            setCreating(open);
+          }}
+          onSaved={(metric) => add(metric.id)}
+        />
+      )}
+    </div>
   );
 }

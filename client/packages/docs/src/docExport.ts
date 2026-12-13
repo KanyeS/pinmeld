@@ -26,6 +26,8 @@ export interface ExportContext {
   task(key: string): { title?: string; url: string } | null;
   /** A mentioned person's name. */
   person(id: string): string | undefined;
+  /** A chart (![[metric:…]] or ![[snapshot:…]]) as Markdown, looked up beforehand; null to leave its name. */
+  chart?(link: WikiLink): string | null;
 }
 
 const MENTION = /<@([0-9a-fA-F-]{36})>/g;
@@ -36,6 +38,11 @@ const linkUrl = (url: string) => url.replace(/[()\s]/g, (c) => encodeURIComponen
 
 /** One [[link]] as portable Markdown: a link if what it points to is known, else its text. */
 function portableLink(link: WikiLink, context: ExportContext): string {
+  if (link.metric || link.snapshotId) {
+    const chart = context.chart?.(link);
+    // A block of its own, so its table is a table even when the link sat inside a line.
+    return chart ? `\n\n${chart}\n\n` : linkText(link.alias ?? link.metric ?? "Chart");
+  }
   if (link.commentId) {
     const comment = context.comment(link.commentId);
     return `[${linkText(link.alias ?? comment.label)}](${linkUrl(comment.url)})`;

@@ -1,0 +1,18 @@
+using Pinmeld.Api.Features.DataSources.Adapters;
+
+namespace Pinmeld.Api.Features.DataSources;
+
+internal static class DataSourceSetup
+{
+    public static IServiceCollection AddPinmeldDataSources(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<DataSourceOptions>(configuration.GetSection(DataSourceOptions.SectionName));
+        services.AddSingleton<DataSourceSecrets>();
+        services.AddSingleton<IDataSourceAdapter, PrometheusAdapter>();
+        services.AddSingleton<IDataSourceAdapter, GitHubAdapter>();
+        services.AddSingleton<IDataSourceAdapter, SampleAdapter>();
+        services.AddSingleton<MetricQueryService>();
+        MetricQueryService.AddHttpClient(services);
+        return services;
+    }
+}

@@ -1,0 +1,82 @@
+/* Charts of metrics. Colours by role; the categorical order is fixed and validated for colour-blind readers in light and
+   dark (see chartModel's MAX_SERIES: never more than eight). Text always wears text colours, never a series colour. */
+.metric-chart {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --chart-grid: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --chart-axis: var(--muted-foreground);
+  --chart-surface: var(--card);
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .metric-chart {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+}
+
+.metric-chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.metric-chart .axis-label {
+  fill: var(--chart-axis);
+  font-size: 11px;
+}
+
+.metric-chart .grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+
+.metric-chart .crosshair {
+  stroke: var(--chart-axis);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.metric-chart .marker-line {
+  stroke: var(--chart-axis);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.metric-chart-tooltip {
+  pointer-events: none;
+  position: absolute;
+  z-index: 10;
+  min-width: 140px;
+  max-width: 280px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  padding: 6px 8px;
+  font-size: 12px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+}
+
+.metric-chart-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}

@@ -6,7 +6,7 @@ import { type DocTree, docPath, docsApi } from "@/docs/docsApi";
 import { kanbanApi, type TaskSummary } from "@/kanban/kanbanApi";
 import { type BoardDoc, boardApi } from "./boardApi";
 import boardCss from "./boardExport.css?raw";
-import { type ArrowAnimation, absolutePosition, type Card, readArrows, readCards } from "./boardModel";
+import { type ArrowAnimation, absolutePosition, boardRange, type Card, readArrows, readCards } from "./boardModel";
 
 /**
  * A canvas board as files: a picture of the whole board (SVG, or PNG and PDF made from it), drawn from the board's own
@@ -39,6 +39,8 @@ export interface BoardItem {
   url?: string;
   /** A picture card's image, as a data: URL. */
   image?: string;
+  /** A chart card's lines: each series' values in order (null where there's none), drawn under its title. */
+  chart?: (number | null)[][];
 }
 
 export interface BoardConnection {
@@ -186,6 +188,14 @@ function drawItem(item: BoardItem, measure: Measure, step?: number): string {
     parts.push(textLines(lines, x + PAD, at, 20, TITLE, COLOURS.text));
     at += lines.length * 20 + 4;
   }
+  if (item.chart) {
+    if (item.body) {
+      parts.push(textLines(wrap(item.body, inner, BODY, 1, measure), x + PAD, at, 18, BODY, COLOURS.muted));
+      at += 18;
+    }
+    parts.push(chartLines(item.chart, { x: x + PAD, y: at, w: inner, h: y + h - PAD - at }));
+    return `<g${stepMark(step)}>${parts.join("")}</g>`;
+  }
   if (item.body) {
     const max = room(18);
     // A note's text is what it says; a doc's or link's is a preview, so it's quieter.
@@ -193,6 +203,39 @@ function drawItem(item: BoardItem, measure: Measure, step?: number): string {
     if (max > 0) parts.push(textLines(wrap(item.body, inner, BODY, max, measure), x + PAD, at, 18, BODY, colour));
   }
   return `<g${stepMark(step)}>${parts.join("")}</g>`;
+}
+
+/** The chart palette's light colours, in its fixed order (metric-chart.css). */
+const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+
+/** A chart card's series as lines in a box, all on one scale, with a baseline. Gaps stay gaps. */
+export function chartLines(series: (number | null)[][], box: { x: number; y: number; w: number; h: number }): string {
+  if (box.h < 12 || box.w < 12) return "";
+  const values = series.flat().filter((v): v is number => v !== null);
+  if (values.length === 0) return "";
+  const min = Math.min(0, ...values);
+  const max = Math.max(...values) || 1;
+  const toY = (v: number) => box.y + box.h - ((v - min) / (max - min || 1)) * box.h;
+  const parts = [
+    `<line x1="${box.x}" y1="${(box.y + box.h).toFixed(1)}" x2="${box.x + box.w}" y2="${(box.y + box.h).toFixed(1)}" stroke="${COLOURS.border}"/>`,
+  ];
+  series.forEach((points, slot) => {
+    const step = points.length > 1 ? box.w / (points.length - 1) : 0;
+    const runs: string[] = [];
+    let run: string[] = [];
+    points.forEach((v, i) => {
+      if (v === null) {
+        if (run.length) runs.push(run.join(" "));
+        run = [];
+      } else run.push(`${(box.x + i * step).toFixed(1)},${toY(v).toFixed(1)}`);
+    });
+    if (run.length) runs.push(run.join(" "));
+    for (const r of runs)
+      parts.push(
+        `<polyline points="${r}" fill="none" stroke="${SERIES[slot % SERIES.length]}" stroke-width="2" stroke-linejoin="round"/>`,
+      );
+  });
+  return parts.join("");
 }
 
 function drawConnection(c: BoardConnection, from: BoardItem, to: BoardItem, measure: Measure, step?: number): string {
@@ -339,6 +382,10 @@ function outlineLine(item: BoardItem): string[] {
       return [`- Link: ${linked(item.title)}${body ? ` — ${mdText(body)}` : ""}`];
     case "image":
       return [`- Picture${item.title ? `: ${mdText(item.title)}` : ""}`];
+    case "chart":
+      return [
+        `- Chart: ${mdText(item.title)}${item.meta ? ` · ${mdText(item.meta)}` : ""}${body ? ` — ${mdText(body)}` : ""}`,
+      ];
     default: {
       const [first = "", ...rest] = body.split("\n");
       return [`- Note: ${mdText(first)}`, ...rest.map((l) => (l.trim() ? `  ${mdText(l)}` : ""))];
@@ -377,7 +424,7 @@ export function boardJson(data: BoardExportData): string {
     {
       title: data.title,
       exportedAt: new Date().toISOString(),
-      cards: data.items.map(({ image, ...item }) => ({
+      cards: data.items.map(({ image, chart, ...item }) => ({
         ...item,
         // Pictures are referred to, not embedded: they can be large.
         hasPicture: item.type === "image" ? Boolean(image) : undefined,
@@ -427,12 +474,13 @@ interface Lookups {
   docInfo: Map<string, BoardDoc>;
   tasks: Map<string, TaskSummary>;
   pictures: Map<string, string | null>;
+  charts: Map<string, Pick<BoardItem, "title" | "body" | "meta" | "chart">>;
 }
 
 type Placement = Pick<BoardItem, "id" | "type" | "x" | "y" | "w" | "h" | "column">;
 
 /** A card's content, for drawing and listing. */
-function toItem(card: Card, base: Placement, { orgId, origin, docInfo, tasks, pictures }: Lookups): BoardItem {
+function toItem(card: Card, base: Placement, { orgId, origin, docInfo, tasks, pictures, charts }: Lookups): BoardItem {
   switch (card.type) {
     case "doc": {
       const info = docInfo.get(card.docId);
@@ -468,6 +516,10 @@ function toItem(card: Card, base: Placement, { orgId, origin, docInfo, tasks, pi
     }
     case "image":
       return { ...base, title: card.alt ?? "", body: "", image: pictures.get(card.id) ?? undefined };
+    case "chart": {
+      const chart = charts.get(card.id);
+      return chart ? { ...base, ...chart } : { ...base, title: "A chart you can't see", body: "" };
+    }
     default:
       return { ...base, color: card.color, title: card.title, body: "" };
   }
@@ -493,7 +545,8 @@ export async function gatherBoard(options: {
 
   const docIds = [...new Set(cards.flatMap((c) => (c.type === "doc" ? [c.docId] : [])))];
   const kanbanIds = [...new Set(cards.flatMap((c) => (c.type === "task" ? [c.kanbanId] : [])))];
-  const [previews, graph, taskLists, images] = await Promise.all([
+  const chartCards = cards.flatMap((c) => (c.type === "chart" ? [c] : []));
+  const [previews, graph, taskLists, images, chartList] = await Promise.all([
     docIds.length ? boardApi.cards(boardId, docIds).catch(() => []) : Promise.resolve([]),
     docsApi.graph(orgId).catch(() => null),
     Promise.all(kanbanIds.map((id) => kanbanApi.boardTasks(id).catch(() => [] as TaskSummary[]))),
@@ -502,12 +555,22 @@ export async function gatherBoard(options: {
         c.type === "image" ? [imageData(boardId, c.mediaId).then((data) => [c.id, data] as const)] : [],
       ),
     ),
+    chartCards.length
+      ? import("@/metrics/boardChartExport").then((m) =>
+          Promise.all(
+            chartCards.map((c) =>
+              m.chartCardItem(c.metricId, c.range ?? boardRange(doc)).then((item) => [c.id, item] as const),
+            ),
+          ),
+        )
+      : Promise.resolve([]),
   ]);
   const docInfo = new Map(previews.map((d) => [d.id, d]));
   const tasks = new Map(taskLists.flat().map((t) => [`${t.kanbanId}/${t.taskId}`, t]));
   const pictures = new Map(images);
 
-  const lookups: Lookups = { orgId, origin, docInfo, tasks, pictures };
+  const charts = new Map(chartList.flatMap(([id, item]) => (item ? [[id, item] as const] : [])));
+  const lookups: Lookups = { orgId, origin, docInfo, tasks, pictures, charts };
   const items: BoardItem[] = cards.map((card) => {
     const at = absolutePosition(card, byId);
     const size = sizes.get(card.id) ?? { w: card.w, h: card.h };

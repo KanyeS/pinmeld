@@ -479,6 +479,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metric-snapshots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    docId?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricSnapshotResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites": {
         parameters: {
             query?: never;
@@ -6546,6 +6585,609 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{orgId}/data-sources/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The kinds of data source this server can connect, and what each needs */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSourceKindResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's data sources (organisation Admins) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSourceResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Connect a data source */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDataSourceRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSourceResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a data source and the metrics on it */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Rename a data source, or change its settings or secrets */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDataSourceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSourceResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the data source can be reached with its settings */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSourceTestResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose which doc spaces can chart the data source */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DataSourceSpaces"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataSourceResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/usable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The data sources a doc space can chart: ?projectId= (none for General) */
+        get: {
+            parameters: {
+                query?: {
+                    projectId?: string;
+                };
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsableDataSourceResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/data-sources/{id}/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What can be queried on a data source, for the query builder: ?projectId=&search= */
+        get: {
+            parameters: {
+                query?: {
+                    projectId?: string;
+                    search?: string;
+                };
+                header?: never;
+                path: {
+                    orgId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatalogResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A doc space's metrics: ?projectId= (none for General) */
+        get: {
+            parameters: {
+                query?: {
+                    projectId?: string;
+                };
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Save a query on a data source as a metric */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateMetricRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{orgId}/metrics/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a query that isn't saved yet */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PreviewMetricRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QueryResultResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metrics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMetricRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/metrics/{id}/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The metric's numbers over a time range */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RangeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QueryResultResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metrics/{id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Freeze the metric's numbers now, for good */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RangeRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricSnapshotResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/docs/{docId}/site": {
         parameters: {
             query?: never;
@@ -7680,6 +8322,17 @@ export interface components {
             state: null | string;
             updates: string[];
         };
+        CatalogEntry: {
+            name: string;
+            description?: null | string;
+            kind?: null | string;
+        };
+        CatalogResponse: {
+            entries: components["schemas"]["CatalogEntry"][];
+            truncated: boolean;
+        };
+        /** @enum {unknown} */
+        ColumnType: "Time" | "Number" | "Text";
         ConnectKanbanTrackerRequest: {
             /** Format: uuid */
             connectionId: string;
@@ -7764,6 +8417,17 @@ export interface components {
             /** @default true */
             dismissable?: boolean;
         };
+        CreateDataSourceRequest: {
+            kind: string;
+            name: string;
+            settings?: null | {
+                [key: string]: string;
+            };
+            secrets?: null | {
+                [key: string]: string;
+            };
+            spaces?: null | components["schemas"]["DataSourceSpaces"];
+        };
         CreateDocRequest: {
             folder?: null | string;
             title: string;
@@ -7816,6 +8480,17 @@ export interface components {
             /** Format: uuid */
             featureId?: null | string;
         };
+        CreateMetricRequest: {
+            /** Format: uuid */
+            projectId?: null | string;
+            /** Format: uuid */
+            dataSourceId: string;
+            name: string;
+            description?: null | string;
+            query: components["schemas"]["JsonElement"];
+            view?: null | components["schemas"]["JsonElement"];
+            defaultRange?: null | string;
+        };
         CreateOrganizationRequest: {
             name: string;
             defaultRole?: null | components["schemas"]["Role"];
@@ -7857,6 +8532,40 @@ export interface components {
             closeIssueOnResolve?: boolean;
             /** @default false */
             postRepliesToIssue?: boolean;
+        };
+        DataSourceKindResponse: {
+            kind: string;
+            name: string;
+            fields: components["schemas"]["SettingFieldResponse"][];
+            rawQueryNeedsAdmin: boolean;
+            /** Format: int32 */
+            cacheSeconds: number;
+        };
+        DataSourceResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            name: string;
+            settings: {
+                [key: string]: string;
+            };
+            secretsSet: string[];
+            spaces: components["schemas"]["DataSourceSpaces"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSuccessAt: null | string;
+            /** Format: date-time */
+            lastErrorAt: null | string;
+            lastError: null | string;
+        };
+        DataSourceSpaces: {
+            general: boolean;
+            projectIds: string[];
+        };
+        DataSourceTestResponse: {
+            ok: boolean;
+            error: null | string;
         };
         DeletedDocResponse: {
             /** Format: uuid */
@@ -8179,6 +8888,8 @@ export interface components {
             sites?: boolean;
             /** @default false */
             siteMaps?: boolean;
+            /** @default false */
+            dataSources?: boolean;
             demo?: null | components["schemas"]["DemoInfo"];
         };
         FinishSiteMapRunRequest: {
@@ -8464,6 +9175,37 @@ export interface components {
             joinedAt: string;
             fullName?: null | string;
         };
+        MetricResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: null | string;
+            /** Format: uuid */
+            dataSourceId: string;
+            dataSourceName: string;
+            dataSourceKind: string;
+            name: string;
+            description: null | string;
+            query: components["schemas"]["JsonElement"];
+            view: components["schemas"]["JsonElement"];
+            defaultRange: string;
+            canEdit: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MetricSnapshotResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            metricId: null | string;
+            name: string;
+            view: components["schemas"]["JsonElement"];
+            result: components["schemas"]["QueryResultResponse"];
+            /** Format: date-time */
+            takenAt: string;
+        };
         MoveDocSpaceRequest: {
             /** Format: int32 */
             version: number;
@@ -8635,6 +9377,18 @@ export interface components {
             /** Format: int32 */
             expiresInSeconds: number;
         };
+        PreviewMetricRequest: {
+            /** Format: uuid */
+            projectId?: null | string;
+            /** Format: uuid */
+            dataSourceId: string;
+            query: components["schemas"]["JsonElement"];
+            range?: null | string;
+            /** Format: date-time */
+            from?: null | string;
+            /** Format: date-time */
+            to?: null | string;
+        };
         ProjectResponse: {
             /** Format: uuid */
             id: string;
@@ -8668,6 +9422,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             links: components["schemas"]["PublicDocLinkResponse"][];
+            snapshots: components["schemas"]["MetricSnapshotResponse"][];
         };
         PublicPageResponse: {
             pageUrl: string;
@@ -8709,6 +9464,27 @@ export interface components {
             state: string;
             comments: components["schemas"]["PullRequestCommentResponse"][];
         };
+        QueryResultResponse: {
+            columns: components["schemas"]["ResultColumnResponse"][];
+            rows: unknown[][];
+            markers: components["schemas"]["ResultMarker"][];
+            truncated: boolean;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int32 */
+            stepSeconds: number;
+            /** Format: date-time */
+            fetchedAt: string;
+        };
+        RangeRequest: {
+            range?: null | string;
+            /** Format: date-time */
+            from?: null | string;
+            /** Format: date-time */
+            to?: null | string;
+        };
         ReplyResponse: {
             /** Format: uuid */
             id: string;
@@ -8736,6 +9512,17 @@ export interface components {
             first: number;
             /** Format: int32 */
             count: number;
+        };
+        ResultColumnResponse: {
+            name: string;
+            type: components["schemas"]["ColumnType"];
+            unit: null | string;
+        };
+        ResultMarker: {
+            /** Format: int64 */
+            time: number;
+            label: string;
+            url?: null | string;
         };
         /** @enum {unknown} */
         Role: "Viewer" | "Commenter" | "Editor" | "Manager" | "Admin" | "Owner";
@@ -8784,6 +9571,14 @@ export interface components {
             schedule: components["schemas"]["SiteMapScheduleSettings"];
             login: components["schemas"]["SetSiteMapLoginRequest"];
             startUrl?: null | string;
+        };
+        SettingFieldResponse: {
+            name: string;
+            label: string;
+            secret: boolean;
+            required: boolean;
+            placeholder: null | string;
+            help: null | string;
         };
         ShareDocWithOrganizationRequest: {
             canEdit: boolean;
@@ -9404,6 +10199,15 @@ export interface components {
             accent?: null | string;
             docs?: null | components["schemas"]["DocTheme"];
         };
+        UpdateDataSourceRequest: {
+            name?: null | string;
+            settings?: null | {
+                [key: string]: string;
+            };
+            secrets?: null | {
+                [key: string]: string;
+            };
+        };
         UpdateDocRequest: {
             /** Format: int32 */
             version: number;
@@ -9430,6 +10234,7 @@ export interface components {
             kanban?: null | boolean;
             sites?: null | boolean;
             siteMaps?: null | boolean;
+            dataSources?: null | boolean;
         };
         UpdateInstall: {
             from: string;
@@ -9455,6 +10260,13 @@ export interface components {
         UpdateMeRequest: {
             preferredName?: null | string;
             emailNotifications?: null | boolean;
+        };
+        UpdateMetricRequest: {
+            name?: null | string;
+            description?: null | string;
+            query?: null | components["schemas"]["JsonElement"];
+            view?: null | components["schemas"]["JsonElement"];
+            defaultRange?: null | string;
         };
         UpdateNetworkAccessRequest: {
             allowedNetworks?: null | string[];
@@ -9526,6 +10338,14 @@ export interface components {
             installRequested: null | string;
             lastInstall: null | components["schemas"]["UpdateInstall"];
         };
+        UsableDataSourceResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            kindName: string;
+            name: string;
+            rawQueryNeedsAdmin: boolean;
+        };
         VersionResponse: {
             version: string;
         };
@@ -9571,6 +10391,9 @@ export type BoardCardsRequest = components['schemas']['BoardCardsRequest'];
 export type BoardDocCardResponse = components['schemas']['BoardDocCardResponse'];
 export type BoardMediaResponse = components['schemas']['BoardMediaResponse'];
 export type BoardStateResponse = components['schemas']['BoardStateResponse'];
+export type CatalogEntry = components['schemas']['CatalogEntry'];
+export type CatalogResponse = components['schemas']['CatalogResponse'];
+export type ColumnType = components['schemas']['ColumnType'];
 export type ConnectKanbanTrackerRequest = components['schemas']['ConnectKanbanTrackerRequest'];
 export type ConnectedAppResponse = components['schemas']['ConnectedAppResponse'];
 export type ConsoleEntry = components['schemas']['ConsoleEntry'];
@@ -9581,18 +10404,24 @@ export type CrawlerLogin = components['schemas']['CrawlerLogin'];
 export type CrawlerPagesResponse = components['schemas']['CrawlerPagesResponse'];
 export type CreateAccessRequest = components['schemas']['CreateAccessRequest'];
 export type CreateAnnouncementRequest = components['schemas']['CreateAnnouncementRequest'];
+export type CreateDataSourceRequest = components['schemas']['CreateDataSourceRequest'];
 export type CreateDocRequest = components['schemas']['CreateDocRequest'];
 export type CreateFeatureRequest = components['schemas']['CreateFeatureRequest'];
 export type CreateIntegrationRequest = components['schemas']['CreateIntegrationRequest'];
 export type CreateInvitationRequest = components['schemas']['CreateInvitationRequest'];
 export type CreateIssueRequest = components['schemas']['CreateIssueRequest'];
 export type CreateLiveAnnotationRequest = components['schemas']['CreateLiveAnnotationRequest'];
+export type CreateMetricRequest = components['schemas']['CreateMetricRequest'];
 export type CreateOrganizationRequest = components['schemas']['CreateOrganizationRequest'];
 export type CreatePersonalIssueRequest = components['schemas']['CreatePersonalIssueRequest'];
 export type CreateProjectRequest = components['schemas']['CreateProjectRequest'];
 export type CreateReplyRequest = components['schemas']['CreateReplyRequest'];
 export type CreateShareRequest = components['schemas']['CreateShareRequest'];
 export type CreateTrackerRequest = components['schemas']['CreateTrackerRequest'];
+export type DataSourceKindResponse = components['schemas']['DataSourceKindResponse'];
+export type DataSourceResponse = components['schemas']['DataSourceResponse'];
+export type DataSourceSpaces = components['schemas']['DataSourceSpaces'];
+export type DataSourceTestResponse = components['schemas']['DataSourceTestResponse'];
 export type DeletedDocResponse = components['schemas']['DeletedDocResponse'];
 export type DemoInfo = components['schemas']['DemoInfo'];
 export type DocActor = components['schemas']['DocActor'];
@@ -9655,6 +10484,8 @@ export type MarkReadRequest = components['schemas']['MarkReadRequest'];
 export type MeResponse = components['schemas']['MeResponse'];
 export type MediaResponse = components['schemas']['MediaResponse'];
 export type MemberResponse = components['schemas']['MemberResponse'];
+export type MetricResponse = components['schemas']['MetricResponse'];
+export type MetricSnapshotResponse = components['schemas']['MetricSnapshotResponse'];
 export type MoveDocSpaceRequest = components['schemas']['MoveDocSpaceRequest'];
 export type MoveFolderRequest = components['schemas']['MoveFolderRequest'];
 export type MyOrganization = components['schemas']['MyOrganization'];
@@ -9673,6 +10504,7 @@ export type PerformanceResponse = components['schemas']['PerformanceResponse'];
 export type PerformanceStatsResponse = components['schemas']['PerformanceStatsResponse'];
 export type PersonResponse = components['schemas']['PersonResponse'];
 export type PresenceTicketResponse = components['schemas']['PresenceTicketResponse'];
+export type PreviewMetricRequest = components['schemas']['PreviewMetricRequest'];
 export type ProjectResponse = components['schemas']['ProjectResponse'];
 export type PublicCommentResponse = components['schemas']['PublicCommentResponse'];
 export type PublicDocLinkResponse = components['schemas']['PublicDocLinkResponse'];
@@ -9682,9 +10514,13 @@ export type PublicReplyResponse = components['schemas']['PublicReplyResponse'];
 export type PublicShareResponse = components['schemas']['PublicShareResponse'];
 export type PullRequestCommentResponse = components['schemas']['PullRequestCommentResponse'];
 export type PullRequestPageResponse = components['schemas']['PullRequestPageResponse'];
+export type QueryResultResponse = components['schemas']['QueryResultResponse'];
+export type RangeRequest = components['schemas']['RangeRequest'];
 export type ReplyResponse = components['schemas']['ReplyResponse'];
 export type ReserveKeysRequest = components['schemas']['ReserveKeysRequest'];
 export type ReservedKeysResponse = components['schemas']['ReservedKeysResponse'];
+export type ResultColumnResponse = components['schemas']['ResultColumnResponse'];
+export type ResultMarker = components['schemas']['ResultMarker'];
 export type Role = components['schemas']['Role'];
 export type SaveSignInProviderRequest = components['schemas']['SaveSignInProviderRequest'];
 export type SaveTrackerAppRequest = components['schemas']['SaveTrackerAppRequest'];
@@ -9695,6 +10531,7 @@ export type SetRoleRequest = components['schemas']['SetRoleRequest'];
 export type SetSiteMapLoginRequest = components['schemas']['SetSiteMapLoginRequest'];
 export type SetSiteMapRouteRulesRequest = components['schemas']['SetSiteMapRouteRulesRequest'];
 export type SetSiteMapServerRequest = components['schemas']['SetSiteMapServerRequest'];
+export type SettingFieldResponse = components['schemas']['SettingFieldResponse'];
 export type ShareDocWithOrganizationRequest = components['schemas']['ShareDocWithOrganizationRequest'];
 export type ShareResponse = components['schemas']['ShareResponse'];
 export type SharedDocResponse = components['schemas']['SharedDocResponse'];
@@ -9760,6 +10597,7 @@ export type TrackerStatusResponse = components['schemas']['TrackerStatusResponse
 export type UpdateAnnotationRequest = components['schemas']['UpdateAnnotationRequest'];
 export type UpdateAnnouncementRequest = components['schemas']['UpdateAnnouncementRequest'];
 export type UpdateAppearanceRequest = components['schemas']['UpdateAppearanceRequest'];
+export type UpdateDataSourceRequest = components['schemas']['UpdateDataSourceRequest'];
 export type UpdateDocRequest = components['schemas']['UpdateDocRequest'];
 export type UpdateDocThemeRequest = components['schemas']['UpdateDocThemeRequest'];
 export type UpdateFeatureRequest = components['schemas']['UpdateFeatureRequest'];
@@ -9768,6 +10606,7 @@ export type UpdateInstall = components['schemas']['UpdateInstall'];
 export type UpdateIntegrationRequest = components['schemas']['UpdateIntegrationRequest'];
 export type UpdateKanbanSettingsRequest = components['schemas']['UpdateKanbanSettingsRequest'];
 export type UpdateMeRequest = components['schemas']['UpdateMeRequest'];
+export type UpdateMetricRequest = components['schemas']['UpdateMetricRequest'];
 export type UpdateNetworkAccessRequest = components['schemas']['UpdateNetworkAccessRequest'];
 export type UpdateOrganizationRequest = components['schemas']['UpdateOrganizationRequest'];
 export type UpdateOrganizationStorageLimitRequest = components['schemas']['UpdateOrganizationStorageLimitRequest'];
@@ -9779,6 +10618,7 @@ export type UpdateTrackerRequest = components['schemas']['UpdateTrackerRequest']
 export type UpdateUpdatesRequest = components['schemas']['UpdateUpdatesRequest'];
 export type UpdaterStatus = components['schemas']['UpdaterStatus'];
 export type UpdatesResponse = components['schemas']['UpdatesResponse'];
+export type UsableDataSourceResponse = components['schemas']['UsableDataSourceResponse'];
 export type VersionResponse = components['schemas']['VersionResponse'];
 export type $defs = Record<string, never>;
 export interface operations {

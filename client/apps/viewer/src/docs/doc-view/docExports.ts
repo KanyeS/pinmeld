@@ -3,7 +3,7 @@ import { extractLinks } from "@pinmeld/docs/docMarkdown";
 import { publicOrigin } from "@pinmeld/docs/host";
 import type { DocSession } from "../collab";
 import { type DocInfo, type DocTree, docPath } from "../docsApi";
-import { resolveLink } from "../links";
+import { resolveLink, spaceOf } from "../links";
 import { loadComment } from "./comments";
 import { commentChipLabel } from "./docViewText";
 import { loadTask, taskHref } from "./taskLinks";
@@ -19,6 +19,8 @@ export async function exportContext(
   tree: DocTree,
   text: string,
   people: Map<string, string>,
+  /** The doc being exported, for its charts: they're found by name in its space. */
+  docId?: string,
 ): Promise<ExportContext> {
   const origin = publicOrigin();
   const links = extractLinks(text);
@@ -33,6 +35,12 @@ export async function exportContext(
       tasks.set(key, task ? { title: task.title, url: origin + taskHref(task) } : null);
     }),
   ]);
+  const charts =
+    docId && links.some((l) => l.metric || l.snapshotId)
+      ? await import("@/metrics/docChartExport").then((m) =>
+          m.loadDocCharts({ orgId, projectId: spaceOf(tree, docId) }, docId, links),
+        )
+      : null;
   return {
     doc: (link) => {
       const doc = resolveLink(tree.docs, link);
@@ -41,6 +49,7 @@ export async function exportContext(
     comment: (id) => ({ label: comments.get(id) || "Comment", url: `${origin}/comments/${id}` }),
     task: (key) => tasks.get(key) ?? null,
     person: (id) => people.get(id),
+    chart: (link) => charts?.(link) ?? null,
   };
 }
 
@@ -60,7 +69,13 @@ export async function exportDoc(
   const text = session.text.toString();
   const [exporter, context] = await Promise.all([
     import("@pinmeld/docs/docExport"),
-    exportContext(orgId, tree, text, new Map((info.people ?? []).map((p) => [p.id.toLowerCase(), p.displayName]))),
+    exportContext(
+      orgId,
+      tree,
+      text,
+      new Map((info.people ?? []).map((p) => [p.id.toLowerCase(), p.displayName])),
+      session.docId,
+    ),
   ]);
   const { title } = info;
   switch (format) {

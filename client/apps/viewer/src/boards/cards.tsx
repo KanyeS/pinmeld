@@ -3,7 +3,16 @@ import { renderMarkdown } from "@pinmeld/docs/reading";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Handle, type Node, type NodeProps, NodeResizer, Position } from "@xyflow/react";
-import { ExternalLink, ImageOff, Maximize2, MessageSquare, Minimize2, Palette, SquareKanban } from "lucide-react";
+import {
+  ExternalLink,
+  ImageOff,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Palette,
+  Pencil,
+  SquareKanban,
+} from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
 import { DocSession } from "@/docs/collab";
@@ -18,12 +27,17 @@ import { Avatars } from "@/kanban/pickers";
 import { DueChip, PriorityIcon, TypeIcon } from "@/kanban/TaskCard";
 import { lookupPeople } from "@/lib/api";
 import { navigate } from "@/lib/router";
+import { readView } from "@/metrics/chartModel";
+import { MetricChart } from "@/metrics/MetricChart";
+import { MetricEditor } from "@/metrics/MetricEditor";
+import { metricQueries, RANGES, rangeName } from "@/metrics/metricsApi";
 import type { BoardDoc } from "./boardApi";
 import { useBoard } from "./boardContext";
 import {
   addCard,
   CARD_SIZES,
   type Card,
+  type ChartCard,
   type ColumnCard,
   type DocCard,
   EXPANDED_DOC_SIZE,
@@ -36,6 +50,7 @@ import {
   type TaskCard,
   updateCard,
 } from "./boardModel";
+import { useBoardRange } from "./boardRange";
 import { setText, shiftPosition } from "./noteText";
 
 /** What a card's node carries: the card as stored. */
@@ -589,6 +604,78 @@ export function TaskCardNode({ id, data, selected }: NodeProps<CardNode>) {
   );
 }
 
+/* ------------------------------------------------------------------ charts of metrics */
+
+export function ChartCardNode({ id, data, selected }: NodeProps<CardNode>) {
+  const card = data.card as ChartCard;
+  const { doc, canEdit, orgId, tree, boardId } = useBoard();
+  const boardRange = useBoardRange(doc);
+  const range = card.range ?? boardRange;
+  const metric = useQuery(metricQueries.metric(card.metricId));
+  const result = useQuery({ ...metricQueries.result(card.metricId, range), enabled: metric.isSuccess });
+  const [editing, setEditing] = useState(false);
+  const view = useMemo(() => readView(metric.data?.view), [metric.data?.view]);
+
+  return (
+    <Frame id={id} selected={selected} minWidth={220} minHeight={140}>
+      <div className="flex h-full flex-col gap-2 p-3">
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium" title={metric.data?.description ?? undefined}>
+            {metric.data?.name ?? (metric.isError ? "Chart" : "Loading…")}
+          </span>
+          {canEdit ? (
+            <select
+              className="nodrag rounded border-none bg-transparent text-xs text-muted-foreground hover:bg-muted"
+              value={card.range ?? ""}
+              title="The time this chart shows"
+              onChange={(e) => updateCard(doc, id, { range: e.target.value || undefined })}
+            >
+              <option value="">{rangeName(boardRange)} (board)</option>
+              {RANGES.map((r) => (
+                <option key={r} value={r}>
+                  {rangeName(r)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-xs text-muted-foreground">{rangeName(range)}</span>
+          )}
+          {canEdit && metric.data?.canEdit && (
+            <button
+              type="button"
+              className="nodrag rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              title="Change the chart"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil className="size-3.5" />
+            </button>
+          )}
+        </div>
+        <div className="min-h-0 flex-1">
+          {metric.isError ? (
+            <p className="text-sm text-muted-foreground">This chart was deleted, or you can't see it.</p>
+          ) : result.data ? (
+            <MetricChart result={result.data} view={view} />
+          ) : result.error ? (
+            <p className="text-sm text-destructive">{result.error.message}</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          )}
+        </div>
+      </div>
+      {editing && metric.data && (
+        <MetricEditor
+          space={{ orgId, projectId: spaceOf(tree, boardId) }}
+          metric={metric.data}
+          open={editing}
+          onOpenChange={setEditing}
+          onSaved={() => void result.refetch()}
+        />
+      )}
+    </Frame>
+  );
+}
+
 /* ------------------------------------------------------------------ comments linked from docs */
 
 export function CommentNodeView({ data }: NodeProps<CommentNode>) {
@@ -614,5 +701,6 @@ export const nodeTypes = {
   link: LinkCardNode,
   column: ColumnCardNode,
   task: TaskCardNode,
+  chart: ChartCardNode,
   comment: CommentNodeView,
 };

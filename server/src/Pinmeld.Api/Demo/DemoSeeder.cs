@@ -299,6 +299,7 @@ internal sealed partial class DemoSeeder(
             5. Link a doc to a comment with `[[` and pick one.
             6. See [[Everything a doc can do]], and the docs laid out on the [[Demo map]] board.
             7. Look round the [[Practice shop site map]]: every page of the practice shop, and what's wrong on each.
+            8. See live charts on the [[Shop dashboard]] board and in the [[Weekly shop report]] (sample data).
 
             How does each feature work? The [[Pinmeld guide]] has a doc for each one.
 
@@ -344,6 +345,7 @@ internal sealed partial class DemoSeeder(
         AddBoard(practice, welcome, checkout, roadmap, now);
         var guide = AddGuideDocs(now);
         await AddShopMapAsync(now, ct);
+        AddCharts(now);
         await db.SaveChangesAsync(ct);
 
         foreach (var doc in await db.Docs.Where(d => d.OrganizationId == DemoPolicy.OrganizationId).ToListAsync(ct))

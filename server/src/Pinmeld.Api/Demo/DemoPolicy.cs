@@ -44,6 +44,8 @@ public sealed partial class DemoPolicy
     /// <summary>Visitors look round the sample site map; they don't send crawls (theirs or the server's) round other sites.</summary>
     public const string SiteMapsRefused = "Mapping sites is turned off in the demo. Look round the practice shop's site map instead.";
 
+    public const string DataSourcesRefused = "Connecting data sources is turned off in the demo. Chart the sample data instead.";
+
     public const string DrawingRefused = "Freehand drawing is turned off in the demo.";
 
     private readonly TimeProvider _clock;

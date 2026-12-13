@@ -7,8 +7,16 @@ import { drawSelection, dropCursor, EditorView, keymap, placeholder } from "@cod
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import * as Y from "yjs";
 import { commentUrlPattern, parseLink } from "./docMarkdown";
-import { linkCompletion, mentionCompletion, taskCompletion } from "./editor/completions";
-import { commentChips, linkMarks, mentionChips, openModifier, tagMarks, taskChips } from "./editor/decorations";
+import { linkCompletion, mentionCompletion, metricCompletion, taskCompletion } from "./editor/completions";
+import {
+  chartChips,
+  commentChips,
+  linkMarks,
+  mentionChips,
+  openModifier,
+  tagMarks,
+  taskChips,
+} from "./editor/decorations";
 import { diagramPreviews } from "./editor/diagramPreview";
 import type { DocEditor, EditorHooks, EditorSession } from "./editor/hooks";
 import { obsidianStyle, theme } from "./editor/theme";
@@ -55,7 +63,7 @@ export function createEditor(parent: HTMLElement, session: EditorSession, hooks:
         // typing, such as a collaborator's arriving, restarts that wait (and cancels a lookup in progress), so a short
         // wait still finishes between the batches of others' edits, which arrive about every 250 ms.
         autocompletion({
-          override: [taskCompletion(hooks), linkCompletion(hooks), mentionCompletion(hooks)],
+          override: [taskCompletion(hooks), metricCompletion(hooks), linkCompletion(hooks), mentionCompletion(hooks)],
           icons: false,
           activateOnTypingDelay: 40,
         }),
@@ -63,6 +71,7 @@ export function createEditor(parent: HTMLElement, session: EditorSession, hooks:
         tagMarks,
         commentChips(hooks),
         taskChips(hooks),
+        chartChips(),
         mentionChips(hooks),
         diagramPreviews({ toBoard: hooks.diagramToBoard }),
         events.extension,

@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using Pinmeld.Api.Demo;
+using Pinmeld.Api.Features.Docs;
+using Pinmeld.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Features.Media;
 using Pinmeld.Domain.Settings;
 using Pinmeld.Tests.Features;
@@ -456,6 +459,46 @@ public sealed class DemoTests(DemoApiFactory factory)
         {
             Assert.Contains(tags, t => t.Tag == tag && t.Icon is not null && t.Color is not null);
         }
+    }
+
+    [Fact]
+    public async Task Visitors_see_live_and_frozen_sample_charts_and_make_their_own()
+    {
+        var (visitor, _) = await VisitorAsync();
+        var org = DemoPolicy.OrganizationId;
+        using var list = await visitor.GetAsync(new Uri($"/api/orgs/{org}/metrics?projectId={DemoPolicy.ProductId}", UriKind.Relative));
+        var metrics = await list.ReadAsync<List<MetricDto>>();
+        Assert.Equal(["Checkout errors", "Orders", "Page time (p95)", "Shop traffic"], metrics.Select(m => m.Name).Order(StringComparer.Ordinal));
+
+        // Live, with the sample shop's releases marked.
+        var traffic = metrics.Single(m => m.Name == "Shop traffic");
+        using (var answer = await visitor.PostJsonAsync($"/api/metrics/{traffic.Id}/query", new { range = "7d" }))
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+            Assert.Equal(3, json.RootElement.GetProperty("columns").GetArrayLength());
+            Assert.InRange(json.RootElement.GetProperty("markers").GetArrayLength(), 1, 3);
+        }
+
+        // The report's frozen chart.
+        using var tree = await visitor.GetAsync(new Uri($"/api/orgs/{org}/docs", UriKind.Relative));
+        var docs = (await tree.ReadAsync<DocTreeDto>()).Docs;
+        Assert.Contains(docs, d => d.Title == DemoSeeder.DashboardTitle && d.Kind == "board");
+        var report = Assert.Single(docs, d => d.Title == DemoSeeder.ReportTitle);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PinmeldDbContext>();
+            var snapshot = await db.MetricSnapshots.SingleAsync(s => s.OrganizationId == org);
+            var text = await scope.ServiceProvider.GetRequiredService<DocText>().ReadAsync(report.Id, default);
+            Assert.Contains($"![[snapshot:{snapshot.Id}]]", text, StringComparison.Ordinal);
+            using var frozen = await visitor.GetAsync(new Uri($"/api/metric-snapshots/{snapshot.Id}", UriKind.Relative));
+            Assert.Equal("Orders, last week", (await frozen.ReadAsync<SnapshotDto>()).Name);
+        }
+
+        using var made = await visitor.PostJsonAsync($"/api/orgs/{org}/metrics", new
+        {
+            projectId = DemoPolicy.ProductId, dataSourceId = traffic.DataSourceId, name = $"Mine {Guid.NewGuid():N}", query = new { series = "orders" },
+        });
+        Assert.Equal(HttpStatusCode.Created, made.StatusCode);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Auditing;
+using Pinmeld.Domain.DataSources;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Issues;
@@ -65,6 +66,14 @@ public sealed class PinmeldDbContext(DbContextOptions<PinmeldDbContext> options)
     public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<Integration> Integrations => Set<Integration>();
+
+    public DbSet<DataSource> DataSources => Set<DataSource>();
+
+    public DbSet<DataSourceShare> DataSourceShares => Set<DataSourceShare>();
+
+    public DbSet<Metric> Metrics => Set<Metric>();
+
+    public DbSet<MetricSnapshot> MetricSnapshots => Set<MetricSnapshot>();
 
     public DbSet<Announcement> Announcements => Set<Announcement>();
 

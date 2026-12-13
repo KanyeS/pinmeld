@@ -39,6 +39,9 @@ public enum Feature
 
     /// <summary>Site maps: the pages of a site reachable by its links, found by the extension in the person's browser. Needs docs.</summary>
     SiteMaps,
+
+    /// <summary>Data sources and charts: Prometheus and other sources charted live in docs and on boards. Needs docs.</summary>
+    DataSources,
 }
 
 /// <summary>
@@ -70,6 +73,8 @@ public sealed class FeatureOptions
 
     public bool SiteMaps { get; set; } = true;
 
+    public bool DataSources { get; set; } = true;
+
     public bool this[Feature feature] => feature switch
     {
         Feature.Docs => Docs,
@@ -82,6 +87,7 @@ public sealed class FeatureOptions
         Feature.Kanban => Kanban,
         Feature.Sites => Sites,
         Feature.SiteMaps => SiteMaps,
+        Feature.DataSources => DataSources,
         _ => true,
     };
 }
@@ -194,8 +200,10 @@ public sealed class FeatureSwitches(IOptions<FeatureOptions> options, IServiceSc
 /// <param name="Kanban">On only while docs are on too: kanbans are docs.</param>
 /// <param name="Sites">On only while docs are on too: hosted sites are docs.</param>
 /// <param name="SiteMaps">On only while docs are on too: site maps are docs.</param>
+/// <param name="DataSources">On only while docs are on too: charts live in docs and on boards.</param>
 public sealed record FeaturesResponse(
-    bool Docs, bool LiveCursors, bool Mcp, bool BugContext, bool IssueTrackers, bool Sharing, bool Boards = false, bool Kanban = false, bool Sites = false, bool SiteMaps = false)
+    bool Docs, bool LiveCursors, bool Mcp, bool BugContext, bool IssueTrackers, bool Sharing, bool Boards = false, bool Kanban = false, bool Sites = false, bool SiteMaps = false,
+    bool DataSources = false)
 {
     /// <summary>Set on a demo server: what it allows and when it resets. Null otherwise.</summary>
     public Demo.DemoInfo? Demo { get; init; }
@@ -204,7 +212,8 @@ public sealed record FeaturesResponse(
         new(states[Feature.Docs].Enabled, states[Feature.LiveCursors].Enabled, states[Feature.Mcp].Enabled,
             states[Feature.BugContext].Enabled, states[Feature.IssueTrackers].Enabled, states[Feature.Sharing].Enabled,
             states[Feature.Boards].Enabled && states[Feature.Docs].Enabled, states[Feature.Kanban].Enabled && states[Feature.Docs].Enabled,
-            states[Feature.Sites].Enabled && states[Feature.Docs].Enabled, states[Feature.SiteMaps].Enabled && states[Feature.Docs].Enabled);
+            states[Feature.Sites].Enabled && states[Feature.Docs].Enabled, states[Feature.SiteMaps].Enabled && states[Feature.Docs].Enabled,
+            states[Feature.DataSources].Enabled && states[Feature.Docs].Enabled);
 }
 
 internal static class FeatureSwitchExtensions
@@ -230,6 +239,8 @@ internal static class FeatureSwitchExtensions
                 : path.StartsWithSegments("/sites", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/sites", StringComparison.OrdinalIgnoreCase)
                     || IsDocPart(path, "site") ? [[Feature.Docs], [Feature.Sites]]
                 : path.StartsWithSegments("/api/sitemaps", StringComparison.OrdinalIgnoreCase) || IsDocPart(path, "sitemap") ? [[Feature.Docs], [Feature.SiteMaps]]
+                : path.StartsWithSegments("/api/metrics", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/metric-snapshots", StringComparison.OrdinalIgnoreCase)
+                    || IsOrgPart(path, "metrics") || IsOrgPart(path, "data-sources") ? [[Feature.Docs], [Feature.DataSources]]
                 : path.StartsWithSegments("/api/kanbans", StringComparison.OrdinalIgnoreCase) && (path.Value ?? "").Contains("/tracker", StringComparison.OrdinalIgnoreCase)
                     ? [[Feature.Docs], [Feature.Kanban], [Feature.IssueTrackers]]
                 : path.StartsWithSegments("/api/kanbans", StringComparison.OrdinalIgnoreCase) || IsOrgPart(path, "tasks") ? [[Feature.Docs], [Feature.Kanban]]
@@ -284,6 +295,7 @@ internal static class FeatureSwitchExtensions
         Feature.Kanban => "Kanban boards",
         Feature.Sites => "Hosted sites",
         Feature.SiteMaps => "Site maps",
+        Feature.DataSources => "Data sources and charts",
         _ => feature.ToString(),
     };
 

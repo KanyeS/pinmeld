@@ -68,4 +68,13 @@ public sealed class DocMarkdownTests
         Assert.True(DocPaths.IsWithin("Research/Interviews", "research"));
         Assert.False(DocPaths.IsWithin("Researchers", "Research"));
     }
+
+    [Fact]
+    public void Charts_are_not_links_to_docs()
+    {
+        var id = Guid.NewGuid();
+        var (links, _) = DocMarkdown.Extract($"![[metric:Signups@30d]] ![[snapshot:{id}|frozen]] [[Roadmap]] `![[snapshot:{Guid.NewGuid()}]]`");
+        Assert.Equal("Roadmap", Assert.Single(links).Target);
+        Assert.Equal([id], DocMarkdown.SnapshotIds($"![[snapshot:{id}]] again ![[snapshot:{id.ToString().ToUpperInvariant()}]] ![[snapshot:nope]]"));
+    }
 }
