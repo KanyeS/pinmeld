@@ -38,6 +38,10 @@ understands. [Everything a doc can do](https://demo.pinmeld.online/orgs/0193d000
   link see the name, not the board or the doc.
 - `![[metric:Signups]]` draws a live chart, and `![[table:…]]` or `![[schema:…]]` a database's tables (see
   [Data sources and charts](17-data-sources.md)). `![[figma:…]]` shows a Figma frame: paste its address (see [Figma](18-figma.md)).
+- `![[feed:https://example.com/feed.xml]]` shows an RSS or Atom feed's five newest entries; add `@10` to the end for ten
+  (up to 50), and `|Name` to give it a name of its own. The address of a blog's page works too, if the page names its
+  feed. Pinmeld reads the feed for you, at most every 15 minutes, and only from addresses on the public internet; people
+  reading a shared link see a link to the feed. Without the `!`, it's just a link. (Feeds aren't shown on this demo.)
 - `[[comment:…]]` embeds a page comment as a card: type `[[` and pick one, or paste a comment's link. The comment then
   lists the doc under **Docs that link**.
 - `[[task:DEMO-1]]` links a kanban task and shows its title and status.

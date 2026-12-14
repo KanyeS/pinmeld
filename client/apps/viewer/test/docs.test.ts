@@ -51,6 +51,32 @@ describe("doc links and tags (same rules as the server)", () => {
     );
   });
 
+  it("parses feeds: http and https only, with an optional number of entries, and never as docs", () => {
+    const [a, b] = extractLinks(
+      "![[feed:https://example.com/feed.xml]] and [[feed: http://blog.example.org/rss?tag=a@b@12 |the blog]]",
+    );
+    expect([a?.feed, a?.embed, a?.target]).toEqual([{ url: "https://example.com/feed.xml", count: 5 }, true, null]);
+    expect([b?.feed, b?.alias, b?.embed]).toEqual([
+      { url: "http://blog.example.org/rss?tag=a@b", count: 12 },
+      "the blog",
+      false,
+    ]);
+    expect(
+      extractLinks(
+        "![[feed:javascript:alert(1)]] ![[feed:not a url]] ![[feed:https://x.test/f@0]] ![[feed:https://x.test/f@51]]",
+      ),
+    ).toEqual([]);
+    const context = {
+      doc: () => null,
+      comment: () => ({ label: "", url: "" }),
+      task: () => null,
+      person: () => undefined,
+    };
+    expect(portableMarkdown("![[feed:https://example.com/feed.xml@3|News]]", context as never)).toBe(
+      "Feed: [News](https://example.com/feed.xml)",
+    );
+  });
+
   it("parses task links, by key in capitals", () => {
     const [a, b] = extractLinks("Ships with [[task:wp-1]] and [[task:WEB-12|the copy]]; not [[task:nope]]");
     expect([a?.taskKey, a?.target, a?.commentId]).toEqual(["WP-1", null, null]);
@@ -130,6 +156,20 @@ describe("reading view", () => {
     expect(html).toContain('data-task-key="WEB-13">the copy</a>');
   });
 
+  it("shows ![[feed:…]] as a placeholder for its entries, holding a link to the feed", () => {
+    const html = render(
+      '![[feed:https://example.com/feed.xml?a=1&b="x"@3|News]] and [[feed:https://example.com/atom]]',
+    );
+    expect(html).toContain(
+      '<span class="doc-feed-embed" data-feed-url="https://example.com/feed.xml?a=1&amp;b=&quot;x&quot;" data-feed-count="3" data-title="News">',
+    );
+    expect(html.match(/data-feed-url/g)).toHaveLength(1);
+    expect(html).toContain(
+      '<a class="doc-feed-link" href="https://example.com/atom" target="_blank" rel="noopener noreferrer">https://example.com/atom</a>',
+    );
+    expect(html).not.toContain("data-create");
+  });
+
   it("shows ![[figma:…]] as a placeholder for the frame, holding a link to it in Figma", () => {
     const html = render("![[figma:AbCdEf1234567890/1:2|Cart]] and [[figma:AbCdEf1234567890/1:3]]");
     expect(html).toContain(
@@ -173,6 +213,12 @@ describe("public docs (guests on a share link)", () => {
     expect(html).not.toContain("doc-tag");
     expect(html).toContain("#launch");
     expect(html).not.toContain("the bug");
+  });
+
+  it("shows a feed as a link to it: the server reads feeds only for people in the organisation", () => {
+    const html = render("![[feed:https://example.com/feed.xml|News]]");
+    expect(html).toContain('<a class="doc-feed-link" href="https://example.com/feed.xml"');
+    expect(html).not.toContain("data-feed-url");
   });
 
   it("shows an embedded board as a link, never its picture", () => {

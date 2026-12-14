@@ -123,6 +123,69 @@
 .doc-reading .doc-figma-unavailable a {
   text-decoration-style: dashed;
 }
+/* ![[feed:…]]: an RSS or Atom feed's newest entries, in a frame with the feed's name leading to its site. */
+.doc-reading .doc-feed-embed {
+  display: block;
+  margin: 0.6em 0;
+}
+.doc-reading .doc-feed {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.doc-reading .doc-feed-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  padding: 0.5em 0.75em;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted, #f4f4f5);
+  font-size: 0.9em;
+}
+.doc-reading .doc-feed-head a {
+  font-weight: 600;
+}
+.doc-reading .doc-feed-head .doc-feed-kind {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 0.85em;
+}
+.doc-reading ul.doc-feed-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.doc-reading ul.doc-feed-items > li {
+  margin: 0;
+  padding: 0.5em 0.75em;
+}
+.doc-reading ul.doc-feed-items > li + li {
+  border-top: 1px solid var(--border);
+}
+.doc-reading .doc-feed-title {
+  font-weight: 500;
+}
+.doc-reading .doc-feed-date {
+  margin-left: 0.5em;
+  color: var(--muted-foreground);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.doc-reading .doc-feed-summary {
+  display: block;
+  margin-top: 0.15em;
+  color: var(--muted-foreground);
+  font-size: 0.9em;
+  line-height: 1.45;
+}
+.doc-reading .doc-feed-empty {
+  padding: 0.5em 0.75em;
+  color: var(--muted-foreground);
+  font-size: 0.9em;
+}
+.doc-reading .doc-feed-unavailable a {
+  text-decoration-style: dashed;
+}
 .doc-reading .doc-board-embed {
   display: block;
   margin: 0.6em 0;

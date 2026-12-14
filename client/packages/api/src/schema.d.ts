@@ -692,6 +692,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{orgId}/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An RSS or Atom feed's newest entries, as plain text, for a doc (![[feed:…]]): ?url= (a feed, or a page that names one) */
+        get: {
+            parameters: {
+                query?: {
+                    url?: string;
+                };
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FeedResponse"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metric-snapshots/{id}": {
         parameters: {
             query?: never;
@@ -10151,6 +10200,19 @@ export interface components {
             figma?: boolean;
             demo?: null | components["schemas"]["DemoInfo"];
         };
+        FeedItemResponse: {
+            title: null | string;
+            link: null | string;
+            /** Format: date-time */
+            published: null | string;
+            summary: null | string;
+        };
+        FeedResponse: {
+            url: string;
+            title: null | string;
+            link: null | string;
+            items: components["schemas"]["FeedItemResponse"][];
+        };
         FigmaAvailableFrameResponse: {
             nodeId: string;
             name: string;
@@ -10823,6 +10885,14 @@ export interface components {
             from?: null | string;
             /** Format: date-time */
             to?: null | string;
+        };
+        ProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
         };
         ProjectResponse: {
             /** Format: uuid */
@@ -12044,6 +12114,8 @@ export type FeatureResponse = components['schemas']['FeatureResponse'];
 export type FeatureSettingResponse = components['schemas']['FeatureSettingResponse'];
 export type FeatureSource = components['schemas']['FeatureSource'];
 export type FeaturesResponse = components['schemas']['FeaturesResponse'];
+export type FeedItemResponse = components['schemas']['FeedItemResponse'];
+export type FeedResponse = components['schemas']['FeedResponse'];
 export type FigmaAvailableFrameResponse = components['schemas']['FigmaAvailableFrameResponse'];
 export type FigmaConnectionResponse = components['schemas']['FigmaConnectionResponse'];
 export type FigmaDesignResponse = components['schemas']['FigmaDesignResponse'];
@@ -12111,6 +12183,7 @@ export type PerformanceStatsResponse = components['schemas']['PerformanceStatsRe
 export type PersonResponse = components['schemas']['PersonResponse'];
 export type PresenceTicketResponse = components['schemas']['PresenceTicketResponse'];
 export type PreviewMetricRequest = components['schemas']['PreviewMetricRequest'];
+export type ProblemDetails = components['schemas']['ProblemDetails'];
 export type ProjectResponse = components['schemas']['ProjectResponse'];
 export type PublicCommentResponse = components['schemas']['PublicCommentResponse'];
 export type PublicDocLinkResponse = components['schemas']['PublicDocLinkResponse'];
