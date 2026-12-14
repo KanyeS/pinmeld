@@ -1087,3 +1087,278 @@ a.design-chip {
   color: var(--primary);
   text-decoration: none;
 }
+/* Docked: against the right-hand side of the window, top to bottom; the page is narrowed to make room (dock.ts). */
+.panel.docked {
+  width: 400px;
+  height: 100vh;
+  max-height: 100vh;
+  border-radius: 0;
+  box-shadow:
+    -12px 0 32px -20px rgb(0 0 0 / 0.35),
+    -1px 0 0 color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+/* The Claude tab, floating: a little wider, and a fixed height so the message box stays at the bottom. */
+.panel.chat:not(.docked) {
+  width: 420px;
+  height: min(75vh, 640px);
+}
+.panel.chat {
+  overflow: hidden;
+}
+.claude {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.claude-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px;
+}
+.claude-empty {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.claude-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+button.claude-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 10px;
+  border-color: color-mix(in oklch, var(--primary) 30%, transparent);
+  background: color-mix(in oklch, var(--primary) 8%, transparent);
+  color: var(--foreground);
+}
+button.claude-chip:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.claude-you {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.claude-says {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.claude-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.claude-action {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in oklch, var(--primary) 30%, transparent);
+  background: color-mix(in oklch, var(--primary) 6%, transparent);
+}
+.claude-action strong {
+  font-size: 12px;
+  color: var(--primary);
+}
+:host(.dark) .claude-action strong {
+  color: color-mix(in oklch, var(--primary) 55%, white);
+}
+.claude-draft {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.claude-quick {
+  flex-wrap: wrap;
+}
+.claude-quick button {
+  font-size: 12px;
+}
+.claude-thinking {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.claude-thinking .spinner {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: improve-spin 0.8s linear infinite;
+}
+.claude-compose {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.claude-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 4px 4px 4px 2px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+.claude-input textarea {
+  flex: 1;
+  resize: none;
+  max-height: 140px;
+  field-sizing: content;
+  border: none;
+  background: transparent;
+}
+.claude-input textarea:focus-visible {
+  box-shadow: none;
+}
+.claude-input:focus-within {
+  box-shadow: var(--ring-focus);
+}
+button.claude-send {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+button.claude-send:hover {
+  background: color-mix(in oklch, var(--primary) 85%, black);
+}
+button.claude-send svg {
+  width: 16px;
+  height: 16px;
+}
+.claude-foot {
+  justify-content: space-between;
+  padding: 0 6px;
+}
+.claude-foot .muted {
+  font-size: 11px;
+}
+.claude-setup {
+  gap: 10px;
+  line-height: 1.5;
+}
+.claude-setup p {
+  margin: 0;
+}
+button.ask-claude {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+button.ask-claude svg {
+  width: 13px;
+  height: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .claude-thinking .spinner {
+    animation: none;
+  }
+}
+.claude-done {
+  font-style: italic;
+}
+/* A streamed answer, as it's written. */
+.claude-text.streaming::after {
+  content: "▍";
+  margin-left: 1px;
+  color: var(--primary);
+  animation: claude-caret 1s steps(2) infinite;
+}
+@keyframes claude-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .claude-text.streaming::after {
+    animation: none;
+  }
+}
+.claude-history-head {
+  justify-content: space-between;
+}
+ul.claude-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 4px;
+}
+.claude-history li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+button.claude-history-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  text-align: left;
+}
+.claude-history-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Where the panel docks when let go of against the right-hand edge (panel-mover.ts sets data-dock-target). */
+.dock-preview {
+  display: none;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 400px;
+  pointer-events: none;
+  border-left: 2px solid var(--primary);
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+}
+:host([data-dock-target]) .dock-preview {
+  display: block;
+}
+/* A docked panel's header drags it off the edge, to float it. */
+.panel.docked .header {
+  cursor: grab;
+}
+:host([data-undock-target]) .panel.docked {
+  transform: translateX(-16px);
+  opacity: 0.9;
+  transition: transform 120ms;
+}

@@ -29,6 +29,18 @@
           <button type="button" id="link-cancel" class="secondary">Cancel</button>
         </div>
       </section>
+      <section id="claude" hidden aria-labelledby="claude-heading">
+        <h2 id="claude-heading">Use Claude here?</h2>
+        <p>
+          <strong id="claude-server"></strong> asks to chat with Claude Code on this computer. Chats run on your own
+          Claude plan, and that server's pages see what you and Claude write in them. Claude can't change anything
+          itself: it only suggests replies, which you post.
+        </p>
+        <div class="row">
+          <button type="button" id="claude-allow">Allow</button>
+          <button type="button" id="claude-deny" class="secondary">Not now</button>
+        </div>
+      </section>
       <form id="add">
         <label for="address">Add a server</label>
         <div class="row">
@@ -38,7 +50,7 @@
         <p id="error" role="alert"></p>
       </form>
       <footer>
-        <kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> open · <kbd id="mod-n">Ctrl N</kbd> add · <kbd>Del</kbd> remove
+        <kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> open · <kbd id="mod-n">Ctrl N</kbd> add · <kbd>Del</kbd> remove · <kbd>C</kbd> Claude on or off
       </footer>
     </main>
     <script type="module" src="/src/launcher.ts"></script>

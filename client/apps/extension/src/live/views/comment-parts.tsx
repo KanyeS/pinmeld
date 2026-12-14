@@ -510,6 +510,12 @@ export class CommentParts {
             <li key={r.id} className="reply">
               <div className="meta">
                 <strong title={personTitle(r.author)}>{r.author.displayName || "Someone"}</strong>
+                {r.via && (
+                  <span className="via" title={`${r.via} wrote this for ${r.author.displayName || "them"}`}>
+                    {" "}
+                    via {r.via}
+                  </span>
+                )}
                 <span className="muted"> {timeAgo(r.createdAt)}</span>
                 {r.canDelete && (
                   <>

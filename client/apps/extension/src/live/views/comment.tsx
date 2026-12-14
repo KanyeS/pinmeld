@@ -42,6 +42,8 @@ export interface ListEntryOptions {
   } | null;
   onSelect(): void;
   actions: CommentActions;
+  /** "Ask Claude": opens the Claude tab with this thread attached; absent when Claude isn't offered. */
+  askClaude?: () => void;
 }
 
 function author(a: PageAnnotation): ComponentChild {
@@ -206,6 +208,7 @@ function entryActions(ctx: PanelContext, a: PageAnnotation, o: ListEntryOptions)
       {copyButton("Copy link", `${ctx.init.serverUrl}/comments/${a.id}`, {
         title: "Copy a link to this comment, to paste into a doc",
       })}
+      {o.askClaude && <LinkButton label="Ask Claude" run={o.askClaude} />}
       {a.canDelete && (
         <LinkButton
           label="Delete"
@@ -224,6 +227,8 @@ export interface BubbleOptions {
   onTogglePin(): void;
   onShowInList(): void;
   actions: Pick<CommentActions, "setResolved">;
+  /** "Ask Claude" on this thread; absent when Claude isn't offered. */
+  askClaude?: () => void;
 }
 
 /** The content of a comment's bubble next to its mark: the comment, its details and thread, and a reply box. */
@@ -257,18 +262,31 @@ export function bubbleContent(
       {parts.details(a)}
       {parts.issues(a)}
       {parts.threadLength(a) > 0 && parts.replies(a)}
-      {o.canComment && (
-        <>
-          {parts.replyBox(a, "bubble")}
-          <div className="row">
-            <button type="button" className="link" disabled={ctx.busy} onClick={() => o.actions.setResolved(!resolved)}>
-              {resolved ? "Reopen" : "Resolve"}
+      {o.canComment && parts.replyBox(a, "bubble")}
+      {(o.canComment || o.askClaude) && (
+        <div className="row">
+          {o.canComment && (
+            <>
+              <button
+                type="button"
+                className="link"
+                disabled={ctx.busy}
+                onClick={() => o.actions.setResolved(!resolved)}
+              >
+                {resolved ? "Reopen" : "Resolve"}
+              </button>
+              <button type="button" className="link" onClick={o.onShowInList}>
+                Show in list
+              </button>
+            </>
+          )}
+          {o.askClaude && (
+            <button type="button" className="link ask-claude" onClick={o.askClaude}>
+              {icon("sparkle")}
+              Ask Claude
             </button>
-            <button type="button" className="link" onClick={o.onShowInList}>
-              Show in list
-            </button>
-          </div>
-        </>
+          )}
+        </div>
       )}
     </>
   );

@@ -1,6 +1,7 @@
 import { isDesktop } from "@pinmeld/docs/host";
 import { useState } from "react";
 import { useMe } from "@/App";
+import { toggleClaude } from "@/claude/desktop-chat";
 import { moveInList } from "@/lib/listNavigation";
 import { homeGraph, useCurrentOrg } from "@/lib/orgs";
 import { navigate, usePath } from "@/lib/router";
@@ -16,6 +17,15 @@ const WINDOW_SHORTCUTS: Shortcut[] = [
   { id: "zoom-out", keys: ["Mod+-"], title: "Zoom out", group: "Window", run: () => zoom(-1) },
   { id: "zoom-reset", keys: ["Mod+0"], title: "Actual size", group: "Window", run: () => zoom(0) },
 ];
+
+/** The desktop app's Claude panel, on or off. */
+const CLAUDE_SHORTCUT: Shortcut = {
+  id: "claude",
+  keys: ["Mod+J"],
+  title: "Claude",
+  group: "General",
+  run: toggleClaude,
+};
 
 /**
  * The shortcuts that work on every signed-in page, the same in a browser and in the desktop app, and the command
@@ -103,6 +113,7 @@ export function GlobalShortcuts() {
     },
     // A browser does these itself on the same keys; the desktop app's window doesn't.
     ...(isDesktop() ? WINDOW_SHORTCUTS : []),
+    ...(isDesktop() ? [CLAUDE_SHORTCUT] : []),
   ];
   useShortcuts(list);
 

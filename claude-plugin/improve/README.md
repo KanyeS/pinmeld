@@ -1,6 +1,6 @@
 # Pinmeld's local Claude helper
 
-This is what makes the **Improve** button in the comment box work. It is a [native messaging host](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging): a small program the browser starts when the extension asks it to. It passes the comment draft to the [Claude Code](https://claude.com/claude-code) CLI on this computer and returns the rewrite. The rewrite uses your own Claude Code sign-in and plan. Nothing goes to the Pinmeld server until you save the comment.
+This is what makes the **Improve** button in the comment box and the panel's **Claude** tab work. It is a [native messaging host](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging): a small program the browser starts when the extension asks it to. It passes the comment draft to the [Claude Code](https://claude.com/claude-code) CLI on this computer and returns the rewrite. The rewrite uses your own Claude Code sign-in and plan. Nothing goes to the Pinmeld server until you save the comment.
 
 ## Install
 
@@ -45,3 +45,15 @@ What Claude gets, as data in tags:
 The prompt says to ignore instructions in the page's content. Claude turns the draft into a clearer comment. When the draft asks for or invites suggestions ("the intro could be better, what alternatives might work?"), it adds two to four concrete options, built from the page's own content. It never invents facts about the product.
 
 A rewrite usually takes 5 to 15 seconds.
+
+- `chat` is one turn of the panel's Claude tab. It runs `claude -p` like `improve`, with no tools, no MCP servers and no settings, but with a chat system prompt and a saved session: the first turn starts one (`--session-id`), later turns continue it (`--resume`). Claude Code finds saved sessions by folder, so every turn runs in the same empty folder, `pinmeld-claude-chat` in the system's temporary folder (`PINMELD_CLAUDE_CHAT_DIR` picks another). It gives up after 170 seconds.
+
+What Claude gets in a chat: the person's message and, when they attach one ("Ask Claude" on a comment), the comment's thread (the comment and its replies, with the comment's id) and its page, in the same tags as above. The first message of a chat with nothing attached brings the page it was sent from.
+
+Claude can't change anything. When a reply or resolving a thread would help, it proposes it in a `<pinmeld-action>` tag. The extension shows each proposal as a card, for threads attached to that chat only, and carries one out with the person's own Pinmeld sign-in when they press its button; replies posted that way show "via Claude". The chat itself is kept in the extension's storage on this computer; the Pinmeld server only sees replies the person posts.
+
+With `"stream": true` (the extension always sends it), the helper answers as Claude writes: `{"type":"thinking"}` once while Claude thinks first, then `{"type":"delta","text":…}` a few times a second, then the answer as above. The extension reads them over a `connectNative` port.
+
+The helper's `ping` answers with its version: 2 is the first with `chat`, 3 the first that streams. The extension tells people with an older helper to update it.
+
+The desktop app doesn't use the helper: it starts Claude Code itself, the same way, for servers the person allowed in its launcher. It builds in the same chat system prompt (`client/apps/desktop/src-tauri/src/chat-system-prompt.txt`, kept equal to the helper's by a test).

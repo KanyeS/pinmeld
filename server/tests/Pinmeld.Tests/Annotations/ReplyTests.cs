@@ -50,6 +50,28 @@ public sealed class ReplyTests(PinmeldApiFactory factory)
         return Assert.Single(Assert.Single(await response.ReadAsync<List<ThreadPageDto>>()).Annotations);
     }
 
+    public sealed record ViaReplyDto(Guid Id, string Via);
+
+    public sealed record ViaThreadDto(List<ViaReplyDto> Replies);
+
+    public sealed record ViaThreadPageDto(List<ViaThreadDto> Annotations);
+
+    [Fact]
+    public async Task A_reply_Claude_drafted_says_so_and_nothing_else_is_taken_as_via()
+    {
+        var (_, _, _, ana, _, _, url, comment) = await SetUpAsync();
+
+        using var drafted = await ana.PostJsonAsync($"/api/annotations/{comment.Id}/replies", new { body = "Reproduced at 375px", via = "Claude" });
+        Assert.Equal("Claude", (await drafted.ReadAsync<ViaReplyDto>(HttpStatusCode.Created)).Via);
+        await ana.PostJsonAsync($"/api/annotations/{comment.Id}/replies", new { body = "Spoofed", via = "The CEO" }).ExpectAsync(HttpStatusCode.BadRequest);
+        using var plain = await ana.PostJsonAsync($"/api/annotations/{comment.Id}/replies", new { body = "Mine" });
+        Assert.Equal("", (await plain.ReadAsync<ViaReplyDto>(HttpStatusCode.Created)).Via);
+
+        using var response = await ana.GetAsync(new Uri($"/api/live/annotations?url={Uri.EscapeDataString(url)}", UriKind.Relative));
+        var thread = Assert.Single(Assert.Single(await response.ReadAsync<List<ViaThreadPageDto>>()).Annotations);
+        Assert.Equal(["Claude", ""], thread.Replies.Select(r => r.Via));
+    }
+
     [Fact]
     public async Task Commenters_reply_and_everyone_sees_the_thread_in_order()
     {

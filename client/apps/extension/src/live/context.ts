@@ -1,10 +1,11 @@
+import type { Anchor, AnnotationKind, Geometry, OverlayAnnotation } from "@pinmeld/overlay";
 import type { LiveAnnotation, LiveInit } from "../lib/live";
 
 /** A comment on this page, and the project it belongs to. */
 export type PageAnnotation = LiveAnnotation & { projectId: string };
 
 /** The panel's tabs. */
-export type View = "comments" | "activity" | "inbox";
+export type View = "comments" | "activity" | "inbox" | "claude";
 
 /**
  * What the panel's views need from the session that owns them. Views build DOM from this and the data they're given;
@@ -26,9 +27,28 @@ export interface PanelContext {
   isOnThisPage(annotationId: string): boolean;
   /** Selects a comment on this page and switches to the comments list. */
   showOnPage(annotationId: string): void;
+  /** A comment on this page, if it's here. */
+  annotation(annotationId: string): PageAnnotation | null;
+  /** A comment's number on this page (its badge), or 0. */
+  labelOf(annotationId: string): number;
+  /** Opens the panel on a tab. */
+  openView(view: View): void;
 }
 
 /** The web viewer's address for a doc. */
 export function docUrl(serverUrl: string, organizationId: string, docId: string): string {
   return `${serverUrl}/orgs/${encodeURIComponent(organizationId)}/docs/${encodeURIComponent(docId)}`;
+}
+
+/** A comment as the overlay draws its mark, numbered `label`. */
+export function overlayAnnotation(a: PageAnnotation, label: number): OverlayAnnotation {
+  return {
+    id: a.id,
+    kind: a.kind as AnnotationKind,
+    color: a.color,
+    resolved: a.status === "Resolved",
+    label,
+    anchor: a.anchor as Anchor,
+    geometry: a.geometry as Geometry,
+  };
 }

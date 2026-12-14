@@ -18,6 +18,7 @@
     "@lezer/highlight": "1.2.5",
     "@microsoft/signalr": "10.0.11",
     "@pinmeld/api": "workspace:*",
+    "@pinmeld/claude": "workspace:*",
     "@pinmeld/docs": "workspace:*",
     "@pinmeld/overlay": "workspace:*",
     "@pinmeld/ui": "workspace:*",

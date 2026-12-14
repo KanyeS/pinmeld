@@ -78,6 +78,9 @@ describe("launcher", () => {
 describe("header", () => {
   const options = (overrides: Partial<HeaderOptions> = {}): HeaderOptions => ({
     view: "comments",
+    claudeTab: false,
+    docked: false,
+    onDock: vi.fn(),
     busy: false,
     unread: 0,
     shareProject: "Website",
@@ -112,8 +115,8 @@ describe("header", () => {
   });
 
   it("leaves out sharing when there's nothing to share", () => {
-    expect(mountOne(header(options())).querySelectorAll(".actions button")).toHaveLength(5);
-    expect(mountOne(header(options({ shareProject: null }))).querySelectorAll(".actions button")).toHaveLength(4);
+    expect(mountOne(header(options())).querySelectorAll(".actions button")).toHaveLength(6);
+    expect(mountOne(header(options({ shareProject: null }))).querySelectorAll(".actions button")).toHaveLength(5);
   });
 
   it("toggles bubbles and marks to the opposite of now", () => {
@@ -822,5 +825,54 @@ describe("the comments section", () => {
     section.open = true;
     section.dispatchEvent(new Event("toggle"));
     expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+});
+
+describe("header: Claude and docking", () => {
+  const base = (overrides: Partial<HeaderOptions> = {}): HeaderOptions => ({
+    view: "comments",
+    claudeTab: false,
+    docked: false,
+    onDock: vi.fn(),
+    busy: false,
+    unread: 0,
+    shareProject: null,
+    bubblesOpen: false,
+    marksVisible: true,
+    pinned: false,
+    justDragged: () => false,
+    onView: vi.fn(),
+    onShare: vi.fn(),
+    onBubblesOpen: vi.fn(),
+    onMarksVisible: vi.fn(),
+    onMinimise: vi.fn(),
+    onDragStart: vi.fn(),
+    onResetPosition: vi.fn(),
+    ...overrides,
+  });
+
+  it("offers the Claude tab only when Claude is", () => {
+    expect(texts(mountOne(header(base())), ".tab")).toEqual(["Comments", "Activity"]);
+    const onView = vi.fn();
+    const bar = mountOne(header(base({ claudeTab: true, onView })));
+    expect(texts(bar, ".tab")).toEqual(["Comments", "Activity", "Claude"]);
+    clickButton(bar, "Claude");
+    expect(onView).toHaveBeenCalledWith("claude");
+  });
+
+  it("docks and floats, and a docked panel can't be dragged", () => {
+    const onDock = vi.fn();
+    const floating = mountOne(header(base({ onDock })));
+    (floating.querySelector('[title^="Dock to the side"]') as HTMLButtonElement).click();
+    expect(onDock).toHaveBeenCalledWith(true);
+    expect(floating.querySelector(".grip")).not.toBeNull();
+
+    const docked = mountOne(header(base({ docked: true, onDock })));
+    const button = docked.querySelector('[title^="Docked to the side"]') as HTMLButtonElement;
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    button.click();
+    expect(onDock).toHaveBeenLastCalledWith(false);
+    expect(docked.querySelector(".grip")).toBeNull();
+    expect(docked.classList.contains("movable")).toBe(false);
   });
 });

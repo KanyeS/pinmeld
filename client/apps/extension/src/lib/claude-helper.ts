@@ -1,3 +1,4 @@
+import type { ChatProgress, ChatReply, ChatRequest } from "@pinmeld/claude";
 import { getSettings } from "./settings";
 
 /**
@@ -104,7 +105,7 @@ export type HelperStatus =
   | { enabled: boolean; permission: boolean; ready: false; error: string | null };
 
 type HostReply =
-  | { ok: true; text?: string; usage?: ImproveUsage; version?: string; claude?: string }
+  | { ok: true; text?: string; usage?: ImproveUsage; version?: string; claude?: string; sessionId?: string }
   | { ok: false; error: string };
 
 async function hasPermission(): Promise<boolean> {
@@ -180,4 +181,61 @@ export async function improveDraft(request: ImproveRequest): Promise<Improved> {
   if (!reply.ok) throw new Error(reply.error);
   if (!reply.text) throw new Error("Claude returned an empty comment.");
   return { text: reply.text, usage: reply.usage ?? null };
+}
+
+/** A chat turn takes longer than a rewrite; the helper itself gives up after 170 seconds. */
+const CHAT_TIMEOUT_MS = 180_000;
+export const MAX_CHAT_CONTEXT = 60_000;
+
+/**
+ * One turn of the panel's chat with Claude Code (see claude-chat.ts), streamed: over a port to the helper, which sends
+ * the answer's text as Claude writes it (onProgress), then the whole answer. A port also keeps the background running
+ * while Claude answers. Helpers from before streaming just send the answer.
+ */
+export async function chatWithClaude(
+  request: ChatRequest,
+  onProgress: (progress: ChatProgress) => void = () => undefined,
+): Promise<ChatReply> {
+  if (!(await helperEnabled()))
+    throw new Error("Claude is turned off: turn it on in the Pinmeld popup, under Settings.");
+  if (!(await hasPermission()) || !chrome.runtime.connectNative) {
+    throw new Error("Allow Pinmeld to use the Claude helper first (popup → Settings).");
+  }
+  const reply = await new Promise<HostReply>((resolve, reject) => {
+    const port = chrome.runtime.connectNative(HOST);
+    let settled = false;
+    const finish = (error: Error | null, value?: HostReply) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      port.disconnect();
+      if (error) reject(new Error(friendly(error)));
+      else resolve(value as HostReply);
+    };
+    const timer = setTimeout(() => finish(new Error("Claude took too long to answer.")), CHAT_TIMEOUT_MS);
+    port.onMessage.addListener((message: unknown) => {
+      const m = message as { type?: string; text?: unknown; ok?: unknown } | null;
+      if (m?.type === "thinking") onProgress({ type: "thinking" });
+      else if (m?.type === "delta" && typeof m.text === "string") onProgress({ type: "delta", text: m.text });
+      else if (m && typeof m.ok === "boolean") finish(null, m as HostReply);
+    });
+    port.onDisconnect.addListener(() =>
+      finish(new Error(chrome.runtime.lastError?.message || "The Claude helper stopped without answering.")),
+    );
+    port.postMessage({
+      type: "chat",
+      stream: true,
+      message: request.message,
+      ...(request.sessionId ? { sessionId: request.sessionId } : {}),
+      ...(request.context ? { context: request.context.slice(0, MAX_CHAT_CONTEXT) } : {}),
+    });
+  });
+  if (!reply.ok) {
+    // Helpers from before the chat answer every new request so.
+    if (reply.error === "Unknown request.")
+      throw new Error("Your Claude helper is out of date. Update it with: claude plugin update pinmeld@pinmeld");
+    throw new Error(reply.error);
+  }
+  if (!reply.text || !reply.sessionId) throw new Error("Claude gave an empty answer.");
+  return { text: reply.text, sessionId: reply.sessionId, usage: reply.usage ?? null };
 }

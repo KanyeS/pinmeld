@@ -17,6 +17,9 @@ pub struct Server {
     /// viewer says so: an older viewer doesn't, and its window keeps the native bar (otherwise it couldn't be moved).
     #[serde(default)]
     pub own_title_bar: bool,
+    /// The person allowed this server's pages to chat with Claude Code on this computer (in the launcher).
+    #[serde(default)]
+    pub claude: bool,
 }
 
 impl Server {
@@ -30,6 +33,7 @@ impl Server {
             origin,
             name,
             own_title_bar: false,
+            claude: false,
         }
     }
 
@@ -142,6 +146,15 @@ impl ServerStore {
         server.own_title_bar = true;
         self.save()?;
         Ok(true)
+    }
+
+    /// Allows a server's pages to chat with Claude Code, or stops them. Only the launcher asks for this.
+    pub fn set_claude(&mut self, id: &str, allowed: bool) -> Result<()> {
+        let Some(server) = self.stored.servers.iter_mut().find(|s| s.id == id) else {
+            bail!("That server isn't in the list any more.");
+        };
+        server.claude = allowed;
+        self.save()
     }
 
     pub fn set_last(&mut self, id: &str) -> Result<()> {

@@ -4,6 +4,7 @@ import { refreshAccent } from "./accent-sync";
 import { api, apiBytes } from "./api";
 import { NotSignedInError } from "./auth";
 import { bytesToBase64 } from "./base64";
+import { attachThread, deleteChat, newChat, openChat, retry, sendMessage, settleAction } from "./claude-chat";
 import { HELPER_SETUP_PAGE, helperEnabled, helperOffered, IMPROVE_HINT_HIDDEN, improveDraft } from "./claude-helper";
 import type { LiveInit, LiveRequest, PageChecklist, PullRequestPage } from "./live-types";
 import { inbox, markRead } from "./notifications";
@@ -278,7 +279,7 @@ const HANDLERS: Handlers = {
   "live.reply": (r) =>
     api.post("/api/annotations/{annotationId}/replies", {
       params: { path: { annotationId: r.annotationId } },
-      body: { body: r.body },
+      body: { body: r.body, ...(r.via === "Claude" ? { via: "Claude" as const } : {}) },
     }),
   "live.replyDelete": async (r) => {
     await api.delete("/api/replies/{replyId}", { params: { path: { replyId: r.id }, query: { version: r.version } } });
@@ -488,6 +489,39 @@ const HANDLERS: Handlers = {
   // The comment box's "set up" link: a page can't open the popup, so the setup opens in a tab of its own.
   "live.improveSetup": async () => {
     await chrome.tabs.create({ url: chrome.runtime.getURL(HELPER_SETUP_PAGE) });
+    return null;
+  },
+  // The panel's Claude tab (claude-chat.ts): the chat lives in storage, the same on every page; the background sends
+  // each turn to the helper, so an answer still arrives if the page that asked has moved on.
+  "live.claudeAttach": async ({ commentId, label, context }) => {
+    if (!(await signedIn())) throw new NotSignedInError();
+    await attachThread({ commentId: String(commentId), label: String(label).slice(0, 120) }, String(context));
+    return null;
+  },
+  "live.claudeSend": async ({ text, page }) => {
+    if (!(await signedIn())) throw new NotSignedInError();
+    await sendMessage(String(text), typeof page === "string" ? page : undefined);
+    return null;
+  },
+  "live.claudeRetry": async () => {
+    if (!(await signedIn())) throw new NotSignedInError();
+    await retry();
+    return null;
+  },
+  "live.claudeNew": async () => {
+    await newChat();
+    return null;
+  },
+  "live.claudeOpen": async ({ id }) => {
+    await openChat(String(id));
+    return null;
+  },
+  "live.claudeDelete": async ({ id }) => {
+    await deleteChat(String(id));
+    return null;
+  },
+  "live.claudeAction": async ({ messageId, index, state }) => {
+    await settleAction(String(messageId), Number(index), state === "done" ? "done" : "skipped");
     return null;
   },
 

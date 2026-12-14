@@ -138,6 +138,12 @@ public sealed class AnnotationReply
     public DateTime UpdatedAt { get; set; }
 
     public DateTime? DeletedAt { get; set; }
+
+    /// <summary>
+    /// The app that wrote the reply for its author, shown as "via …": Claude Code for the review helper's tools, Claude
+    /// for a reply Claude drafted in the extension's chat and the author posted. Empty when they wrote it themselves.
+    /// </summary>
+    public string Via { get; init; } = "";
 }
 
 /// <summary>
