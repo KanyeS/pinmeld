@@ -2593,6 +2593,54 @@
         }
       }
     },
+    "/api/admin/setup": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Whether the setup guide has been closed or finished, and on which step",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStateResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Record that the setup guide was closed or finished, and on which step",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/performance": {
       "get": {
         "tags": [
@@ -17545,6 +17593,37 @@
           }
         }
       },
+      "SetupStateResponse": {
+        "required": [
+          "state",
+          "step",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "new",
+              "dismissed",
+              "finished"
+            ],
+            "type": "string"
+          },
+          "step": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "SharedDocResponse": {
         "required": [
           "id",
@@ -20774,6 +20853,28 @@
             ]
           },
           "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdateSetupRequest": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "dismissed",
+              "finished"
+            ],
+            "type": "string"
+          },
+          "step": {
+            "maxLength": 64,
             "type": [
               "null",
               "string"

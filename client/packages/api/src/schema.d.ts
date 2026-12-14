@@ -2663,6 +2663,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the setup guide has been closed or finished, and on which step */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupStateResponse"];
+                    };
+                };
+            };
+        };
+        /** Record that the setup guide was closed or finished, and on which step */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateSetupRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupStateResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/performance": {
         parameters: {
             query?: never;
@@ -11529,6 +11589,13 @@ export interface components {
             help: null | string;
             multiline: boolean;
         };
+        SetupStateResponse: {
+            /** @enum {string} */
+            state: "new" | "dismissed" | "finished";
+            step: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         SharedDocResponse: {
             /** Format: uuid */
             id: string;
@@ -12306,6 +12373,11 @@ export interface components {
             image: null | string;
             problem: null | string;
         };
+        UpdateSetupRequest: {
+            /** @enum {string} */
+            state: "dismissed" | "finished";
+            step?: null | string;
+        };
         UpdateSiteMapCheckRequest: {
             text: string;
         };
@@ -12585,6 +12657,7 @@ export type SetSiteMapLoginRequest = components['schemas']['SetSiteMapLoginReque
 export type SetSiteMapRouteRulesRequest = components['schemas']['SetSiteMapRouteRulesRequest'];
 export type SetSiteMapServerRequest = components['schemas']['SetSiteMapServerRequest'];
 export type SettingFieldResponse = components['schemas']['SettingFieldResponse'];
+export type SetupStateResponse = components['schemas']['SetupStateResponse'];
 export type SharedDocResponse = components['schemas']['SharedDocResponse'];
 export type ShareDocWithOrganizationRequest = components['schemas']['ShareDocWithOrganizationRequest'];
 export type ShareResponse = components['schemas']['ShareResponse'];
@@ -12673,6 +12746,7 @@ export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest']
 export type UpdateRelease = components['schemas']['UpdateRelease'];
 export type UpdateReplyRequest = components['schemas']['UpdateReplyRequest'];
 export type UpdaterStatus = components['schemas']['UpdaterStatus'];
+export type UpdateSetupRequest = components['schemas']['UpdateSetupRequest'];
 export type UpdateSiteMapCheckRequest = components['schemas']['UpdateSiteMapCheckRequest'];
 export type UpdatesResponse = components['schemas']['UpdatesResponse'];
 export type UpdateStorageLimitsRequest = components['schemas']['UpdateStorageLimitsRequest'];

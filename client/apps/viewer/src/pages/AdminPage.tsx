@@ -1,6 +1,5 @@
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@pinmeld/ui/components/field";
 import { Input } from "@pinmeld/ui/components/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@pinmeld/ui/components/table";
 import { useQuery } from "@tanstack/react-query";
@@ -10,6 +9,7 @@ import {
   HardDrive,
   KeyRound,
   Link2,
+  ListChecks,
   Mail,
   Network,
   Paintbrush,
@@ -18,28 +18,27 @@ import {
   ToggleRight,
   Users,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useMe } from "@/App";
 import { AppearanceSection } from "@/components/AppearanceSettings";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { EmailSetupSection } from "@/components/EmailSetupSection";
 import { FeaturesSection } from "@/components/FeaturesSection";
 import { ErrorText, Page, PageTitle, SectionTitle } from "@/components/Layout";
-import { LinkCards } from "@/components/LinkCards";
 import { NetworkAccessSection } from "@/components/NetworkAccessSection";
+import { OrganisationsSection } from "@/components/OrganisationsSection";
 import { PerformanceSection } from "@/components/PerformanceSection";
 import { type NavGroup, SectionNav } from "@/components/SectionNav";
 import { AdminSharesSection } from "@/components/Shares";
 import { SignInProvidersSection } from "@/components/SignInProvidersSection";
 import { StorageSection } from "@/components/StorageSection";
+import { SetupSection } from "@/components/setup/SetupSection";
 import { TrackerAppsSection } from "@/components/TrackerAppsSection";
 import { UpdatesSection } from "@/components/UpdatesSection";
 import { type AdminUser, api, type Me } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
-import { navigate } from "@/lib/router";
-import { organizationsOf } from "@/lib/vault";
 
 /** The admin pages, grouped the way an administrator thinks about them: who, how they get in, what the server does. */
 function adminGroups(me: Me): NavGroup[] {
@@ -64,6 +63,7 @@ function adminGroups(me: Me): NavGroup[] {
     {
       label: "Server",
       sections: [
+        { id: "setup", label: "Setup guide", icon: ListChecks, render: () => <SetupSection /> },
         { id: "features", label: "Features", icon: ToggleRight, render: () => <FeaturesSection /> },
         { id: "appearance", label: "Appearance", icon: Paintbrush, render: () => <AppearanceSection /> },
         ...(me.features.issueTrackers
@@ -103,62 +103,6 @@ function SharedLinksSection() {
     <section>
       <SectionTitle>Shared links</SectionTitle>
       <AdminSharesSection />
-    </section>
-  );
-}
-
-function OrganisationsSection() {
-  const { me } = useMe();
-  const [name, setName] = useState("");
-  const [domains, setDomains] = useState("");
-  const { run, error } = useAction();
-
-  const create = async (e: FormEvent) => {
-    e.preventDefault();
-    const org = await run(() =>
-      api.post("/api/orgs", { body: { name, allowedDomains: domains.split(/[\s,]+/).filter(Boolean) } }),
-    );
-    if (org.ok) navigate(`/orgs/${org.value.id}`);
-  };
-
-  return (
-    <section>
-      <SectionTitle>Organisations</SectionTitle>
-      {organizationsOf(me).length > 0 && (
-        <>
-          <p className="mb-3 max-w-2xl text-sm text-muted-foreground">The organisations you belong to.</p>
-          <LinkCards
-            items={organizationsOf(me).map((o) => ({ key: o.id, to: `/orgs/${o.id}`, title: o.name, badge: o.role }))}
-          />
-        </>
-      )}
-      <SectionTitle>New organisation</SectionTitle>
-      <form className="max-w-md" onSubmit={create}>
-        <FieldGroup className="gap-5">
-          <Field>
-            <FieldLabel htmlFor="org-name">Name</FieldLabel>
-            <Input id="org-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="org-domains">Email domains that join automatically</FieldLabel>
-            <Input
-              id="org-domains"
-              value={domains}
-              onChange={(e) => setDomains(e.target.value)}
-              placeholder="acme.com"
-            />
-            <FieldDescription>
-              Optional. Google Workspace, or a domain your SSO provider is verified for.
-            </FieldDescription>
-          </Field>
-          <div>
-            <Button type="submit">Create organisation</Button>
-          </div>
-        </FieldGroup>
-      </form>
-      <div className="mt-4">
-        <ErrorText error={error} />
-      </div>
     </section>
   );
 }

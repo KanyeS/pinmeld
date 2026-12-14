@@ -3,6 +3,14 @@
 Instance administrators run the server itself, under **Admin** in the top bar. The first ones are named when the server
 starts (`PINMELD_BOOTSTRAP_ADMINS`).
 
+## The setup guide
+
+The first time an administrator opens a new server, the **setup guide** opens. It goes through the server's settings
+one step at a time: a preset of features (see [Presets](#presets)), then sign-in, network access, email, connected
+apps, storage, appearance and updates, and finally your first organisation. Each step is the Admin section itself, so
+whatever you save there is saved for good. Skip any step, or close the guide at any point. It opens by itself only that
+once, and you can open it again any time under **Admin → Setup guide**, where it carries on from the step you left.
+
 ## Admin sections
 
 | Section | What it's for |
@@ -12,7 +20,8 @@ starts (`PINMELD_BOOTSTRAP_ADMINS`).
 | **Sign-in providers** | Add Google or OpenID Connect providers, with no restart |
 | **Network access** | The network allow list (below) |
 | **Shared links** | Every working read-only link, to turn off |
-| **Features** | Turn features on and off (below) |
+| **Setup guide** | Go through the server's settings step by step, from a preset of features to your first organisation |
+| **Features** | Turn features on and off, or switch to a preset (below) |
 | **Appearance** | The accent colour and the default docs look (see [Look and feel](14-look.md)) |
 | **Tracker apps** | OAuth apps so people can connect their own tracker accounts |
 | **Email** | How the server sends email |
