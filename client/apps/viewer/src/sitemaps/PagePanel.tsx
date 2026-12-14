@@ -20,6 +20,8 @@ import { ErrorText } from "@/components/Layout";
 import { ApiError } from "@/lib/api";
 import { formatBytes, timeAgo } from "@/lib/format";
 import { formatValue } from "@/metrics/chartModel";
+import { PageChecklists } from "./Checklists";
+import { bySelector, type CheckTarget, countBySelector, targetOf } from "./checklists";
 import { type CommentTarget, IssueCommentDialog } from "./IssueCommentDialog";
 import { SkeletonView } from "./Skeleton";
 import { siteMapApi, siteMapQueries } from "./siteMapApi";
@@ -122,7 +124,7 @@ function RoutePanel({
         </NativeSelect>
       )}
       {page ? (
-        <PageDetail page={page} addresses={addresses} loading={full.isLoading} context={context} />
+        <PageDetail route={route.route} page={page} addresses={addresses} loading={full.isLoading} context={context} />
       ) : (
         <p className="text-muted-foreground">
           Linked to, but not opened: the crawl opens a few pages of each route, and stops at its page limit.
@@ -192,11 +194,13 @@ function RouteGrouping({ route, context }: { route: string; context: PanelContex
 }
 
 function PageDetail({
+  route,
   page,
   addresses,
   loading,
   context,
 }: {
+  route: string;
   page: SiteMapPageResponse;
   /** The full addresses the page was found at, when links to it had a query. */
   addresses: string[];
@@ -206,6 +210,9 @@ function PageDetail({
   const issues = pageIssues(page);
   const [selected, setSelected] = useState<string | null>(null);
   const [commenting, setCommenting] = useState<CommentTarget | null>(null);
+  const checks = useQuery(siteMapQueries.checks(context.docId, context.runId));
+  const [picked, setPicked] = useState<CheckTarget | null>(null);
+  const marks = useMemo(() => countBySelector(bySelector(checks.data?.checks ?? [], route)), [checks.data, route]);
 
   return (
     <>
@@ -227,7 +234,23 @@ function PageDetail({
 
       {page.skeleton ? (
         <div className="max-h-[28rem] shrink-0 overflow-y-auto rounded-md border bg-muted/30 p-1">
-          <SkeletonView skeleton={page.skeleton} issues={issues} selected={selected} label={`Layout of ${page.url}`} />
+          <SkeletonView
+            skeleton={page.skeleton}
+            issues={issues}
+            selected={selected}
+            label={`Layout of ${page.url}`}
+            checks={marks}
+            picked={picked?.selector ?? null}
+            onPick={
+              checks.data?.canEdit || marks.size > 0
+                ? (block) => {
+                    const target = targetOf(block);
+                    if (target && (checks.data?.canEdit || marks.has(target.selector)))
+                      setPicked(picked?.selector === target.selector ? null : target);
+                  }
+                : undefined
+            }
+          />
         </div>
       ) : loading ? (
         <Spinner />
@@ -263,6 +286,19 @@ function PageDetail({
           </ul>
         )}
       </section>
+
+      {!page.error && (
+        <PageChecklists
+          docId={context.docId}
+          route={route}
+          page={page}
+          data={checks.data}
+          onRun={context.runId}
+          picked={picked}
+          onPick={setPicked}
+        />
+      )}
+      <ErrorText error={checks.error} />
 
       {page.timing && <Timing page={page} />}
       {!page.error && <Search page={page} context={context} />}

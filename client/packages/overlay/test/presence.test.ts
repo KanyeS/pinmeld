@@ -1,6 +1,8 @@
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import {
+  checksOnPageUrl,
+  checksToShow,
   commentParts,
   commentToOpen,
   cursorPositionAt,
@@ -149,6 +151,24 @@ describe("comment links", () => {
     expect(commentToOpen(url, undefined)).toBeNull();
     expect(elementToShow("https://x.test/a#:~:pinmeld=element:%E0%A4%A", undefined)).toBeNull();
     expect(elementToShow(`https://x.test/a#:~:pinmeld=element:${"a".repeat(1001)}`, undefined)).toBeNull();
+  });
+
+  it("shows a site map's checklist beside its element, or for the whole page", () => {
+    const docId = "0193a6b2-1111-7222-8333-944455556666";
+    const url = checksOnPageUrl("https://x.test/sign-up?ref=1", "form > input#email", docId, "/sign-up");
+    expect(url).toBe(
+      `https://x.test/sign-up?ref=1#:~:pinmeld=element:${encodeURIComponent("form > input#email")}&pinmeld=checks:${docId},%2Fsign-up`,
+    );
+    expect(elementToShow("https://x.test/sign-up?ref=1", url)).toBe("form > input#email");
+    expect(checksToShow("https://x.test/sign-up?ref=1", url)).toEqual({ docId, route: "/sign-up" });
+    const page = checksOnPageUrl("https://x.test/#/app", null, docId, "/#/app,x&y");
+    expect(page).toBe(`https://x.test/#/app:~:pinmeld=checks:${docId},%2F%23%2Fapp%2Cx%26y`);
+    expect(elementToShow(page, undefined)).toBeNull();
+    expect(checksToShow(page, undefined)).toEqual({ docId, route: "/#/app,x&y" });
+    // Only as a directive: not anywhere in the address.
+    expect(checksToShow(`https://x.test/?pinmeld=checks:${docId},%2F`, undefined)).toBeNull();
+    expect(checksToShow("https://x.test/#:~:pinmeld=checks:not-an-id,%2F", undefined)).toBeNull();
+    expect(checksToShow(`https://x.test/#:~:pinmeld=checks:${docId}`, undefined)).toBeNull();
   });
 });
 

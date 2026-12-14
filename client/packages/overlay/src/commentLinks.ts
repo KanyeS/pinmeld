@@ -153,3 +153,40 @@ export function elementToShow(locationHref: string, navigationName: string | und
   }
   return null;
 }
+
+const CHECKS_DIRECTIVE = "pinmeld=checks:";
+
+/**
+ * The page's address with directives that tell the extension to show a site map's checklist for an element (outlined,
+ * as {@link elementOnPageUrl} does), or for the page as a whole when <code>selector</code> is null, to tick as you try it.
+ * The checklist is the map's (<code>docId</code>) for the element on the page's route, as the map groups it.
+ */
+export function checksOnPageUrl(pageUrl: string, selector: string | null, docId: string, route: string): string {
+  const url = new URL(pageUrl);
+  const element = selector ? `${ELEMENT_DIRECTIVE}${encodeURIComponent(selector)}&` : "";
+  return `${url.href}${url.hash ? "" : "#"}:~:${element}${CHECKS_DIRECTIVE}${encodeURIComponent(docId)},${encodeURIComponent(route)}`;
+}
+
+/** The site map and route whose checklist a page was opened to show, if any (read as {@link commentToOpen} reads its comment). */
+export function checksToShow(
+  locationHref: string,
+  navigationName: string | undefined,
+): { docId: string; route: string } | null {
+  for (const candidate of [navigationName, locationHref]) {
+    const at = candidate?.indexOf(":~:") ?? -1;
+    if (at < 0) continue;
+    const directive = candidate!
+      .slice(at + 3)
+      .split(/[&#]/)
+      .find((d) => d.startsWith(CHECKS_DIRECTIVE));
+    const [docId, route] = directive?.slice(CHECKS_DIRECTIVE.length).split(",") ?? [];
+    if (!docId || !/^[0-9a-f-]{36}$/i.test(docId) || !route) continue;
+    try {
+      const decoded = decodeURIComponent(route);
+      if (decoded.length <= 2000) return { docId: docId.toLowerCase(), route: decoded };
+    } catch {
+      // A broken route: no checklist.
+    }
+  }
+  return null;
+}

@@ -14,19 +14,26 @@ namespace Pinmeld.Api.Features.Mcp;
 /// <summary>
 /// Site maps for MCP clients: what a run found (routes, the links between them, problems, and what changed since the run
 /// before), one page in full, and a run on the server's crawler. Reading is for anyone who can see the map; running is for
-/// the organisation's Admins and Owners only, as an assistant shouldn't set a crawler loose on a site on a whim.
+/// the organisation's Admins and Owners only, as an assistant shouldn't set a crawler loose on a site on a whim. Checklists
+/// on elements are read by anyone who can see the map, and kept (added to, ticked, changed) by its Commenters and above, as
+/// in Pinmeld.
 /// </summary>
 [McpServerToolType]
 internal static class SiteMapTools
 {
     /// <summary>Hidden and refused while site maps (or docs) are turned off.</summary>
-    public static readonly HashSet<string> Names = new(StringComparer.Ordinal) { "read_site_map", "read_site_map_page", "run_site_map" };
+    public static readonly HashSet<string> Names = new(StringComparer.Ordinal)
+    {
+        "read_site_map", "read_site_map_page", "run_site_map", "read_site_map_checklists", "add_site_map_checks", "update_site_map_check",
+        "remove_site_map_check",
+    };
 
     private const int MaxRuns = 10;
     private const int MaxRoutes = 300;
     private const int MaxLinksPerRoute = 25;
     private const int MaxFindings = 150;
     private const int MaxFindingPages = 10;
+    private const int MaxChecklistElements = 300;
     private const int MaxChanges = 50;
     private const int MaxAddresses = 10;
 
@@ -89,10 +96,15 @@ internal static class SiteMapTools
         "One page of a site map's run in full: status, title, depth, load timing, the accessibility rules it breaks with the CSS " +
         "selectors and HTML of the elements at fault, problems with its structure (headings, labels, landmarks), clickable things " +
         "keyboards can't reach, its links, and the full addresses (with a query) links reached it at, which some pages need to " +
-        "show anything. Pages are kept without their query: give the address as read_site_map lists it.")]
+        "show anything, and the checklists kept on its elements (with this run's ticks). With allElements, every element of the " +
+        "page with its CSS selector, to start a checklist on one with add_site_map_checks. Pages are kept without their query: " +
+        "give the address as read_site_map lists it.")]
     public static async Task<string> ReadSiteMapPage(
         [Description("Site map id")] Guid mapId, [Description("Run id, from read_site_map")] Guid runId,
-        [Description("The page's address, as read_site_map lists it")] string url, AccessService access, PinmeldDbContext db, CancellationToken ct)
+        [Description("The page's address, as read_site_map lists it")] string url, AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo,
+        IHttpContextAccessor http, CancellationToken ct,
+        [Description("List every element of the page (its kind, label and CSS selector), not only those with problems: to choose one to keep a checklist on")]
+        bool allElements = false)
     {
         var result = await SiteMapEndpoints.GetPageAsync(mapId, runId, url, access, db, ct);
         if (result is Microsoft.AspNetCore.Http.HttpResults.NotFound
@@ -108,6 +120,7 @@ internal static class SiteMapTools
         }
 
         var page = ToolResults.Value<SiteMapPageResponse>(result);
+        var checks = ToolResults.Value<SiteMapChecksResponse>(await SiteMapChecks.ListAsync(mapId, runId, access, db, demo, http.HttpContext!, ct));
 
         // Where links reached it with a query: pages are kept without one.
         var linking = await db.SiteMapPages.AsNoTracking().Where(p => p.RunId == runId && p.DocId == mapId && p.Links.Contains(url))
@@ -124,9 +137,10 @@ internal static class SiteMapTools
             Structure = page.Skeleton is null ? null : new
             {
                 Page = page.Skeleton.Issues,
-                Elements = page.Skeleton.Blocks.Where(b => b.I is { Count: > 0 })
+                Elements = page.Skeleton.Blocks.Where(b => allElements || b.I is { Count: > 0 })
                     .Select(b => new { Kind = b.K, Label = b.T, Level = b.L, Problems = b.I, Selector = b.S }),
             },
+            Checklists = Checklists(checks.Checks.Where(c => c.Route == page.Route), page),
             KeyboardCantReach = page.Clickables,
             Links = page.Links.Select(l => new { l.Url, l.Text }),
         });
@@ -163,6 +177,154 @@ internal static class SiteMapTools
             run.Id, run.Status, run.StartUrl, run.MaxPages, run.StartedAt,
             Note = "Queued for the server's crawler. Read it with read_site_map (and this run's id) once it's done.",
         });
+    }
+
+    [McpServerTool(Name = "read_site_map_checklists", ReadOnly = true), Description(
+        "The checklists people keep on a site map's elements: things a crawl can't check (that a field's error is read out, " +
+        "that a form works with the keyboard alone), by route and element (its CSS selector; \"body\" for a page as a whole), " +
+        "each item with its id and whether it's ticked on the run (the latest unless runId is given; when the map keeps ticks " +
+        "for good, runs don't matter). To go through them: open the element's page in a browser, try each item, tick what " +
+        "passes with update_site_map_check, and leave a Pinmeld comment on the element for what fails.")]
+    public static async Task<string> ReadSiteMapChecklists(
+        [Description("Site map id")] Guid mapId, AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo, IHttpContextAccessor http,
+        TimeProvider clock, CancellationToken ct,
+        [Description("A run id from read_site_map; omit for the latest")] Guid? runId = null,
+        [Description("Only the items not ticked yet")] bool openOnly = false,
+        [Description("Only this route's, like /checkout or /product/:slug")] string? route = null)
+    {
+        var data = ToolResults.Value<SiteMapChecksResponse>(await SiteMapChecks.ListAsync(mapId, runId, access, db, demo, http.HttpContext!, ct));
+        var routes = await RouteExamplesAsync(mapId, data.RunId, access, db, clock, ct);
+        var groups = data.Checks
+            .Where(c => route is null || c.Route == route)
+            .GroupBy(c => (c.Route, c.Selector))
+            .Select(g => new
+            {
+                g.Key.Route,
+                Page = routes.GetValueOrDefault(g.Key.Route),
+                g.Key.Selector,
+                Element = g.First().Selector == SiteMapChecks.PageSelector ? "the whole page" : g.First().Kind,
+                g.First().Label,
+                Ticked = g.Count(c => c.Done is not null),
+                Total = g.Count(),
+                Items = g.Where(c => !openOnly || c.Done is null).Select(Item).ToList(),
+            })
+            .Where(g => g.Items.Count > 0)
+            .ToList();
+        return ToolResults.ToJson(new
+        {
+            data.StartUrl,
+            data.ResetEachRun,
+            data.RunId,
+            CanEdit = data.CanEdit,
+            Ticked = data.Checks.Count(c => c.Done is not null),
+            Total = data.Checks.Count,
+            ElementCount = groups.Count,
+            Elements = groups.Take(MaxChecklistElements),
+            Note = data.Checks.Count == 0
+                ? "No checklists yet. read_site_map_page with allElements lists a page's elements; add_site_map_checks starts one."
+                : groups.Count > MaxChecklistElements ? $"Only the first {MaxChecklistElements} elements: give a route for the rest." : null,
+        });
+    }
+
+    [McpServerTool(Name = "add_site_map_checks"), Description(
+        "Add items to the checklist on one element of a site map's page (or the page as a whole, with selector \"body\"), " +
+        "for things a crawl can't check: keyboard use, focus, error messages and how they're announced, autocomplete, " +
+        "captions… Short, checkable statements, like \"A wrong value shows an error next to the field\". Take the route and " +
+        "selector from read_site_map_page (with allElements). At most 40 items an element. Commenters and above.")]
+    public static async Task<string> AddSiteMapChecks(
+        [Description("Site map id")] Guid mapId,
+        [Description("The page's route, as read_site_map_page gives it")] string route,
+        [Description("The element's CSS selector, from read_site_map_page; \"body\" for the page as a whole")] string selector,
+        [Description("The items to add, in order")] string[] texts,
+        AccessService access, CurrentUser currentUser, PinmeldDbContext db, Demo.DemoPolicy demo, IHttpContextAccessor http, TimeProvider clock,
+        CancellationToken ct,
+        [Description("The element's kind (field, button, link, heading, form, image…), as read_site_map_page gives it")] string? kind = null,
+        [Description("The element's label, as read_site_map_page gives it")] string? label = null)
+    {
+        var added = ToolResults.Value<List<SiteMapCheckResponse>>(await SiteMapChecks.AddAsync(
+            mapId, new AddSiteMapChecksRequest(route, selector, kind, label, texts), access, currentUser, db, demo, http.HttpContext!, clock, ct));
+        return ToolResults.ToJson(new { Added = added.Select(Item) });
+    }
+
+    [McpServerTool(Name = "update_site_map_check"), Description(
+        "Tick or untick an item of a site map's checklist, and/or change its text. Ticks go on the run given (the latest when " +
+        "left out) when the map unticks everything for each run, or for good otherwise. Tick only what you've tried and seen " +
+        "pass. Commenters and above.")]
+    public static async Task<string> UpdateSiteMapCheck(
+        [Description("Site map id")] Guid mapId, [Description("The item's id, from read_site_map_checklists")] Guid checkId,
+        AccessService access, CurrentUser currentUser, PinmeldDbContext db, Demo.DemoPolicy demo, IHttpContextAccessor http, TimeProvider clock,
+        CancellationToken ct,
+        [Description("true to tick it, false to untick it; omit to leave it")] bool? done = null,
+        [Description("New text; omit to leave it")] string? text = null,
+        [Description("The run to tick it on; omit for the latest")] Guid? runId = null)
+    {
+        if (done is null && text is null)
+        {
+            throw new McpException("Give done, text or both.");
+        }
+
+        SiteMapCheckResponse? item = null;
+        if (text is not null)
+        {
+            item = ToolResults.Value<SiteMapCheckResponse>(await SiteMapChecks.UpdateAsync(
+                mapId, checkId, new UpdateSiteMapCheckRequest(text), access, db, demo, http.HttpContext!, ct));
+        }
+
+        if (done is { } tick)
+        {
+            item = ToolResults.Value<SiteMapCheckResponse>(await SiteMapChecks.SetDoneAsync(
+                mapId, checkId, new SetSiteMapCheckDoneRequest(tick, runId), access, currentUser, db, demo, http.HttpContext!, clock, ct));
+        }
+
+        return ToolResults.ToJson(Item(item!));
+    }
+
+    [McpServerTool(Name = "remove_site_map_check", Destructive = true), Description(
+        "Remove an item from a site map's checklist, with its ticks on every run. Commenters and above.")]
+    public static async Task<string> RemoveSiteMapCheck(
+        [Description("Site map id")] Guid mapId, [Description("The item's id, from read_site_map_checklists")] Guid checkId,
+        AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo, IHttpContextAccessor http, CancellationToken ct)
+    {
+        ToolResults.Ok(await SiteMapChecks.DeleteAsync(mapId, checkId, access, db, demo, http.HttpContext!, ct));
+        return ToolResults.ToJson(new { Removed = checkId });
+    }
+
+    private static object Item(SiteMapCheckResponse c) => new
+    {
+        c.Id, c.Text, Ticked = c.Done is not null, TickedBy = c.Done?.By.DisplayName, TickedAt = c.Done?.At,
+    };
+
+    /// <summary>A page's checklists, by element, saying when an element isn't on the page any more.</summary>
+    private static IEnumerable<object> Checklists(IEnumerable<SiteMapCheckResponse> checks, SiteMapPageResponse page)
+    {
+        var found = page.Skeleton?.Blocks.Select(b => b.S).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return checks.GroupBy(c => c.Selector).Select(g => (object)new
+        {
+            Selector = g.Key,
+            Element = g.Key == SiteMapChecks.PageSelector ? "the whole page" : g.First().Kind,
+            g.First().Label,
+            OnThisPage = g.Key == SiteMapChecks.PageSelector || found is null ? (bool?)null : found.Contains(g.Key),
+            Items = g.Select(Item),
+        });
+    }
+
+    /// <summary>
+    /// An address for each route of a run (its shallowest page), so a checklist's element can be opened: routes as the map
+    /// groups them now, as checklists are kept.
+    /// </summary>
+    private static async Task<Dictionary<string, string>> RouteExamplesAsync(
+        Guid mapId, Guid? runId, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
+    {
+        var run = runId ?? await db.SiteMapRuns.AsNoTracking().Where(r => r.DocId == mapId).OrderByDescending(r => r.StartedAt)
+            .Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
+        if (run is not { } id)
+        {
+            return [];
+        }
+
+        var detail = await RunAsync(mapId, id, access, db, clock, ct);
+        return detail.Pages.GroupBy(p => p.Route, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderBy(p => p.Depth).ThenBy(p => p.Url, StringComparer.Ordinal).First().Url, StringComparer.Ordinal);
     }
 
     private static async Task<SiteMapRunDetailResponse> RunAsync(Guid mapId, Guid runId, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct) =>

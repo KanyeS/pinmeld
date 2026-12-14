@@ -8890,6 +8890,259 @@
         }
       }
     },
+    "/api/docs/{docId}/sitemap/checks": {
+      "get": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "The map\u0027s checklists, with the ticks for a run (the latest when left out)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapChecksResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Add items to an element\u0027s checklist (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSiteMapChecksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiteMapCheckResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/checks/{checkId}": {
+      "patch": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Change an item\u0027s text (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSiteMapCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Remove an item from its checklist (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/checks/{checkId}/done": {
+      "put": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Tick or untick an item, on a run or for good, as the map keeps ticks (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSiteMapCheckDoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/check-settings": {
+      "put": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Whether ticks reset with each run (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSiteMapCheckSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapChecksResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/docs/{docId}/sitemap/server": {
       "get": {
         "tags": [
@@ -9595,6 +9848,40 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "AddSiteMapChecksRequest": {
+        "required": [
+          "route",
+          "selector",
+          "texts"
+        ],
+        "type": "object",
+        "properties": {
+          "route": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "string"
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -16823,6 +17110,35 @@
           }
         }
       },
+      "SetSiteMapCheckDoneRequest": {
+        "required": [
+          "done"
+        ],
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "runId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "SetSiteMapCheckSettingsRequest": {
+        "required": [
+          "resetEachRun"
+        ],
+        "type": "object",
+        "properties": {
+          "resetEachRun": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetSiteMapLoginRequest": {
         "required": [
           "kind"
@@ -17339,6 +17655,116 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "SiteMapCheckDone": {
+        "required": [
+          "by",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/DocActor"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SiteMapCheckResponse": {
+        "required": [
+          "id",
+          "route",
+          "selector",
+          "kind",
+          "label",
+          "text",
+          "position",
+          "createdBy",
+          "createdAt",
+          "done"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "route": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/DocActor"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "done": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteMapCheckDone"
+              }
+            ]
+          }
+        }
+      },
+      "SiteMapChecksResponse": {
+        "required": [
+          "startUrl",
+          "resetEachRun",
+          "canEdit",
+          "runId",
+          "checks"
+        ],
+        "type": "object",
+        "properties": {
+          "startUrl": {
+            "type": "string"
+          },
+          "resetEachRun": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "runId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteMapCheckResponse"
+            }
           }
         }
       },
@@ -20074,6 +20500,17 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "UpdateSiteMapCheckRequest": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
           }
         }
       },

@@ -231,6 +231,31 @@ internal sealed class SiteMapAuditConfiguration : IEntityTypeConfiguration<SiteM
     }
 }
 
+internal sealed class SiteMapCheckConfiguration : IEntityTypeConfiguration<SiteMapCheck>
+{
+    public void Configure(EntityTypeBuilder<SiteMapCheck> builder)
+    {
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Route).HasMaxLength(SiteMap.MaxUrlLength);
+        builder.Property(c => c.Selector).HasMaxLength(SiteMapCheck.MaxSelectorLength);
+        builder.Property(c => c.Kind).HasMaxLength(16);
+        builder.Property(c => c.Label).HasMaxLength(SiteMapCheck.MaxLabelLength);
+        builder.Property(c => c.Text).HasMaxLength(SiteMapCheck.MaxTextLength);
+        builder.HasIndex(c => new { c.DocId, c.Route });
+        builder.HasOne<Doc>().WithMany().HasForeignKey(c => c.DocId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SiteMapCheckMarkConfiguration : IEntityTypeConfiguration<SiteMapCheckMark>
+{
+    public void Configure(EntityTypeBuilder<SiteMapCheckMark> builder)
+    {
+        builder.HasKey(m => new { m.CheckId, m.RunId });
+        builder.HasIndex(m => new { m.DocId, m.RunId });
+        builder.HasOne<SiteMapCheck>().WithMany().HasForeignKey(m => m.CheckId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class KanbanTaskConfiguration : IEntityTypeConfiguration<KanbanTask>
 {
     public void Configure(EntityTypeBuilder<KanbanTask> builder)

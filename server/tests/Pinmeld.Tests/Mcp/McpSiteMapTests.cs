@@ -90,4 +90,106 @@ public sealed partial class McpTests
         admin.Dispose();
         commenter.Dispose();
     }
+
+    [Fact]
+    public async Task An_assistant_goes_through_a_site_maps_checklists_and_Viewers_only_read_them()
+    {
+        var (admin, orgId, viewer) = await MemberAsync("Viewer");
+        using var created = await admin.PostJsonAsync($"/api/orgs/{orgId}/docs", new { title = "Shop map", kind = "sitemap" });
+        var mapId = (await created.ReadAsync<DocSummaryDto>(HttpStatusCode.Created)).Id;
+        await MapRunAsync(admin, mapId, new
+        {
+            url = MapSite + "/sign-in", route = "/sign-in", status = 200, title = "Sign in", depth = 0,
+            skeleton = new
+            {
+                w = 1280, h = 800, issues = Array.Empty<string>(),
+                blocks = new object[]
+                {
+                    new { k = "form", r = new[] { 0, 0, 400, 300 }, s = "form#sign-in" },
+                    new { k = "field", r = new[] { 10, 10, 300, 40 }, t = "Email (email)", s = "input#email" },
+                    new { k = "link", r = new[] { 10, 260, 100, 20 }, t = "Forgot it?", s = "form#sign-in > a" },
+                },
+            },
+        });
+
+        await using var asAdmin = await ConnectAsync((await SignInAppAsync(admin)).AccessToken);
+        using (var empty = JsonDocument.Parse(Text(await asAdmin.CallToolAsync("read_site_map_checklists", new Dictionary<string, object?> { ["mapId"] = mapId }))))
+        {
+            Assert.Equal(0, empty.RootElement.GetProperty("total").GetInt32());
+        }
+
+        // Every element, to choose one: links have selectors too.
+        Guid runId;
+        using (var map = JsonDocument.Parse(Text(await asAdmin.CallToolAsync("read_site_map", new Dictionary<string, object?> { ["mapId"] = mapId }))))
+        {
+            runId = map.RootElement.GetProperty("run").GetProperty("id").GetGuid();
+        }
+        using (var page = JsonDocument.Parse(Text(await asAdmin.CallToolAsync("read_site_map_page", new Dictionary<string, object?>
+        {
+            ["mapId"] = mapId, ["runId"] = runId, ["url"] = MapSite + "/sign-in", ["allElements"] = true,
+        }))))
+        {
+            var selectors = page.RootElement.GetProperty("structure").GetProperty("elements").EnumerateArray().Select(e => e.GetProperty("selector").GetString());
+            Assert.Equal(["form#sign-in", "input#email", "form#sign-in > a"], selectors);
+        }
+
+        using var added = JsonDocument.Parse(Text(await asAdmin.CallToolAsync("add_site_map_checks", new Dictionary<string, object?>
+        {
+            ["mapId"] = mapId, ["route"] = "/sign-in", ["selector"] = "input#email", ["kind"] = "field", ["label"] = "Email (email)",
+            ["texts"] = new[] { "The error is read out", "Autocomplete fills it in" },
+        })));
+        var first = added.RootElement.GetProperty("added")[0].GetProperty("id").GetGuid();
+        var second = added.RootElement.GetProperty("added")[1].GetProperty("id").GetGuid();
+
+        using (var ticked = JsonDocument.Parse(Text(await asAdmin.CallToolAsync("update_site_map_check", new Dictionary<string, object?>
+        {
+            ["mapId"] = mapId, ["checkId"] = first, ["done"] = true,
+        }))))
+        {
+            Assert.True(ticked.RootElement.GetProperty("ticked").GetBoolean());
+        }
+
+        await asAdmin.CallToolAsync("update_site_map_check", new Dictionary<string, object?> { ["mapId"] = mapId, ["checkId"] = second, ["text"] = "Autocomplete fills in the email" });
+
+        // What's still open, with a page to open it on.
+        using (var open = JsonDocument.Parse(Text(await asAdmin.CallToolAsync("read_site_map_checklists", new Dictionary<string, object?>
+        {
+            ["mapId"] = mapId, ["openOnly"] = true,
+        }))))
+        {
+            var element = Assert.Single(open.RootElement.GetProperty("elements").EnumerateArray());
+            Assert.Equal(MapSite + "/sign-in", element.GetProperty("page").GetString());
+            Assert.Equal("input#email", element.GetProperty("selector").GetString());
+            Assert.Equal(1, element.GetProperty("ticked").GetInt32());
+            Assert.Equal("Autocomplete fills in the email", Assert.Single(element.GetProperty("items").EnumerateArray()).GetProperty("text").GetString());
+        }
+
+        // The page shows its checklists too.
+        using (var page = JsonDocument.Parse(Text(await asAdmin.CallToolAsync("read_site_map_page", new Dictionary<string, object?>
+        {
+            ["mapId"] = mapId, ["runId"] = runId, ["url"] = MapSite + "/sign-in",
+        }))))
+        {
+            var list = Assert.Single(page.RootElement.GetProperty("checklists").EnumerateArray());
+            Assert.True(list.GetProperty("onThisPage").GetBoolean());
+            Assert.Equal(2, list.GetProperty("items").GetArrayLength());
+        }
+
+        // Viewers read them but don't change them.
+        await using var asViewer = await ConnectAsync((await SignInAppAsync(viewer)).AccessToken);
+        using (var read = JsonDocument.Parse(Text(await asViewer.CallToolAsync("read_site_map_checklists", new Dictionary<string, object?> { ["mapId"] = mapId }))))
+        {
+            Assert.False(read.RootElement.GetProperty("canEdit").GetBoolean());
+            Assert.Equal(2, read.RootElement.GetProperty("total").GetInt32());
+        }
+
+        Assert.True((await asViewer.CallToolAsync("update_site_map_check", new Dictionary<string, object?> { ["mapId"] = mapId, ["checkId"] = second, ["done"] = true })).IsError);
+
+        var removed = await asAdmin.CallToolAsync("remove_site_map_check", new Dictionary<string, object?> { ["mapId"] = mapId, ["checkId"] = second });
+        Assert.NotEqual(true, removed.IsError);
+        Assert.True((await asAdmin.CallToolAsync("update_site_map_check", new Dictionary<string, object?> { ["mapId"] = mapId, ["checkId"] = first })).IsError);
+
+        admin.Dispose();
+        viewer.Dispose();
+    }
 }

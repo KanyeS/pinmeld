@@ -14,6 +14,8 @@ import { docsApi } from "@/docs/docsApi";
 import { dateTime } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
+import { ChecklistReport } from "./ChecklistReport";
+import { countByRoute } from "./checklists";
 import { OpenMapperButton } from "./OpenMapper";
 import { PagePanel, type PanelContext } from "./PagePanel";
 import { ServerRunsButton, StopServerRunButton } from "./ServerRuns";
@@ -235,6 +237,13 @@ function RunDetail({
     jump(page.route);
   };
   const problems = detail.findings.filter((f) => f.severity !== "info").length;
+  const checks = useQuery(siteMapQueries.checks(context.docId, detail.run.id));
+  const checkCounts = useMemo(() => countByRoute(checks.data?.checks ?? []), [checks.data]);
+  const showRoute = (route: string) => {
+    if (!routes.has(route)) return;
+    setTab("diagram");
+    jump(route);
+  };
 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="mt-4">
@@ -257,6 +266,7 @@ function RunDetail({
             highlight={picked}
             focusSeq={focusSeq}
             onSelect={select}
+            checks={checkCounts}
           />
           <PagePanel
             route={selected ? (routes.get(selected) ?? null) : null}
@@ -268,7 +278,14 @@ function RunDetail({
       </TabsContent>
 
       <TabsContent value="report">
-        <SiteMapReport detail={detail} routes={routes} onShow={show} />
+        <SiteMapReport
+          detail={detail}
+          routes={routes}
+          onShow={show}
+          checklists={
+            <ChecklistReport docId={context.docId} data={checks.data} routes={routes} onShowRoute={showRoute} />
+          }
+        />
       </TabsContent>
 
       <TabsContent value="changes">

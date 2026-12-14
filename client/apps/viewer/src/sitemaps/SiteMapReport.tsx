@@ -26,11 +26,14 @@ export function SiteMapReport({
   detail,
   routes,
   onShow,
+  checklists,
 }: {
   detail: SiteMapRunDetailResponse;
   routes: Map<string, Route>;
   /** Shows a page's route in the diagram. */
   onShow: (url: string) => void;
+  /** The map's checklists, after the numbers. */
+  checklists?: ReactNode;
 }) {
   const report = useMemo(() => buildReport(detail, routes), [detail, routes]);
   return (
@@ -50,6 +53,8 @@ export function SiteMapReport({
           value={report.medianLoad === null ? "—" : `${(report.medianLoad / 1000).toFixed(1)} s`}
         />
       </section>
+
+      {checklists}
 
       {report.rules.length > 0 && (
         <section>

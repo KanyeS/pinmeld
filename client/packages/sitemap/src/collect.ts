@@ -13,7 +13,7 @@ export interface SkeletonBlock {
   l?: number;
   /** Problems with it (see SKELETON_ISSUES in the viewer). */
   i?: string[];
-  /** A CSS selector for it, so a comment can be pinned to it. */
+  /** A CSS selector for it, so a comment or a checklist can be pinned to it. */
   s?: string;
 }
 
@@ -182,8 +182,8 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
     if (!r || !visible(el)) return;
     counts[k] = (counts[k] ?? 0) + 1;
     const block: SkeletonBlock = { k, r, ...extra };
-    if (block.i?.length || ["heading", "button", "form", "field", "image", "clickable"].includes(k))
-      block.s = selectorOf(el);
+    // Every box can be found again: to pin a comment or a checklist to it, and to show it on the live page.
+    block.s = selectorOf(el);
     if (!block.i?.length) delete block.i;
     blocks.push(block);
   };

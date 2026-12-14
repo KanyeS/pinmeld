@@ -6,6 +6,7 @@ import type {
   LivePageAnnotationsResponse,
   LiveProjectResponse,
   PullRequestPageResponse,
+  SiteMapCheckResponse,
   TrackerChoiceResponse,
   TrackerPlaceResponse,
 } from "@pinmeld/api";
@@ -144,7 +145,16 @@ export type LiveRequest =
   | { type: "live.inbox" }
   | { type: "live.inboxRead"; ids?: string[] }
   | { type: "live.improve"; url: string; text: string; page?: PageForImprove }
-  | { type: "live.improveSetup" };
+  | { type: "live.improveSetup" }
+  | { type: "live.siteMapChecks"; docId: string; route: string; selector: string }
+  | { type: "live.siteMapCheckDone"; docId: string; checkId: string; done: boolean };
+
+/** A site map's checklist for one element (or the whole page), as "Check on the page" shows it. */
+export interface PageChecklist {
+  checks: SiteMapCheckResponse[];
+  canEdit: boolean;
+  resetEachRun: boolean;
+}
 
 /** What the page looked like when a comment was made: see capture-main.ts and pageDetails.ts. */
 export interface PageContext {

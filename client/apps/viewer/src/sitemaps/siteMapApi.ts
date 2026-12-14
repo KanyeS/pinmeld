@@ -1,4 +1,4 @@
-import type { SetSiteMapServerRequest, SiteMapRouteRule } from "@pinmeld/api";
+import type { AddSiteMapChecksRequest, SetSiteMapServerRequest, SiteMapRouteRule } from "@pinmeld/api";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -27,6 +27,22 @@ export const siteMapApi = {
     api.get("/api/docs/{docId}/sitemap/search", { params: { path: { docId }, query: { url } } }),
   audit: (docId: string, url: string, strategy: "mobile" | "desktop") =>
     api.post("/api/docs/{docId}/sitemap/audits", { ...map(docId), body: { url, strategy } }),
+  /** The map's checklists, with the ticks for a run. */
+  checks: (docId: string, runId: string | null) =>
+    api.get("/api/docs/{docId}/sitemap/checks", { params: { path: { docId }, query: { runId: runId ?? undefined } } }),
+  addChecks: (docId: string, body: AddSiteMapChecksRequest) =>
+    api.post("/api/docs/{docId}/sitemap/checks", { ...map(docId), body }),
+  updateCheck: (docId: string, checkId: string, text: string) =>
+    api.patch("/api/docs/{docId}/sitemap/checks/{checkId}", { params: { path: { docId, checkId } }, body: { text } }),
+  deleteCheck: (docId: string, checkId: string) =>
+    api.delete("/api/docs/{docId}/sitemap/checks/{checkId}", { params: { path: { docId, checkId } } }),
+  setCheckDone: (docId: string, checkId: string, done: boolean, runId: string | null) =>
+    api.put("/api/docs/{docId}/sitemap/checks/{checkId}/done", {
+      params: { path: { docId, checkId } },
+      body: { done, runId },
+    }),
+  setCheckSettings: (docId: string, resetEachRun: boolean) =>
+    api.put("/api/docs/{docId}/sitemap/check-settings", { ...map(docId), body: { resetEachRun } }),
 };
 
 /** While a run is still going, its pages arrive every few seconds: look again this often. */
@@ -65,4 +81,10 @@ export const siteMapQueries = {
     }),
   server: (docId: string) =>
     queryOptions({ queryKey: ["sitemaps", docId, "server"], queryFn: () => siteMapApi.server(docId) }),
+  /** Under ["sitemaps", docId, "checks"]: invalidate that after changing a checklist. */
+  checks: (docId: string, runId: string | null) =>
+    queryOptions({
+      queryKey: ["sitemaps", docId, "checks", runId],
+      queryFn: () => siteMapApi.checks(docId, runId),
+    }),
 };

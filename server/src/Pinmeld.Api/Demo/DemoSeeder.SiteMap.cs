@@ -48,6 +48,47 @@ internal sealed partial class DemoSeeder
 
         await AddShopRunAsync(doc.Id, Earlier(sample.Pages), sample.Groups, now.AddDays(-2), ct);
         await AddShopRunAsync(doc.Id, sample.Pages, sample.Groups, now.AddHours(-3), ct);
+        await AddShopChecksAsync(doc.Id, now, ct);
+    }
+
+    /// <summary>
+    /// Checklists on the shop's forms, as a team going through them by hand would keep: part ticked on the latest run, so
+    /// the diagram, the page panel and the report all show some.
+    /// </summary>
+    private async Task AddShopChecksAsync(Guid docId, DateTime now, CancellationToken ct)
+    {
+        (string Route, string Selector, string Kind, string? Label, string Text, bool Done)[] items =
+        [
+            ("/try/shop/account/sign-in", "input#email", "field", "Email address (email, required)", "The label stays visible while typing", true),
+            ("/try/shop/account/sign-in", "input#email", "field", "Email address (email, required)", "A wrong value shows an error next to the field", true),
+            ("/try/shop/account/sign-in", "input#email", "field", "Email address (email, required)", "The error is read out by a screen reader", false),
+            ("/try/shop/account/sign-in", "input#email", "field", "Email address (email, required)", "Autocomplete fills it in (name, email, address…)", true),
+            ("/try/shop/account/sign-in", "body > main > div > form", "form", "GET", "Can be filled in and sent with the keyboard alone", true),
+            ("/try/shop/account/sign-in", "body > main > div > form", "form", "GET", "The one-time code step can be reached without a mouse", false),
+            ("/try/shop/account/details", "textarea#address", "field", "Delivery address (textarea)", "Pasting a whole address works", false),
+            ("/try/shop/account/details", "textarea#address", "field", "Delivery address (textarea)", "What was typed is kept after an error", false),
+            ("/try/shop/search", "input#q", "field", "Search the shop (search)", "Enter searches", true),
+            ("/try/shop/search", "input#q", "field", "Search the shop (search)", "The number of results is announced", false),
+            ("/try/shop", "body", "page", null, "Zooming to 200% loses no content or functions", true),
+            ("/try/shop", "body", "page", null, "A skip link jumps past the navigation", false),
+        ];
+        var latest = await db.SiteMapRuns.Where(r => r.DocId == docId).OrderByDescending(r => r.StartedAt).Select(r => r.Id).FirstAsync(ct);
+        foreach (var (item, i) in items.Select((item, i) => (item, i)))
+        {
+            var check = new SiteMapCheck
+            {
+                DocId = docId, Route = item.Route, Selector = item.Selector, Kind = item.Kind, Label = item.Label, Text = item.Text,
+                Position = items.Take(i).Count(o => o.Route == item.Route && o.Selector == item.Selector), CreatedByUserId = Team,
+                CreatedAt = now.AddDays(-2).AddMinutes(i),
+            };
+            db.SiteMapChecks.Add(check);
+            if (item.Done)
+            {
+                db.SiteMapCheckMarks.Add(new SiteMapCheckMark { CheckId = check.Id, DocId = docId, RunId = latest, ByUserId = Team, At = now.AddHours(-2).AddMinutes(i) });
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>The shop two days before: no search page yet, and the basket answering with a server error.</summary>

@@ -103,6 +103,40 @@
     stroke: color-mix(in oklab, var(--color-foreground) 50%, transparent);
   }
 
+  /* Checklists on elements (checklists.ts): marked dashed, with a dot that's green once everything's ticked. */
+  .sitemap-sk-checked rect {
+    fill: none;
+    stroke: var(--color-primary);
+  }
+
+  .sitemap-sk-checked circle {
+    fill: var(--color-primary);
+  }
+
+  .sitemap-sk-checked-all rect {
+    stroke: #16a34a;
+  }
+
+  .sitemap-sk-checked-all circle {
+    fill: #16a34a;
+  }
+
+  .sitemap-sk-hit {
+    fill: transparent;
+    stroke: transparent;
+    cursor: pointer;
+  }
+
+  .sitemap-sk-hit:hover {
+    fill: color-mix(in oklab, var(--color-primary) 12%, transparent);
+    stroke: color-mix(in oklab, var(--color-primary) 70%, transparent);
+  }
+
+  .sitemap-sk-hit.sitemap-sk-picked {
+    fill: color-mix(in oklab, var(--color-primary) 18%, transparent);
+    stroke: var(--color-primary);
+  }
+
   .sitemap-sk-pulse {
     animation: sitemap-pulse 1.6s ease-in-out infinite;
   }

@@ -1,6 +1,7 @@
 import type { SiteMapSkeleton, SkeletonBlock } from "@pinmeld/api";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { memo } from "react";
+import { type CheckCount, KIND_LABELS } from "./checklists";
 import { type PageIssue, SEVERITY_COLORS } from "./siteMapModel";
 
 /** The order boxes are drawn in, so regions sit behind what's in them. */
@@ -32,6 +33,9 @@ export const SkeletonView = memo(function SkeletonView({
   crop,
   className,
   label,
+  checks,
+  picked = null,
+  onPick,
 }: {
   skeleton: SiteMapSkeleton;
   issues: PageIssue[];
@@ -40,6 +44,12 @@ export const SkeletonView = memo(function SkeletonView({
   crop?: number;
   className?: string;
   label: string;
+  /** How far the checklists on elements have got, by selector: they're marked. */
+  checks?: Map<string, CheckCount>;
+  /** The selector of the element whose checklist is open: outlined. */
+  picked?: string | null;
+  /** Makes each box with a selector clickable, to open its checklist. */
+  onPick?: (block: SkeletonBlock) => void;
 }) {
   const width = Math.max(skeleton.w, 320);
   const height = Math.max(Math.min(skeleton.h, crop ? width * crop : skeleton.h), 200);
@@ -91,6 +101,48 @@ export const SkeletonView = memo(function SkeletonView({
             );
           }),
       )}
+      {checks &&
+        blocks.map((b, i) => {
+          const c = b.s ? checks.get(b.s) : undefined;
+          if (!c) return null;
+          const [x = 0, y = 0, w = 0, h = 0] = b.r;
+          const all = c.done === c.total;
+          const r = Math.max(stroke * 4, 6);
+          return (
+            <g key={`check-${i}`} className={cn("sitemap-sk-checked", all && "sitemap-sk-checked-all")}>
+              <rect
+                x={x - stroke}
+                y={y - stroke}
+                width={w + stroke * 2}
+                height={h + stroke * 2}
+                rx={stroke * 2}
+                strokeWidth={stroke * 1.2}
+                strokeDasharray={`${stroke * 3} ${stroke * 2}`}
+              />
+              <circle cx={x + w} cy={y} r={r} />
+              <title>{`Checklist: ${c.done} of ${c.total} ticked`}</title>
+            </g>
+          );
+        })}
+      {onPick &&
+        blocks.map((b, i) => {
+          if (!b.s) return null;
+          const [x = 0, y = 0, w = 0, h = 0] = b.r;
+          return (
+            <rect
+              key={`pick-${i}`}
+              x={x}
+              y={y}
+              width={w}
+              height={h}
+              className={cn("sitemap-sk-hit", b.s === picked && "sitemap-sk-picked")}
+              strokeWidth={stroke * (b.s === picked ? 3 : 2)}
+              onClick={() => onPick(b)}
+            >
+              <title>{`${KIND_LABELS[b.k] ?? b.k}${b.t ? `: ${b.t}` : ""}: click for its checklist`}</title>
+            </rect>
+          );
+        })}
     </svg>
   );
 });

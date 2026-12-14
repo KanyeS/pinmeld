@@ -124,6 +124,7 @@ internal static class SiteMapEndpoints
             .WithSummary("The PageSpeed Insights audits of the map's pages, newest first");
         maps.MapPost("/audits", AuditAsync).Produces<SiteMapAuditResponse>(StatusCodes.Status201Created)
             .WithSummary("Audit one of the map's pages with PageSpeed Insights (Commenter and above). Google fetches the page, so it must be public.");
+        maps.MapSiteMapCheckEndpoints();
         return app;
     }
 
@@ -284,6 +285,7 @@ internal static class SiteMapEndpoints
         if (old.Count > 0)
         {
             await db.SiteMapPages.Where(p => old.Contains(p.RunId)).ExecuteDeleteAsync(ct);
+            await db.SiteMapCheckMarks.Where(m => m.DocId == docId && old.Contains(m.RunId)).ExecuteDeleteAsync(ct);
             await db.SiteMapRuns.Where(r => old.Contains(r.Id)).ExecuteDeleteAsync(ct);
         }
     }
