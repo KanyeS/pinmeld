@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 // @ts-expect-error: a plain JavaScript module without types
-import { claudeCommand } from "../../claude-plugin/improve/pinmeld-claude-host.mjs";
+import { CHAT_SYSTEM_PROMPT, claudeCommand } from "../../claude-plugin/improve/pinmeld-claude-host.mjs";
 
 /** The native messaging host (claude-plugin/improve/pinmeld-claude-host.mjs), run as the browser runs it, with a fake claude. */
 
@@ -44,10 +44,32 @@ function ask(claude: string, message: unknown, env: Record<string, string> = {})
   });
 }
 
+/** Every message the host sends for one request: progress, then the reply. */
+function askAll(claude: string, message: unknown, env: Record<string, string> = {}): Promise<unknown[]> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [HOST], { env: { PATH: process.env.PATH, PINMELD_CLAUDE: claude, ...env } });
+    let out = Buffer.alloc(0);
+    child.stdout.on("data", (d: Buffer) => {
+      out = Buffer.concat([out, d]);
+    });
+    child.on("error", reject);
+    child.on("close", () => {
+      const messages: unknown[] = [];
+      for (let at = 0; at < out.length; ) {
+        const length = out.readUInt32LE(at);
+        messages.push(JSON.parse(out.subarray(at + 4, at + 4 + length).toString("utf8")));
+        at += 4 + length;
+      }
+      resolve(messages);
+    });
+    child.stdin.end(frame(message));
+  });
+}
+
 describe("Claude helper host", () => {
   it("answers a ping with the Claude Code version", async () => {
     const claude = fakeClaude("version", 'echo "2.1.0 (Claude Code)"');
-    expect(await ask(claude, { type: "ping" })).toEqual({ ok: true, version: "1", claude: "2.1.0 (Claude Code)" });
+    expect(await ask(claude, { type: "ping" })).toEqual({ ok: true, version: "3", claude: "2.1.0 (Claude Code)" });
   });
 
   it("sends the draft with its page to claude, without tools, and returns the rewrite", async () => {
@@ -88,6 +110,110 @@ describe("Claude helper host", () => {
     expect(args).toContain("--strict-mcp-config");
     // The system prompt goes in a file next to it, not on the command line.
     expect(args[args.indexOf("--system-prompt-file") + 1]).toMatch(/system-prompt\.txt$/);
+  });
+
+  it("starts a chat with what's attached, in its own folder, and names the session", async () => {
+    const seen = join(dir, "chat");
+    const chatDir = join(dir, "chat-dir");
+    const answer = join(dir, "chat-answer.json");
+    writeFileSync(
+      answer,
+      JSON.stringify({
+        type: "result",
+        is_error: false,
+        result: 'Try this.\n<pinmeld-action kind="reply" comment="c1">On it.</pinmeld-action>',
+        session_id: "0b8a3f8e-6b7c-4d1e-9f2a-3c4d5e6f7a8b",
+        usage: { input_tokens: 10, output_tokens: 5 },
+      }),
+    );
+    const claude = fakeClaude(
+      "chat",
+      `cat > ${seen}.in; printf '%s\\n' "$@" > ${seen}.args; pwd > ${seen}.cwd; cat ${answer}`,
+    );
+    const reply = await ask(
+      claude,
+      { type: "chat", message: "What now?", context: '<thread id="c1">\nBroken\n</thread>' },
+      { PINMELD_CLAUDE_CHAT_DIR: chatDir },
+    );
+    expect(reply).toMatchObject({
+      ok: true,
+      text: 'Try this.\n<pinmeld-action kind="reply" comment="c1">On it.</pinmeld-action>',
+      sessionId: "0b8a3f8e-6b7c-4d1e-9f2a-3c4d5e6f7a8b",
+    });
+    const input = readFileSync(`${seen}.in`, "utf8");
+    expect(input).toBe(
+      '<attached>\n<thread id="c1">\nBroken\n</thread>\n</attached>\n<message>\nWhat now?\n</message>',
+    );
+    const args = readFileSync(`${seen}.args`, "utf8").split("\n");
+    expect(args[args.indexOf("--tools") + 1]).toBe("");
+    expect(args).toContain("--strict-mcp-config");
+    expect(args[args.indexOf("--session-id") + 1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(args).not.toContain("--resume");
+    expect(args).not.toContain("--no-session-persistence");
+    // Claude Code finds sessions by folder: every turn runs in the same one, with the chat's own system prompt.
+    expect(readFileSync(`${seen}.cwd`, "utf8").trim()).toBe(chatDir);
+    expect(readFileSync(args[args.indexOf("--system-prompt-file") + 1], "utf8")).toContain("<pinmeld-action");
+  });
+
+  it("continues a chat from its session", async () => {
+    const seen = join(dir, "chat2");
+    const claude = fakeClaude(
+      "chat2",
+      `printf '%s\\n' "$@" > ${seen}.args; echo '{"type":"result","is_error":false,"result":"Yes."}'`,
+    );
+    const sessionId = "0b8a3f8e-6b7c-4d1e-9f2a-3c4d5e6f7a8b";
+    expect(
+      await ask(
+        claude,
+        { type: "chat", message: "And?", sessionId },
+        { PINMELD_CLAUDE_CHAT_DIR: join(dir, "chat-dir") },
+      ),
+    ).toMatchObject({ ok: true, text: "Yes.", sessionId });
+    const args = readFileSync(`${seen}.args`, "utf8").split("\n");
+    expect(args[args.indexOf("--resume") + 1]).toBe(sessionId);
+    expect(args).not.toContain("--session-id");
+  });
+
+  it("streams a chat: thinking, then the answer's text as it's written, then the answer", async () => {
+    const lines = join(dir, "stream.jsonl");
+    const event = (delta: object) =>
+      JSON.stringify({ type: "stream_event", event: { type: "content_block_delta", delta } });
+    writeFileSync(
+      lines,
+      [
+        JSON.stringify({ type: "system", subtype: "init" }),
+        event({ type: "thinking_delta", thinking: "" }),
+        event({ type: "text_delta", text: "Hel" }),
+        event({ type: "text_delta", text: "lo." }),
+        JSON.stringify({
+          type: "result",
+          is_error: false,
+          result: "Hello.",
+          session_id: "0b8a3f8e-6b7c-4d1e-9f2a-3c4d5e6f7a8b",
+        }),
+        "",
+      ].join("\n"),
+    );
+    const seen = join(dir, "stream");
+    const claude = fakeClaude("stream", `cat > /dev/null; printf '%s\\n' "$@" > ${seen}.args; cat ${lines}`);
+    const messages = await askAll(
+      claude,
+      { type: "chat", stream: true, message: "Hi" },
+      { PINMELD_CLAUDE_CHAT_DIR: join(dir, "chat-dir") },
+    );
+    expect(messages).toEqual([
+      { type: "thinking" },
+      { type: "delta", text: "Hello." },
+      expect.objectContaining({ ok: true, text: "Hello.", sessionId: "0b8a3f8e-6b7c-4d1e-9f2a-3c4d5e6f7a8b" }),
+    ]);
+    const args = readFileSync(`${seen}.args`, "utf8").split("\n");
+    expect(args[args.indexOf("--output-format") + 1]).toBe("stream-json");
+    expect(args).toContain("--include-partial-messages");
+  });
+
+  it("won't chat about nothing", async () => {
+    const claude = fakeClaude("never", "exit 1");
+    expect(await ask(claude, { type: "chat", message: "  " })).toEqual({ ok: false, error: "Write a message first." });
   });
 
   it("passes on Claude Code's errors", async () => {
@@ -137,5 +263,13 @@ describe("Claude helper host", () => {
       options: {},
     });
     expect(claudeCommand(["-p"], "linux", "/usr/bin/claude").command).toBe("/usr/bin/claude");
+  });
+});
+
+describe("the chat's instructions", () => {
+  it("are the same in the desktop app as in the helper", () => {
+    // The desktop app builds them in (src-tauri/src/claude.rs); this is where they're written.
+    const desktop = join(__dirname, "..", "apps", "desktop", "src-tauri", "src", "chat-system-prompt.txt");
+    expect(readFileSync(desktop, "utf8")).toBe(CHAT_SYSTEM_PROMPT);
   });
 });

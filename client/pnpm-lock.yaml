@@ -84,6 +84,9 @@ importers:
       '@pinmeld/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@pinmeld/claude':
+        specifier: workspace:*
+        version: link:../../packages/claude
       '@pinmeld/overlay':
         specifier: workspace:*
         version: link:../../packages/overlay
@@ -235,6 +238,9 @@ importers:
       '@pinmeld/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@pinmeld/claude':
+        specifier: workspace:*
+        version: link:../../packages/claude
       '@pinmeld/docs':
         specifier: workspace:*
         version: link:../../packages/docs
@@ -338,6 +344,8 @@ importers:
       openapi-typescript-helpers:
         specifier: 0.1.0
         version: 0.1.0
+
+  packages/claude: {}
 
   packages/docs:
     dependencies:

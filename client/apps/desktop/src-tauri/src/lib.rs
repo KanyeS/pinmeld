@@ -3,6 +3,7 @@
 
 mod auth;
 mod cache;
+mod claude;
 mod links;
 mod protocol;
 mod servers;
@@ -31,6 +32,8 @@ pub struct AppState {
     pub pending_link: std::sync::Mutex<Option<links::Pending>>,
     /// Exported pages waiting in print windows (by label).
     pub prints: std::sync::Mutex<std::collections::HashMap<String, String>>,
+    /// A server whose page asked to use Claude Code, until the launcher shows the question (by id).
+    pub claude_request: std::sync::Mutex<Option<String>>,
     /// A newer version of the app, once one is found (see [updates]).
     pub update: std::sync::Mutex<Option<updates::Ready>>,
 }
@@ -185,6 +188,116 @@ fn print_html(app: AppHandle, title: String, html: String) -> CommandResult<()> 
 }
 
 /// The link to a server that hasn't been added, for the launcher to ask about (once).
+/* ---------------------------------------------------------------- Claude (claude.rs) */
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ClaudeStatus {
+    /// The person allowed this server to use Claude Code (in the launcher).
+    allowed: bool,
+    /// Claude Code's version, if it's installed.
+    installed: Option<String>,
+}
+
+/// The server of a server's window.
+async fn window_server(window: &tauri::WebviewWindow, state: &AppState) -> CommandResult<Server> {
+    state
+        .servers
+        .lock()
+        .await
+        .by_label(window.label())
+        .ok_or_else(|| "This isn't a server's window.".into())
+}
+
+/// Whether the viewer's Claude panel can chat: allowed for this server, and Claude Code installed.
+#[tauri::command]
+async fn claude_status(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Arc<AppState>>,
+) -> CommandResult<ClaudeStatus> {
+    let server = window_server(&window, &state).await?;
+    let installed = match claude::find() {
+        Some(path) => claude::version(&path).await,
+        None => None,
+    };
+    Ok(ClaudeStatus {
+        allowed: server.claude,
+        installed,
+    })
+}
+
+/// The viewer asks to use Claude Code: the launcher asks the person (a server's page can't allow itself).
+#[tauri::command]
+async fn claude_request(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Arc<AppState>>,
+) -> CommandResult<()> {
+    let server = window_server(&window, &state).await?;
+    if let Ok(mut pending) = state.claude_request.lock() {
+        *pending = Some(server.id);
+    }
+    windows::show_launcher(&app).map_err(|e| e.to_string())?;
+    let _ = app.emit_to(windows::LAUNCHER, "pinmeld://claude-request", ());
+    Ok(())
+}
+
+/// The server waiting for the person to allow Claude, for the launcher to ask about.
+#[tauri::command]
+async fn take_claude_request(
+    state: tauri::State<'_, Arc<AppState>>,
+) -> CommandResult<Option<Server>> {
+    let id = state.claude_request.lock().ok().and_then(|mut p| p.take());
+    let servers = state.servers.lock().await;
+    Ok(id.and_then(|id| servers.get(&id)))
+}
+
+/// The person allows a server to use Claude Code, or stops it (the launcher). Its window hears so.
+#[tauri::command]
+async fn set_claude(
+    app: AppHandle,
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+    allowed: bool,
+) -> CommandResult<()> {
+    let mut servers = state.servers.lock().await;
+    servers
+        .set_claude(&id, allowed)
+        .map_err(|e| e.to_string())?;
+    if let Some(server) = servers.get(&id) {
+        let _ = app.emit_to(server.label().as_str(), "pinmeld://claude-changed", allowed);
+    }
+    Ok(())
+}
+
+/// One turn of the viewer's chat with Claude Code, streamed to `on_progress`. Only for an allowed server, in its own
+/// folder of chats.
+#[tauri::command]
+async fn claude_chat(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Arc<AppState>>,
+    request: claude::ChatRequest,
+    on_progress: tauri::ipc::Channel<claude::Progress>,
+) -> CommandResult<claude::ChatReply> {
+    let server = window_server(&window, &state).await?;
+    if !server.claude {
+        return Err("Claude isn't allowed for this server yet.".into());
+    }
+    let path = claude::find().ok_or("Claude Code isn't installed on this computer.")?;
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("claude-chats")
+        .join(&server.id);
+    let model = std::env::var("PINMELD_CLAUDE_MODEL").unwrap_or_else(|_| "sonnet".into());
+    claude::chat(&path, &model, &dir, request, |progress| {
+        let _ = on_progress.send(progress);
+    })
+    .await
+}
+
 #[tauri::command]
 fn take_pending_link(state: tauri::State<'_, Arc<AppState>>) -> Option<links::Pending> {
     state.pending_link.lock().ok()?.take()
@@ -287,7 +400,12 @@ pub fn run() {
             use_own_title_bar,
             viewer_updated,
             take_pending_link,
-            print_html
+            print_html,
+            claude_status,
+            claude_request,
+            take_claude_request,
+            set_claude,
+            claude_chat
         ])
         .setup(|app| {
             let http = reqwest::Client::builder()
@@ -309,6 +427,7 @@ pub fn run() {
                 updated: Default::default(),
                 pending_link: Default::default(),
                 prints: Default::default(),
+                claude_request: Default::default(),
                 update: Default::default(),
             });
             app.manage(state);

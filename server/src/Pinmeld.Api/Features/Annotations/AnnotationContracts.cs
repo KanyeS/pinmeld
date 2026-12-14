@@ -63,9 +63,14 @@ public sealed record AnnotationResponse(
 }
 
 /// <summary>A reply in a comment's thread, oldest first.</summary>
-public sealed record ReplyResponse(Guid Id, string Body, AuthorSummary Author, DateTime CreatedAt, DateTime UpdatedAt, int Version, bool CanEdit, bool CanDelete);
+public sealed record ReplyResponse(Guid Id, string Body, AuthorSummary Author, DateTime CreatedAt, DateTime UpdatedAt, int Version, bool CanEdit, bool CanDelete)
+{
+    /// <summary>The app that wrote the reply for its author ("Claude", "Claude Code"), shown as "via …"; empty if they wrote it themselves.</summary>
+    public string Via { get; init; } = "";
+}
 
-public sealed record CreateReplyRequest([property: Required, StringLength(10_000)] string? Body);
+/// <param name="Via">"Claude" when Claude drafted the reply in the extension's chat and the author posted it; nothing else is accepted.</param>
+public sealed record CreateReplyRequest([property: Required, StringLength(10_000)] string? Body, [property: AllowedValues(null, "", "Claude")] string? Via = null);
 
 public sealed record UpdateReplyRequest([property: Range(1, int.MaxValue)] int Version, [property: Required, StringLength(10_000)] string? Body);
 
@@ -90,6 +95,9 @@ public sealed record AnnotationDetailResponse(
 
     /// <summary>The feature of the product it's about, or null.</summary>
     public Guid? FeatureId { get; init; }
+
+    /// <summary>Its current version, for changing it (resolving it, say).</summary>
+    public int Version { get; init; }
 }
 
 public sealed record AnnotationRevisionResponse(int Version, string Action, AuthorSummary Actor, DateTime OccurredAt, JsonElement State);

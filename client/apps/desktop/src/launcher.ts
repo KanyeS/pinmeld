@@ -6,6 +6,8 @@ interface Server {
   id: string;
   origin: string;
   name: string;
+  /** Its pages may chat with Claude Code on this computer. */
+  claude: boolean;
 }
 
 const list = document.getElementById("servers") as HTMLDivElement;
@@ -43,6 +45,19 @@ function render(): void {
       const origin = document.createElement("small");
       origin.textContent = server.origin;
       item.append(name, origin);
+      if (server.claude) {
+        // Turned off from the keyboard (C) or here.
+        const claude = document.createElement("button");
+        claude.type = "button";
+        claude.className = "claude-on";
+        claude.textContent = "Claude on";
+        claude.title = `Stop ${server.name} using Claude Code on this computer`;
+        claude.addEventListener("click", (event) => {
+          event.stopPropagation();
+          void setClaude(server, false);
+        });
+        item.append(claude);
+      }
       item.addEventListener("click", () => {
         selected = i;
         void open();
@@ -104,6 +119,41 @@ linkCancel.addEventListener("click", () => {
   (servers.length ? list : address).focus();
 });
 
+/* ---------------------------------------------------------------- Claude: a server's page asked to use it */
+
+const claudeSection = document.getElementById("claude") as HTMLElement;
+const claudeServer = document.getElementById("claude-server") as HTMLElement;
+const claudeAllow = document.getElementById("claude-allow") as HTMLButtonElement;
+const claudeDeny = document.getElementById("claude-deny") as HTMLButtonElement;
+let claudeAsking: Server | null = null;
+
+async function setClaude(server: Server, allowed: boolean): Promise<void> {
+  await invoke("set_claude", { id: server.id, allowed }).catch(showError);
+  await load();
+}
+
+async function showClaudeRequest(): Promise<void> {
+  claudeAsking = await invoke<Server | null>("take_claude_request");
+  claudeSection.hidden = !claudeAsking;
+  if (!claudeAsking) return;
+  claudeServer.textContent = claudeAsking.name;
+  error.textContent = "";
+  claudeAllow.focus();
+}
+
+claudeAllow.addEventListener("click", async () => {
+  if (!claudeAsking) return;
+  await setClaude(claudeAsking, true);
+  claudeAsking = null;
+  claudeSection.hidden = true;
+});
+
+claudeDeny.addEventListener("click", () => {
+  claudeAsking = null;
+  claudeSection.hidden = true;
+  (servers.length ? list : address).focus();
+});
+
 function showError(e: unknown): void {
   error.textContent = String(e);
 }
@@ -129,7 +179,11 @@ list.addEventListener("keydown", async (event) => {
   else if (event.key === "Home") selected = 0;
   else if (event.key === "End") selected = servers.length - 1;
   else if (event.key === "Enter") return void open();
-  else if (event.key === "Delete" || event.key === "Backspace") {
+  else if (event.key === "c") {
+    const server = servers[selected];
+    if (server) await setClaude(server, !server.claude);
+    return;
+  } else if (event.key === "Delete" || event.key === "Backspace") {
     const server = servers[selected];
     if (server && confirmRemove(server)) {
       await invoke("remove_server", { id: server.id }).catch(showError);
@@ -160,10 +214,13 @@ document.addEventListener("keydown", (event) => {
     address.focus();
   } else if (event.key === "Escape" && pending) {
     linkCancel.click();
+  } else if (event.key === "Escape" && claudeAsking) {
+    claudeDeny.click();
   } else if (event.key === "Escape" && document.activeElement === address && servers.length) {
     list.focus();
   }
 });
 
-void load().then(showPendingLink);
+void load().then(showPendingLink).then(showClaudeRequest);
 void listen("pinmeld://pending-link", () => void showPendingLink());
+void listen("pinmeld://claude-request", () => void showClaudeRequest());

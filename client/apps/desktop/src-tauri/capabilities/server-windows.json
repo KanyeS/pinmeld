@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "server-windows",
-  "description": "Servers' windows run the server's own viewer, so they get only what drawing the title bar needs: move, minimise, maximise and close their own window, hear that the server has a newer viewer, and print an export (macOS). Nothing to do with servers, files or anything else.",
+  "description": "Servers' windows run the server's own viewer, so they get only what drawing the title bar needs: move, minimise, maximise and close their own window, hear that the server has a newer viewer, and print an export (macOS), and chat with Claude Code once the person allowed that server in the launcher (claude.rs). Nothing to do with servers, files or anything else.",
   "windows": ["server-*"],
   "permissions": [
     "core:window:allow-start-dragging",
@@ -14,6 +14,9 @@
     "core:event:allow-unlisten",
     "allow-use-own-title-bar",
     "allow-viewer-updated",
-    "allow-print-html"
+    "allow-print-html",
+    "allow-claude-status",
+    "allow-claude-request",
+    "allow-claude-chat"
   ]
 }

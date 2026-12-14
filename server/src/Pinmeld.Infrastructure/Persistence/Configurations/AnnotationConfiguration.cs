@@ -30,6 +30,7 @@ internal sealed class AnnotationReplyConfiguration : IEntityTypeConfiguration<An
     {
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Body).HasMaxLength(AnnotationReply.MaxBodyLength);
+        builder.Property(r => r.Via).HasMaxLength(Annotation.MaxViaLength);
         builder.Property(r => r.Version).IsConcurrencyToken();
         builder.HasIndex(r => new { r.AnnotationId, r.CreatedAt });
         builder.HasIndex(r => r.CreatedAt);

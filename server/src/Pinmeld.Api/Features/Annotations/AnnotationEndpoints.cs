@@ -271,7 +271,7 @@ internal static partial class AnnotationEndpoints
             (await Issues.IssueService.ForAsync(db, [annotation.Id], ct)).GetValueOrDefault(annotation.Id, []),
             (await Issues.IssueService.CommentsForAsync(db, [annotation.Id], ct)).GetValueOrDefault(annotation.Id, []),
             (await Media.MediaEndpoints.ForAsync(db, [annotation.Id], ct)).GetValueOrDefault(annotation.Id, []))
-        { Via = annotation.Via, FeatureId = annotation.FeatureId });
+        { Via = annotation.Via, FeatureId = annotation.FeatureId, Version = annotation.Version });
     }
 
     /* ---------------------------------------------------------------- replies */
@@ -304,7 +304,9 @@ internal static partial class AnnotationEndpoints
 
         var userId = currentUser.Id!.Value;
         var now = clock.GetUtcNow().UtcDateTime;
-        var reply = new AnnotationReply { AnnotationId = annotation.Id, AuthorUserId = userId, Body = body, CreatedAt = now, UpdatedAt = now };
+        // The review helper's tools write as Claude Code; otherwise the author's own app may say Claude drafted it.
+        var via = Auth.FirstPartyClientSeeder.ViaFor(currentUser.ClientId) is { Length: > 0 } app ? app : request.Via == "Claude" ? "Claude" : "";
+        var reply = new AnnotationReply { AnnotationId = annotation.Id, AuthorUserId = userId, Body = body, CreatedAt = now, UpdatedAt = now, Via = via };
         db.AnnotationReplies.Add(reply);
         await db.SaveChangesAsync(ct);
         await indexer.IndexCommentAsync(annotation, ct);
@@ -404,7 +406,7 @@ internal static partial class AnnotationEndpoints
 
     private static ReplyResponse ToReply(AnnotationReply r, Dictionary<Guid, AuthorSummary> authors, Role role, Guid userId) => new(
         r.Id, r.Body, authors.GetValueOrDefault(r.AuthorUserId) ?? new AuthorSummary(r.AuthorUserId, "", null), r.CreatedAt, r.UpdatedAt, r.Version,
-        CanChangeReply(r, role, userId), CanChangeReply(r, role, userId));
+        CanChangeReply(r, role, userId), CanChangeReply(r, role, userId)) { Via = r.Via };
 
     /// <summary>The replies of each comment, oldest first. <paramref name="roleOf"/> gives the caller's role in a comment's project.</summary>
     private static async Task<Dictionary<Guid, List<ReplyResponse>>> RepliesAsync(

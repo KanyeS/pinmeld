@@ -110,7 +110,7 @@ export type LiveRequest =
   | { type: "live.recordingUpload"; annotationId: string; recordingId: string }
   | { type: "live.recordingDiscard"; recordingId: string }
   | { type: "live.screenshot"; annotationId: string }
-  | { type: "live.reply"; annotationId: string; body: string }
+  | { type: "live.reply"; annotationId: string; body: string; via?: "Claude" }
   | { type: "live.replyDelete"; id: string; version: number }
   | { type: "live.trackers"; projectId: string }
   | { type: "live.issue"; annotationId: string; connectionId: string; parent?: string; issueType?: string }
@@ -146,6 +146,13 @@ export type LiveRequest =
   | { type: "live.inboxRead"; ids?: string[] }
   | { type: "live.improve"; url: string; text: string; page?: PageForImprove }
   | { type: "live.improveSetup" }
+  | { type: "live.claudeAttach"; commentId: string; label: string; context: string }
+  | { type: "live.claudeSend"; text: string; page?: string }
+  | { type: "live.claudeRetry" }
+  | { type: "live.claudeNew" }
+  | { type: "live.claudeOpen"; id: string }
+  | { type: "live.claudeDelete"; id: string }
+  | { type: "live.claudeAction"; messageId: string; index: number; state: "done" | "skipped" }
   | { type: "live.siteMapChecks"; docId: string; route: string; selector: string }
   | { type: "live.siteMapCheckDone"; docId: string; checkId: string; done: boolean };
 

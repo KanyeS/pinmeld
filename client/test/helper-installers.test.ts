@@ -64,7 +64,7 @@ describe.runIf(process.platform !== "win32")("downloaded installers", () => {
       readFileSync(join(root, ".mozilla", "native-messaging-hosts", "com.pinmeld.claude.json"), "utf8"),
     );
     expect(firefox).toMatchObject({ path: manifest.path, allowed_extensions: ["pinmeld-extension@pinmeld"] });
-    expect(await ping(manifest.path)).toEqual({ ok: true, version: "1", claude: "9.9.9 (Claude Code)" });
+    expect(await ping(manifest.path)).toEqual({ ok: true, version: "3", claude: "9.9.9 (Claude Code)" });
   });
 
   // The installer also looks where Homebrew and other installers put node (a double-click gets a short PATH), so this

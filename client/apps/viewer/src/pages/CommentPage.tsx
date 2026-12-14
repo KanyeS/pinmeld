@@ -1,12 +1,13 @@
-import type { AnnotationContextResponse, AuthorSummary } from "@pinmeld/api";
-import { publicOrigin } from "@pinmeld/docs/host";
+import type { AnnotationContextResponse, AnnotationDetailResponse, AuthorSummary } from "@pinmeld/api";
+import { isDesktop, publicOrigin } from "@pinmeld/docs/host";
 import { commentParts, openOnPageUrl } from "@pinmeld/overlay";
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, FileText, MessageSquare } from "lucide-react";
+import { Check, Copy, ExternalLink, FileText, MessageSquare, Sparkles } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { useMe } from "@/App";
+import { askClaudeAbout } from "@/claude/desktop-chat";
 import { CreateIssueButton } from "@/components/CreateIssue";
 import { IssueChips, IssueCommentItem } from "@/components/Issues";
 import { ErrorText, Loading, Page } from "@/components/Layout";
@@ -164,6 +165,7 @@ export function CommentPage({ commentId }: { commentId: string }) {
             {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
             {copied ? "Copied" : "Copy link"}
           </Button>
+          <AskClaude comment={c} />
           {me.features.issueTrackers && c.canReply && <CreateIssueButton commentId={c.id} projectId={c.projectId} />}
         </div>
         {me.features.docs && (
@@ -183,6 +185,7 @@ export function CommentPage({ commentId }: { commentId: string }) {
                 <span className="font-medium text-foreground" title={personTitle(r.author)}>
                   {r.author.displayName}
                 </span>
+                {r.via && <span title={`${r.via} wrote this for ${r.author.displayName}`}>via {r.via}</span>}
                 <span title={dateTime(r.createdAt)}>{timeAgo(r.createdAt)}</span>
                 {r.canDelete && (
                   <Button
@@ -234,6 +237,16 @@ function safePath(url: string): string {
   } catch {
     return "";
   }
+}
+
+/** In the desktop app: brings this thread into the Claude panel. */
+function AskClaude({ comment }: { comment: AnnotationDetailResponse }) {
+  if (!isDesktop()) return null;
+  return (
+    <Button variant="outline" onClick={() => void askClaudeAbout(comment)}>
+      <Sparkles /> Ask Claude
+    </Button>
+  );
 }
 
 function ReplyForm({ commentId, orgId }: { commentId: string; orgId: string }) {

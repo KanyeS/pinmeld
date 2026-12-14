@@ -9,6 +9,8 @@
     "allow-add-server",
     "allow-remove-server",
     "allow-open-server",
-    "allow-take-pending-link"
+    "allow-take-pending-link",
+    "allow-take-claude-request",
+    "allow-set-claude"
   ]
 }

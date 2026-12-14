@@ -2,6 +2,7 @@
 import { copyText } from "@pinmeld/overlay";
 import type { ComponentChild } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { View } from "../context";
 import { badgeCount, plural, shortDate } from "../format";
 import { icon } from "../icons";
 
@@ -73,7 +74,11 @@ function IconButton({ name, title, onClick, on, disabled = false, extraClass, ch
 }
 
 export interface HeaderOptions {
-  view: "comments" | "activity" | "inbox";
+  view: View;
+  /** The Claude tab is offered (the helper is on, or can be set up). */
+  claudeTab: boolean;
+  /** Docked to the side of the page, rather than floating over it. */
+  docked: boolean;
   busy: boolean;
   unread: number;
   /** The project a share link would be for; null hides the share button. */
@@ -83,7 +88,8 @@ export interface HeaderOptions {
   pinned: boolean;
   /** A drag just ended, so the click that follows it shouldn't press anything. */
   justDragged(): boolean;
-  onView(view: "comments" | "activity" | "inbox"): void;
+  onView(view: View): void;
+  onDock(docked: boolean): void;
   onShare(): void;
   onBubblesOpen(open: boolean): void;
   onMarksVisible(visible: boolean): void;
@@ -94,7 +100,7 @@ export interface HeaderOptions {
 
 /** Tabs on the left; share, bubbles, marks, notifications and minimise on the right. Drags the panel when unpinned. */
 export function header(o: HeaderOptions): ComponentChild {
-  const tab = (view: "comments" | "activity", label: string) => (
+  const tab = (view: "comments" | "activity" | "claude", label: string) => (
     <button type="button" className={o.view === view ? "tab active" : "tab"} onClick={() => o.onView(view)}>
       {label}
     </button>
@@ -111,12 +117,12 @@ export function header(o: HeaderOptions): ComponentChild {
   };
   return (
     <div
-      className={o.pinned ? "header" : "header movable"}
+      className={o.pinned || o.docked ? "header" : "header movable"}
       onPointerDown={o.onDragStart}
       onClickCapture={swallowDragClick}
       onDblClick={o.pinned ? undefined : resetOnDoubleClick}
     >
-      {!o.pinned && (
+      {!o.pinned && !o.docked && (
         <span className="grip" title="Drag to move · double-click to put back in the corner">
           {icon("grip")}
         </span>
@@ -124,6 +130,7 @@ export function header(o: HeaderOptions): ComponentChild {
       <div className="tabs">
         {tab("comments", "Comments")}
         {tab("activity", "Activity")}
+        {o.claudeTab && tab("claude", "Claude")}
       </div>
       <div className="actions">
         {o.shareProject !== null && (
@@ -162,6 +169,16 @@ export function header(o: HeaderOptions): ComponentChild {
         >
           {o.unread > 0 && <span className="badge">{badgeCount(o.unread)}</span>}
         </IconButton>
+        <IconButton
+          name="dock"
+          on={o.docked}
+          title={
+            o.docked
+              ? "Docked to the side of every page. Click to float the panel over the page again."
+              : "Dock to the side: the page makes room for the panel, on every page"
+          }
+          onClick={() => o.onDock(!o.docked)}
+        />
         <button type="button" className="icon svg" title="Minimise" onClick={o.onMinimise}>
           {icon("minimise")}
         </button>

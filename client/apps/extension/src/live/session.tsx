@@ -2,11 +2,8 @@
 import {
   type Anchor,
   type AnchorQuality,
-  type AnnotationKind,
   type Draft,
-  type Geometry,
   Overlay,
-  type OverlayAnnotation,
   type OverlayMessage,
   shadowTokens,
   type Tool,
@@ -19,8 +16,9 @@ import { withAccent } from "./accent-css";
 import { call, messageOf, remember } from "./call";
 import { Captures } from "./captures";
 import { Carry, scopeFor } from "./carry";
+import { ClaudeTab } from "./claude-tab";
 import { commentActions } from "./comment-actions";
-import type { PageAnnotation, PanelContext, View } from "./context";
+import { overlayAnnotation, type PageAnnotation, type PanelContext, type View } from "./context";
 import { Designs } from "./designs";
 import { FeaturePick, startingProduct } from "./feature-pick";
 import { FlashNote } from "./flash-note";
@@ -80,6 +78,7 @@ export class LiveSession {
   readonly #parts: CommentParts;
   readonly #activity: ActivityView;
   readonly #inbox: InboxView;
+  readonly #claude: ClaudeTab; // the Claude tab: a chat with Claude Code on this computer, the same on every page
 
   readonly #projects: Map<string, LiveProject>;
   /** Where new comments go: a project the user can comment in, or null if they can only view. */
@@ -210,6 +209,7 @@ export class LiveSession {
           onTogglePin: togglePin,
           onShowInList: () => this.focusComment(a.id),
           actions: this.#actionsFor(a),
+          askClaude: this.#claude.askFor(a),
         }),
     });
     this.#overlay = new Overlay(document, (m) => this.#onOverlay(m), {
@@ -217,6 +217,7 @@ export class LiveSession {
     });
     this.#activity = new ActivityView(this.#ctx);
     this.#inbox = new InboxView(this.#ctx);
+    this.#claude = new ClaudeTab(init, this.#ctx);
 
     document.documentElement.append(this.#host);
     watchSettings(
@@ -243,6 +244,9 @@ export class LiveSession {
       },
       isOnThisPage: (id) => this.#annotations.some((a) => a.id === id),
       showOnPage: (id) => this.#showOnPage(id),
+      annotation: (id) => this.#annotations.find((a) => a.id === id) ?? null,
+      labelOf: (id) => this.#labelOf(id),
+      openView: (view) => this.open(view),
     };
   }
 
@@ -343,6 +347,7 @@ export class LiveSession {
     this.#overlay.destroy();
     this.#bubbles.destroy();
     this.#designs.destroy();
+    this.#mover.showDocked(false);
     this.#host.remove();
   }
 
@@ -453,15 +458,7 @@ export class LiveSession {
   }
 
   #syncOverlay(): void {
-    const annotations: OverlayAnnotation[] = this.#visible().map((a) => ({
-      id: a.id,
-      kind: a.kind as AnnotationKind,
-      color: a.color,
-      resolved: a.status === "Resolved",
-      label: this.#labelOf(a.id),
-      anchor: a.anchor as Anchor,
-      geometry: a.geometry as Geometry,
-    }));
+    const annotations = this.#visible().map((a) => overlayAnnotation(a, this.#labelOf(a.id)));
     this.#overlay.handle({ type: "setAnnotations", annotations });
     this.#overlay.handle({ type: "select", id: this.#selected, scroll: false });
   }
@@ -619,6 +616,7 @@ export class LiveSession {
   /** Draws the panel (Preact keeps typed text and focus); places it and, unless only it changed, the bubbles next frame. */
   #render(bubbles = true): void {
     render(this.#draw(), this.#root);
+    if (this.#mover.showDocked(this.#open && this.#mover.docked)) this.#reanchor.poke();
     this.#nextFrame.request(bubbles);
   }
 
@@ -638,13 +636,15 @@ export class LiveSession {
         onDragStart: (e) => this.#mover.startDrag(e),
       });
     }
+    const { docked } = this.#mover;
     return (
       <>
-        <div className="panel">
+        <div className={`panel${docked ? " docked" : ""}${this.#view === "claude" ? " chat" : ""}`}>
           {this.#panelTop()}
           {this.#viewContent()}
         </div>
-        {cornerPin(this.#mover.pinned, () => this.#mover.setPinned(!this.#mover.pinned))}
+        {!docked && cornerPin(this.#mover.pinned, () => this.#mover.setPinned(!this.#mover.pinned))}
+        <div className="dock-preview" aria-hidden="true" />
       </>
     );
   }
@@ -654,13 +654,13 @@ export class LiveSession {
     return [
       header({
         view: this.#view,
+        claudeTab: this.#claude.offered,
+        ...this.#mover.headerControls(),
         busy: this.#busy,
         unread: this.#inbox.unread,
         shareProject: this.#init.features.sharing && this.#target ? this.#target.name : null,
         bubblesOpen: this.#bubblesOpen,
         marksVisible: this.#marksVisible,
-        pinned: this.#mover.pinned,
-        justDragged: () => this.#mover.justDragged,
         onView: (view) => this.#setView(view),
         onShare: () => this.#share.ask(),
         onBubblesOpen: (open) => this.#setBubblesOpen(open),
@@ -673,8 +673,6 @@ export class LiveSession {
           this.#open = false;
           this.#render();
         },
-        onDragStart: (e) => this.#mover.startDrag(e),
-        onResetPosition: () => this.#mover.reset(),
       }),
       this.#size.matched && sizeBar(this.#size.matched, () => void this.#size.restore()),
       this.#share.parts(this.#target, this.#busy),
@@ -685,6 +683,7 @@ export class LiveSession {
   #viewContent(): ComponentChild {
     if (this.#view === "inbox") return this.#inbox.parts();
     if (this.#view === "activity") return this.#activity.parts();
+    if (this.#view === "claude") return this.#claude.parts();
     return this.#commentsView();
   }
 
@@ -788,6 +787,7 @@ export class LiveSession {
         organizationId: () => this.#organizationOf(a.projectId),
         improve: this.#improver.forEdit(a.id, a.anchor as Anchor),
       },
+      askClaude: this.#claude.askFor(a),
       onSelect: () => {
         this.#selected = a.id;
         this.#overlay.handle({ type: "select", id: a.id, scroll: true });

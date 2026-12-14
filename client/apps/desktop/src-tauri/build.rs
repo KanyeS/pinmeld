@@ -1,6 +1,6 @@
 fn main() {
-    // The launcher's commands each get a permission (allow-<command>), so only windows granted them in capabilities/
-    // (the launcher, never a server's window) can call them.
+    // The app's commands each get a permission (allow-<command>), so only windows granted them in capabilities/ can call
+    // them: the launcher's (servers, allowing Claude) never a server's window.
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "list_servers",
@@ -11,6 +11,11 @@ fn main() {
             "viewer_updated",
             "take_pending_link",
             "print_html",
+            "claude_status",
+            "claude_request",
+            "claude_chat",
+            "take_claude_request",
+            "set_claude",
         ]),
     ))
     .expect("failed to run tauri-build");

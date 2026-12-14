@@ -10411,6 +10411,10 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -12060,6 +12064,17 @@
           "body": {
             "maxLength": 10000,
             "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "via": {
+            "enum": [
+              null,
+              "",
+              "Claude"
+            ],
             "type": [
               "null",
               "string"
@@ -16701,6 +16716,9 @@
           },
           "canDelete": {
             "type": "boolean"
+          },
+          "via": {
+            "type": "string"
           }
         }
       },

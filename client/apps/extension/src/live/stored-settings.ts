@@ -8,6 +8,7 @@ const STORED_KEYS = [
   "attachContext",
   "panelPosition",
   "panelPinned",
+  "panelDocked",
   "unreadCount",
   "fullPage",
   "productMenu",

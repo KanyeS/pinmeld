@@ -1,6 +1,8 @@
 import { Spinner } from "@pinmeld/ui/components/spinner";
 import { cn } from "@pinmeld/ui/lib/utils";
 import type { ReactNode } from "react";
+import { ClaudePanel } from "@/claude/ClaudePanel";
+import { useClaudeOpen } from "@/claude/desktop-chat";
 import { AppHeader } from "@/components/AppHeader";
 
 /**
@@ -9,10 +11,19 @@ import { AppHeader } from "@/components/AppHeader";
  * the window never scrolls.
  */
 export function Layout({ children, wide, fill }: { children: ReactNode; wide?: boolean; fill?: boolean }) {
-  return (
-    <div className={cn("flex flex-col", fill ? "h-svh" : "min-h-svh")}>
+  // The desktop app's Claude panel docks on the right of every page while it's open.
+  const claude = useClaudeOpen();
+  const page = (
+    <div className={cn("flex flex-col", fill ? "h-svh" : "min-h-svh", claude && "min-w-0 flex-1")}>
       <AppHeader wide={wide} />
       <main className={cn("flex-1", fill && "flex min-h-0 flex-col")}>{children}</main>
+    </div>
+  );
+  if (!claude) return page;
+  return (
+    <div className="flex items-start">
+      {page}
+      <ClaudePanel />
     </div>
   );
 }

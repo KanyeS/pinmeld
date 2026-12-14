@@ -9768,6 +9768,8 @@ export interface components {
             via?: string;
             /** Format: uuid */
             featureId?: null | string;
+            /** Format: int32 */
+            version?: number;
         };
         AnnotationDocLink: {
             text: string;
@@ -10147,6 +10149,8 @@ export interface components {
         };
         CreateReplyRequest: {
             body?: null | string;
+            /** @enum {null|string} */
+            via?: null | "" | "Claude";
         };
         CreateShareRequest: {
             kind: string;
@@ -11381,6 +11385,7 @@ export interface components {
             version: number;
             canEdit: boolean;
             canDelete: boolean;
+            via?: string;
         };
         ReservedKeysResponse: {
             prefix: string;

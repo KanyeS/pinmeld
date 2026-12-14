@@ -83,6 +83,9 @@ export function fakeContext(overrides: { init?: LiveInit; busy?: boolean; onThis
     showError: vi.fn(),
     isOnThisPage: (id: string) => (overrides.onThisPage ?? []).includes(id),
     showOnPage: vi.fn(),
+    annotation: vi.fn(() => null),
+    labelOf: vi.fn(() => 0),
+    openView: vi.fn(),
   } satisfies PanelContext;
   return ctx;
 }

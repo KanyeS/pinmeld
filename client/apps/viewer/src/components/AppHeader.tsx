@@ -1,3 +1,4 @@
+import { isDesktop } from "@pinmeld/docs/host";
 import { Avatar, AvatarFallback, AvatarImage } from "@pinmeld/ui/components/avatar";
 import { Button } from "@pinmeld/ui/components/button";
 import {
@@ -27,8 +28,10 @@ import {
   MessageSquare,
   Settings,
   Shield,
+  Sparkles,
 } from "lucide-react";
 import { useMe } from "@/App";
+import { toggleClaude, useClaudeOpen } from "@/claude/desktop-chat";
 import { NotificationBell } from "@/components/NotificationBell";
 import { openWelcome } from "@/components/welcome/welcome-store";
 import { api } from "@/lib/api";
@@ -92,6 +95,7 @@ export function AppHeader({ wide }: { wide?: boolean }) {
           )}
         </nav>
         <div className="ml-auto flex items-center gap-1">
+          {isDesktop() && <ClaudeButton />}
           <NotificationBell />
           <AccountMenu />
         </div>
@@ -341,5 +345,23 @@ export function initials(name: string): string {
       .slice(0, 2)
       .map((w) => w[0]!.toUpperCase())
       .join("") || "?"
+  );
+}
+
+/** The desktop app's Claude panel, on or off (Ctrl+J). */
+function ClaudeButton() {
+  const open = useClaudeOpen();
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={cn("size-9", open && "bg-accent text-primary")}
+      aria-label="Claude"
+      aria-pressed={open}
+      title="Claude (Ctrl+J)"
+      onClick={toggleClaude}
+    >
+      <Sparkles />
+    </Button>
   );
 }
