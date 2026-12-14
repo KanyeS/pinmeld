@@ -43,7 +43,7 @@ public static class FeaturePresets
     public static readonly FeaturePreset CommentsOnly = new(
         "comments", "Comments only",
         "Just comments on web pages, with screenshots, page details and live cursors. No docs, boards or anything built on them.",
-        new HashSet<Feature> { Feature.LiveCursors, Feature.BugContext });
+        new HashSet<Feature> { Feature.LiveCursors, Feature.BugContext, Feature.WelcomeGuide });
 
     public static readonly IReadOnlyList<FeaturePreset> List = [Everything, Simple, Private, CommentsOnly];
 

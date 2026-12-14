@@ -322,6 +322,7 @@ A single feature's own setting beats the preset, e.g. `PINMELD_FEATURE_PRESET=co
 | Site maps | `PINMELD_FEATURE_SITE_MAPS=false` | `Pinmeld:Features:SiteMaps=false` |
 | Data sources and charts | `PINMELD_FEATURE_DATA_SOURCES=false` | `Pinmeld:Features:DataSources=false` |
 | Figma | `PINMELD_FEATURE_FIGMA=false` | `Pinmeld:Features:Figma=false` |
+| Welcome guide | `PINMELD_FEATURE_WELCOME_GUIDE=false` | `Pinmeld:Features:WelcomeGuide=false` |
 
 For example, `dotnet Pinmeld.Api.dll --Pinmeld:Features:Mcp=false`, or the environment variable `Pinmeld__Features__Mcp=false`.
 

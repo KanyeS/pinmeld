@@ -16,6 +16,7 @@ import {
   Building2,
   Check,
   ChevronsUpDown,
+  Compass,
   Globe,
   House,
   LayoutGrid,
@@ -29,6 +30,7 @@ import {
 } from "lucide-react";
 import { useMe } from "@/App";
 import { NotificationBell } from "@/components/NotificationBell";
+import { openWelcome } from "@/components/welcome/welcome-store";
 import { api } from "@/lib/api";
 import { homeGraph, setLastOrg, setOrgScope, useCurrentOrg, useProductFilter } from "@/lib/orgs";
 import { forgetCache } from "@/lib/persistCache";
@@ -309,6 +311,12 @@ function AccountMenu() {
           <Settings />
           Settings
         </DropdownMenuItem>
+        {me.features.welcomeGuide && (
+          <DropdownMenuItem onClick={openWelcome}>
+            <Compass />
+            Welcome guide
+          </DropdownMenuItem>
+        )}
         {me.isSystemAdmin && (
           <DropdownMenuItem onClick={() => navigate("/admin")}>
             <Shield />

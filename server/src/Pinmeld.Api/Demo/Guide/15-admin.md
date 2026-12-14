@@ -47,6 +47,7 @@ Page comments are always on. Everything else can be turned off for everyone:
 | Site maps | [Site maps](16-site-maps.md) |
 | Data sources and charts | [Data sources and charts](17-data-sources.md) |
 | Figma | [Figma](18-figma.md) |
+| Welcome guide | The tour new people get the first time they sign in, and anyone can open again from their account menu |
 
 ![Admin → Features](images/features.webp)
 
@@ -66,7 +67,7 @@ a preset would turn on and off before you switch, and the server can start from 
 | Everything | Every feature. This is the default. |
 | Simple | Only features that work straight away: everything except issue trackers, data sources and Figma, which need an app or a connection set up first |
 | Private | Nothing that connects to other services or lets people outside in: everything except AI assistants, issue trackers, sharing, data sources and Figma |
-| Comments only | Page comments with bug context and live cursors. No docs, or anything built on them |
+| Comments only | Page comments with bug context and live cursors, and the welcome guide. No docs, or anything built on them |
 
 After switching, you can still turn single features on or off. When the server starts, a single feature's own setting
 beats the preset, so `PINMELD_FEATURE_PRESET=comments` with `PINMELD_FEATURE_DOCS=true` gives comments and docs.

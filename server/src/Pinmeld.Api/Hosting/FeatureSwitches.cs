@@ -44,6 +44,9 @@ public enum Feature
     DataSources,
     /// <summary>Figma: frames in docs and boards, design-versus-build in the extension, comment sync, prototypes as hosted sites.</summary>
     Figma,
+
+    /// <summary>The welcome guide: a tour of what people can use here, shown once to each new person and on request after.</summary>
+    WelcomeGuide,
 }
 
 /// <summary>
@@ -84,6 +87,8 @@ public sealed class FeatureOptions
 
     public bool? Figma { get; set; }
 
+    public bool? WelcomeGuide { get; set; }
+
     /// <summary>The preset the configuration starts from.</summary>
     public FeaturePreset StartingPreset => FeaturePresets.Find(Preset) ?? FeaturePresets.Everything;
 
@@ -104,6 +109,7 @@ public sealed class FeatureOptions
         Feature.SiteMaps => SiteMaps,
         Feature.DataSources => DataSources,
         Feature.Figma => Figma,
+        Feature.WelcomeGuide => WelcomeGuide,
         _ => null,
     };
 }
@@ -218,9 +224,10 @@ public sealed class FeatureSwitches(IOptions<FeatureOptions> options, IServiceSc
 /// <param name="SiteMaps">On only while docs are on too: site maps are docs.</param>
 /// <param name="Figma">Figma frames, design comparisons, comment sync and imported prototypes.</param>
 /// <param name="DataSources">On only while docs are on too: charts live in docs and on boards.</param>
+/// <param name="WelcomeGuide">Show new people the welcome guide, once.</param>
 public sealed record FeaturesResponse(
     bool Docs, bool LiveCursors, bool Mcp, bool BugContext, bool IssueTrackers, bool Sharing, bool Boards = false, bool Kanban = false, bool Sites = false, bool SiteMaps = false,
-    bool DataSources = false, bool Figma = false)
+    bool DataSources = false, bool Figma = false, bool WelcomeGuide = false)
 {
     /// <summary>Set on a demo server: what it allows and when it resets. Null otherwise.</summary>
     public Demo.DemoInfo? Demo { get; init; }
@@ -231,7 +238,7 @@ public sealed record FeaturesResponse(
             states[Feature.Boards].Enabled && states[Feature.Docs].Enabled, states[Feature.Kanban].Enabled && states[Feature.Docs].Enabled,
             states[Feature.Sites].Enabled && states[Feature.Docs].Enabled, states[Feature.SiteMaps].Enabled && states[Feature.Docs].Enabled,
             states[Feature.DataSources].Enabled && states[Feature.Docs].Enabled,
-            states[Feature.Figma].Enabled);
+            states[Feature.Figma].Enabled, states[Feature.WelcomeGuide].Enabled);
 }
 
 internal static class FeatureSwitchExtensions
@@ -321,6 +328,7 @@ internal static class FeatureSwitchExtensions
         Feature.SiteMaps => "Site maps",
         Feature.DataSources => "Data sources and charts",
         Feature.Figma => "Figma",
+        Feature.WelcomeGuide => "Welcome guide",
         _ => feature.ToString(),
     };
 

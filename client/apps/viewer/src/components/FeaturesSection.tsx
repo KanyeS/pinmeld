@@ -24,6 +24,7 @@ const ENV_NAMES: Record<FeatureSetting["feature"], string> = {
   siteMaps: "PINMELD_FEATURE_SITE_MAPS",
   dataSources: "PINMELD_FEATURE_DATA_SOURCES",
   figma: "PINMELD_FEATURE_FIGMA",
+  welcomeGuide: "PINMELD_FEATURE_WELCOME_GUIDE",
 };
 
 /** Instance admins turn major features on or off for everyone. Changes apply straight away. */
