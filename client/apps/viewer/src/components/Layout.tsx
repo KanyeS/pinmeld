@@ -3,12 +3,16 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/AppHeader";
 
-/** @param wide Full-width pages (docs) use the whole window; others sit in a centred column. */
-export function Layout({ children, wide }: { children: ReactNode; wide?: boolean }) {
+/**
+ * @param wide Full-width pages (docs) use the whole window; others sit in a centred column.
+ * @param fill The page is exactly the window's height (the graph): it gets what the header and any banners leave, and
+ * the window never scrolls.
+ */
+export function Layout({ children, wide, fill }: { children: ReactNode; wide?: boolean; fill?: boolean }) {
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className={cn("flex flex-col", fill ? "h-svh" : "min-h-svh")}>
       <AppHeader wide={wide} />
-      <main className="flex-1">{children}</main>
+      <main className={cn("flex-1", fill && "flex min-h-0 flex-col")}>{children}</main>
     </div>
   );
 }

@@ -7,6 +7,8 @@
  * <li><code>![[metric:Signups]]</code> (or <code>![[metric:Signups@30d]]</code>) shows a live chart; <code>![[snapshot:&lt;id&gt;]]</code> a frozen one</li>
  * <li><code>![[table:Shop DB/public.orders]]</code> shows a table's columns from a data source's schema map;
  * <code>![[schema:Shop DB]]</code> (or <code>![[schema:Shop DB/public.orders~2]]</code>, a table and what's two relations away) its diagram</li>
+ * <li><code>![[feed:https://example.com/feed.xml]]</code> (or <code>…feed.xml@10</code>, the number of entries) shows an RSS or
+ * Atom feed's newest entries; without <code>!</code>, links to it</li>
  * <li><code>#tag</code> at the start of a line or after a space; not headings, not all digits</li>
  * </ul>
  * Nothing in fenced code blocks or inline code counts.
@@ -32,6 +34,8 @@ export interface WikiLink {
   schemaRef?: SchemaRef | null;
   /** For [[figma:KEY/12:34]]: the Figma file and the frame's node id. */
   figma?: FigmaRef | null;
+  /** For [[feed:https://…@10]]: the feed's address and how many entries to show. */
+  feed?: FeedRef | null;
   embed: boolean;
   /** Where the whole [[…]] is in the text. */
   from: number;
@@ -62,6 +66,17 @@ export const SCHEMA_PREFIX = "schema:";
 export const METRIC_RANGE = /^[0-9]{1,3}[hdy]$/;
 
 export const FIGMA_PREFIX = "figma:";
+export const FEED_PREFIX = "feed:";
+/** Entries a feed shows when its link doesn't say, and the most it can. */
+export const FEED_DEFAULT_COUNT = 5;
+export const FEED_MAX_COUNT = 50;
+
+/** An RSS or Atom feed in a doc. */
+export interface FeedRef {
+  /** An http or https address, as written. */
+  url: string;
+  count: number;
+}
 
 /** A frame in a Figma file. */
 export interface FigmaRef {
@@ -120,17 +135,8 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
       ? { target: null, heading: null, alias, commentId: null, taskKey: key, embed, from, to }
       : null;
   }
-  const lower = inner.toLowerCase();
-  if (lower.startsWith(METRIC_PREFIX)) return metricLink(inner.slice(METRIC_PREFIX.length), alias, embed, from, to);
-  if (lower.startsWith(SNAPSHOT_PREFIX)) {
-    const id = inner.slice(SNAPSHOT_PREFIX.length).trim();
-    return GUID.test(id) ? { ...NO_TARGET, alias, snapshotId: id.toLowerCase(), embed, from, to } : null;
-  }
-  if (lower.startsWith(TABLE_PREFIX) || lower.startsWith(SCHEMA_PREFIX)) {
-    const kind = lower.startsWith(TABLE_PREFIX) ? "table" : "schema";
-    const schemaRef = schemaLink(kind, inner.slice(kind.length + 1));
-    return schemaRef ? { ...NO_TARGET, alias, schemaRef, embed, from, to } : null;
-  }
+  const shown = embedLink(inner, alias, embed, from, to);
+  if (shown !== undefined) return shown;
   let heading: string | null = null;
   const hash = inner.indexOf("#");
   if (hash >= 0) {
@@ -149,10 +155,55 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
 
 const NO_TARGET = { target: null, heading: null, commentId: null, taskKey: null } as const;
 
+/** Feeds, charts and data sources' tables: null if the link isn't a good one, undefined if it isn't one of these at all. */
+function embedLink(
+  inner: string,
+  alias: string | null,
+  embed: boolean,
+  from: number,
+  to: number,
+): WikiLink | null | undefined {
+  const lower = inner.toLowerCase();
+  if (lower.startsWith(FEED_PREFIX)) {
+    const feed = feedLink(inner.slice(FEED_PREFIX.length));
+    return feed && { ...NO_TARGET, alias, feed, embed, from, to };
+  }
+  if (lower.startsWith(METRIC_PREFIX)) return metricLink(inner.slice(METRIC_PREFIX.length), alias, embed, from, to);
+  if (lower.startsWith(SNAPSHOT_PREFIX)) {
+    const id = inner.slice(SNAPSHOT_PREFIX.length).trim();
+    return GUID.test(id) ? { ...NO_TARGET, alias, snapshotId: id.toLowerCase(), embed, from, to } : null;
+  }
+  if (lower.startsWith(TABLE_PREFIX) || lower.startsWith(SCHEMA_PREFIX)) {
+    const kind = lower.startsWith(TABLE_PREFIX) ? "table" : "schema";
+    const schemaRef = schemaLink(kind, inner.slice(kind.length + 1));
+    return schemaRef ? { ...NO_TARGET, alias, schemaRef, embed, from, to } : null;
+  }
+  return undefined;
+}
+
 /** `KEY/12:34` in [[figma:KEY/12:34]] (or `KEY/12-34`): the file and the frame's node id, as the API writes it. */
 function figmaFrame(rest: string): FigmaRef | null {
   const m = FIGMA_FRAME.exec(rest.trim());
   return m ? { fileKey: m[1]!, nodeId: m[2]!.replaceAll("-", ":") } : null;
+}
+
+/** `https://…/feed.xml` or `https://…/feed.xml@10` in [[feed:…]]: only http and https addresses; a count of 1 to 50. */
+function feedLink(rest: string): FeedRef | null {
+  let url = rest.trim();
+  let count = FEED_DEFAULT_COUNT;
+  const at = /@([0-9]{1,2})$/.exec(url);
+  if (at) {
+    count = Number(at[1]);
+    url = url.slice(0, -at[0].length).trim();
+    if (count < 1 || count > FEED_MAX_COUNT) return null;
+  }
+  if (url.length > 2000) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? { url, count } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** [[metric:Name]] or [[metric:Name@30d]]. A range that isn't one is part of no link: the whole thing isn't a chart. */

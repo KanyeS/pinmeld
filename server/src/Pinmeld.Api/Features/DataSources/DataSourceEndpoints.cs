@@ -281,7 +281,7 @@ internal static class DataSourceEndpoints
         return TypedResults.Ok(ToResponse(source, shares, secrets));
     }
 
-    private static async Task<IResult> UsableAsync(Guid orgId, Guid? projectId, AccessService access, PinmeldDbContext db, MetricQueryService queries, CancellationToken ct)
+    internal static async Task<IResult> UsableAsync(Guid orgId, Guid? projectId, AccessService access, PinmeldDbContext db, MetricQueryService queries, CancellationToken ct)
     {
         var check = await access.CheckSpaceAsync(orgId, projectId, Permission.View, ct);
         if (!check.IsAllowed)
@@ -402,7 +402,7 @@ internal static class DataSourceEndpoints
 
     private static async Task<IResult?> BadSpaceAsync(PinmeldDbContext db, Guid orgId, DataSourceSpaces spaces, CancellationToken ct)
     {
-        var ids = spaces.ProjectIds.Distinct().ToList();
+        var ids = (spaces.ProjectIds ?? []).Distinct().ToList(); // null when a request leaves it out: no products
         var found = await db.Projects.CountAsync(p => ids.Contains(p.Id) && p.OrganizationId == orgId, ct);
         return found == ids.Count ? null : Invalid("projectIds", "Choose products of this organisation.");
     }
@@ -410,7 +410,7 @@ internal static class DataSourceEndpoints
     private static List<DataSourceShare> SharesFor(Guid sourceId, DataSourceSpaces spaces) =>
     [
         .. spaces.General ? [new DataSourceShare { DataSourceId = sourceId, ProjectId = null }] : Array.Empty<DataSourceShare>(),
-        .. spaces.ProjectIds.Distinct().Select(p => new DataSourceShare { DataSourceId = sourceId, ProjectId = p }),
+        .. (spaces.ProjectIds ?? []).Distinct().Select(p => new DataSourceShare { DataSourceId = sourceId, ProjectId = p }),
     ];
 
     private static DataSourceResponse ToResponse(DataSource s, IEnumerable<DataSourceShare> shares, DataSourceSecrets secrets)

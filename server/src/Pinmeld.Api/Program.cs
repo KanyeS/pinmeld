@@ -68,6 +68,7 @@ try
     Pinmeld.Api.Features.Sites.SiteSetup.AddPinmeldSites(builder.Services, builder.Configuration);
     Pinmeld.Api.Features.SiteMaps.SiteMapSetup.AddPinmeldSiteMaps(builder.Services, builder.Configuration, builder.Environment);
     Pinmeld.Api.Features.Docs.LinkPreviewer.Configure(builder.Services);
+    Pinmeld.Api.Features.Docs.FeedReader.Configure(builder.Services);
     builder.Services.AddPinmeldDataSources(builder.Configuration);
     Pinmeld.Api.Features.Diagrams.DiagramService.Configure(builder.Services, builder.Configuration);
     builder.Services.AddValidation();
@@ -117,6 +118,7 @@ try
     app.MapPresenceEndpoints();
     app.MapDocEndpoints();
     app.MapBoardEndpoints();
+    app.MapFeedEndpoints();
     app.MapKanbanEndpoints();
     app.MapKanbanTrackerEndpoints();
     app.MapDataSourceEndpoints();

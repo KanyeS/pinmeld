@@ -58,8 +58,8 @@ internal static partial class DemoSetup
         return app;
     }
 
-    /// <summary>Comment media and screenshots, board pictures and link previews (which fetch other sites), and hosted sites.</summary>
-    [GeneratedRegex(@"^/api/(annotations/[^/]+/(media/[^/]+|screenshot)|boards/[^/]+/(media|link-preview)|sites(/|$))", RegexOptions.IgnoreCase)]
+    /// <summary>Comment media and screenshots, board pictures, link previews and feeds (which fetch other sites), and hosted sites.</summary>
+    [GeneratedRegex(@"^/api/(annotations/[^/]+/(media/[^/]+|screenshot)|boards/[^/]+/(media|link-preview)|orgs/[^/]+/feed$|sites(/|$))", RegexOptions.IgnoreCase)]
     private static partial Regex Blocked();
 
     /// <summary>

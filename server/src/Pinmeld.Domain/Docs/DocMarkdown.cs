@@ -27,7 +27,7 @@ public sealed record WikiLink(
 /// <item><c>[[Title]]</c>, <c>[[Folder/Title]]</c>, <c>[[Title#Heading]]</c>, <c>[[Title|shown text]]</c>, and <c>![[...]]</c> to embed.</item>
 /// <item><c>[[comment:&lt;id&gt;]]</c> links a page comment; <c>[[task:WEB-12]]</c> a task on a kanban; <c>![[figma:KEY/12:34]]</c> shows a Figma frame.</item>
 /// <item><c>![[metric:Name]]</c> and <c>![[snapshot:&lt;id&gt;]]</c> are charts, not links (see <see cref="SnapshotIds"/>);
-/// <c>![[table:Source/schema.table]]</c> and <c>![[schema:Source]]</c> are a data source's tables, not links either.</item>
+/// <c>![[table:Source/schema.table]]</c> and <c>![[schema:Source]]</c> are a data source's tables, and <c>![[feed:https://…]]</c> a feed: not links either.</item>
 /// <item><c>#tag</c> and <c>#nested/tag</c>, at the start of a line or after a space; not headings, not all digits.</item>
 /// </list>
 /// Nothing inside fenced code blocks or inline code counts. The client has the same rules (<c>docMarkdown.ts</c>).
@@ -40,9 +40,9 @@ public static partial class DocMarkdown
 
     /// <summary>
     /// <c>![[metric:Name]]</c> and <c>![[snapshot:&lt;id&gt;]]</c> are charts, and <c>![[table:...]]</c> and <c>![[schema:...]]</c>
-    /// a data source's tables, drawn by the viewer: never links to docs.
+    /// a data source's tables, drawn by the viewer; <c>![[feed:https://…]]</c> is an RSS or Atom feed's entries. Never links to docs.
     /// </summary>
-    public static readonly string[] ChartPrefixes = ["metric:", "snapshot:", "table:", "schema:"];
+    public static readonly string[] ChartPrefixes = ["metric:", "snapshot:", "table:", "schema:", "feed:"];
 
     public const string FigmaPrefix = "figma:";
 

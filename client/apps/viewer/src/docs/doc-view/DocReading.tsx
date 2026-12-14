@@ -9,6 +9,7 @@ import { type LinkTarget, linkTarget, spaceOf } from "../links";
 import { commentCard, loadComment } from "./comments";
 import { showDocEmbeds } from "./docEmbeds";
 import { setTaskChecked } from "./docViewText";
+import { fillFeedEmbed, loadFeed } from "./feedEmbeds";
 import { fillFigmaEmbed, loadFigmaFrame } from "./figmaEmbeds";
 import { logicSources, onLogicData } from "./logicSources";
 import { coordsInReading, textPosAtPoint } from "./readingPositions";
@@ -127,6 +128,10 @@ export function DocReading(props: DocReadingProps) {
       void loadFigmaFrame(orgId, el.dataset.figmaFile ?? "", el.dataset.figmaNode ?? "", space).then(
         (frame) => el.isConnected && fillFigmaEmbed(el, frame),
       );
+    }
+    // ![[feed:…]]: the feed's newest entries, read by the server; the link to the feed otherwise.
+    for (const el of root.querySelectorAll<HTMLElement>("[data-feed-url]")) {
+      void loadFeed(orgId, el.dataset.feedUrl ?? "").then((loaded) => el.isConnected && fillFeedEmbed(el, loaded));
     }
     // ![[Doc]]: its text, kept up to date while it's showing.
     const stopEmbeds = showDocEmbeds(root);

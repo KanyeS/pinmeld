@@ -208,6 +208,10 @@ public sealed class DemoTests(DemoApiFactory factory)
         upload.Headers.ContentType = new("image/png");
         using var uploaded = await visitor.PostAsync(new Uri($"/api/boards/{board.Id}/media", UriKind.Relative), upload);
         Assert.Equal(HttpStatusCode.Forbidden, uploaded.StatusCode);
+
+        // Feeds in docs fetch other sites, like link previews.
+        using var feed = await visitor.GetAsync(new Uri($"/api/orgs/{DemoPolicy.OrganizationId}/feed?url=https%3A%2F%2Fexample.com%2Ffeed.xml", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.Forbidden, feed.StatusCode);
     }
 
     [Fact]

@@ -139,6 +139,7 @@ function editorEvents(hooks: EditorHooks) {
       if (link.commentId) hooks.openComment(link.commentId);
       else if (link.taskKey) hooks.openTask?.(link.taskKey, event.shiftKey);
       else if (link.figma) window.open(figmaUrl(link.figma), "_blank", "noopener,noreferrer");
+      else if (link.feed) window.open(link.feed.url, "_blank", "noopener,noreferrer");
       else hooks.openLink(link, event.shiftKey);
       return true;
     },

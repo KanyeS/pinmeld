@@ -625,6 +625,54 @@
         }
       }
     },
+    "/api/orgs/{orgId}/feed": {
+      "get": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "An RSS or Atom feed\u0027s newest entries, as plain text, for a doc (![[feed:\u2026]]): ?url= (a feed, or a page that names one)",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/metric-snapshots/{id}": {
       "get": {
         "tags": [
@@ -13459,6 +13507,74 @@
           }
         }
       },
+      "FeedItemResponse": {
+        "required": [
+          "title",
+          "link",
+          "published",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "published": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FeedResponse": {
+        "required": [
+          "url",
+          "title",
+          "link",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedItemResponse"
+            }
+          }
+        }
+      },
       "FigmaAvailableFrameResponse": {
         "required": [
           "nodeId",
@@ -15951,6 +16067,42 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -20736,6 +20888,9 @@
       "name": "Sharing"
     },
     {
+      "name": "Docs"
+    },
+    {
       "name": "Data sources"
     },
     {
@@ -20773,9 +20928,6 @@
     },
     {
       "name": "Presence"
-    },
-    {
-      "name": "Docs"
     },
     {
       "name": "Boards"

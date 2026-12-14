@@ -88,7 +88,7 @@ function SignedInApp({ path }: { path: string }) {
     <MeContext.Provider value={{ me }}>
       <GlobalShortcuts />
       <CurrentOrgLook path={path}>
-        <Layout wide={isWide(path)}>
+        <Layout wide={isWide(path)} fill={isFill(path)}>
           <AnnouncementBanners />
           <UpdateBanner enabled={me.isSystemAdmin} />
           <StorageWarnings
@@ -167,6 +167,11 @@ function pageFor(path: string, me: Me): ReactNode {
       />
     );
   return found.route.page(found.params);
+}
+
+/** The graph fills the window below the header and banners, without scrolling it. */
+function isFill(path: string): boolean {
+  return /^\/orgs\/[^/]+\/graph\/?$/.test(path);
 }
 
 /** Docs and the graph use the whole window; other pages sit in a centred column. */

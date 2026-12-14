@@ -73,7 +73,7 @@ export function GraphPage({ orgId }: { orgId: string }) {
     );
 
   return (
-    <div className="relative h-[calc(100svh-3.5rem)] overflow-hidden">
+    <div className="relative min-h-0 flex-1 overflow-hidden">
       <div className="graph-controls">
         <Button
           variant="ghost"

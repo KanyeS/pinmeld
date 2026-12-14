@@ -36,6 +36,18 @@ const MENTION = /<@([0-9a-fA-F-]{36})>/g;
 const linkText = (text: string) => text.replace(/([[\]\\])/g, "\\$1");
 const linkUrl = (url: string) => url.replace(/[()\s]/g, (c) => encodeURIComponent(c));
 
+/** A Figma frame or a feed: a link to it, said to be one when it was shown in the doc. Null for any other link. */
+function outsideLink(link: WikiLink): string | null {
+  if (link.figma) {
+    const url = figmaUrl(link.figma);
+    return `${link.embed ? "Figma frame: " : ""}[${linkText(link.alias ?? "Figma frame")}](${linkUrl(url)})`;
+  }
+  if (link.feed) {
+    return `${link.embed ? "Feed: " : ""}[${linkText(link.alias ?? link.feed.url)}](${linkUrl(link.feed.url)})`;
+  }
+  return null;
+}
+
 /** One [[link]] as portable Markdown: a link if what it points to is known, else its text. */
 function portableLink(link: WikiLink, context: ExportContext): string {
   if (link.metric || link.snapshotId) {
@@ -51,10 +63,8 @@ function portableLink(link: WikiLink, context: ExportContext): string {
     const comment = context.comment(link.commentId);
     return `[${linkText(link.alias ?? comment.label)}](${linkUrl(comment.url)})`;
   }
-  if (link.figma) {
-    const url = figmaUrl(link.figma);
-    return `${link.embed ? "Figma frame: " : ""}[${linkText(link.alias ?? "Figma frame")}](${linkUrl(url)})`;
-  }
+  const outside = outsideLink(link);
+  if (outside) return outside;
   if (link.taskKey) {
     const task = context.task(link.taskKey);
     const shown = link.alias ?? (task?.title ? `${link.taskKey}: ${task.title}` : link.taskKey);

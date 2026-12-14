@@ -67,7 +67,7 @@ internal static class MetricEndpoints
         return app;
     }
 
-    private static async Task<IResult> ListAsync(Guid orgId, Guid? projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
+    internal static async Task<IResult> ListAsync(Guid orgId, Guid? projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
         var check = await access.CheckSpaceAsync(orgId, projectId, Permission.View, ct);
         if (!check.IsAllowed)

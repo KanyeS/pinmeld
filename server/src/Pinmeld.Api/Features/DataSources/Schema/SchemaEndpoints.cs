@@ -69,7 +69,7 @@ internal static class SchemaEndpoints
         return app;
     }
 
-    private static async Task<IResult> GetAsync(
+    internal static async Task<IResult> GetAsync(
         Guid orgId, Guid id, Guid? projectId, AccessService access, PinmeldDbContext db, SchemaMaps maps, CancellationToken ct)
     {
         var (source, manage, denied) = await SourceAsync(orgId, id, projectId, Permission.View, access, db, ct);
