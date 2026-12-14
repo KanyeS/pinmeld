@@ -47,6 +47,21 @@ Turning one off takes effect straight away: the apps hide it, its addresses answ
 close. Nothing is deleted, and turning it back on brings everything back. Starting values can be set when the server
 starts (for example `PINMELD_FEATURE_DOCS=false`). Once an administrator chooses in Admin, their choice wins.
 
+### Presets
+
+Rather than weigh up each feature, start from a preset. **Start from a preset** at the top of Admin → Features shows what
+a preset would turn on and off before you switch, and the server can start from one too (`PINMELD_FEATURE_PRESET`).
+
+| Preset | What's on |
+|---|---|
+| Everything | Every feature. This is the default. |
+| Simple | Only features that work straight away: everything except issue trackers, data sources and Figma, which need an app or a connection set up first |
+| Private | Nothing that connects to other services or lets people outside in: everything except AI assistants, issue trackers, sharing, data sources and Figma |
+| Comments only | Page comments with bug context and live cursors. No docs, or anything built on them |
+
+After switching, you can still turn single features on or off. When the server starts, a single feature's own setting
+beats the preset, so `PINMELD_FEATURE_PRESET=comments` with `PINMELD_FEATURE_DOCS=true` gives comments and docs.
+
 ```mermaid
 flowchart LR
   off([Admin turns a feature off]) --> hide[Apps hide it]

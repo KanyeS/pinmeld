@@ -2587,6 +2587,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/features/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ready-made sets of features, and the one the server's configuration starts from */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FeaturePresetsResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/features/preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch every feature to a preset's set at once. Takes effect straight away. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyFeaturePresetRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FeatureSettingResponse"][];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/performance": {
         parameters: {
             query?: never;
@@ -9729,6 +9805,10 @@ export interface components {
             accent: null | string;
             docs: null | components["schemas"]["DocTheme"];
         };
+        ApplyFeaturePresetRequest: {
+            /** @enum {string} */
+            preset: "everything" | "simple" | "private" | "comments";
+        };
         ApproveAccessRequest: {
             role?: null | components["schemas"]["Role"];
         };
@@ -10367,6 +10447,18 @@ export interface components {
             /** Format: uuid */
             featureId: string;
             featureName: string;
+        };
+        FeaturePresetResponse: {
+            /** @enum {string} */
+            id: "everything" | "simple" | "private" | "comments";
+            name: string;
+            description: string;
+            on: string[];
+        };
+        FeaturePresetsResponse: {
+            /** @enum {string} */
+            configured: "everything" | "simple" | "private" | "comments";
+            presets: components["schemas"]["FeaturePresetResponse"][];
         };
         FeatureResponse: {
             /** Format: uuid */
@@ -12298,6 +12390,7 @@ export type AnnotationRevisionResponse = components['schemas']['AnnotationRevisi
 export type AnnotationStatus = components['schemas']['AnnotationStatus'];
 export type AnnouncementResponse = components['schemas']['AnnouncementResponse'];
 export type AppearanceResponse = components['schemas']['AppearanceResponse'];
+export type ApplyFeaturePresetRequest = components['schemas']['ApplyFeaturePresetRequest'];
 export type ApproveAccessRequest = components['schemas']['ApproveAccessRequest'];
 export type AuditEventResponse = components['schemas']['AuditEventResponse'];
 export type AuthorSummary = components['schemas']['AuthorSummary'];
@@ -12372,6 +12465,8 @@ export type DocTreeResponse = components['schemas']['DocTreeResponse'];
 export type ElsewhereDocResponse = components['schemas']['ElsewhereDocResponse'];
 export type EmailSetupResponse = components['schemas']['EmailSetupResponse'];
 export type FeatureMatchResponse = components['schemas']['FeatureMatchResponse'];
+export type FeaturePresetResponse = components['schemas']['FeaturePresetResponse'];
+export type FeaturePresetsResponse = components['schemas']['FeaturePresetsResponse'];
 export type FeatureResponse = components['schemas']['FeatureResponse'];
 export type FeatureSettingResponse = components['schemas']['FeatureSettingResponse'];
 export type FeatureSource = components['schemas']['FeatureSource'];

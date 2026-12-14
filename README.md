@@ -297,6 +297,17 @@ Nothing is deleted, and turning it back on brings everything back.
 
 To start with features off, set them when the server starts. These are starting values: an administrator's choice in the Admin panel wins.
 
+Start from a preset with `PINMELD_FEATURE_PRESET` (`Pinmeld:Features:Preset`). Admin → Features has the same presets:
+
+| Preset | What's on |
+|---|---|
+| `everything` | Every feature (the default) |
+| `simple` | Only features that need nothing set up: no issue trackers, data sources or Figma |
+| `private` | Nothing that connects to other services or lets people outside in: no AI assistants, issue trackers, share links, data sources or Figma |
+| `comments` | Page comments with bug context and live cursors only |
+
+A single feature's own setting beats the preset, e.g. `PINMELD_FEATURE_PRESET=comments` with `PINMELD_FEATURE_DOCS=true`.
+
 | Feature | Docker Compose (`.env`) | Configuration / command line |
 |---|---|---|
 | Docs | `PINMELD_FEATURE_DOCS=false` | `Pinmeld:Features:Docs=false` |
@@ -306,6 +317,11 @@ To start with features off, set them when the server starts. These are starting 
 | Issue trackers | `PINMELD_FEATURE_ISSUE_TRACKERS=false` | `Pinmeld:Features:IssueTrackers=false` |
 | Sharing | `PINMELD_FEATURE_SHARING=false` | `Pinmeld:Features:Sharing=false` |
 | Boards | `PINMELD_FEATURE_BOARDS=false` | `Pinmeld:Features:Boards=false` |
+| Kanban boards | `PINMELD_FEATURE_KANBAN=false` | `Pinmeld:Features:Kanban=false` |
+| Hosted sites | `PINMELD_FEATURE_SITES=false` | `Pinmeld:Features:Sites=false` |
+| Site maps | `PINMELD_FEATURE_SITE_MAPS=false` | `Pinmeld:Features:SiteMaps=false` |
+| Data sources and charts | `PINMELD_FEATURE_DATA_SOURCES=false` | `Pinmeld:Features:DataSources=false` |
+| Figma | `PINMELD_FEATURE_FIGMA=false` | `Pinmeld:Features:Figma=false` |
 
 For example, `dotnet Pinmeld.Api.dll --Pinmeld:Features:Mcp=false`, or the environment variable `Pinmeld__Features__Mcp=false`.
 

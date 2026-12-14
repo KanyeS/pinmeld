@@ -242,6 +242,73 @@ public sealed class FeatureSwitchTests(PinmeldApiFactory factory)
         Assert.False(saved.Single(f => f.Feature == "mcp").Enabled); // untouched: still the startup setting
     }
 
+    [Fact]
+    public async Task A_startup_preset_sets_where_features_start_and_a_feature_of_its_own_beats_it()
+    {
+        await using var fresh = new PinmeldApiFactory();
+        await using var configured = fresh.WithWebHostBuilder(b => b.UseSetting("Pinmeld:Features:Preset", "Comments").UseSetting("Pinmeld:Features:Docs", "true")
+            .UseSetting("Pinmeld:Features:Boards", "")); // as Docker Compose passes a variable left unset: the preset decides
+        using var admin = await SignInAsAdminAsync(configured);
+
+        using (var response = await admin.GetAsync(new Uri("/api/admin/features", UriKind.Relative)))
+        {
+            var features = await response.ReadAsync<List<FeatureSettingDto>>();
+            Assert.Equal(new FeatureSettingDto("docs", true, "Default", true), features.Single(f => f.Feature == "docs"));
+            Assert.Equal(new FeatureSettingDto("boards", false, "Config", false), features.Single(f => f.Feature == "boards"));
+            Assert.Equal(new FeatureSettingDto("mcp", false, "Config", false), features.Single(f => f.Feature == "mcp"));
+            Assert.Equal(new FeatureSettingDto("bugContext", true, "Default", true), features.Single(f => f.Feature == "bugContext"));
+        }
+
+        using var presets = await admin.GetAsync(new Uri("/api/admin/features/presets", UriKind.Relative));
+        var list = await presets.ReadAsync<FeaturePresetsDto>();
+        Assert.Equal("comments", list.Configured);
+        Assert.Equal(["everything", "simple", "private", "comments"], list.Presets.Select(p => p.Id));
+        Assert.Equal(["liveCursors", "bugContext"], list.Presets.Single(p => p.Id == "comments").On);
+    }
+
+    [Fact]
+    public async Task A_preset_the_server_does_not_know_stops_it_starting()
+    {
+        await using var fresh = new PinmeldApiFactory();
+        await using var configured = fresh.WithWebHostBuilder(b => b.UseSetting("Pinmeld:Features:Preset", "most"));
+        var error = Assert.ThrowsAny<Exception>(() => configured.CreateClient());
+        Assert.Contains("must be one of: everything, simple, private, comments", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Administrators_switch_every_feature_to_a_preset_at_once()
+    {
+        using var admin = await factory.SignInAsAdminAsync();
+        try
+        {
+            using (var simple = await admin.PutJsonAsync("/api/admin/features/preset", new { preset = "simple" }))
+            {
+                var features = await simple.ReadAsync<List<FeatureSettingDto>>();
+                Assert.All(features, f => Assert.Equal("Admin", f.Source));
+                Assert.Equal(["issueTrackers", "dataSources", "figma"], features.Where(f => !f.Enabled).Select(f => f.Feature));
+            }
+
+            using (var closed = await admin.PutJsonAsync("/api/admin/features/preset", new { preset = "private" }))
+            {
+                var features = await closed.ReadAsync<List<FeatureSettingDto>>();
+                Assert.Equal(["mcp", "issueTrackers", "sharing", "dataSources", "figma"], features.Where(f => !f.Enabled).Select(f => f.Feature));
+            }
+
+            using var anonymous = factory.CreateClient();
+            await anonymous.GetAsync(new Uri("/.well-known/oauth-protected-resource/api/mcp", UriKind.Relative)).ExpectAsync(HttpStatusCode.NotFound);
+            await admin.PutJsonAsync("/api/admin/features/preset", new { preset = "most" }).ExpectAsync(HttpStatusCode.BadRequest);
+        }
+        finally
+        {
+            using var everything = await admin.PutJsonAsync("/api/admin/features/preset", new { preset = "everything" });
+            Assert.All(await everything.ReadAsync<List<FeatureSettingDto>>(), f => Assert.True(f.Enabled));
+        }
+    }
+
+    private sealed record FeaturePresetDto(string Id, string Name, List<string> On);
+
+    private sealed record FeaturePresetsDto(string Configured, List<FeaturePresetDto> Presets);
+
     private sealed record ActivityKindsDto(List<string> Kinds);
 
     private static async Task<HttpClient> SignInAsAdminAsync(WebApplicationFactory<Program> derived)

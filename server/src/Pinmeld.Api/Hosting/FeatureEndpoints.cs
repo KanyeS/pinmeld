@@ -11,6 +11,20 @@ public sealed record FeatureSettingResponse(string Feature, string Name, string 
 /// <summary>Only the features given change.</summary>
 public sealed record UpdateFeaturesRequest(bool? Docs, bool? LiveCursors, bool? Mcp, bool? BugContext = null, bool? IssueTrackers = null, bool? Sharing = null, bool? Boards = null, bool? Kanban = null, bool? Sites = null, bool? SiteMaps = null, bool? DataSources = null, bool? Figma = null);
 
+/// <param name="Id">What the server's configuration and <c>PUT /api/admin/features/preset</c> call it.</param>
+/// <param name="On">The features it turns on (as in the features list); every other is turned off.</param>
+public sealed record FeaturePresetResponse(
+    [property: System.ComponentModel.DataAnnotations.AllowedValues("everything", "simple", "private", "comments")] string Id,
+    string Name, string Description, IReadOnlyList<string> On);
+
+/// <param name="Configured">The preset the server's configuration starts from (everything unless it says otherwise).</param>
+public sealed record FeaturePresetsResponse(
+    [property: System.ComponentModel.DataAnnotations.AllowedValues("everything", "simple", "private", "comments")] string Configured,
+    IReadOnlyList<FeaturePresetResponse> Presets);
+
+public sealed record ApplyFeaturePresetRequest(
+    [property: System.ComponentModel.DataAnnotations.AllowedValues("everything", "simple", "private", "comments")] string Preset);
+
 /// <summary>Which major features are on: everyone signed in can see; instance administrators change them (Admin panel).</summary>
 internal static class FeatureEndpoints
 {
@@ -99,15 +113,43 @@ internal static class FeatureEndpoints
             await switches.SaveAsync(choices, db, currentUser.Id, clock.GetUtcNow().UtcDateTime, ct);
             return TypedResults.Ok(Settings(await switches.StatesAsync(ct), options.Value));
         }).WithSummary("Turn features on or off for everyone. Takes effect straight away.");
+
+        admin.MapGet("/features/presets", (Microsoft.Extensions.Options.IOptions<FeatureOptions> options) =>
+            TypedResults.Ok(new FeaturePresetsResponse(options.Value.StartingPreset.Id,
+            [
+                .. FeaturePresets.List.Select(p => new FeaturePresetResponse(p.Id, p.Name, p.Description,
+                    [.. Enum.GetValues<Feature>().Where(p.IsOn).Select(Key)])),
+            ])))
+            .WithSummary("Ready-made sets of features, and the one the server's configuration starts from");
+
+        admin.MapPut("/features/preset", async Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.Ok<List<FeatureSettingResponse>>, Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult>> (
+            ApplyFeaturePresetRequest request, FeatureSwitches switches, Microsoft.Extensions.Options.IOptions<FeatureOptions> options,
+            CurrentUser currentUser, PinmeldDbContext db, AuditLog audit, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (FeaturePresets.Find(request.Preset) is not { } preset)
+            {
+                return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+                    title: $"There's no preset called \"{request.Preset}\". Pick one of: {string.Join(", ", FeaturePresets.List.Select(p => p.Id))}.");
+            }
+
+            var choices = Enum.GetValues<Feature>().ToDictionary(f => f, preset.IsOn);
+            audit.Record(AuditActions.FeaturesChanged, null, "instance", (string?)null,
+                new Dictionary<string, object> { ["preset"] = preset.Id, ["features"] = choices.ToDictionary(c => c.Key.ToString(), c => c.Value) });
+            await switches.SaveAsync(choices, db, currentUser.Id, clock.GetUtcNow().UtcDateTime, ct);
+            return TypedResults.Ok(Settings(await switches.StatesAsync(ct), options.Value));
+        }).WithSummary("Switch every feature to a preset's set at once. Takes effect straight away.");
         return admin;
     }
 
     private static List<FeatureSettingResponse> Settings(IReadOnlyDictionary<Feature, FeatureState> states, FeatureOptions options) =>
     [
         .. states.Select(s => new FeatureSettingResponse(
-            char.ToLowerInvariant(s.Key.ToString()[0]) + s.Key.ToString()[1..], FeatureSwitchExtensions.Name(s.Key), Description(s.Key),
+            Key(s.Key), FeatureSwitchExtensions.Name(s.Key), Description(s.Key),
             s.Value.Enabled, s.Value.Source, options[s.Key])),
     ];
+
+    /// <summary>How the API names a feature: camelCase, as in the features list.</summary>
+    private static string Key(Feature feature) => char.ToLowerInvariant(feature.ToString()[0]) + feature.ToString()[1..];
 
     private static string Description(Feature feature) => feature switch
     {
