@@ -43,6 +43,15 @@ internal static class DocResources
             }));
         }
 
+        // The syntax reference first, on the first page only.
+        all.Insert(0, new Resource
+        {
+            Uri = DocWritingTools.SyntaxUri,
+            Name = "doc-syntax.md",
+            Title = "Pinmeld doc syntax",
+            Description = "Everything a doc's Markdown can do: links, embeds (charts, tables, Figma frames, feeds), callouts, maths and logic",
+            MimeType = Markdown,
+        });
         var start = int.TryParse(context.Params?.Cursor, NumberStyles.None, CultureInfo.InvariantCulture, out var from) ? Math.Clamp(from, 0, all.Count) : 0;
         return new()
         {
@@ -78,6 +87,11 @@ internal static class DocResources
         if (!uri.StartsWith(DocFiles.Scheme, StringComparison.OrdinalIgnoreCase))
         {
             throw new McpException($"Not a Pinmeld doc: {uri}");
+        }
+
+        if (uri.Equals(DocWritingTools.SyntaxUri, StringComparison.OrdinalIgnoreCase))
+        {
+            return new() { Contents = [new TextResourceContents { Uri = DocWritingTools.SyntaxUri, MimeType = Markdown, Text = DocWritingTools.SyntaxText }] };
         }
 
         var parts = uri[DocFiles.Scheme.Length..].Split('/').Select(Uri.UnescapeDataString).ToArray();
