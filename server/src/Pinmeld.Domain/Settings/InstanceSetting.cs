@@ -30,6 +30,9 @@ public sealed class InstanceSetting
     /// <summary>Updates of Pinmeld itself, as JSON: whether they install automatically, the newest release seen, and the last install (see <c>UpdateService</c>).</summary>
     public const string Updates = "updates";
 
+    /// <summary>The first-run setup guide, as JSON (<c>{"state":"dismissed","step":"email"}</c>). Missing: never opened.</summary>
+    public const string Setup = "setup";
+
     public required string Key { get; init; }
 
     public required string Value { get; set; }

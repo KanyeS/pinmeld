@@ -47,38 +47,50 @@ public enum Feature
 }
 
 /// <summary>
-/// <c>Pinmeld:Features</c>: which features are on when the server starts, e.g. <c>Pinmeld__Features__Docs=false</c>
-/// (environment) or <c>--Pinmeld:Features:Mcp=false</c> (command line). These are starting values: once an instance
-/// administrator turns a feature on or off in the Admin panel, their choice wins.
+/// <c>Pinmeld:Features</c>: which features are on when the server starts. <c>Preset</c> picks a starting set
+/// (<see cref="FeaturePresets"/>; Everything when unset), and each feature's own setting beats it, e.g.
+/// <c>Pinmeld__Features__Preset=simple</c> with <c>Pinmeld__Features__Docs=false</c> (environment) or
+/// <c>--Pinmeld:Features:Mcp=false</c> (command line). These are starting values: once an instance administrator turns a
+/// feature on or off in the Admin panel, their choice wins.
 /// </summary>
 public sealed class FeatureOptions
 {
     public const string SectionName = "Pinmeld:Features";
 
-    public bool Docs { get; set; } = true;
+    /// <summary>The starting set: everything (the default), simple, private or comments.</summary>
+    public string? Preset { get; set; }
 
-    public bool LiveCursors { get; set; } = true;
+    public bool? Docs { get; set; }
 
-    public bool Mcp { get; set; } = true;
+    public bool? LiveCursors { get; set; }
 
-    public bool BugContext { get; set; } = true;
+    public bool? Mcp { get; set; }
 
-    public bool IssueTrackers { get; set; } = true;
+    public bool? BugContext { get; set; }
 
-    public bool Sharing { get; set; } = true;
+    public bool? IssueTrackers { get; set; }
 
-    public bool Boards { get; set; } = true;
+    public bool? Sharing { get; set; }
 
-    public bool Kanban { get; set; } = true;
+    public bool? Boards { get; set; }
 
-    public bool Sites { get; set; } = true;
+    public bool? Kanban { get; set; }
 
-    public bool SiteMaps { get; set; } = true;
+    public bool? Sites { get; set; }
 
-    public bool DataSources { get; set; } = true;
-    public bool Figma { get; set; } = true;
+    public bool? SiteMaps { get; set; }
 
-    public bool this[Feature feature] => feature switch
+    public bool? DataSources { get; set; }
+
+    public bool? Figma { get; set; }
+
+    /// <summary>The preset the configuration starts from.</summary>
+    public FeaturePreset StartingPreset => FeaturePresets.Find(Preset) ?? FeaturePresets.Everything;
+
+    /// <summary>On or off as configured: the feature's own setting, or else the preset's.</summary>
+    public bool this[Feature feature] => Own(feature) ?? StartingPreset.IsOn(feature);
+
+    private bool? Own(Feature feature) => feature switch
     {
         Feature.Docs => Docs,
         Feature.LiveCursors => LiveCursors,
@@ -92,7 +104,7 @@ public sealed class FeatureOptions
         Feature.SiteMaps => SiteMaps,
         Feature.DataSources => DataSources,
         Feature.Figma => Figma,
-        _ => true,
+        _ => null,
     };
 }
 
@@ -102,7 +114,7 @@ public enum FeatureSource
     /// <summary>On, as it is out of the box.</summary>
     Default,
 
-    /// <summary>Turned off in the server's configuration (a startup argument or environment variable).</summary>
+    /// <summary>Turned off in the server's configuration (a startup argument or environment variable, or the preset it starts from).</summary>
     Config,
 
     /// <summary>Turned on or off by an instance administrator.</summary>
@@ -226,7 +238,11 @@ internal static class FeatureSwitchExtensions
 {
     public static IServiceCollection AddPinmeldFeatureSwitches(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<FeatureOptions>(configuration.GetSection(FeatureOptions.SectionName));
+        services.AddOptions<FeatureOptions>()
+            .Bind(configuration.GetSection(FeatureOptions.SectionName))
+            .Validate(o => string.IsNullOrWhiteSpace(o.Preset) || FeaturePresets.Find(o.Preset) is not null,
+                $"Pinmeld:Features:Preset must be one of: {string.Join(", ", FeaturePresets.List.Select(p => p.Id))}.")
+            .ValidateOnStart();
         services.AddSingleton<FeatureSwitches>();
         return services;
     }
@@ -304,6 +320,7 @@ internal static class FeatureSwitchExtensions
         Feature.Sites => "Hosted sites",
         Feature.SiteMaps => "Site maps",
         Feature.DataSources => "Data sources and charts",
+        Feature.Figma => "Figma",
         _ => feature.ToString(),
     };
 

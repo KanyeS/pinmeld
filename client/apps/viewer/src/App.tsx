@@ -4,6 +4,7 @@ import { AnnouncementBanners } from "./components/Announcements";
 import { GlobalShortcuts } from "./components/GlobalShortcuts";
 import { Layout, Loading, Page, PageTitle } from "./components/Layout";
 import { StorageWarnings } from "./components/StorageWarnings";
+import { SetupWizard } from "./components/setup/SetupWizard";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { DesktopTitleBar, WindowFrame } from "./components/WindowControls";
@@ -87,6 +88,7 @@ function SignedInApp({ path }: { path: string }) {
   return (
     <MeContext.Provider value={{ me }}>
       <GlobalShortcuts />
+      {me.isSystemAdmin && <SetupWizard />}
       <CurrentOrgLook path={path}>
         <Layout wide={isWide(path)} fill={isFill(path)}>
           <AnnouncementBanners />

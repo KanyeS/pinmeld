@@ -2540,6 +2540,107 @@
         }
       }
     },
+    "/api/admin/features/presets": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Ready-made sets of features, and the one the server\u0027s configuration starts from",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturePresetsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/features/preset": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Switch every feature to a preset\u0027s set at once. Takes effect straight away.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyFeaturePresetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeatureSettingResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/setup": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Whether the setup guide has been closed or finished, and on which step",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStateResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Record that the setup guide was closed or finished, and on which step",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/performance": {
       "get": {
         "tags": [
@@ -10721,6 +10822,23 @@
           }
         }
       },
+      "ApplyFeaturePresetRequest": {
+        "required": [
+          "preset"
+        ],
+        "type": "object",
+        "properties": {
+          "preset": {
+            "enum": [
+              "everything",
+              "simple",
+              "private",
+              "comments"
+            ],
+            "type": "string"
+          }
+        }
+      },
       "ApproveAccessRequest": {
         "type": "object",
         "properties": {
@@ -13337,6 +13455,62 @@
           },
           "featureName": {
             "type": "string"
+          }
+        }
+      },
+      "FeaturePresetResponse": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "on"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "enum": [
+              "everything",
+              "simple",
+              "private",
+              "comments"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FeaturePresetsResponse": {
+        "required": [
+          "configured",
+          "presets"
+        ],
+        "type": "object",
+        "properties": {
+          "configured": {
+            "enum": [
+              "everything",
+              "simple",
+              "private",
+              "comments"
+            ],
+            "type": "string"
+          },
+          "presets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeaturePresetResponse"
+            }
           }
         }
       },
@@ -17419,6 +17593,37 @@
           }
         }
       },
+      "SetupStateResponse": {
+        "required": [
+          "state",
+          "step",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "new",
+              "dismissed",
+              "finished"
+            ],
+            "type": "string"
+          },
+          "step": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "SharedDocResponse": {
         "required": [
           "id",
@@ -20648,6 +20853,28 @@
             ]
           },
           "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdateSetupRequest": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "dismissed",
+              "finished"
+            ],
+            "type": "string"
+          },
+          "step": {
+            "maxLength": 64,
             "type": [
               "null",
               "string"

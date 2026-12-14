@@ -3,6 +3,14 @@
 Instance administrators run the server itself, under **Admin** in the top bar. The first ones are named when the server
 starts (`PINMELD_BOOTSTRAP_ADMINS`).
 
+## The setup guide
+
+The first time an administrator opens a new server, the **setup guide** opens. It goes through the server's settings
+one step at a time: a preset of features (see [Presets](#presets)), then sign-in, network access, email, connected
+apps, storage, appearance and updates, and finally your first organisation. Each step is the Admin section itself, so
+whatever you save there is saved for good. Skip any step, or close the guide at any point. It opens by itself only that
+once, and you can open it again any time under **Admin → Setup guide**, where it carries on from the step you left.
+
 ## Admin sections
 
 | Section | What it's for |
@@ -12,7 +20,8 @@ starts (`PINMELD_BOOTSTRAP_ADMINS`).
 | **Sign-in providers** | Add Google or OpenID Connect providers, with no restart |
 | **Network access** | The network allow list (below) |
 | **Shared links** | Every working read-only link, to turn off |
-| **Features** | Turn features on and off (below) |
+| **Setup guide** | Go through the server's settings step by step, from a preset of features to your first organisation |
+| **Features** | Turn features on and off, or switch to a preset (below) |
 | **Appearance** | The accent colour and the default docs look (see [Look and feel](14-look.md)) |
 | **Tracker apps** | OAuth apps so people can connect their own tracker accounts |
 | **Email** | How the server sends email |
@@ -46,6 +55,21 @@ Page comments are always on. Everything else can be turned off for everyone:
 Turning one off takes effect straight away: the apps hide it, its addresses answer "turned off", and its live connections
 close. Nothing is deleted, and turning it back on brings everything back. Starting values can be set when the server
 starts (for example `PINMELD_FEATURE_DOCS=false`). Once an administrator chooses in Admin, their choice wins.
+
+### Presets
+
+Rather than weigh up each feature, start from a preset. **Start from a preset** at the top of Admin → Features shows what
+a preset would turn on and off before you switch, and the server can start from one too (`PINMELD_FEATURE_PRESET`).
+
+| Preset | What's on |
+|---|---|
+| Everything | Every feature. This is the default. |
+| Simple | Only features that work straight away: everything except issue trackers, data sources and Figma, which need an app or a connection set up first |
+| Private | Nothing that connects to other services or lets people outside in: everything except AI assistants, issue trackers, sharing, data sources and Figma |
+| Comments only | Page comments with bug context and live cursors. No docs, or anything built on them |
+
+After switching, you can still turn single features on or off. When the server starts, a single feature's own setting
+beats the preset, so `PINMELD_FEATURE_PRESET=comments` with `PINMELD_FEATURE_DOCS=true` gives comments and docs.
 
 ```mermaid
 flowchart LR

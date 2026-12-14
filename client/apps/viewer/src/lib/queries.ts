@@ -199,6 +199,12 @@ export const queries = {
     shares: () => queryOptions({ queryKey: ["admin", "shares"], queryFn: () => api.get("/api/admin/shares") }),
     network: () => queryOptions({ queryKey: ["admin", "network"], queryFn: () => api.get("/api/admin/network") }),
     features: () => queryOptions({ queryKey: ["admin", "features"], queryFn: () => api.get("/api/admin/features") }),
+    setup: () => queryOptions({ queryKey: ["admin", "setup"], queryFn: () => api.get("/api/admin/setup") }),
+    featurePresets: () =>
+      queryOptions({
+        queryKey: ["admin", "features", "presets"],
+        queryFn: () => api.get("/api/admin/features/presets"),
+      }),
     /** Where the server's time went over the last `minutes`; refreshed every 30 seconds while shown. */
     performance: (minutes: number) =>
       queryOptions({

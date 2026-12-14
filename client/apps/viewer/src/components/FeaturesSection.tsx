@@ -2,6 +2,7 @@ import type { FeatureSettingResponse } from "@pinmeld/api";
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Checkbox } from "@pinmeld/ui/components/checkbox";
 import { useQuery } from "@tanstack/react-query";
+import { FeaturePresets, useConfiguredPresetName } from "@/components/FeaturePresets";
 import { ErrorText, Loading, SectionTitle } from "@/components/Layout";
 import { api, type Features } from "@/lib/api";
 import { queries } from "@/lib/queries";
@@ -29,6 +30,7 @@ const ENV_NAMES: Record<FeatureSetting["feature"], string> = {
 export function FeaturesSection() {
   const features = useQuery({ ...queries.admin.features(), select: (all) => all as FeatureSetting[] });
   const action = useAction();
+  const preset = useConfiguredPresetName();
 
   const toggle = (feature: FeatureSetting, enabled: boolean) =>
     action.run(() => api.put("/api/admin/features", { body: { [feature.feature]: enabled } }));
@@ -45,33 +47,36 @@ export function FeaturesSection() {
       {!features.data ? (
         <Loading />
       ) : (
-        <ul className="max-w-2xl divide-y rounded-xl border">
-          {features.data.map((f) => (
-            <li key={f.feature} className="flex items-start gap-3 px-4 py-3">
-              <Checkbox
-                id={`feature-${f.feature}`}
-                className="mt-1"
-                checked={f.enabled}
-                disabled={action.pending}
-                onCheckedChange={(checked) => void toggle(f, checked === true)}
-              />
-              <label htmlFor={`feature-${f.feature}`} className="min-w-0 flex-1 cursor-pointer">
-                <span className="flex flex-wrap items-center gap-2 font-medium">
-                  {f.name}
-                  <Badge variant={f.enabled ? "secondary" : "outline"}>{f.enabled ? "On" : "Off"}</Badge>
-                </span>
-                <span className="mt-0.5 block text-sm text-muted-foreground">{f.description}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  {f.source === "Admin"
-                    ? `Set by an administrator. The server's own setting is ${f.configured ? "on" : "off"}.`
-                    : f.source === "Config"
-                      ? `Off in the server's configuration (${ENV_NAMES[f.feature]}=false). Turning it on here overrides that.`
-                      : "On by default."}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <>
+          <FeaturePresets features={features.data} action={action} />
+          <ul className="max-w-2xl divide-y rounded-xl border">
+            {features.data.map((f) => (
+              <li key={f.feature} className="flex items-start gap-3 px-4 py-3">
+                <Checkbox
+                  id={`feature-${f.feature}`}
+                  className="mt-1"
+                  checked={f.enabled}
+                  disabled={action.pending}
+                  onCheckedChange={(checked) => void toggle(f, checked === true)}
+                />
+                <label htmlFor={`feature-${f.feature}`} className="min-w-0 flex-1 cursor-pointer">
+                  <span className="flex flex-wrap items-center gap-2 font-medium">
+                    {f.name}
+                    <Badge variant={f.enabled ? "secondary" : "outline"}>{f.enabled ? "On" : "Off"}</Badge>
+                  </span>
+                  <span className="mt-0.5 block text-sm text-muted-foreground">{f.description}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {f.source === "Admin"
+                      ? `Set by an administrator. The server's own setting is ${f.configured ? "on" : "off"}.`
+                      : f.source === "Config"
+                        ? `Off in the server's configuration (${ENV_NAMES[f.feature]}=false${preset ? `, or the ${preset} preset it starts from` : ""}). Turning it on here overrides that.`
+                        : "On by default."}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

@@ -101,17 +101,20 @@ services:
       # Optional: only answer requests from these networks (e.g. the VPN). Admins can change it later on the Admin page.
       Pinmeld__Network__AllowedNetworks: ${PINMELD_ALLOWED_NETWORKS:-}
       Pinmeld__Network__RestrictionDisabled: ${PINMELD_NETWORK_RESTRICTION_DISABLED:-false}
-      Pinmeld__Features__Docs: ${PINMELD_FEATURE_DOCS:-true}
-      Pinmeld__Features__LiveCursors: ${PINMELD_FEATURE_LIVE_CURSORS:-true}
-      Pinmeld__Features__Mcp: ${PINMELD_FEATURE_MCP:-true}
-      Pinmeld__Features__BugContext: ${PINMELD_FEATURE_BUG_CONTEXT:-true}
-      Pinmeld__Features__IssueTrackers: ${PINMELD_FEATURE_ISSUE_TRACKERS:-true}
-      Pinmeld__Features__Sharing: ${PINMELD_FEATURE_SHARING:-true}
-      Pinmeld__Features__Boards: ${PINMELD_FEATURE_BOARDS:-true}
-      Pinmeld__Features__Sites: ${PINMELD_FEATURE_SITES:-true}
-      Pinmeld__Features__SiteMaps: ${PINMELD_FEATURE_SITE_MAPS:-true}
-      Pinmeld__Features__DataSources: ${PINMELD_FEATURE_DATA_SOURCES:-true}
-      Pinmeld__Features__Figma: ${PINMELD_FEATURE_FIGMA:-true}
+      # Which features start on: a preset (everything, simple, private or comments), then any single feature set true or false.
+      Pinmeld__Features__Preset: ${PINMELD_FEATURE_PRESET:-}
+      Pinmeld__Features__Docs: ${PINMELD_FEATURE_DOCS:-}
+      Pinmeld__Features__LiveCursors: ${PINMELD_FEATURE_LIVE_CURSORS:-}
+      Pinmeld__Features__Mcp: ${PINMELD_FEATURE_MCP:-}
+      Pinmeld__Features__BugContext: ${PINMELD_FEATURE_BUG_CONTEXT:-}
+      Pinmeld__Features__IssueTrackers: ${PINMELD_FEATURE_ISSUE_TRACKERS:-}
+      Pinmeld__Features__Sharing: ${PINMELD_FEATURE_SHARING:-}
+      Pinmeld__Features__Boards: ${PINMELD_FEATURE_BOARDS:-}
+      Pinmeld__Features__Kanban: ${PINMELD_FEATURE_KANBAN:-}
+      Pinmeld__Features__Sites: ${PINMELD_FEATURE_SITES:-}
+      Pinmeld__Features__SiteMaps: ${PINMELD_FEATURE_SITE_MAPS:-}
+      Pinmeld__Features__DataSources: ${PINMELD_FEATURE_DATA_SOURCES:-}
+      Pinmeld__Features__Figma: ${PINMELD_FEATURE_FIGMA:-}
       Pinmeld__SiteMaps__PageSpeedApiKey: ${PINMELD_SITEMAPS_PAGESPEED_API_KEY:-}
       # The site map crawler's key, shared with the crawler service below (32 characters or more: openssl rand -hex 32).
       # Empty: site maps run only from the extension.
