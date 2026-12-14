@@ -29,6 +29,12 @@ public sealed class SiteMap
     /// </summary>
     public string RouteRules { get; set; } = "[]";
 
+    /// <summary>
+    /// Whether ticks on the map's checklists (see <see cref="SiteMapCheck"/>) are kept per run, so each run starts with
+    /// nothing ticked, or kept until someone unticks them.
+    /// </summary>
+    public bool ChecksResetEachRun { get; set; } = true;
+
     /* Runs on Pinmeld's server: the crawler service crawls in headless Chromium, by hand or on a schedule. */
 
     public const int MaxLoginFieldLength = 500;
@@ -271,4 +277,65 @@ public sealed class SiteMapAudit
     public required Guid RequestedByUserId { get; init; }
 
     public DateTime CreatedAt { get; init; }
+}
+
+/// <summary>
+/// One item of a checklist people keep on an element of a site map's pages (a field, a button, a heading…), like "The
+/// error is read out when the field is wrong": things a crawl can't check, ticked by hand. The element is found by its
+/// page's route and CSS selector, so the checklist carries over to later runs.
+/// </summary>
+public sealed class SiteMapCheck
+{
+    public const int MaxTextLength = 300;
+    public const int MaxSelectorLength = 500;
+    public const int MaxLabelLength = 100;
+
+    /// <summary>The most checks a map keeps.</summary>
+    public const int MaxPerMap = 2000;
+
+    /// <summary>The most checks one element keeps.</summary>
+    public const int MaxPerElement = 40;
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public required Guid DocId { get; init; }
+
+    /// <summary>The route of the page it's on, as the map shows it (<c>/c/:slug</c>).</summary>
+    public required string Route { get; init; }
+
+    /// <summary>The element's CSS selector, from the page's skeleton.</summary>
+    public required string Selector { get; init; }
+
+    /// <summary>What the element is (field, button, heading…), when the checklist was started: shown when it's gone.</summary>
+    public string Kind { get; set; } = "";
+
+    /// <summary>The element's short label (a field's label, a button's text), when the checklist was started.</summary>
+    public string? Label { get; set; }
+
+    public required string Text { get; set; }
+
+    /// <summary>Its place in the element's list.</summary>
+    public int Position { get; set; }
+
+    public required Guid CreatedByUserId { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+}
+
+/// <summary>A tick on a <see cref="SiteMapCheck"/>: for one run, or for every run (<see cref="Lasting"/>).</summary>
+public sealed class SiteMapCheckMark
+{
+    /// <summary>The run id of ticks kept until someone unticks them.</summary>
+    public static readonly Guid Lasting = Guid.Empty;
+
+    public required Guid CheckId { get; init; }
+
+    public required Guid DocId { get; init; }
+
+    /// <summary>The run it was ticked on, or <see cref="Lasting"/>.</summary>
+    public required Guid RunId { get; init; }
+
+    public required Guid ByUserId { get; set; }
+
+    public DateTime At { get; set; }
 }

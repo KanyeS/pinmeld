@@ -16,8 +16,9 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { House } from "lucide-react";
+import { House, ListChecks } from "lucide-react";
 import { memo, useEffect, useMemo, useState } from "react";
+import type { CheckCount } from "./checklists";
 import { SkeletonView } from "./Skeleton";
 import {
   CARD_HEIGHT,
@@ -30,7 +31,7 @@ import {
   routeEdges,
 } from "./siteMapModel";
 
-type CardData = { route: Route; dimmed: boolean };
+type CardData = { route: Route; dimmed: boolean; checks: CheckCount | null };
 
 /** Opens on the start page at a size cards can be read; the fit button shows the whole site. */
 const START_VIEW = { x: 24, y: 24, zoom: 0.8 };
@@ -47,6 +48,8 @@ export function SiteMapDiagram(props: {
   highlight: boolean;
   focusSeq: number;
   onSelect: (route: string | null) => void;
+  /** How far each route's checklists have got. */
+  checks?: Map<string, CheckCount>;
 }) {
   return (
     <ReactFlowProvider>
@@ -61,6 +64,7 @@ function Diagram({
   highlight,
   focusSeq,
   onSelect,
+  checks,
 }: {
   routes: Map<string, Route>;
   selected: string | null;
@@ -68,6 +72,7 @@ function Diagram({
   highlight: boolean;
   focusSeq: number;
   onSelect: (route: string | null) => void;
+  checks?: Map<string, CheckCount>;
 }) {
   const [allLinks, setAllLinks] = useState(false);
   const placed = useMemo(() => layoutRoutes(routes), [routes]);
@@ -90,9 +95,13 @@ function Diagram({
         height: CARD_HEIGHT,
         selected: p.route === selected,
         draggable: true,
-        data: { route: routes.get(p.route)!, dimmed: near !== null && !near.has(p.route) },
+        data: {
+          route: routes.get(p.route)!,
+          dimmed: near !== null && !near.has(p.route),
+          checks: checks?.get(p.route) ?? null,
+        },
       })),
-    [placed, routes, selected, near],
+    [placed, routes, selected, near, checks],
   );
 
   const edges: Edge[] = useMemo(
@@ -175,7 +184,7 @@ function Diagram({
 }
 
 const PageCard = memo(function PageCard({ data }: NodeProps<CardNode>) {
-  const { route, dimmed } = data;
+  const { route, dimmed, checks } = data;
   const page = route.shown;
   const issues = useMemo(() => (page ? pageIssues(page) : []), [page]);
   const broken = page && (page.error || (page.status ?? 0) >= 400);
@@ -217,6 +226,19 @@ const PageCard = memo(function PageCard({ data }: NodeProps<CardNode>) {
         {route.counts.warning > 0 && <Count n={route.counts.warning} colour="bg-amber-500" label="warnings" />}
         {route.counts.error + route.counts.warning === 0 && route.pages.length > 0 && !broken && (
           <span>No problems</span>
+        )}
+        {checks && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-0.5 tabular-nums",
+              checks.done === checks.total && "text-green-600 dark:text-green-400",
+            )}
+            title={`Checklists: ${checks.done} of ${checks.total} ticked`}
+          >
+            <ListChecks className="size-3" aria-hidden />
+            {checks.done}/{checks.total}
+            <span className="sr-only">checklist items ticked</span>
+          </span>
         )}
         <span className="ml-auto">
           {route.pages.length > 1

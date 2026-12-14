@@ -81,7 +81,12 @@ internal static class PinmeldTools
         - Site maps (kind "sitemap") live among the docs too: runs that follow a site's links (from the extension, or on the
           server's crawler) and check each page for broken links and accessibility problems. read_site_map gives a run's routes,
           findings and what changed since the run before; read_site_map_page gives one page with the CSS selectors of the
-          elements at fault. run_site_map runs one again on the server (organisation Admins and Owners only).
+          elements at fault (or every element, with allElements). run_site_map runs one again on the server (organisation
+          Admins and Owners only). People keep checklists on a map's elements, for what a crawl can't check (keyboard use,
+          error messages, focus): read_site_map_checklists lists them with their ticks, add_site_map_checks starts or extends
+          one, update_site_map_check ticks an item (only once you've tried it and seen it pass) or rewords it. To go through a
+          checklist, open the element's page in a browser, try each item, tick what passes, and comment on the element for
+          what fails.
         - Products can link Figma files: frames chosen as designs for page addresses. page_designs gives a page's designs and
           read_figma_frame a frame's picture, to compare a build with its design; list_figma_designs lists a product's frames.
           import_figma_site builds a hosted site from a Figma prototype (a page per frame, with its links), to comment on.

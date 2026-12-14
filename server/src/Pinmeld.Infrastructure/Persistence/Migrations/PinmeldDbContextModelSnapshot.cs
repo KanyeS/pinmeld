@@ -1600,6 +1600,9 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DocId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("ChecksResetEachRun")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("LoginHeaderName")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
@@ -1721,6 +1724,79 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.HasIndex("DocId", "Url", "Strategy", "CreatedAt");
 
                     b.ToTable("SiteMapAudits");
+                });
+
+            modelBuilder.Entity("Pinmeld.Domain.Docs.SiteMapCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DocId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Route")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Selector")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocId", "Route");
+
+                    b.ToTable("SiteMapChecks");
+                });
+
+            modelBuilder.Entity("Pinmeld.Domain.Docs.SiteMapCheckMark", b =>
+                {
+                    b.Property<Guid>("CheckId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DocId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("CheckId", "RunId");
+
+                    b.HasIndex("DocId", "RunId");
+
+                    b.ToTable("SiteMapCheckMarks");
                 });
 
             modelBuilder.Entity("Pinmeld.Domain.Docs.SiteMapPage", b =>
@@ -3621,6 +3697,24 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.HasOne("Pinmeld.Domain.Docs.Doc", null)
                         .WithMany()
                         .HasForeignKey("DocId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pinmeld.Domain.Docs.SiteMapCheck", b =>
+                {
+                    b.HasOne("Pinmeld.Domain.Docs.Doc", null)
+                        .WithMany()
+                        .HasForeignKey("DocId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pinmeld.Domain.Docs.SiteMapCheckMark", b =>
+                {
+                    b.HasOne("Pinmeld.Domain.Docs.SiteMapCheck", null)
+                        .WithMany()
+                        .HasForeignKey("CheckId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

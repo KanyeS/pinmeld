@@ -16,6 +16,8 @@ export {
 export { BubbleLayer, type BubblePosition } from "./bubbles";
 export {
   type CommentPart,
+  checksOnPageUrl,
+  checksToShow,
   commentParts,
   commentToOpen,
   decodeMentions,

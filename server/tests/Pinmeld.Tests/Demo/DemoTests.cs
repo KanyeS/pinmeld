@@ -547,6 +547,18 @@ public sealed class DemoTests(DemoApiFactory factory)
         Assert.DoesNotContain(before.Pages, p => p.Url.EndsWith("/search/", StringComparison.Ordinal));
         Assert.Equal(500, before.Pages.Single(p => p.Url.EndsWith("/basket/", StringComparison.Ordinal)).Status);
 
+        // Checklists on its forms, part ticked on the latest run, that visitors look at but don't change.
+        using (var checks = await visitor.GetAsync(new Uri($"/api/docs/{map.Id}/sitemap/checks", UriKind.Relative)))
+        {
+            var list = await checks.ReadAsync<SiteMapChecksDto>();
+            Assert.False(list.CanEdit);
+            Assert.Equal(info.Runs[0].Id, list.RunId);
+            Assert.Contains(list.Checks, c => c.Selector == "input#email" && c.Done is not null);
+            Assert.Contains(list.Checks, c => c.Done is null);
+            using var tick = await visitor.PutJsonAsync($"/api/docs/{map.Id}/sitemap/checks/{list.Checks[0].Id}/done", new { done = true });
+            Assert.Equal(HttpStatusCode.Forbidden, tick.StatusCode);
+        }
+
         // Mapping, the server's crawler and PageSpeed audits stay off, and so do new maps.
         foreach (var (path, body) in new (string, object)[]
         {

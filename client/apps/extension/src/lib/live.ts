@@ -5,7 +5,7 @@ import { api, apiBytes } from "./api";
 import { NotSignedInError } from "./auth";
 import { bytesToBase64 } from "./base64";
 import { HELPER_SETUP_PAGE, helperEnabled, helperOffered, IMPROVE_HINT_HIDDEN, improveDraft } from "./claude-helper";
-import type { LiveInit, LiveRequest, PullRequestPage } from "./live-types";
+import type { LiveInit, LiveRequest, PageChecklist, PullRequestPage } from "./live-types";
 import { inbox, markRead } from "./notifications";
 import {
   canRecordHidden,
@@ -490,7 +490,34 @@ const HANDLERS: Handlers = {
     await chrome.tabs.create({ url: chrome.runtime.getURL(HELPER_SETUP_PAGE) });
     return null;
   },
+
+  /* ---------------- a site map's checklist, from "Check on the page": only on the map's own site */
+  "live.siteMapChecks": async (r, { origin }): Promise<PageChecklist> => {
+    if (!(await signedIn())) throw new NotSignedInError();
+    const data = await mapChecks(r.docId, origin);
+    return {
+      checks: data.checks.filter((c) => c.route === r.route && c.selector === r.selector),
+      canEdit: data.canEdit,
+      resetEachRun: data.resetEachRun,
+    };
+  },
+  "live.siteMapCheckDone": async (r, { origin }) => {
+    if (!(await signedIn())) throw new NotSignedInError();
+    await mapChecks(r.docId, origin);
+    // On the latest run, when ticks reset each run.
+    return api.put("/api/docs/{docId}/sitemap/checks/{checkId}/done", {
+      params: { path: { docId: r.docId, checkId: r.checkId } },
+      body: { done: r.done },
+    });
+  },
 };
+
+/** A map's checklists, refused unless the page asking is on the map's site, so other sites can't read them. */
+async function mapChecks(docId: string, origin: string) {
+  const data = await api.get("/api/docs/{docId}/sitemap/checks", { params: { path: { docId } } });
+  if (safeOrigin(data.startUrl) !== origin) throw new Error("That checklist is for another site.");
+  return data;
+}
 
 /* -------------------------------------------------------------- helpers */
 

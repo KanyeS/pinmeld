@@ -1,4 +1,4 @@
-import { commentToOpen, elementToShow } from "@pinmeld/overlay";
+import { checksToShow, commentToOpen, elementToShow } from "@pinmeld/overlay";
 import type { LiveInit } from "./lib/live";
 import type { Response } from "./lib/messages";
 import type { RecorderState } from "./lib/recorder-protocol";
@@ -7,6 +7,7 @@ import { call, messageOf } from "./live/call";
 import type { View } from "./live/context";
 import { RecordingEffects } from "./live/recording-effects";
 import { LiveSession } from "./live/session";
+import { showChecklist } from "./live/showChecklist";
 import { showElement } from "./live/showElement";
 import { PresenceClient } from "./presence-page";
 
@@ -20,8 +21,11 @@ declare global {
   var __pinmeldLive: boolean | undefined;
 }
 
-/** The hidden directives "Open on the page" and "Go to" add to an address, naming a comment to open or an element to show. */
-const OPEN_DIRECTIVE = /:~:pinmeld=(?:comment|element):[^&#]*/;
+/**
+ * The hidden directives "Open on the page", "Go to" and "Check on the page" add to an address, naming a comment to open,
+ * an element to show or a checklist: all of them, as they may come together.
+ */
+const OPEN_DIRECTIVE = /:~:pinmeld=(?:comment|element|checks):[^#]*/;
 
 let session: LiveSession | null = null;
 let starting: Promise<void> | null = null;
@@ -82,14 +86,18 @@ function commentFromAddress(): string | null {
   return wanted;
 }
 
-/** "Go to" from a site map's problem: the address carries a hidden directive naming the element to show. */
-function elementFromAddress(): string | null {
+/**
+ * "Go to" from a site map's problem, or "Check on the page" from its checklist: the address carries hidden directives
+ * naming the element to show, and the map and route whose checklist goes with it.
+ */
+function elementFromAddress(): { element: string | null; checks: { docId: string; route: string } | null } {
   const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-  const wanted = elementToShow(location.href, navigation?.name);
-  if (wanted && location.href.includes(":~:pinmeld=")) {
+  const element = elementToShow(location.href, navigation?.name);
+  const checks = checksToShow(location.href, navigation?.name);
+  if ((element || checks) && location.href.includes(":~:pinmeld=")) {
     history.replaceState(history.state, "", location.href.replace(OPEN_DIRECTIVE, "").replace(/#$/, ""));
   }
-  return wanted;
+  return { element, checks };
 }
 
 /**
@@ -166,8 +174,9 @@ if (!globalThis.__pinmeldLive && window.top === window) {
   listenForOpen();
   listenForRecordings();
 
-  const element = elementFromAddress();
+  const { element, checks } = elementFromAddress();
   if (element) void showElement(element).catch(() => undefined);
+  if (checks) void showChecklist(checks.docId, checks.route, element).catch(() => undefined);
 
   const wanted = commentFromAddress();
   if (wanted) {

@@ -8938,6 +8938,221 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/docs/{docId}/sitemap/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The map's checklists, with the ticks for a run (the latest when left out) */
+        get: {
+            parameters: {
+                query?: {
+                    runId?: string;
+                };
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapChecksResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add items to an element's checklist (Commenter and above) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddSiteMapChecksRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapCheckResponse"][];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/checks/{checkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an item from its checklist (Commenter and above) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                    checkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change an item's text (Commenter and above) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                    checkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateSiteMapCheckRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapCheckResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/checks/{checkId}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Tick or untick an item, on a run or for good, as the map keeps ticks (Commenter and above) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                    checkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetSiteMapCheckDoneRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapCheckResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/check-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Whether ticks reset with each run (Commenter and above) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetSiteMapCheckSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteMapChecksResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/docs/{docId}/sitemap/server": {
         parameters: {
             query?: never;
@@ -9314,6 +9529,13 @@ export interface components {
             kinds: ("comments" | "docs" | "signins" | "errors")[];
             /** Format: date-time */
             nextBefore: null | string;
+        };
+        AddSiteMapChecksRequest: {
+            route: string;
+            selector: string;
+            kind?: null | string;
+            label?: null | string;
+            texts: string[];
         };
         AdminUserResponse: {
             /** Format: uuid */
@@ -11180,6 +11402,14 @@ export interface components {
         SetRoleRequest: {
             role?: null | components["schemas"]["Role"];
         };
+        SetSiteMapCheckDoneRequest: {
+            done: boolean;
+            /** Format: uuid */
+            runId?: null | string;
+        };
+        SetSiteMapCheckSettingsRequest: {
+            resetEachRun: boolean;
+        };
         SetSiteMapLoginRequest: {
             /** @enum {string} */
             kind: "none" | "form" | "header";
@@ -11308,6 +11538,34 @@ export interface components {
             requestedBy: components["schemas"]["DocActor"];
             /** Format: date-time */
             createdAt: string;
+        };
+        SiteMapCheckDone: {
+            by: components["schemas"]["DocActor"];
+            /** Format: date-time */
+            at: string;
+        };
+        SiteMapCheckResponse: {
+            /** Format: uuid */
+            id: string;
+            route: string;
+            selector: string;
+            kind: string;
+            label: null | string;
+            text: string;
+            /** Format: int32 */
+            position: number;
+            createdBy: components["schemas"]["DocActor"];
+            /** Format: date-time */
+            createdAt: string;
+            done: null | components["schemas"]["SiteMapCheckDone"];
+        };
+        SiteMapChecksResponse: {
+            startUrl: string;
+            resetEachRun: boolean;
+            canEdit: boolean;
+            /** Format: uuid */
+            runId: null | string;
+            checks: components["schemas"]["SiteMapCheckResponse"][];
         };
         SiteMapClickable: {
             text: string;
@@ -11956,6 +12214,9 @@ export interface components {
             image: null | string;
             problem: null | string;
         };
+        UpdateSiteMapCheckRequest: {
+            text: string;
+        };
         UpdatesResponse: {
             current: string;
             checksOff: null | string;
@@ -12024,6 +12285,7 @@ export type AccessResponse = components['schemas']['AccessResponse'];
 export type ActivityActor = components['schemas']['ActivityActor'];
 export type ActivityItemResponse = components['schemas']['ActivityItemResponse'];
 export type ActivityResponse = components['schemas']['ActivityResponse'];
+export type AddSiteMapChecksRequest = components['schemas']['AddSiteMapChecksRequest'];
 export type AdminUserResponse = components['schemas']['AdminUserResponse'];
 export type AnnotationContextRequest = components['schemas']['AnnotationContextRequest'];
 export type AnnotationContextResponse = components['schemas']['AnnotationContextResponse'];
@@ -12222,6 +12484,8 @@ export type SetCommentFeatureRequest = components['schemas']['SetCommentFeatureR
 export type SetFigmaSiteSyncRequest = components['schemas']['SetFigmaSiteSyncRequest'];
 export type SetGrantRequest = components['schemas']['SetGrantRequest'];
 export type SetRoleRequest = components['schemas']['SetRoleRequest'];
+export type SetSiteMapCheckDoneRequest = components['schemas']['SetSiteMapCheckDoneRequest'];
+export type SetSiteMapCheckSettingsRequest = components['schemas']['SetSiteMapCheckSettingsRequest'];
 export type SetSiteMapLoginRequest = components['schemas']['SetSiteMapLoginRequest'];
 export type SetSiteMapRouteRulesRequest = components['schemas']['SetSiteMapRouteRulesRequest'];
 export type SetSiteMapServerRequest = components['schemas']['SetSiteMapServerRequest'];
@@ -12236,6 +12500,9 @@ export type SignInProvidersResponse = components['schemas']['SignInProvidersResp
 export type SiteDescriptionRequest = components['schemas']['SiteDescriptionRequest'];
 export type SiteFindingResponse = components['schemas']['SiteFindingResponse'];
 export type SiteMapAuditResponse = components['schemas']['SiteMapAuditResponse'];
+export type SiteMapCheckDone = components['schemas']['SiteMapCheckDone'];
+export type SiteMapCheckResponse = components['schemas']['SiteMapCheckResponse'];
+export type SiteMapChecksResponse = components['schemas']['SiteMapChecksResponse'];
 export type SiteMapClickable = components['schemas']['SiteMapClickable'];
 export type SiteMapFindingResponse = components['schemas']['SiteMapFindingResponse'];
 export type SiteMapLink = components['schemas']['SiteMapLink'];
@@ -12311,6 +12578,7 @@ export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest']
 export type UpdateRelease = components['schemas']['UpdateRelease'];
 export type UpdateReplyRequest = components['schemas']['UpdateReplyRequest'];
 export type UpdaterStatus = components['schemas']['UpdaterStatus'];
+export type UpdateSiteMapCheckRequest = components['schemas']['UpdateSiteMapCheckRequest'];
 export type UpdatesResponse = components['schemas']['UpdatesResponse'];
 export type UpdateStorageLimitsRequest = components['schemas']['UpdateStorageLimitsRequest'];
 export type UpdateTrackerRequest = components['schemas']['UpdateTrackerRequest'];

@@ -14,7 +14,10 @@ namespace Pinmeld.Api.Features.SiteMaps;
 /// Problems with it: no-label, placeholder-label (a field), no-name (a button), no-text (a link), no-alt (an image),
 /// keyboard (looks clickable, can't be reached), skipped-level, empty-heading (a heading).
 /// </param>
-/// <param name="S">A CSS selector for it, to pin a comment to it.</param>
+/// <param name="S">
+/// A CSS selector for it, to pin a comment or a checklist to it and show it on the live page. Older extensions sent one
+/// only for headings, buttons, forms, fields, images, clickables and boxes with problems.
+/// </param>
 public sealed record SkeletonBlock(
     string K,
     IReadOnlyList<int> R, string? T = null, int? L = null, IReadOnlyList<string>? I = null, string? S = null);
