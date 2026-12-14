@@ -17,6 +17,8 @@ starts (`PINMELD_BOOTSTRAP_ADMINS`).
 | **Tracker apps** | OAuth apps so people can connect their own tracker accounts |
 | **Email** | How the server sends email |
 | **Storage** | Where screenshots, recordings and uploads are kept |
+| **Performance** | Which features the server spends its time on, over the last day, so the one working it hardest stands out |
+| **Updates** | The version running, the newest release, and installing it (below) |
 
 ## Turning features on and off
 
@@ -33,6 +35,9 @@ Page comments are always on. Everything else can be turned off for everyone:
 | Boards | [Boards](06-boards.md) |
 | Kanbans | [Kanbans and tasks](07-kanban.md) |
 | Hosted sites | [Hosted sites](08-sites.md) |
+| Site maps | [Site maps](16-site-maps.md) |
+| Data sources and charts | [Data sources and charts](17-data-sources.md) |
+| Figma | [Figma](18-figma.md) |
 
 ![Admin → Features](images/features.webp)
 
@@ -48,6 +53,26 @@ flowchart LR
   off --> answer[Its addresses answer 'turned off']
   off --> close[Its live connections close]
   off -. nothing deleted .-> back([Turn it on: everything is back])
+```
+
+## Updates
+
+Twice a day the server checks GitHub for a newer Pinmeld. When there is one, instance administrators get an email (if
+email is set up), a banner, and the details under **Admin → Updates**.
+
+A server run with Docker Compose can install updates itself, with the optional updater (the `updates` profile). Then
+**Admin → Updates** has **Install now**, and **Install updates automatically**, which installs new releases at 03:00 server
+time. Before each install the server backs up its database. If the new version isn't healthy within five minutes, the
+updater goes back to the old one, and administrators are emailed either way.
+
+```mermaid
+flowchart LR
+  check([New release on GitHub]) --> tell[Admins told: email, banner]
+  tell --> install{Install now, or automatically at 03:00}
+  install --> backup[Database backed up]
+  backup --> up[New version started]
+  up -->|healthy in 5 minutes| done([Done])
+  up -->|not healthy| back([Back to the old version])
 ```
 
 ## The network allow list

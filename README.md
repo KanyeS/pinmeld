@@ -29,6 +29,10 @@ The **[feature guide](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-0
 | Look and feel | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de4e) | [14-look.md](server/src/Pinmeld.Api/Demo/Guide/14-look.md) |
 | Administering a server | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de4f) | [15-admin.md](server/src/Pinmeld.Api/Demo/Guide/15-admin.md) |
 | Site maps | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de50) | [16-site-maps.md](server/src/Pinmeld.Api/Demo/Guide/16-site-maps.md) |
+| Data sources and charts | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de51) | [17-data-sources.md](server/src/Pinmeld.Api/Demo/Guide/17-data-sources.md) |
+| Figma | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de52) | [18-figma.md](server/src/Pinmeld.Api/Demo/Guide/18-figma.md) |
+| Your vault | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de53) | [19-vault.md](server/src/Pinmeld.Api/Demo/Guide/19-vault.md) |
+| The desktop app | [Open](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de54) | [20-desktop-app.md](server/src/Pinmeld.Api/Demo/Guide/20-desktop-app.md) |
 
 ## Components
 

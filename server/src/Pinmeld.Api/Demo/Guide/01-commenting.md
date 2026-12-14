@@ -13,11 +13,16 @@ place, on the element they were left on.
 ## Seeing comments
 
 On a page that has comments you can see, a **Pinmeld** button appears in the bottom-right corner with the number of open
-comments. Click it to open the panel: the comment list on one side, and marks on the page itself.
+comments. Click it to open the panel, with marks on the page itself. The comments are listed under **Comments**, folded
+away until you open it, so the panel doesn't open on a wall of them. Picking a mark on the page opens it too. The list
+scrolls on its own, so the panel stays put.
 
-- **On this page only** narrows the list to the page you're on. Otherwise it shows the whole site.
-- The search box finds comments by their words.
-- **Showing** picks which products' comments you see. It's remembered for each site.
+- **Showing** picks which products' comments you see. It's remembered for each site. In its list, **On this page only**
+  hides products with no comments here, and the search box finds a product by name.
+- **Show resolved** lists resolved comments as well.
+- A comment made at another window width says so (**Made at 390px wide**). Open it to see how wide yours is, and
+  **Match their size** to resize your window to theirs, since the page may lay out differently.
+- On a page with a Figma design, **Design** lets you lay the design over the page (see [Figma](18-figma.md)).
 
 ![The Pinmeld panel on the practice page](images/try-panel.webp)
 

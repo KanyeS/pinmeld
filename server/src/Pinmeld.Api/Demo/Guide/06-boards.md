@@ -14,8 +14,38 @@ A board is a canvas for laying things out: doc cards, notes, pictures, links, ta
 - **Pictures** and **links** to web pages.
 - **Columns**, to group cards.
 - **Task cards** and **kanbans**: a whole kanban inside a card, live, with tasks to drag between its columns.
+- **Charts**: live charts from a data source, with one time range for the whole board (see [Data sources and charts](17-data-sources.md)).
+  Database tables can go on as cards too, with their columns.
+- **Figma frames**: paste a frame's address (see [Figma](18-figma.md)).
 - **Arrows**: draw your own between cards. Arrows for `[[links]]` between docs on the board are drawn for you. Select an
   arrow and click ✨ by its label to animate it: once for moving dashes, again for slow ones, again to stop.
+
+## Drawing
+
+The toolbar's drawing tools draw straight on the board, in a hand-drawn style or a clean one:
+
+| Tool | Key |
+|---|---|
+| Select | V or 1 |
+| Move the board | H |
+| Rectangle, diamond, ellipse | R, D, O (or 2, 3, 4) |
+| Arrow: from card to card to tie them | A or 5 |
+| Line | L or 6 |
+| Draw (a pen) | P or 7 |
+| Text | T or 8 |
+| Eraser | E or 0 |
+| Laser pointer, to point things out to others | K |
+
+After a shape, the board goes back to Select (the pen, eraser and laser stay picked); Q keeps any tool picked. The
+arrow keys nudge what's selected. The style panel sets the stroke and fill colours,
+stroke width and style, sloppiness, edges, arrowheads, font and opacity.
+
+Anything on a board, cards and drawings alike, can be arranged from the style panel or with keys: **group** (Ctrl G),
+**ungroup** (Ctrl Shift G), **duplicate** (Ctrl D), **lock** (Ctrl Shift L), bring forward or send back (Ctrl ] and Ctrl [,
+with Shift for all the way), align, and space out evenly. Ctrl ' snaps to a grid. Each is one step to undo.
+
+Drawings copy and paste to and from [Excalidraw](https://excalidraw.com), and `.excalidraw` files import as boards and
+export from them.
 
 ## Boards in docs
 
@@ -48,9 +78,10 @@ flowchart LR
 
 - **History** shows earlier versions of the board.
 - **Export** gives a picture of the whole board (SVG, PNG, an animated GIF or PDF), drawn from its data, so it's everything and not just
-  what's on screen. You can also export an outline in Markdown, a web page, or JSON with everything.
+  what's on screen. You can also export an outline in Markdown, a web page, JSON with everything, or an Excalidraw file.
 - **Import** a JSON export to bring a board back, in this organisation or another. Doc and task cards reconnect to the
-  same docs and tasks where they exist.
+  same docs and tasks where they exist. An `.excalidraw` file imports as a board of drawings, and a Grafana dashboard as
+  a board of live charts.
 
 Turn boards off under **Admin → Features** (see [Administering a server](15-admin.md)).
 

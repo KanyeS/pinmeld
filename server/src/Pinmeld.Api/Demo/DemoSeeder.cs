@@ -459,6 +459,25 @@ internal sealed partial class DemoSeeder(
 
         [^1]: And Chrome, on the practice page.
 
+        ## Logic and data
+
+        A doc can work things out as it's read. Switch to **Edit** to see how these are written, and the cheat sheet's
+        **Logic and data** section for more.
+
+        {% for step in ["Pin a comment on the practice page", "Link it to a doc", "Resolve it"] %}
+        1. {{ step }}
+        {% endfor %}
+
+        The [[Demo roadmap]]'s open tasks, listed live:
+
+        {% for t in where(tasks("Demo roadmap"), "done", false) limit: 5 %}
+        - {{ t }}: {{ t.column }}
+        {% else %}
+        Nothing left to do!
+        {% endfor %}
+
+        Charts from data sources are live too: see the [[Weekly shop report]].
+
         ## Pinmeld's own
 
         - Link a doc: [[Welcome to the Pinmeld demo]], or with your own text: [[Demo roadmap|the roadmap]].

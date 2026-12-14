@@ -9,9 +9,23 @@ Pinmeld is an MCP server at `https://<your server>/api/mcp`. An assistant signs 
 allows:
 
 - **Read:** comments and replies (with their screenshots and page details), pages with comments, docs (search, read,
-  links and backlinks), tags, history and activity.
-- **Write:** reply to, resolve and edit comments; create or link issues; create, edit, rename, move and delete docs.
-  Doc edits appear live to anyone with the doc open. Claude can also publish a [hosted site](08-sites.md).
+  links and backlinks), boards, kanbans and tasks, [site maps](16-site-maps.md), tags, history and activity.
+- **Write:** reply to, resolve and edit comments; create or link issues; create, edit, rename, move and delete docs;
+  add cards and arrows to boards; add and update tasks. Doc and board edits appear live to anyone with them open.
+  Claude can also publish a [hosted site](08-sites.md) and run a site map again.
+- **Figma:** find the design for a page and see its frame, to check a build against it, or build a site from a
+  prototype (see [Figma](18-figma.md)).
+- **Your vault:** open it, and move a doc from it into an organisation, after showing you the warning (see [Your vault](19-vault.md)).
+
+### Docs like files in a repository
+
+Assistants that work with code (Claude Code and the like) can treat docs as files. `glob_docs` finds docs by path
+(`Folder/Sub/Title`), `grep_docs` searches their text with line numbers, `read_doc` reads a doc by path, a range of lines
+at a time, and `edit_doc` makes several exact replacements in one go. Docs are also MCP resources
+(`pinmeld://…/Title.md`) to attach to a conversation.
+
+A doc titled **CLAUDE** (or **AGENTS**) at the top of a space works like a project's CLAUDE.md: what it says is added to
+the instructions assistants get, for the people who can see that space. Use it for "how we write docs here".
 
 **Settings → AI assistants** has the connection steps filled in for your server: Claude Code
 (`claude mcp add --transport http pinmeld https://<your server>/api/mcp`), VS Code, Cursor, Claude Desktop and

@@ -15,7 +15,9 @@ them. It shows at a glance what's connected, what's central, and what's on its o
 - Narrow the graph to docs with certain tags.
 - Hover a dot to light up its neighbours and see their names. Click to open it.
 - Scroll to zoom, drag to move around. Titles show once you zoom in, and never over another doc or title: docs spread out
-  to leave room for theirs.
+  to leave room for theirs. **Always show titles** shows them at every zoom.
+- **Node size** makes every dot bigger or smaller, and **Spacing** spreads the graph out or pulls it together. Both are
+  remembered in your browser; double-click a slider to put it back.
 
 ## Searching
 

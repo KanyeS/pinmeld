@@ -33,8 +33,11 @@ understands. [Everything a doc can do](https://demo.pinmeld.online/orgs/0193d000
 
 - `[[Doc title]]` links to another doc. Use `[[Doc title#Heading]]` for a heading, `[[Doc title|shown text]]` for other
   text. Linking to a doc that doesn't exist yet offers to create it.
-- `![[Board title]]` shows a picture of a [board](06-boards.md) in the doc that plays step by step, like a diagram. Other
-  docs embedded this way show as links. People reading a shared link see the board's name, not its picture.
+- `![[Board title]]` shows a picture of a [board](06-boards.md) in the doc that plays step by step, like a diagram.
+  `![[Doc title]]` shows the other doc's text inside this one, kept up to date while it's open. People reading a shared
+  link see the name, not the board or the doc.
+- `![[metric:Signups]]` draws a live chart, and `![[table:…]]` or `![[schema:…]]` a database's tables (see
+  [Data sources and charts](17-data-sources.md)). `![[figma:…]]` shows a Figma frame: paste its address (see [Figma](18-figma.md)).
 - `[[comment:…]]` embeds a page comment as a card: type `[[` and pick one, or paste a comment's link. The comment then
   lists the doc under **Docs that link**.
 - `[[task:DEMO-1]]` links a kanban task and shows its title and status.
@@ -68,6 +71,41 @@ Checkboxes (`- [ ]`) that you can tick in read mode, `==highlights==`, footnotes
 step by step right in the doc, over and over while they're on screen: pause one with the button on it, or open it full
 screen to step through it yourself. Nothing moves for people whose device asks for less motion. A flowchart can be
 turned into a board in one click.
+
+## Logic and data
+
+A doc can work things out as it's read, like a template language. For example:
+
+```text
+---
+plan: pro
+seats: 12
+---
+On {{ plan }}: {{ seats * 8 }} a month.
+
+{% if plan == "pro" %}
+You get single sign-on.
+{% else %}
+Upgrade for single sign-on.
+{% endif %}
+
+{% for t in where(tasks("Website"), "done", false) limit: 10 %}
+- {{ t }}: {{ t.column }}
+{% else %}
+All done!
+{% endfor %}
+```
+
+- The header at the very top, between two `---` lines, gives values. It's hidden when reading.
+- Double braces show a value or a sum. The if, elif, else and for blocks each go on a line of their own.
+- A fenced `json` block named with `data=prices` holds data for them, folded away when reading. Drop a `.json` file
+  into the editor to add one.
+- `docs("#launch")`, `tasks("Website")` and `board("Launch map")` list Pinmeld's own docs, tasks and board cards, as the
+  reader can see them. The example above lists a kanban's open tasks and keeps the list up to date by itself.
+
+What a value shows is always plain text or a link, never Markdown or HTML, and mistakes show in red where they are.
+Share links and exports don't fetch Pinmeld's data. The **Markdown cheat sheet** has a **Logic and data** section with
+examples to copy.
 
 ## Icons and colours
 

@@ -32,6 +32,10 @@ internal sealed partial class DemoSeeder
         ("14-look.md", GuideId(0x4e), "palette", "#db2777"),
         ("15-admin.md", GuideId(0x4f), "settings", "#475569"),
         ("16-site-maps.md", GuideId(0x50), "map", "#ea580c"),
+        ("17-data-sources.md", GuideId(0x51), "chart-line", "#0891b2"),
+        ("18-figma.md", GuideId(0x52), "frame", "#a855f7"),
+        ("19-vault.md", GuideId(0x53), "lock-keyhole", "#475569"),
+        ("20-desktop-app.md", GuideId(0x54), "monitor", "#2563eb"),
     ];
 
     /// <summary>
@@ -46,6 +50,8 @@ internal sealed partial class DemoSeeder
         ["Demo roadmap"] = GuideId(0x33),
         ["Everything a doc can do"] = GuideId(0x34),
         ["Demo map"] = GuideId(0x35),
+        [DashboardTitle] = GuideId(0x36),
+        [ReportTitle] = GuideId(0x37),
     };
 
     private static Guid GuideId(int n) => Guid.Parse($"0193d000-0000-7000-8000-00000000de{n:x2}");

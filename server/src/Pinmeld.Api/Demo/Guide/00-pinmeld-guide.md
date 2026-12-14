@@ -19,6 +19,9 @@ flowchart LR
   doc <-->|"[[links]]"| doc2[Another doc]
   doc -->|"[[task:KEY]]"| task[Kanban task]
   doc --> board[Board]
+  data[(Data source)] -->|live charts| board
+  data -->|live charts| doc
+  figma[(Figma)] -->|frames| doc
   doc --> map{{Graph}}
   comment --> map
   claude([Claude]) -->|MCP| comment
@@ -38,6 +41,9 @@ flowchart LR
 - [Boards](06-boards.md): a canvas of docs, notes, pictures, tasks and arrows.
 - [Kanbans and tasks](07-kanban.md): columns of tasks with keys, assignees and sub-tasks, plus the Tasks page.
 - [Hosted sites](08-sites.md): upload a built prototype and comment on it like any other page.
+- [Data sources and charts](17-data-sources.md): live charts from Prometheus, Grafana, analytics and databases, on boards and in docs.
+- [Figma](18-figma.md): designs in docs and on boards, compared with the live page, and prototypes as hosted sites.
+- [Your vault](19-vault.md): a private space that's only ever yours, which can still point at your organisations' work.
 
 ## Checking a site
 
@@ -54,7 +60,8 @@ flowchart LR
 
 - [Organisations, products and access](13-access.md): who sees what, and how roles, teams and products fit together.
 - [Look and feel](14-look.md): the accent colour and each organisation's docs look.
-- [Administering a server](15-admin.md): turning features on and off, sign-in, the network allow list and the rest of Admin.
+- [Administering a server](15-admin.md): turning features on and off, sign-in, updates, the network allow list and the rest of Admin.
+- [The desktop app](20-desktop-app.md): Pinmeld in a window of its own on Linux, macOS and Windows.
 
 Pinmeld is open source and runs as one container: see [Run your own Pinmeld](https://demo.pinmeld.online/orgs/0193d000-0000-7000-8000-00000000de01/docs/0193d000-0000-7000-8000-00000000de31).
 
