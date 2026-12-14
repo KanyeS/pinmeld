@@ -9,7 +9,7 @@ namespace Pinmeld.Api.Hosting;
 public sealed record FeatureSettingResponse(string Feature, string Name, string Description, bool Enabled, FeatureSource Source, bool Configured);
 
 /// <summary>Only the features given change.</summary>
-public sealed record UpdateFeaturesRequest(bool? Docs, bool? LiveCursors, bool? Mcp, bool? BugContext = null, bool? IssueTrackers = null, bool? Sharing = null, bool? Boards = null, bool? Kanban = null, bool? Sites = null, bool? SiteMaps = null, bool? DataSources = null, bool? Figma = null);
+public sealed record UpdateFeaturesRequest(bool? Docs, bool? LiveCursors, bool? Mcp, bool? BugContext = null, bool? IssueTrackers = null, bool? Sharing = null, bool? Boards = null, bool? Kanban = null, bool? Sites = null, bool? SiteMaps = null, bool? DataSources = null, bool? Figma = null, bool? WelcomeGuide = null);
 
 /// <param name="Id">What the server's configuration and <c>PUT /api/admin/features/preset</c> call it.</param>
 /// <param name="On">The features it turns on (as in the features list); every other is turned off.</param>
@@ -109,6 +109,11 @@ internal static class FeatureEndpoints
                 choices[Feature.Figma] = figma;
             }
 
+            if (request.WelcomeGuide is { } welcome)
+            {
+                choices[Feature.WelcomeGuide] = welcome;
+            }
+
             audit.Record(AuditActions.FeaturesChanged, null, "instance", (string?)null, choices.ToDictionary(c => c.Key.ToString(), c => c.Value));
             await switches.SaveAsync(choices, db, currentUser.Id, clock.GetUtcNow().UtcDateTime, ct);
             return TypedResults.Ok(Settings(await switches.StatesAsync(ct), options.Value));
@@ -165,6 +170,7 @@ internal static class FeatureEndpoints
         Feature.SiteMaps => "Site maps: follow a site's links (from the extension in the person's own browser, or on the server's crawler when it has one) and map the pages reached, with broken links, pages nothing links to, accessibility problems and things keyboard users can't reach. Needs docs.",
         Feature.DataSources => "Data sources and charts: organisation Admins connect Prometheus and other sources and share them with spaces, whose people chart them live on boards and in docs. Queries go from the server. Needs docs.",
         Feature.Figma => "Figma: show Figma frames in docs and on boards, lay a design over the live page in the extension, keep comments in step with Figma, and import prototypes as hosted sites. People connect their own Figma accounts once an Admin sets up the Figma app.",
+        Feature.WelcomeGuide => "Welcome guide: the first time someone signs in, a short tour of what they can use here, following the features that are on: their organisations and vault, commenting on pages, docs, the tools they can connect, and where every setting is. They can open it again from their account menu.",
         _ => "",
     };
 }

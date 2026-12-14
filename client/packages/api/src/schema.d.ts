@@ -10572,6 +10572,8 @@ export interface components {
             dataSources?: boolean;
             /** @default false */
             figma?: boolean;
+            /** @default false */
+            welcomeGuide?: boolean;
             demo?: null | components["schemas"]["DemoInfo"];
         };
         FeedItemResponse: {
@@ -11002,6 +11004,8 @@ export interface components {
             fullName: string;
             preferredName: null | string;
             emailNotifications: boolean;
+            /** @default false */
+            welcomed?: boolean;
         };
         MetricCommentResponse: {
             /** Format: uuid */
@@ -12297,6 +12301,7 @@ export interface components {
             siteMaps?: null | boolean;
             dataSources?: null | boolean;
             figma?: null | boolean;
+            welcomeGuide?: null | boolean;
         };
         UpdateFigmaFileRequest: {
             /** Format: uuid */
@@ -12327,6 +12332,7 @@ export interface components {
         UpdateMeRequest: {
             preferredName?: null | string;
             emailNotifications?: null | boolean;
+            welcomed?: null | boolean;
         };
         UpdateMetricCommentRequest: {
             text?: null | string;

@@ -263,7 +263,7 @@ public sealed class FeatureSwitchTests(PinmeldApiFactory factory)
         var list = await presets.ReadAsync<FeaturePresetsDto>();
         Assert.Equal("comments", list.Configured);
         Assert.Equal(["everything", "simple", "private", "comments"], list.Presets.Select(p => p.Id));
-        Assert.Equal(["liveCursors", "bugContext"], list.Presets.Single(p => p.Id == "comments").On);
+        Assert.Equal(["liveCursors", "bugContext", "welcomeGuide"], list.Presets.Single(p => p.Id == "comments").On);
     }
 
     [Fact]

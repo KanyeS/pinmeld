@@ -47,7 +47,7 @@ internal static class MeEndpoints
 
         return TypedResults.Ok(new MeResponse(user.Id, user.Email, user.Name, user.AvatarUrl, user.IsSystemAdmin, organizations,
             FeaturesResponse.From(await features.StatesAsync(ct)) with { Demo = demo.Info(limited: !user.IsSystemAdmin) },
-            user.DisplayName, user.PreferredName, user.EmailNotifications));
+            user.DisplayName, user.PreferredName, user.EmailNotifications, user.WelcomedAt is not null));
     }
 
     /// <summary>
@@ -88,7 +88,7 @@ internal static class MeEndpoints
         return TypedResults.Created("/api/me/vault", new MyOrganization(vault.Id, vault.Name, Role.Owner, true));
     }
 
-    private static async Task<IResult> UpdateAsync(UpdateMeRequest request, CurrentUser currentUser, PinmeldDbContext db, FeatureSwitches features, Demo.DemoPolicy demo, CancellationToken ct)
+    private static async Task<IResult> UpdateAsync(UpdateMeRequest request, CurrentUser currentUser, PinmeldDbContext db, FeatureSwitches features, Demo.DemoPolicy demo, TimeProvider clock, CancellationToken ct)
     {
         var id = currentUser.Id;
         var user = id is null ? null : await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct);
@@ -113,6 +113,10 @@ internal static class MeEndpoints
         }
 
         user.EmailNotifications = request.EmailNotifications ?? user.EmailNotifications;
+        if (request.Welcomed is { } welcomed)
+        {
+            user.WelcomedAt = welcomed ? user.WelcomedAt ?? clock.GetUtcNow().UtcDateTime : null;
+        }
         await db.SaveChangesAsync(ct);
         return await MeAsync(currentUser, db, features, demo, ct);
     }
@@ -155,10 +159,12 @@ internal sealed record MyOrganization(Guid Id, string Name, Role Role, bool IsVa
 /// <param name="Features">Which major features are on (docs, live cursors, AI assistants).</param>
 /// <param name="FullName">Their real name, from their sign-in provider.</param>
 /// <param name="PreferredName">The name they chose, if any.</param>
+/// <param name="Welcomed">They've seen the welcome guide (or closed it), so the apps don't open it by themselves.</param>
 internal sealed record MeResponse(
     Guid Id, string Email, string DisplayName, string? AvatarUrl, bool IsSystemAdmin, IReadOnlyList<MyOrganization> Organizations, FeaturesResponse Features,
-    string FullName, string? PreferredName, bool EmailNotifications);
+    string FullName, string? PreferredName, bool EmailNotifications, bool Welcomed = false);
 
 /// <param name="PreferredName">The name to be shown as; empty for your real name; null (or left out) to keep it.</param>
 /// <param name="EmailNotifications">Email me my notifications (when my organisation sends emails).</param>
-internal sealed record UpdateMeRequest(string? PreferredName, bool? EmailNotifications = null);
+/// <param name="Welcomed">True once I've seen the welcome guide; false to have it open again next time.</param>
+internal sealed record UpdateMeRequest(string? PreferredName = null, bool? EmailNotifications = null, bool? Welcomed = null);

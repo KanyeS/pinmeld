@@ -25,6 +25,9 @@ public sealed class User
     /// <summary>Email this person their notifications (when their organisation sends emails).</summary>
     public bool EmailNotifications { get; set; } = true;
 
+    /// <summary>When they saw (or closed) the welcome guide. Null: they haven't yet, so the apps show it.</summary>
+    public DateTime? WelcomedAt { get; set; }
+
     public string? AvatarUrl { get; set; }
 
     /// <summary>Instance administrator: can create organisations, manage users and access every organisation.</summary>

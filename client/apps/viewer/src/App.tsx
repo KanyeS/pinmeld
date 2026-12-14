@@ -8,6 +8,7 @@ import { SetupWizard } from "./components/setup/SetupWizard";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { DesktopTitleBar, WindowFrame } from "./components/WindowControls";
+import { WelcomeGuide } from "./components/welcome/WelcomeGuide";
 import { ApiError, type Me } from "./lib/api";
 import { AccentColor, DocLookProvider } from "./lib/appearance";
 import { useCurrentOrg } from "./lib/orgs";
@@ -89,6 +90,7 @@ function SignedInApp({ path }: { path: string }) {
     <MeContext.Provider value={{ me }}>
       <GlobalShortcuts />
       {me.isSystemAdmin && <SetupWizard />}
+      <WelcomeGuide />
       <CurrentOrgLook path={path}>
         <Layout wide={isWide(path)} fill={isFill(path)}>
           <AnnouncementBanners />

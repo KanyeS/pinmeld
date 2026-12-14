@@ -13669,6 +13669,10 @@
             "type": "boolean",
             "default": false
           },
+          "welcomeGuide": {
+            "type": "boolean",
+            "default": false
+          },
           "demo": {
             "oneOf": [
               {
@@ -15322,6 +15326,10 @@
           },
           "emailNotifications": {
             "type": "boolean"
+          },
+          "welcomed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -20522,6 +20530,12 @@
               "null",
               "boolean"
             ]
+          },
+          "welcomeGuide": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -20638,6 +20652,12 @@
             ]
           },
           "emailNotifications": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "welcomed": {
             "type": [
               "null",
               "boolean"
