@@ -40,7 +40,6 @@ import {
   LOCAL,
   layoutColumn,
   moveCards,
-  raiseCard,
   readArrows,
   readCards,
   removeArrows,
@@ -452,12 +451,6 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
 
   const onConnect = useCallback((c: Connection) => canEdit && void addArrow(doc, c.source, c.target), [canEdit, doc]);
 
-  const onNodeDragStart: OnNodeDrag<BoardNode> = useCallback(
-    (_, node) =>
-      canEdit && node.type !== "column" && node.type !== "comment" && node.type !== "shape" && raiseCard(doc, node.id),
-    [canEdit, doc],
-  );
-
   // Dropped into a column, out of one, or moved within one.
   const onNodeDragStop: OnNodeDrag<BoardNode> = useCallback(
     (_, _node, dragged) => {
@@ -694,7 +687,6 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
           onEdgesChange={onEdgesChange}
           onBeforeDelete={onBeforeDelete}
           onConnect={onConnect}
-          onNodeDragStart={onNodeDragStart}
           onNodeDragStop={onNodeDragStop}
           onSelectionChange={onSelectionChange}
           connectionMode={ConnectionMode.Loose}

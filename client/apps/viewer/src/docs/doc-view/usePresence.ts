@@ -53,8 +53,9 @@ export function scrollToPointer(session: DocSession, target: PresenceTarget, pee
 /**
  * Others' pointers, drawn with the same layer as live cursors on web pages. The layer's floating avatar pill is left
  * out: pinned to the window's top-right corner it covered the app bar's account menu (and so Sign out). The doc
- * header shows the status and who's here instead. While reading, pointers are placed over the rendered doc, and
- * selections are highlighted in it (the editor draws its own while editing).
+ * header shows the status and who's here instead. The layer sits low, so the app's bar, menus and dialogs cover it.
+ * While reading, pointers are placed over the rendered doc, and selections are highlighted in it (the editor draws its
+ * own while editing).
  */
 export function usePresence(
   session: DocSession,
@@ -65,7 +66,8 @@ export function usePresence(
 ): void {
   useEffect(() => {
     if (!enabled) return;
-    const layer = new PresenceLayer(document, { avatars: false });
+    // Under the app bar (z-10), the format toolbar, menus and dialogs (z-50), such as the Markdown guide.
+    const layer = new PresenceLayer(document, { avatars: false, zIndex: 5 });
     const reading = mode === "read" ? readingRef.current : null;
     const selections = reading ? paintReadingSelections(session, reading) : null;
 

@@ -65,17 +65,19 @@ export class PresenceLayer {
    * With `within`, cursors, selections and the avatars are drawn inside that element (which must be positioned) and
    * clipped to it, instead of over the whole window. Positions are still document coordinates.
    * `avatars: false` leaves out the row of faces, for small areas where cursors are enough.
+   * `zIndex` replaces the near-top default, for an app whose own menus and dialogs must cover the cursors.
    */
-  constructor(doc: Document, options: { within?: HTMLElement; avatars?: boolean } = {}) {
+  constructor(doc: Document, options: { within?: HTMLElement; avatars?: boolean; zIndex?: number } = {}) {
     this.#doc = doc;
     this.#within = options.within ?? null;
     this.#host = doc.createElement("pinmeld-presence");
     this.#host.setAttribute(
       "style",
       this.#within
-        ? "all:initial;position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2147483646;"
-        : "all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483646;",
+        ? "all:initial;position:absolute;inset:0;overflow:hidden;pointer-events:none;"
+        : "all:initial;position:fixed;inset:0;pointer-events:none;",
     );
+    this.#host.style.zIndex = String(options.zIndex ?? 2147483646);
     if (this.#within) this.#host.classList.add("within");
     this.#shadow = this.#host.attachShadow({ mode: "closed" });
     const style = doc.createElement("style");

@@ -469,14 +469,6 @@ export function moveCards(doc: Y.Doc, moves: { id: string; x: number; y: number 
   }, LOCAL);
 }
 
-/** Brings a card to the top. */
-export function raiseCard(doc: Y.Doc, id: string): void {
-  const map = cardsOf(doc).get(id);
-  if (!map) return;
-  const z = topZ(doc);
-  if (num(map.get("z")) < z - 1) doc.transact(() => map.set("z", z), LOCAL);
-}
-
 /**
  * Removes cards and the arrows to and from them. A removed column leaves its cards on the board, where they were.
  */
