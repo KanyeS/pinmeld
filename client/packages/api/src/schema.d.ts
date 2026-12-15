@@ -9836,6 +9836,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/docs/{docId}/sitemap/screenshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn full-page screenshots of the map's pages on or off for its next runs (Commenter and above) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetSiteMapScreenshotsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetSiteMapScreenshotsRequest"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/sitemap/runs/{runId}/screenshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page's full-page screenshot: ?url= the page */
+        get: {
+            parameters: {
+                query: {
+                    url: string;
+                };
+                header?: never;
+                path: {
+                    docId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Add a page's full-page screenshot to a running run (only the person who started it): ?url= the page, the image as the body */
+        put: {
+            parameters: {
+                query: {
+                    url: string;
+                    width?: number;
+                    height?: number;
+                };
+                header?: never;
+                path: {
+                    docId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crawler/claim": {
         parameters: {
             query?: never;
@@ -9955,6 +10061,46 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crawler/runs/{runId}/screenshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The crawler sends a page's full-page screenshot, after the page */
+        put: {
+            parameters: {
+                query: {
+                    url: string;
+                    width?: number;
+                    height?: number;
+                };
+                header?: never;
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10487,6 +10633,8 @@ export interface components {
             verifyToken: null | string;
             login: null | components["schemas"]["CrawlerLogin"];
             cookies: components["schemas"]["CrawlerCookie"][];
+            /** @default false */
+            screenshots?: boolean;
         };
         CrawlerLogin: {
             /** @enum {string} */
@@ -12091,6 +12239,9 @@ export interface components {
         SetSiteMapRouteRulesRequest: {
             rules: components["schemas"]["SiteMapRouteRule"][];
         };
+        SetSiteMapScreenshotsRequest: {
+            takeScreenshots: boolean;
+        };
         SetSiteMapServerRequest: {
             schedule: components["schemas"]["SiteMapScheduleSettings"];
             login: components["schemas"]["SetSiteMapLoginRequest"];
@@ -12307,6 +12458,7 @@ export interface components {
             skeleton?: null | components["schemas"]["SiteMapSkeleton"];
             axe?: null | components["schemas"]["AxeViolation"][];
             axeError?: null | string;
+            screenshot?: null | components["schemas"]["SiteMapScreenshotResponse"];
         };
         SiteMapPagesRequest: {
             pages: components["schemas"]["SiteMapPageRequest"][];
@@ -12317,6 +12469,8 @@ export interface components {
             canRun: boolean;
             runs: components["schemas"]["SiteMapRunResponse"][];
             routeRules: components["schemas"]["SiteMapRouteRule"][];
+            /** @default false */
+            takeScreenshots?: boolean;
         };
         SiteMapRouteRule: {
             parent: string;
@@ -12349,6 +12503,8 @@ export interface components {
             onServer?: boolean;
             /** @default false */
             stopRequested?: boolean;
+            /** @default false */
+            screenshots?: boolean;
         };
         SiteMapScheduleSettings: {
             /** @enum {string} */
@@ -12360,6 +12516,12 @@ export interface components {
             timeZone: string;
             /** Format: int32 */
             maxPages: number;
+        };
+        SiteMapScreenshotResponse: {
+            /** Format: int32 */
+            width: number;
+            /** Format: int32 */
+            height: number;
         };
         SiteMapSearchResponse: {
             source: string;
@@ -12408,6 +12570,8 @@ export interface components {
             startUrl: string;
             /** Format: date-time */
             lastRunAt: null | string;
+            /** @default false */
+            takeScreenshots?: boolean;
         };
         SiteMapTiming: {
             /** Format: int32 */
@@ -13201,6 +13365,7 @@ export type SetSiteMapCheckDoneRequest = components['schemas']['SetSiteMapCheckD
 export type SetSiteMapCheckSettingsRequest = components['schemas']['SetSiteMapCheckSettingsRequest'];
 export type SetSiteMapLoginRequest = components['schemas']['SetSiteMapLoginRequest'];
 export type SetSiteMapRouteRulesRequest = components['schemas']['SetSiteMapRouteRulesRequest'];
+export type SetSiteMapScreenshotsRequest = components['schemas']['SetSiteMapScreenshotsRequest'];
 export type SetSiteMapServerRequest = components['schemas']['SetSiteMapServerRequest'];
 export type SettingFieldResponse = components['schemas']['SettingFieldResponse'];
 export type SetupStateResponse = components['schemas']['SetupStateResponse'];
@@ -13229,6 +13394,7 @@ export type SiteMapRouteRule = components['schemas']['SiteMapRouteRule'];
 export type SiteMapRunDetailResponse = components['schemas']['SiteMapRunDetailResponse'];
 export type SiteMapRunResponse = components['schemas']['SiteMapRunResponse'];
 export type SiteMapScheduleSettings = components['schemas']['SiteMapScheduleSettings'];
+export type SiteMapScreenshotResponse = components['schemas']['SiteMapScreenshotResponse'];
 export type SiteMapSearchResponse = components['schemas']['SiteMapSearchResponse'];
 export type SiteMapServerResponse = components['schemas']['SiteMapServerResponse'];
 export type SiteMapSkeleton = components['schemas']['SiteMapSkeleton'];

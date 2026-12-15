@@ -19,13 +19,15 @@ namespace Pinmeld.Api.Features.SiteMaps;
 public sealed record SiteMapRunResponse(
     Guid Id, string StartUrl, [property: AllowedValues("queued", "running", "done", "stopped", "failed")] string Status, bool Capped, int PageCount,
     int MaxPages, string? Note, DocActor StartedBy, DateTime StartedAt, DateTime? FinishedAt, IReadOnlyList<string> Groups, bool OnServer = false,
-    bool StopRequested = false);
+    bool StopRequested = false, bool Screenshots = false);
 
 /// <param name="StartUrl">Where the latest run started; empty before the first.</param>
 /// <param name="CanRun">Whether the caller can run it again (Commenter and above).</param>
 /// <param name="Runs">Newest first.</param>
 /// <param name="RouteRules">People's rules for which parts of the site's addresses are slugs.</param>
-public sealed record SiteMapResponse(string StartUrl, bool CanRun, IReadOnlyList<SiteMapRunResponse> Runs, IReadOnlyList<SiteMapRouteRule> RouteRules);
+/// <param name="TakeScreenshots">Whether runs take a full-page screenshot of each page (only the latest finished run's are kept).</param>
+public sealed record SiteMapResponse(
+    string StartUrl, bool CanRun, IReadOnlyList<SiteMapRunResponse> Runs, IReadOnlyList<SiteMapRouteRule> RouteRules, bool TakeScreenshots = false);
 
 /// <param name="Rules">At most 100; each parent once.</param>
 public sealed record SetSiteMapRouteRulesRequest(IReadOnlyList<SiteMapRouteRule> Rules);
@@ -46,13 +48,15 @@ public sealed record SetSiteMapRouteRulesRequest(IReadOnlyList<SiteMapRouteRule>
 public sealed record SiteMapPageResponse(
     string Url, string Route, string? FinalUrl, int? Status, string Title, int Depth, string? Error, IReadOnlyList<SiteMapLink> Links,
     IReadOnlyList<SiteMapClickable> Clickables, SiteMapTiming? Timing = null, SiteMapSkeleton? Skeleton = null, IReadOnlyList<AxeViolation>? Axe = null,
-    string? AxeError = null);
+    string? AxeError = null, SiteMapScreenshotResponse? Screenshot = null);
 
 /// <param name="Findings">Errors first, then warnings, then notes.</param>
 public sealed record SiteMapRunDetailResponse(SiteMapRunResponse Run, IReadOnlyList<SiteMapPageResponse> Pages, IReadOnlyList<SiteMapFindingResponse> Findings);
 
 /// <summary>A site map, as the extension lists them to run one again.</summary>
-public sealed record SiteMapSummaryResponse(Guid DocId, Guid OrganizationId, string OrganizationName, Guid? ProjectId, string Title, string StartUrl, DateTime? LastRunAt);
+/// <param name="TakeScreenshots">Whether its runs take screenshots (which browsers allow only with access to all sites).</param>
+public sealed record SiteMapSummaryResponse(
+    Guid DocId, Guid OrganizationId, string OrganizationName, Guid? ProjectId, string Title, string StartUrl, DateTime? LastRunAt, bool TakeScreenshots = false);
 
 /// <param name="StartUrl">An http or https address: the run follows links on its site only.</param>
 /// <param name="MaxPages">At most this many pages (1 to 500; 200 when left out).</param>
@@ -141,7 +145,7 @@ internal static class SiteMapEndpoints
         var all = await db.SiteMaps.AsNoTracking()
             .Where(m => m.StartUrl == prefix || m.StartUrl.StartsWith(prefix + "/"))
             .Join(db.Docs.Where(d => d.DeletedAt == null && d.Kind == DocKinds.SiteMap), m => m.DocId, d => d.Id,
-                (m, d) => new { m.DocId, m.OrganizationId, m.StartUrl, d.Title, d.ProjectId })
+                (m, d) => new { m.DocId, m.OrganizationId, m.StartUrl, m.TakeScreenshots, d.Title, d.ProjectId })
             .ToListAsync(ct);
         var visible = await DocAccess.VisibleAsync(db, currentUser.Id!.Value, [.. all.Select(m => m.DocId)], ct);
         var maps = all.Where(m => visible.Contains(m.DocId)).ToList();
@@ -152,7 +156,7 @@ internal static class SiteMapEndpoints
         var orgNames = await db.Organizations.AsNoTracking().Where(o => orgIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Name, ct);
         return TypedResults.Ok(maps
             .Select(m => new SiteMapSummaryResponse(m.DocId, m.OrganizationId, orgNames.GetValueOrDefault(m.OrganizationId) ?? "", m.ProjectId, m.Title, m.StartUrl,
-                lastRuns.TryGetValue(m.DocId, out var at) ? at : null))
+                lastRuns.TryGetValue(m.DocId, out var at) ? at : null, m.TakeScreenshots))
             .OrderByDescending(m => m.LastRunAt ?? DateTime.MinValue)
             .ToList());
     }
@@ -171,7 +175,7 @@ internal static class SiteMapEndpoints
             && !(demo.Enabled && await Demo.DemoCaller.LimitedUserAsync(http, db, ct) is not null);
         var runs = await db.SiteMapRuns.AsNoTracking().Where(r => r.DocId == docId).OrderByDescending(r => r.StartedAt).ToListAsync(ct);
         var responses = await RunResponsesAsync(runs, db, clock, ct);
-        return TypedResults.Ok(new SiteMapResponse(map!.StartUrl, canRun, responses, Read<SiteMapRouteRule>(map.RouteRules)));
+        return TypedResults.Ok(new SiteMapResponse(map!.StartUrl, canRun, responses, Read<SiteMapRouteRule>(map.RouteRules), map.TakeScreenshots));
     }
 
     internal static async Task<IResult> GetRunAsync(Guid docId, Guid runId, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
@@ -253,7 +257,10 @@ internal static class SiteMapEndpoints
             running.FinishedAt = now;
         }
 
-        var run = new SiteMapRun { DocId = docId, StartUrl = map.StartUrl, MaxPages = maxPages, StartedByUserId = currentUser.Id!.Value, StartedAt = now };
+        var run = new SiteMapRun
+        {
+            DocId = docId, StartUrl = map.StartUrl, MaxPages = maxPages, StartedByUserId = currentUser.Id!.Value, StartedAt = now, Screenshots = map.TakeScreenshots,
+        };
         db.SiteMapRuns.Add(run);
         await db.SaveChangesAsync(ct);
         await PruneRunsAsync(docId, db, ct);
@@ -363,7 +370,7 @@ internal static class SiteMapEndpoints
 
     internal static async Task<IResult> FinishAsync(
         Guid docId, Guid runId, FinishSiteMapRunRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer,
-        TimeProvider clock, CancellationToken ct)
+        Media.IMediaStore store, Storage.StorageMeter meter, TimeProvider clock, CancellationToken ct)
     {
         var (run, denied) = await RunOfOwnAsync(docId, runId, access, currentUser, db, ct);
         if (denied is not null)
@@ -374,6 +381,11 @@ internal static class SiteMapEndpoints
         if (await FinishRunAsync(run!, request, currentUser.Id!.Value, db, indexer, clock, ct) is { } problem)
         {
             return problem;
+        }
+
+        if (request.Status == SiteMapRunStatuses.Done)
+        {
+            await SiteMapScreenshots.DropOlderAsync(docId, runId, db, store, meter, ct);
         }
 
         var tracked = await db.SiteMapRuns.AsNoTracking().SingleAsync(r => r.Id == runId, ct);
@@ -562,7 +574,7 @@ internal static class SiteMapEndpoints
     }
 
     /// <summary>A running run of the map, started by the caller, who can still edit the map.</summary>
-    private static async Task<(SiteMapRun? Run, IResult? Denied)> RunOfOwnAsync(
+    internal static async Task<(SiteMapRun? Run, IResult? Denied)> RunOfOwnAsync(
         Guid docId, Guid runId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
         var (_, denied) = await MapAsync(docId, Permission.Comment, access, db, ct);
@@ -599,7 +611,7 @@ internal static class SiteMapEndpoints
             return new SiteMapRunResponse(r.Id, r.StartUrl, silent ? SiteMapRunStatuses.Stopped : r.Status, r.Capped, r.PageCount, r.MaxPages,
                 silent ? "The crawl stopped answering before it finished." : r.Note,
                 people.GetValueOrDefault(r.StartedByUserId) ?? new DocActor(r.StartedByUserId, "Someone"), r.StartedAt, r.FinishedAt, Read<string>(r.Groups),
-                r.OnServer, r.StopRequested);
+                r.OnServer, r.StopRequested, r.Screenshots);
         })];
     }
 
@@ -650,7 +662,8 @@ internal static class SiteMapEndpoints
         var axe = p.Axe is null ? null : Read<AxeViolation>(p.Axe);
         return new SiteMapPageResponse(p.Url, p.Route, p.FinalUrl, p.Status, p.Title, p.Depth, p.Error, Read<SiteMapLink>(p.Links), Read<SiteMapClickable>(p.Clickables),
             ReadOne<SiteMapTiming>(p.Timing), full ? ReadOne<SiteMapSkeleton>(p.Skeleton) : null,
-            full ? axe : axe?.Select(v => v with { Nodes = [] }).ToList(), p.AxeError);
+            full ? axe : axe?.Select(v => v with { Nodes = [] }).ToList(), p.AxeError,
+            p.ScreenshotKey is null ? null : new SiteMapScreenshotResponse(p.ScreenshotWidth, p.ScreenshotHeight));
     }
 
     /// <summary>An absolute http or https address, or null.</summary>

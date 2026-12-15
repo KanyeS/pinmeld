@@ -35,6 +35,12 @@ public sealed class SiteMap
     /// </summary>
     public bool ChecksResetEachRun { get; set; } = true;
 
+    /// <summary>
+    /// Whether runs take a full-page screenshot of each page they read. Off unless someone turns it on: they're kept as
+    /// files, and only the latest finished run's are kept (see <see cref="SiteMapPage.ScreenshotKey"/>).
+    /// </summary>
+    public bool TakeScreenshots { get; set; }
+
     /* Runs on Pinmeld's server: the crawler service crawls in headless Chromium, by hand or on a schedule. */
 
     public const int MaxLoginFieldLength = 500;
@@ -170,6 +176,9 @@ public sealed class SiteMapRun
 
     /// <summary>Someone asked a server run to stop: the crawler stops when it next sends pages.</summary>
     public bool StopRequested { get; set; }
+
+    /// <summary>Whether it takes screenshots of its pages: the map's <see cref="SiteMap.TakeScreenshots"/> when it started.</summary>
+    public bool Screenshots { get; init; }
 }
 
 public static class SiteMapRunStatuses
@@ -245,6 +254,16 @@ public sealed class SiteMapPage
     public string? AxeError { get; set; }
 
     public DateTime CrawledAt { get; init; }
+
+    /// <summary>
+    /// Its full-page screenshot in the media store (a StoredObject of kind site map screenshot), when the run took one. Only
+    /// the latest finished run's are kept: when a run finishes, the map's other runs lose theirs.
+    /// </summary>
+    public string? ScreenshotKey { get; set; }
+
+    public int ScreenshotWidth { get; set; }
+
+    public int ScreenshotHeight { get; set; }
 }
 
 /// <summary>

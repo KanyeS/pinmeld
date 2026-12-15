@@ -196,7 +196,7 @@ internal static class MediaEndpoints
     /// The file's ETag. A stored file never changes (a new one gets a new key), so its key names its bytes: a browser
     /// whose cached copy has expired asks with it, and gets a 304 and no bytes instead of the file again.
     /// </summary>
-    internal static string ETag(AnnotationMedia media) => $"\"{Path.GetFileNameWithoutExtension(media.StorageKey)}\"";
+    internal static string ETag(string storageKey) => $"\"{Path.GetFileNameWithoutExtension(storageKey)}\"";
 
     /// <summary>Whether the request's <c>If-None-Match</c> names <paramref name="etag"/> (or is <c>*</c>).</summary>
     internal static bool Matches(HttpRequest request, string etag) =>
@@ -207,13 +207,17 @@ internal static class MediaEndpoints
     /// A browser that already has it gets a 304, before anything is read from the store.
     /// Never run as a page: nosniff, and a sandbox.
     /// </summary>
-    internal static async Task<IResult> SendAsync(HttpContext http, IMediaStore store, AnnotationMedia media, CancellationToken ct)
+    internal static Task<IResult> SendAsync(HttpContext http, IMediaStore store, AnnotationMedia media, CancellationToken ct) =>
+        SendAsync(http, store, media.StorageKey, media.ContentType, media.Size, ct);
+
+    /// <summary>As above, for any stored file: its key, type and size.</summary>
+    internal static async Task<IResult> SendAsync(HttpContext http, IMediaStore store, string storageKey, string contentType, long size, CancellationToken ct)
     {
         var headers = http.Response.Headers;
         headers.XContentTypeOptions = "nosniff";
         headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
         headers.AcceptRanges = "bytes";
-        var etag = ETag(media);
+        var etag = ETag(storageKey);
         headers.ETag = etag;
         if (Matches(http.Request, etag))
         {
@@ -228,24 +232,24 @@ internal static class MediaEndpoints
         if (rangeApplies && RangeHeaderValue.TryParse(http.Request.Headers.Range.ToString(), out var range) && range.Unit == "bytes" && range.Ranges.Count == 1)
         {
             var part = range.Ranges.First();
-            if (part.From is { } start && start < media.Size)
+            if (part.From is { } start && start < size)
             {
                 from = start;
-                to = part.To is { } end ? Math.Min(end, media.Size - 1) : media.Size - 1;
+                to = part.To is { } end ? Math.Min(end, size - 1) : size - 1;
             }
             else if (part.From is null && part.To is { } suffix && suffix > 0)
             {
-                from = Math.Max(0, media.Size - suffix);
-                to = media.Size - 1;
+                from = Math.Max(0, size - suffix);
+                to = size - 1;
             }
             else
             {
-                headers.ContentRange = $"bytes */{media.Size}";
+                headers.ContentRange = $"bytes */{size}";
                 return TypedResults.StatusCode(StatusCodes.Status416RangeNotSatisfiable);
             }
         }
 
-        var file = await store.GetAsync(media.StorageKey, from, to, ct);
+        var file = await store.GetAsync(storageKey, from, to, ct);
         if (file is null)
         {
             return TypedResults.NotFound();
@@ -255,14 +259,14 @@ internal static class MediaEndpoints
         if (from is { } a && to is { } b)
         {
             http.Response.StatusCode = StatusCodes.Status206PartialContent;
-            headers.ContentRange = $"bytes {a}-{b}/{media.Size}";
+            headers.ContentRange = $"bytes {a}-{b}/{size}";
             http.Response.ContentLength = b - a + 1;
-            http.Response.ContentType = media.ContentType;
+            http.Response.ContentType = contentType;
             await file.Content.CopyToAsync(http.Response.Body, ct);
             return TypedResults.Empty;
         }
 
-        return TypedResults.Stream(file.Content, media.ContentType);
+        return TypedResults.Stream(file.Content, contentType);
     }
 
     /// <summary>Each comment's media.</summary>

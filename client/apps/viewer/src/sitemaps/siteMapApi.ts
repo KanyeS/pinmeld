@@ -41,6 +41,9 @@ export const siteMapApi = {
       params: { path: { docId, checkId } },
       body: { done, runId },
     }),
+  /** Full-page screenshots of the map's pages, for its next runs. */
+  setScreenshots: (docId: string, takeScreenshots: boolean) =>
+    api.put("/api/docs/{docId}/sitemap/screenshots", { ...map(docId), body: { takeScreenshots } }),
   setCheckSettings: (docId: string, resetEachRun: boolean) =>
     api.put("/api/docs/{docId}/sitemap/check-settings", { ...map(docId), body: { resetEachRun } }),
 };

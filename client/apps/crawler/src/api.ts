@@ -1,5 +1,5 @@
 import type { CrawlerJobResponse, FinishSiteMapRunRequest } from "@pinmeld/api";
-import type { PageReport } from "@pinmeld/sitemap";
+import type { PageReport, PageShot } from "@pinmeld/sitemap";
 
 export type CrawlerJob = CrawlerJobResponse;
 export type FinishRequest = FinishSiteMapRunRequest;
@@ -32,6 +32,19 @@ export class PinmeldApi {
   async pages(runId: string, pages: PageReport[], groups: string[]): Promise<boolean> {
     const response = await this.post(`/api/crawler/runs/${runId}/pages`, { pages, groups });
     return ((await response.json()) as { stop: boolean }).stop;
+  }
+
+  /** Sends a page's full-page screenshot, after the page. */
+  async screenshot(runId: string, url: string, shot: PageShot): Promise<void> {
+    const query = new URLSearchParams({ url, width: String(shot.width), height: String(shot.height) });
+    const path = `/api/crawler/runs/${runId}/screenshot?${query}`;
+    const response = await fetch(new URL(path, this.baseUrl), {
+      method: "PUT",
+      headers: { "content-type": shot.image.type, "x-pinmeld-crawler-key": this.key, "x-pinmeld-csrf": "1" },
+      body: shot.image,
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!response.ok) throw new PinmeldError(`Pinmeld answered ${response.status} to ${path}`, response.status);
   }
 
   async finish(runId: string, finish: FinishRequest): Promise<void> {

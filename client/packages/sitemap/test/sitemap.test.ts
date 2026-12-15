@@ -209,6 +209,33 @@ describe("the crawl", () => {
     expect(site.sent[0]?.links.map((l) => l.url)).toEqual([`${SITE}/sites/proto/about`]);
   });
 
+  it("sends each page's screenshot after the page, and never in the page itself", async () => {
+    const site = fakeSite({ "/": ["/about"], "/about": [] });
+    const open = site.deps.open;
+    const order: string[] = [];
+    site.deps.open = async (url) => {
+      const page = await open(url);
+      if (typeof page === "string" || url.endsWith("/about")) return page;
+      return { ...page, shot: { image: new Blob(["png"], { type: "image/png" }), width: 1280, height: 3000 } };
+    };
+    site.deps.send = async (batch) => {
+      order.push(...batch.map((p) => `page ${p.url}`));
+      expect(batch.every((p) => !("shot" in p))).toBe(true);
+    };
+    site.deps.sendShot = async (url, shot) => {
+      order.push(`shot ${url} ${shot.width}x${shot.height}`);
+      throw new Error("a failed screenshot doesn't stop the crawl");
+    };
+    const result = await crawl(
+      { startUrl: `${SITE}/`, maxPages: 10, delayMs: 0, batch: 1 },
+      site.deps,
+      () => {},
+      new AbortController().signal,
+    );
+    expect(result.visited).toBe(2);
+    expect(order).toEqual([`page ${SITE}/`, `shot ${SITE}/ 1280x3000`, `page ${SITE}/about`]);
+  });
+
   it("opens a few pages of a route it learned is slugs, and sends what it learned", async () => {
     const channels = ["ThinkSchool", "Veritasium", "Kurzgesagt", "MarquesBrownlee", "LinusTechTips", "TomScott"];
     const site = fakeSite({

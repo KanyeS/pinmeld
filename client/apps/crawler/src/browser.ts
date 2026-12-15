@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { type CollectedPage, CRAWLER_NAME, collectPage, runAxe } from "@pinmeld/sitemap";
+import { type CollectedPage, CRAWLER_NAME, collectPage, type PageShot, runAxe } from "@pinmeld/sitemap";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 
 /** How long a page gets to load before it counts as not loading. */
@@ -17,6 +17,9 @@ const MAX_HOPS = 3;
 const PAGES_PER_TAB = 50;
 /** The size pages are drawn at: a laptop's, as in the extension's window. */
 const VIEWPORT = { width: 1280, height: 900 };
+/** A full-page screenshot stops this far down: longer pages are cut off (and a taller image would strain the crawler's memory). */
+const MAX_SHOT_HEIGHT = 12_000;
+const SHOT_TIMEOUT_MS = 30_000;
 
 export interface BrowserOptions {
   /** The filtering proxy's port: the browser's only way out. */
@@ -65,6 +68,8 @@ export class CrawlSession {
   private page: Page;
   private pagesInTab = 0;
   private axeSource: string | null = null;
+  /** Whether pages are screenshotted after they're read (the map takes screenshots). */
+  screenshots = false;
 
   private constructor(
     readonly context: BrowserContext,
@@ -145,7 +150,7 @@ export class CrawlSession {
    * Opens `url` and reads it; a sentence saying what went wrong when it can't. A page that sends the browser on after it
    * has loaded is read where it lands, after at most {@link MAX_HOPS} moves.
    */
-  async visit(url: string): Promise<CollectedPage | string> {
+  async visit(url: string): Promise<(CollectedPage & { shot?: PageShot | null }) | string> {
     await this.freshTab();
     try {
       await this.page.goto(url, { waitUntil: "load", timeout: LOAD_TIMEOUT_MS });
@@ -160,7 +165,7 @@ export class CrawlSession {
           "The page took more than 40 seconds to read after it loaded.",
         )) as CollectedPage;
         page.axe = await this.audit();
-        return page;
+        return this.screenshots ? { ...page, shot: await this.shot() } : page;
       } catch (error) {
         if (!moved(error)) return this.failed(error);
         if (hop >= MAX_HOPS) return "The page kept sending the browser to other addresses, so Pinmeld didn't read it.";
@@ -170,6 +175,31 @@ export class CrawlSession {
           return this.failed(loadError);
         }
       }
+    }
+  }
+
+  /** The whole page as a JPEG (Playwright makes no WebP), from the top, at most {@link MAX_SHOT_HEIGHT} tall; null when it can't. */
+  private async shot(): Promise<PageShot | null> {
+    try {
+      const full = (await this.page.evaluate(
+        "Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)",
+      )) as number;
+      const height = Math.max(1, Math.min(MAX_SHOT_HEIGHT, Math.round(full)));
+      const image = await within(
+        this.page.screenshot({
+          type: "jpeg",
+          quality: 70,
+          fullPage: true,
+          clip: { x: 0, y: 0, width: VIEWPORT.width, height },
+          animations: "disabled",
+          timeout: SHOT_TIMEOUT_MS,
+        }),
+        SHOT_TIMEOUT_MS + 5_000,
+        "The screenshot took too long.",
+      );
+      return { image: new Blob([new Uint8Array(image)], { type: "image/jpeg" }), width: VIEWPORT.width, height };
+    } catch {
+      return null; // the page is still mapped, without one
     }
   }
 

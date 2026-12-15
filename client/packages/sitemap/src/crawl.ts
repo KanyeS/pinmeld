@@ -37,13 +37,25 @@ export interface PageReport {
   axeError: string | null;
 }
 
+/** A page's full-page screenshot, taken by whoever opened it (the extension, or the server's crawler). */
+export interface PageShot {
+  image: Blob;
+  width: number;
+  height: number;
+}
+
 export interface CrawlDeps {
-  /** Opens the page and reads it; an error (a string) when it didn't load or couldn't be read. */
-  open(url: string): Promise<CollectedPage | string>;
+  /**
+   * Opens the page and reads it; an error (a string) when it didn't load or couldn't be read. With `shot`, a screenshot
+   * taken of it too (when the map takes them), sent with {@link sendShot} after the page.
+   */
+  open(url: string): Promise<(CollectedPage & { shot?: PageShot | null }) | string>;
   /** A file on the site (robots.txt, sitemap.xml), or null when there isn't one. */
   fetchText(url: string): Promise<string | null>;
   /** Sends a batch of visited pages to Pinmeld, with the slugs learned so far (see {@link RouteLearner}). */
   send(pages: PageReport[], groups: string[]): Promise<void>;
+  /** Sends a page's screenshot, once the page has been sent. A failure is the screenshot's alone: the crawl goes on. */
+  sendShot?(url: string, shot: PageShot): Promise<void>;
   wait(ms: number): Promise<void>;
   now(): number;
 }
@@ -133,14 +145,18 @@ export async function crawl(
   };
   const progress: CrawlProgress = { visited: 0, queued: 1, current: null, problems: 0, skippedByRobots: 0 };
   let pending: PageReport[] = [];
+  let pendingShots: { url: string; shot: PageShot }[] = [];
   let lastOpen = Number.NEGATIVE_INFINITY;
   let stopped = false;
 
   const flush = async () => {
     if (pending.length === 0) return;
     const batch = pending;
+    const shots = pendingShots;
     pending = [];
+    pendingShots = [];
     await deps.send(batch, learner.groups);
+    for (const { url, shot } of shots) await deps.sendShot?.(url, shot).catch(() => undefined);
   };
 
   /** Queues the pages a report links to, the first time each is seen; the page it ended up on counts as seen. */
@@ -211,6 +227,7 @@ export async function crawl(
     const result = await deps.open(item.open);
     progress.visited++;
     const { report, opens } = reportFor(item, result, origin, learner, scope);
+    if (typeof result !== "string" && result.shot) pendingShots.push({ url: report.url, shot: result.shot });
     if (report.error !== null || (report.status ?? 0) >= 400) progress.problems++;
     follow(report, opens);
     pending.push(report);

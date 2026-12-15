@@ -223,6 +223,7 @@ internal sealed class SiteMapPageConfiguration : IEntityTypeConfiguration<SiteMa
         builder.Property(p => p.Title).HasMaxLength(SiteMapPage.MaxTitleLength);
         builder.Property(p => p.Error).HasMaxLength(SiteMapPage.MaxErrorLength);
         builder.Property(p => p.AxeError).HasMaxLength(SiteMapPage.MaxErrorLength);
+        builder.Property(p => p.ScreenshotKey).HasMaxLength(Pinmeld.Domain.Storage.StoredObject.MaxKeyLength);
         builder.HasIndex(p => new { p.RunId, p.Url }).IsUnique();
         builder.HasOne<SiteMapRun>().WithMany().HasForeignKey(p => p.RunId).OnDelete(DeleteBehavior.Cascade);
     }

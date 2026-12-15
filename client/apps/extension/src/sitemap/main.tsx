@@ -10,6 +10,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { followAccent } from "@/lib/accent";
 import { type SiteMapSpace, send } from "@/lib/messages";
+import { asDataUrl, canTakeScreenshots } from "@/lib/sitemap/shot";
 import { CrawlTab, TabClosedError } from "@/lib/sitemap/tab";
 import { followStoredTheme } from "@/lib/theme";
 import { ErrorText, Hint } from "@/popup/parts";
@@ -74,10 +75,12 @@ async function runCrawl(
   maxPages: number,
   scope: string | null,
   rules: SiteMapRouteRule[],
+  screenshots: boolean,
   signal: AbortSignal,
   onProgress: (progress: CrawlProgress) => void,
 ): Promise<{ finish: Finish; visited: number }> {
   const tab = await CrawlTab.open();
+  tab.screenshots = screenshots;
   let last: CrawlProgress | null = null;
   const finish: Finish = { status: "done", capped: false, note: null, sitemapUrls: [], groups: [] };
   try {
@@ -92,6 +95,10 @@ async function runCrawl(
         send: async (pages, groups) => {
           finish.groups = groups;
           await send({ type: "siteMap.pages", docId, runId, pages, groups });
+        },
+        sendShot: async (url, shot) => {
+          const image = await asDataUrl(shot.image);
+          await send({ type: "siteMap.screenshot", docId, runId, url, width: shot.width, height: shot.height, image });
         },
         wait: (ms) => new Promise((r) => setTimeout(r, ms)),
         now: () => Date.now(),
@@ -231,12 +238,15 @@ function SiteMapper() {
       setError("Give the address of a web page (starting with https://).");
       return;
     }
-    // The permission request has to come first, inside the click.
-    if (!(await chrome.permissions.request({ origins: [`${origin}/*`] }))) {
+    // The permission request has to come first, inside the click. A map that takes screenshots asks for access to all
+    // sites, which browsers require for screenshots; without it, the map is still made, without them.
+    const chosen = target();
+    const wantsShots = chosen?.kind === "map" && chosen.map.takeScreenshots;
+    const granted = await chrome.permissions.request({ origins: wantsShots ? ["<all_urls>"] : [`${origin}/*`] });
+    if (!granted && !(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) {
       setError("Pinmeld needs access to the site to read its pages.");
       return;
     }
-    const chosen = target();
     if (!chosen) {
       setError("Choose where to keep the map.");
       return;
@@ -245,11 +255,13 @@ function SiteMapper() {
     let map: { docId: string; orgId: string };
     let runId: string;
     let rules: SiteMapRouteRule[];
+    let shots = false;
     try {
       map = await mapFor(chosen, title.trim() || new URL(origin).host);
       const started = await send({ type: "siteMap.start", docId: map.docId, startUrl, maxPages });
       runId = started.run.id;
       rules = started.rules;
+      shots = started.run.screenshots ?? false;
     } catch (e) {
       setError(errorText(e));
       return;
@@ -258,9 +270,22 @@ function SiteMapper() {
     const controller = new AbortController();
     abort.current = controller;
     setPhase({ name: "running", progress: { visited: 0, queued: 0, current: null, problems: 0, skippedByRobots: 0 } });
-    const outcome = await runCrawl(map.docId, runId, startUrl, maxPages, scope, rules, controller.signal, (progress) =>
-      setPhase({ name: "running", progress }),
+    const allowed = shots && (await canTakeScreenshots());
+    const outcome = await runCrawl(
+      map.docId,
+      runId,
+      startUrl,
+      maxPages,
+      scope,
+      rules,
+      allowed,
+      controller.signal,
+      (progress) => setPhase({ name: "running", progress }),
     );
+    if (shots && !allowed && !outcome.finish.note) {
+      outcome.finish.note =
+        "No screenshots were taken: browsers allow them only with access to all sites. Allow it from the Pinmeld toolbar button.";
+    }
     let pages = outcome.visited;
     try {
       const finished = await send({ type: "siteMap.finish", docId: map.docId, runId, finish: outcome.finish });

@@ -1694,6 +1694,9 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("TakeScreenshots")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("VerifyToken")
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
@@ -1869,6 +1872,16 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RunId")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("ScreenshotHeight")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ScreenshotKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ScreenshotWidth")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Skeleton")
                         .HasColumnType("TEXT");
 
@@ -1929,6 +1942,9 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("PageCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Screenshots")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("SitemapUrls")

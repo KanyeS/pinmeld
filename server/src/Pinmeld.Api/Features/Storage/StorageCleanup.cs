@@ -85,6 +85,7 @@ internal static class StorageCategories
     public const string Docs = "docs";
     public const string Sites = "sites";
     public const string FigmaFrames = "figma";
+    public const string SiteMapScreenshots = "sitemap-screenshots";
 
     public static string[] FileKinds(string category) => category switch
     {
@@ -94,6 +95,7 @@ internal static class StorageCategories
         Unattached => [StoredObjectKinds.Unattached],
         Sites => [StoredObjectKinds.SiteFile],
         FigmaFrames => [StoredObjectKinds.FigmaFrame],
+        SiteMapScreenshots => [StoredObjectKinds.SiteMapScreenshot],
         _ => [],
     };
 
@@ -104,6 +106,7 @@ internal static class StorageCategories
         StoredObjectKinds.Unattached => Unattached,
         StoredObjectKinds.SiteFile => Sites,
         StoredObjectKinds.FigmaFrame => FigmaFrames,
+        StoredObjectKinds.SiteMapScreenshot => SiteMapScreenshots,
         _ => Captures,
     };
 }
@@ -171,6 +174,8 @@ internal sealed partial class StorageCleanup(
             new(StorageCategories.UnusedPictures, "Pictures no longer on a board", "Pictures taken off their board (or never placed). Only the board's history still shows them.",
                 unused.Sum(f => f.Size), unused.Count, true),
             new(StorageCategories.BoardImages, "Board and doc pictures", "Pictures added to boards and docs.", FileBytes(StorageCategories.BoardImages), FileCount(StorageCategories.BoardImages), true),
+            new(StorageCategories.SiteMapScreenshots, "Site map screenshots", "Full-page screenshots of site maps' pages, from each map's latest run.",
+                FileBytes(StorageCategories.SiteMapScreenshots), FileCount(StorageCategories.SiteMapScreenshots), true),
             new(StorageCategories.Screenshots, "Comment screenshots", "The small screenshot of the page taken with each comment.", shotBytes, shotCount, true),
             new(StorageCategories.History, "Doc history", "Earlier versions of docs and boards. The current version is always kept.", history.Sum(h => h.Bytes), history.Count, true),
             new(StorageCategories.Trash, "Trash", "Deleted docs and comments that can still be restored, with their files.", trash.Sum(t => t.Size), trash.Count, true),
@@ -208,7 +213,7 @@ internal sealed partial class StorageCleanup(
         int total;
         switch (category)
         {
-            case StorageCategories.Videos or StorageCategories.Captures or StorageCategories.BoardImages:
+            case StorageCategories.Videos or StorageCategories.Captures or StorageCategories.BoardImages or StorageCategories.SiteMapScreenshots:
             case StorageCategories.Unattached when scope.OrganizationId is null:
             {
                 var kinds = StorageCategories.FileKinds(category);
@@ -531,6 +536,8 @@ internal sealed partial class StorageCleanup(
             if (keys.Count > 0)
             {
                 await db.AnnotationMedia.Where(m => keys.Contains(m.StorageKey)).ExecuteDeleteAsync(ct);
+                await db.SiteMapPages.Where(p => p.ScreenshotKey != null && keys.Contains(p.ScreenshotKey))
+                    .ExecuteUpdateAsync(u => u.SetProperty(p => p.ScreenshotKey, (string?)null), ct);
             }
 
             if (fileIds.Count > 0)
@@ -743,7 +750,9 @@ internal sealed partial class StorageCleanup(
             else if (f.DocId is { } d && docs.TryGetValue(d, out var doc))
             {
                 title = $"Picture on “{doc.Title}”";
-                detail = f.Kind == StoredObjectKinds.DocImage
+                detail = f.Kind == StoredObjectKinds.SiteMapScreenshot
+                    ? doc.DeletedAt != null ? "Site map deleted" : "Page screenshot from the latest run"
+                    : f.Kind == StoredObjectKinds.DocImage
                     ? doc.DeletedAt != null ? "Doc deleted" : "In the doc"
                     : doc.DeletedAt != null ? "Board deleted" : unusedPictures?.Contains(f.Id) == true ? "No longer on the board" : "On the board";
             }

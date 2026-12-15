@@ -23,6 +23,7 @@ import { formatValue } from "@/metrics/chartModel";
 import { PageChecklists } from "./Checklists";
 import { bySelector, type CheckTarget, countBySelector, targetOf } from "./checklists";
 import { type CommentTarget, IssueCommentDialog } from "./IssueCommentDialog";
+import { PageScreenshot } from "./Screenshots";
 import { SkeletonView } from "./Skeleton";
 import { siteMapApi, siteMapQueries } from "./siteMapApi";
 import {
@@ -213,6 +214,7 @@ function PageDetail({
   const checks = useQuery(siteMapQueries.checks(context.docId, context.runId));
   const [picked, setPicked] = useState<CheckTarget | null>(null);
   const marks = useMemo(() => countBySelector(bySelector(checks.data?.checks ?? [], route)), [checks.data, route]);
+  const [view, setView] = useState<"layout" | "screenshot">("layout");
 
   return (
     <>
@@ -232,7 +234,25 @@ function PageDetail({
         </p>
       </div>
 
-      {page.skeleton ? (
+      {page.screenshot && (
+        <fieldset className="flex gap-1" aria-label="Show the page as">
+          {(["layout", "screenshot"] as const).map((v) => (
+            <Button
+              key={v}
+              size="xs"
+              variant={view === v ? "secondary" : "ghost"}
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+            >
+              {v === "layout" ? "Layout" : "Screenshot"}
+            </Button>
+          ))}
+        </fieldset>
+      )}
+
+      {page.screenshot && view === "screenshot" ? (
+        <PageScreenshot docId={context.docId} runId={context.runId} url={page.url} size={page.screenshot} />
+      ) : page.skeleton ? (
         <div className="max-h-[28rem] shrink-0 overflow-y-auto rounded-md border bg-muted/30 p-1">
           <SkeletonView
             skeleton={page.skeleton}
