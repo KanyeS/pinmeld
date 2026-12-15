@@ -4,6 +4,7 @@ import type { PageShot } from "@pinmeld/sitemap";
  * A full-page screenshot of the crawl's tab, for site maps that take them. Browsers only capture what's on screen, so the
  * page is scrolled a screen at a time and the pieces drawn one below the other, as comments' full-page captures are.
  * Things fixed to the screen (a header, a cookie bar) would show in every piece: after the first, they're hidden.
+ * Pinmeld's own things on the page (its button, comment pins, outlines) are hidden from the start.
  * Capturing needs access to all sites ("<all_urls>"), which browsers require for screenshots.
  */
 
@@ -21,18 +22,26 @@ interface Measure {
   view: number;
 }
 
-/** In the page: its size, and fixed things hidden (`hide`) or shown again. */
+/**
+ * In the page: its size, with Pinmeld's own elements hidden (`null`, before the first piece), fixed things hidden too
+ * (`true`), or everything shown again (`false`). Like any injected function, it can't use anything outside its body.
+ */
 function prepare(hide: boolean | null): Measure {
   const key = "data-pinmeld-shot-hidden";
-  if (hide === true) {
+  const conceal = (el: HTMLElement) => {
+    if (el.hasAttribute(key) || el.style.visibility === "hidden") return;
+    el.setAttribute(key, el.style.visibility);
+    el.style.setProperty("visibility", "hidden", "important");
+  };
+  if (hide === null) {
+    // Its hosts hang off <html> or <body>; their insides are in shadow roots, hidden with them.
+    for (const el of document.querySelectorAll<HTMLElement>("*")) if (el.localName.startsWith("pinmeld-")) conceal(el);
+  } else if (hide === true) {
     for (const el of document.querySelectorAll<HTMLElement>("body *")) {
       const position = getComputedStyle(el).position;
-      if ((position === "fixed" || position === "sticky") && el.style.visibility !== "hidden") {
-        el.setAttribute(key, el.style.visibility);
-        el.style.setProperty("visibility", "hidden", "important");
-      }
+      if (position === "fixed" || position === "sticky") conceal(el);
     }
-  } else if (hide === false) {
+  } else {
     for (const el of document.querySelectorAll<HTMLElement>(`[${key}]`)) {
       el.style.visibility = el.getAttribute(key) ?? "";
       el.removeAttribute(key);
@@ -63,6 +72,7 @@ async function run<A extends unknown[], R>(tabId: number, func: (...args: A) => 
 export async function fullPageShot(tabId: number, windowId: number): Promise<PageShot | null> {
   let hidden = false;
   try {
+    // Shown again (and scrolled back to the top) in finally, whatever happens.
     const size = await run(tabId, prepare, null);
     if (!size?.width || !size.view) return null;
     const scale = Math.min(1, MAX_WIDTH / size.width);
