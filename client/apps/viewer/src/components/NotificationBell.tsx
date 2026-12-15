@@ -70,6 +70,7 @@ export function NotificationBell() {
         variant="ghost"
         size="icon"
         className="relative size-9"
+        data-tour="notifications"
         aria-label={`Notifications${inbox.unread ? `, ${inbox.unread} unread` : ""}`}
         onClick={() => setOpen(!open)}
       >
