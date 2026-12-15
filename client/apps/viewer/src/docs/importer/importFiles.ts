@@ -2,12 +2,12 @@ import {
   cleanTitle,
   type ImportContext,
   type ImportPlan,
-  imageDataUrl,
   importableMarkdown,
   mentionedNames,
   planDocImport,
 } from "@pinmeld/docs/docImport";
 import { publicOrigin } from "@pinmeld/docs/host";
+import { pictureType, preparePicture } from "@pinmeld/docs/pictures";
 import { unzip } from "@pinmeld/docs/unzip";
 import {
   type BoardImportResult,
@@ -29,6 +29,7 @@ import {
 import { lookupPeople } from "@/lib/api";
 import { editDoc } from "../collab";
 import { type DocTree, docsApi } from "../docsApi";
+import { uploadDocPicture } from "../pictures";
 
 /**
  * What the files someone picks become: Markdown files (and zips of them) become docs in the folder, CSVs become
@@ -147,21 +148,19 @@ async function importDocs(
   const target = (folder: string, title: string) => (folder ? `${folder}/${title}` : title);
   const byPath = new Map(plan.docs.map((d) => [d.path, target(d.folder, d.title)]));
   const byId = new Map(tree.docs.map((d) => [d.id, target(d.folder, d.title)]));
-  const pictures = new Map<string, string | null>();
+  // A picture's place in the text is marked #import-picture-N (N its place in `wanted`) until the doc it's in is made:
+  // then it's uploaded to that doc, and the mark becomes its address.
+  const wanted: string[] = [];
   const people = await peopleByName(orgId, [...new Set(plan.docs.flatMap((d) => mentionedNames(d.text)))]);
-  let tooBig = 0;
+  const failed = new Set<string>();
   const context: ImportContext = {
     origin: publicOrigin(),
     docById: (id) => byId.get(id) ?? null,
     file: (path) => byPath.get(path) ?? null,
     image: (path) => {
-      if (!pictures.has(path)) {
-        const data = plan.images.get(path);
-        const url = data ? imageDataUrl(path, data) : null;
-        if (data && !url) tooBig++;
-        pictures.set(path, url);
-      }
-      return pictures.get(path) ?? null;
+      if (!plan.images.has(path) || !pictureType(path)) return null;
+      if (!wanted.includes(path)) wanted.push(path);
+      return `#import-picture-${wanted.indexOf(path)}`;
     },
     person: (name) => people.get(name) ?? null,
   };
@@ -170,14 +169,28 @@ async function importDocs(
     progress(`Making docs: ${i + 1} of ${plan.docs.length}`);
     try {
       const created = await docsApi.create(orgId, planned.title, planned.folder, "doc", space);
-      const text = importableMarkdown(planned.text, planned.path, context);
+      const marked = importableMarkdown(planned.text, planned.path, context);
+      const urls = new Map<string, string>();
+      for (const n of new Set([...marked.matchAll(/#import-picture-(\d+)/g)].map((m) => Number(m[1])))) {
+        const path = wanted[n]!;
+        const data = plan.images.get(path)!;
+        try {
+          const blob = await preparePicture(new Blob([data as BlobPart], { type: pictureType(path)! }));
+          urls.set(String(n), await uploadDocPicture(created.id, blob));
+        } catch {
+          failed.add(path);
+        }
+      }
+      // A picture that couldn't be kept shows its alt text.
+      const text = marked.replace(/#import-picture-(\d+)/g, (_, n: string) => urls.get(n) ?? "");
       if (text.trim()) await editDoc(created.id, (t) => t.insert(0, text));
       made.push({ id: created.id, kind: "doc", title: planned.title });
     } catch (e) {
       notes.push(`${planned.path}: ${(e as Error).message}`);
     }
   }
-  if (tooBig > 0) notes.push(`${tooBig} picture(s) over 2 MB were left out; their links stay as text.`);
+  if (failed.size > 0)
+    notes.push(`${failed.size} picture(s) couldn't be added (too big, or not a picture); their names show instead.`);
   return { made, notes };
 }
 

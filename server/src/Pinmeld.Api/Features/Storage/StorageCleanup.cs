@@ -90,7 +90,7 @@ internal static class StorageCategories
     {
         Videos => [StoredObjectKinds.CommentVideo],
         Captures => [StoredObjectKinds.CommentFullPage, StoredObjectKinds.CommentThumbnail],
-        BoardImages => [StoredObjectKinds.BoardImage],
+        BoardImages => [StoredObjectKinds.BoardImage, StoredObjectKinds.DocImage],
         Unattached => [StoredObjectKinds.Unattached],
         Sites => [StoredObjectKinds.SiteFile],
         FigmaFrames => [StoredObjectKinds.FigmaFrame],
@@ -100,7 +100,7 @@ internal static class StorageCategories
     public static string Of(string kind) => kind switch
     {
         StoredObjectKinds.CommentVideo => Videos,
-        StoredObjectKinds.BoardImage => BoardImages,
+        StoredObjectKinds.BoardImage or StoredObjectKinds.DocImage => BoardImages,
         StoredObjectKinds.Unattached => Unattached,
         StoredObjectKinds.SiteFile => Sites,
         StoredObjectKinds.FigmaFrame => FigmaFrames,
@@ -170,7 +170,7 @@ internal sealed partial class StorageCleanup(
             new(StorageCategories.Captures, "Full-page captures", "Full-page screenshots and recording previews kept with comments.", FileBytes(StorageCategories.Captures), FileCount(StorageCategories.Captures), true),
             new(StorageCategories.UnusedPictures, "Pictures no longer on a board", "Pictures taken off their board (or never placed). Only the board's history still shows them.",
                 unused.Sum(f => f.Size), unused.Count, true),
-            new(StorageCategories.BoardImages, "Board pictures", "Pictures added to boards.", FileBytes(StorageCategories.BoardImages), FileCount(StorageCategories.BoardImages), true),
+            new(StorageCategories.BoardImages, "Board and doc pictures", "Pictures added to boards and docs.", FileBytes(StorageCategories.BoardImages), FileCount(StorageCategories.BoardImages), true),
             new(StorageCategories.Screenshots, "Comment screenshots", "The small screenshot of the page taken with each comment.", shotBytes, shotCount, true),
             new(StorageCategories.History, "Doc history", "Earlier versions of docs and boards. The current version is always kept.", history.Sum(h => h.Bytes), history.Count, true),
             new(StorageCategories.Trash, "Trash", "Deleted docs and comments that can still be restored, with their files.", trash.Sum(t => t.Size), trash.Count, true),
@@ -430,6 +430,14 @@ internal sealed partial class StorageCleanup(
             foreach (var board in plan.FileItems.Where(i => onBoards.Contains(i.Id)).GroupBy(i => i.Title))
             {
                 lines.Add($"{board.Key} will show {Count(board.Count(), "missing picture", "missing pictures")} where {(board.Count() == 1 ? "it was" : "they were")}.");
+            }
+        }
+
+        if (byKind.TryGetValue(StoredObjectKinds.DocImage, out var docPictures))
+        {
+            foreach (var doc in plan.FileItems.Where(i => docPictures.Any(p => $"file:{p.Id}" == i.Id)).GroupBy(i => i.Title))
+            {
+                lines.Add($"{doc.Key} will show {Count(doc.Count(), "missing picture", "missing pictures")} where {(doc.Count() == 1 ? "it was" : "they were")}.");
             }
         }
 
@@ -735,7 +743,9 @@ internal sealed partial class StorageCleanup(
             else if (f.DocId is { } d && docs.TryGetValue(d, out var doc))
             {
                 title = $"Picture on “{doc.Title}”";
-                detail = doc.DeletedAt != null ? "Board deleted" : unusedPictures?.Contains(f.Id) == true ? "No longer on the board" : "On the board";
+                detail = f.Kind == StoredObjectKinds.DocImage
+                    ? doc.DeletedAt != null ? "Doc deleted" : "In the doc"
+                    : doc.DeletedAt != null ? "Board deleted" : unusedPictures?.Contains(f.Id) == true ? "No longer on the board" : "On the board";
             }
             else
             {

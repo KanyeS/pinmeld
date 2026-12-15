@@ -44,6 +44,9 @@ public static class StoredObjectKinds
     public const string CommentThumbnail = "comment.thumbnail";
     public const string BoardImage = "board.image";
 
+    /// <summary>A picture in a doc's text (pasted, dropped or imported), at <c>/api/docs/{docId}/pictures/{id}</c>.</summary>
+    public const string DocImage = "doc.image";
+
     /// <summary>A Figma frame rendered for Pinmeld (see <c>FigmaFrame</c>). Rendered again from Figma when needed.</summary>
     public const string FigmaFrame = "figma.frame";
 

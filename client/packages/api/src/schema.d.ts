@@ -5733,6 +5733,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/shares/{token}/pictures/{pictureId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A picture in a shared doc */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                    pictureId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/live/origins": {
         parameters: {
             query?: never;
@@ -7294,6 +7331,81 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["LinkPreviewResponse"];
                     };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a picture to a doc you can edit: PNG, JPEG, WebP or GIF, at most 10 MB, sent as the body. Put the url it returns in the text as ![alt](url) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocPictureResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/pictures/{pictureId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A picture in a doc */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                    pictureId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -10697,6 +10809,10 @@ export interface components {
             sharedAt: string;
             sharedBy: components["schemas"]["DocActor"];
         };
+        DocPictureResponse: {
+            id: string;
+            url: string;
+        };
         DocResponse: {
             /** Format: uuid */
             id: string;
@@ -12949,6 +13065,7 @@ export type DocLinkResponse = components['schemas']['DocLinkResponse'];
 export type DocLockRequest = components['schemas']['DocLockRequest'];
 export type DocOrganizationResponse = components['schemas']['DocOrganizationResponse'];
 export type DocOrgShareResponse = components['schemas']['DocOrgShareResponse'];
+export type DocPictureResponse = components['schemas']['DocPictureResponse'];
 export type DocResponse = components['schemas']['DocResponse'];
 export type DocRevisionContentResponse = components['schemas']['DocRevisionContentResponse'];
 export type DocRevisionResponse = components['schemas']['DocRevisionResponse'];

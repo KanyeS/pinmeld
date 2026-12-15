@@ -5503,6 +5503,37 @@
         }
       }
     },
+    "/api/public/shares/{token}/pictures/{pictureId}": {
+      "get": {
+        "tags": [
+          "Sharing"
+        ],
+        "summary": "A picture in a shared doc",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pictureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/live/origins": {
       "get": {
         "tags": [
@@ -6992,6 +7023,69 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/pictures": {
+      "post": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "Add a picture to a doc you can edit: PNG, JPEG, WebP or GIF, at most 10 MB, sent as the body. Put the url it returns in the text as ![alt](url)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocPictureResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/pictures/{pictureId}": {
+      "get": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "A picture in a doc",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pictureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -13314,6 +13408,21 @@
           },
           "sharedBy": {
             "$ref": "#/components/schemas/DocActor"
+          }
+        }
+      },
+      "DocPictureResponse": {
+        "required": [
+          "id",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
           }
         }
       },

@@ -15,6 +15,7 @@ import {
   type Value,
 } from "./docLogic";
 import { type CountdownRef, type FeedRef, type FigmaRef, figmaUrl, parseLink, type WikiLink } from "./docMarkdown";
+import { PICTURE_URL } from "./pictures";
 
 /**
  * Renders a doc for reading, with markdown-it. Safe for text anyone in the organisation wrote:
@@ -42,6 +43,8 @@ export interface LinkResolver {
   person?(id: string): { displayName: string; fullName: string } | undefined;
   /** For guests on a share link: links to docs they can't open, comment embeds and #tags are shown as plain text. */
   guest?: boolean;
+  /** Where to load a doc's own picture (`/api/docs/{id}/pictures/{pictureId}`) from, when not there (a share link's guests). */
+  picture?(docId: string, pictureId: string): string;
   /** Checkboxes can be ticked (by someone who can edit the doc); otherwise they're shown but disabled. */
   tickable?: boolean;
   /**
@@ -402,7 +405,9 @@ md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
 
 md.renderer.rules.image = (tokens, idx) => {
   const token = tokens[idx]!;
-  const src = safeUrl(addressWithValues(String(token.attrGet("src") ?? "")), true);
+  let src = safeUrl(addressWithValues(String(token.attrGet("src") ?? "")), true);
+  const own = src && currentResolver?.picture ? PICTURE_URL.exec(src) : null;
+  if (own && src?.startsWith("/")) src = currentResolver!.picture!(own[1]!, own[2]!);
   const alt = (token.children ? md.renderer.renderInlineAsText(token.children, md.options, {}) : token.content).replace(
     MARK_PATTERN,
     (_, n: string) => {

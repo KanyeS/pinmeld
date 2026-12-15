@@ -12,7 +12,8 @@ import { lightTokens, renderDiagram } from "./diagrams";
 import { codeRanges, figmaUrl, LINK_PATTERN, parseLink, type WikiLink } from "./docMarkdown";
 /// <reference types="vite/client" />
 import exportPageCss from "./export.css?raw";
-import { hostPrinter } from "./host";
+import { hostPrinter, publicOrigin } from "./host";
+import { PICTURE_URL } from "./pictures";
 import { renderMarkdown } from "./reading";
 import readingCss from "./reading.css?raw";
 
@@ -100,6 +101,11 @@ export function portableMarkdown(text: string, context: ExportContext): string {
     if (inCode(m.index)) continue;
     const name = context.person(m[1]!.toLowerCase()) ?? "someone";
     changes.push({ from: m.index, to: m.index + m[0].length, text: `@${name}` });
+  }
+  // The doc's pictures by their full address, so they work from outside the app (for whoever can read the doc).
+  for (const m of text.matchAll(new RegExp(`\\]\\((${PICTURE_URL.source})`, "gi"))) {
+    if (inCode(m.index)) continue;
+    changes.push({ from: m.index, to: m.index + m[0].length, text: `](${publicOrigin()}${m[1]}` });
   }
 
   let out = "";
@@ -223,6 +229,27 @@ export async function renderForExport(portable: string): Promise<HTMLElement> {
     }
   }
   for (const box of root.querySelectorAll("input[type=checkbox]")) box.setAttribute("disabled", "");
+
+  // The doc's pictures go in the file itself: it's opened away from the app, and by people who can't read the doc.
+  await Promise.all(
+    [...root.querySelectorAll<HTMLImageElement>("img")]
+      .filter((img) => PICTURE_URL.test(img.getAttribute("src") ?? ""))
+      .map(async (img) => {
+        try {
+          const response = await fetch(img.getAttribute("src")!, { credentials: "include" });
+          if (!response.ok) return;
+          const blob = await response.blob();
+          img.src = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          });
+        } catch {
+          // left as its address
+        }
+      }),
+  );
   return root;
 }
 
