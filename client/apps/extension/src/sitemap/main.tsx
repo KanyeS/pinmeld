@@ -265,7 +265,7 @@ function SiteMapper() {
     let shots = false;
     try {
       map = await mapFor(chosen, title.trim() || new URL(origin).host);
-      const saved = chosen.kind === "map" ? chosen.map.takeScreenshots : false;
+      const saved = chosen.kind === "map" && (chosen.map.takeScreenshots ?? false);
       const started = await send({
         type: "siteMap.start",
         docId: map.docId,

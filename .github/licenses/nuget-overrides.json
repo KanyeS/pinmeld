@@ -28,5 +28,10 @@
     "Id": "Microsoft.ClearScript.V8.Native.linux-arm64",
     "Version": "7.5.1.1",
     "License": "MIT"
+  },
+  {
+    "Id": "Microsoft.Data.SqlClient.SNI.runtime",
+    "Version": "8.0.0",
+    "License": "MIT"
   }
 ]
