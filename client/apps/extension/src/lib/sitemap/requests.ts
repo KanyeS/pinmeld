@@ -21,6 +21,11 @@ export async function handleSiteMap(request: SiteMapRequest): Promise<ResponseMa
     case "siteMap.create":
       return createMap(request.orgId, request.projectId, request.title);
     case "siteMap.start": {
+      if (request.screenshots !== undefined)
+        await api.put("/api/docs/{docId}/sitemap/screenshots", {
+          params: { path: { docId: request.docId } },
+          body: { takeScreenshots: request.screenshots },
+        });
       const run = await api.post("/api/docs/{docId}/sitemap/runs", {
         params: { path: { docId: request.docId } },
         body: { startUrl: request.startUrl, maxPages: request.maxPages },

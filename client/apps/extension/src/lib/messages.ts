@@ -28,7 +28,8 @@ export type Request =
   | { type: "siteMap.find"; origin: string }
   | { type: "siteMap.spaces" }
   | { type: "siteMap.create"; orgId: string; projectId: string | null; title: string }
-  | { type: "siteMap.start"; docId: string; startUrl: string; maxPages: number }
+  /** Starts a run; screenshots, when given, first saves whether the map takes them (the run goes by the map's setting). */
+  | { type: "siteMap.start"; docId: string; startUrl: string; maxPages: number; screenshots?: boolean }
   | { type: "siteMap.pages"; docId: string; runId: string; pages: SiteMapPageRequest[]; groups: string[] }
   | { type: "siteMap.finish"; docId: string; runId: string; finish: FinishSiteMapRunRequest }
   /** A page's full-page screenshot, as a data: URL (messages carry text). */
