@@ -186,6 +186,67 @@
 .doc-reading .doc-feed-unavailable a {
   text-decoration-style: dashed;
 }
+/* [[countdown:…]]: the time left, ticking (countdown.ts); ![[countdown:…]] as a box with days, hours, minutes, seconds. */
+.doc-reading .doc-countdown {
+  font-variant-numeric: tabular-nums;
+}
+.doc-reading .doc-countdown:not(.doc-countdown-block) {
+  padding: 0.05em 0.4em;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+  white-space: nowrap;
+}
+.doc-reading .doc-countdown:not(.doc-countdown-block) .doc-countdown-title {
+  font-weight: 600;
+}
+.doc-reading .doc-countdown-block {
+  display: block;
+  margin: 0.6em 0;
+  padding: 0.75em 1em;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.doc-reading .doc-countdown-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25em 0.75em;
+  margin-bottom: 0.5em;
+}
+.doc-reading .doc-countdown-block .doc-countdown-title {
+  font-weight: 600;
+}
+.doc-reading .doc-countdown-when {
+  color: var(--muted-foreground);
+  font-size: 0.85em;
+}
+.doc-reading .doc-countdown-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+.doc-reading .doc-countdown-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4.5em;
+  padding: 0.4em 0.6em;
+  border-radius: 8px;
+  background: var(--muted, #f4f4f5);
+}
+.doc-reading .doc-countdown-value {
+  font-size: 1.8em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.doc-reading .doc-countdown-label {
+  color: var(--muted-foreground);
+  font-size: 0.75em;
+}
+.doc-reading .doc-countdown-ended .doc-countdown-value,
+.doc-reading .doc-countdown-ended:not(.doc-countdown-block) {
+  color: var(--muted-foreground);
+}
 .doc-reading .doc-board-embed {
   display: block;
   margin: 0.6em 0;

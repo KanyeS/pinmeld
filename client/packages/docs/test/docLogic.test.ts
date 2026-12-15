@@ -214,3 +214,26 @@ describe("Pinmeld data", () => {
     expect(html).toContain("isn&#39;t shown on shared links");
   });
 });
+
+describe("{{ }} in [[links]]", () => {
+  it("is part of the link: a countdown's moment and name, a doc, a task", () => {
+    const html = render(
+      '---\nlaunch: "2027-01-31 17:00 UTC"\nname: Launch\n---\n![[countdown:{{ launch }}|{{ name }}]]',
+    );
+    expect(html).toContain(
+      'data-countdown-at="2027-01-31T17:00:00Z" data-title="Launch">Launch: 2027-01-31 17:00 UTC<',
+    );
+    expect(render("---\nplan: Roadmap\n---\nSee [[{{ plan }}|the plan]].")).toBe(
+      '<p>See <a class="doc-wikilink" href="/d/Roadmap">the plan</a>.</p>\n',
+    );
+    const list = render('{% for d in ["2027-01-31", "2027-03-01"] %}\n- [[countdown:{{ d }}]]\n{% endfor %}');
+    expect(list.match(/class="doc-countdown"/g)).toHaveLength(2);
+  });
+
+  it("can't break out of the link, and a value that isn't one leaves it as text", () => {
+    const html = render('---\nx: "a]] [[b"\n---\n[[{{ x }}]]');
+    expect(html.match(/class="doc-wikilink"/g)).toHaveLength(1);
+    expect(html).toContain('href="/d/a     b"');
+    expect(render("![[countdown:{{ nope }}]]")).not.toContain("doc-countdown");
+  });
+});

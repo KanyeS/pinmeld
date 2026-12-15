@@ -135,6 +135,11 @@ export const MARKDOWN_EXAMPLES: { title: string; examples: MarkdownExample[] }[]
         preview: '<span class="muted">Shows the comment as a card, kept up to date.</span>',
         note: "Stored as [[comment:…]].",
       },
+      {
+        label: "Countdown",
+        snippet: "![[countdown:2027-01-31 17:00|Launch]]",
+        note: "Ticks while the doc is open. Without the ! it's in the line. Add UTC or +01:00 so everyone counts to the same moment.",
+      },
     ],
   },
   {

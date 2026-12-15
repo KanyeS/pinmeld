@@ -134,7 +134,8 @@ function editorEvents(hooks: EditorHooks) {
       const el = (event.target as Element).closest<HTMLElement>(".cm-wikilink");
       if (!el || !openModifier(event)) return false;
       const link = parseLink(el.dataset.link ?? "", false, 0, 0);
-      if (!link) return false;
+      // A countdown goes nowhere.
+      if (!link || link.countdown) return false;
       event.preventDefault();
       if (link.commentId) hooks.openComment(link.commentId);
       else if (link.taskKey) hooks.openTask?.(link.taskKey, event.shiftKey);

@@ -14,7 +14,7 @@ import {
   refOf,
   type Value,
 } from "./docLogic";
-import { type FeedRef, type FigmaRef, figmaUrl, parseLink, type WikiLink } from "./docMarkdown";
+import { type CountdownRef, type FeedRef, type FigmaRef, figmaUrl, parseLink, type WikiLink } from "./docMarkdown";
 
 /**
  * Renders a doc for reading, with markdown-it. Safe for text anyone in the organisation wrote:
@@ -327,14 +327,33 @@ function addressWithValues(url: string): string {
   });
 }
 
+/**
+ * A [[link]]'s text with what its {{ }} came to. Null while one is still loading or went wrong, so the link shows as
+ * text with the mark (loading, or the error) in it, and becomes a link when the doc is drawn again with the value.
+ */
+function linkWithValues(inner: string): string | null {
+  const logic = currentLogic;
+  if (!logic) return inner;
+  let ok = true;
+  const text = inner.replace(MARK_PATTERN, (_, n: string) => {
+    const mark = logic.marks[Number(n)];
+    if (mark?.kind !== "value") ok = false;
+    return mark?.kind === "value" ? format(mark.value).replace(/[[\]\n]/g, " ") : "";
+  });
+  return ok ? text : null;
+}
+
 // [[Doc]], [[Folder/Doc#Heading|text]], ![[embed]], [[comment:id]], [[task:KEY]], ![[metric:Name@7d]],
 // ![[snapshot:id]], ![[table:...]] and ![[schema:...]]. Runs before markdown's own links.
 md.inline.ruler.before("link", "wikilink", (state: StateInline, silent: boolean) => {
   const src = state.src.slice(state.pos);
   const m = /^(!)?\[\[([^[\]\n]+?)\]\]/.exec(src);
-  const link = m ? parseLink(m[2]!, Boolean(m[1]), 0, m[0].length) : null;
-  if (!m || !link) return false;
-  if (!silent) state.push("wikilink", "", 0).meta = { link, raw: m[0] };
+  if (!m) return false;
+  // What {{ }} came to inside the link is part of it: ![[countdown:{{ launch }}|{{ name }}]], [[{{ doc }}]].
+  const inner = linkWithValues(m[2]!);
+  const link = inner === null ? null : parseLink(inner, Boolean(m[1]), 0, m[0].length);
+  if (!link) return false;
+  if (!silent) state.push("wikilink", "", 0).meta = { link, raw: `${m[1] ?? ""}[[${inner}]]` };
   state.pos += m[0].length;
   return true;
 });
@@ -477,6 +496,7 @@ function specialLink(link: WikiLink, raw: string, guest: boolean): string | null
   }
   if (link.figma) return figmaLink(link, link.figma);
   if (link.feed) return feedLink(link, link.feed, guest);
+  if (link.countdown) return countdownHtml(link, link.countdown);
   if (link.taskKey) return taskLink(link.taskKey, link.alias, guest);
   return null;
 }
@@ -506,6 +526,18 @@ function feedLink(link: WikiLink, ref: FeedRef, guest: boolean): string {
   return `<span class="doc-feed-embed" data-feed-url="${escapeHtml(ref.url)}" data-feed-count="${ref.count}"${
     link.alias ? ` data-title="${escapeHtml(link.alias)}"` : ""
   }>${anchor}</span>`;
+}
+
+/**
+ * [[countdown:…]] in the line, ![[countdown:…]] as a box: the date as text, which countdown.ts turns into the time left
+ * and keeps ticking. Guests see it too: it's only a date. Exports and pages without scripts keep the text.
+ */
+function countdownHtml(link: WikiLink, ref: CountdownRef): string {
+  const title = link.alias ? ` data-title="${escapeHtml(link.alias)}"` : "";
+  const text = link.alias ? `${link.alias}: ${ref.shown}` : `Countdown to ${ref.shown}`;
+  return `<span class="doc-countdown${link.embed ? " doc-countdown-block" : ""}" data-countdown-at="${escapeHtml(ref.at)}"${
+    ref.shown.includes(" ") ? "" : " data-date-only"
+  }${title}>${escapeHtml(text)}</span>`;
 }
 
 function safeUrl(url: string, image: boolean): string | null {

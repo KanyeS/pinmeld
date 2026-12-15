@@ -22,7 +22,7 @@ public sealed partial class McpTests
         Assert.Contains("doc_syntax", mcp.ServerInstructions, StringComparison.Ordinal);
 
         var syntax = Text(await mcp.CallToolAsync("doc_syntax"));
-        foreach (var part in new[] { "![[metric:Signups@30d]]", "![[table:Shop DB/public.orders]]", "![[feed:https://example.com/feed.xml]]", "> [!note]", "{% for d in docs(" })
+        foreach (var part in new[] { "![[metric:Signups@30d]]", "![[table:Shop DB/public.orders]]", "![[feed:https://example.com/feed.xml]]", "![[countdown:2027-01-31 17:00]]", "> [!note]", "{% for d in docs(" })
         {
             Assert.Contains(part, syntax, StringComparison.Ordinal);
         }

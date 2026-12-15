@@ -26,6 +26,8 @@ inside `code` or fenced code blocks counts as a link, embed or tag.
 | `![[figma:<file key>/<node id>]]` | A Figma frame linked in a product (from list_figma_designs). Pasting a Figma address with node-id in the editor writes this. |
 | `![[feed:https://example.com/feed.xml]]`, `…feed.xml@10` | An RSS or Atom feed's newest entries (5, or 1–50 as given). A blog's page address works if the page names its feed. Public addresses only. |
 
+| `![[countdown:2027-01-31 17:00]]`, `…17:00 UTC`, `…17:00+01:00` | A countdown to that moment (days, hours, minutes, seconds), ticking while the doc is open; "Ended" once it's gone. A date alone counts to its midnight. Without a zone it's each reader's own local time; add `Z`, `UTC` or an offset so everyone counts to the same moment. Without the `!` it ticks in the line: `[[countdown:2027-01-31|Launch]]` reads "Launch in 3d 04:12:09". Shared links show it too. A value from the doc's logic works in it: `![[countdown:{{ launch }}|{{ name }}]]`. |
+
 Without the `!`, `figma:` and `feed:` are plain links. Any embed takes `|Name` for its own name: `![[feed:https://…|Release notes]]`.
 People reading a shared link see names and links, never charts, tables, boards or other docs.
 

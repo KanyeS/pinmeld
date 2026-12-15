@@ -9,6 +9,8 @@
  * <code>![[schema:Shop DB]]</code> (or <code>![[schema:Shop DB/public.orders~2]]</code>, a table and what's two relations away) its diagram</li>
  * <li><code>![[feed:https://example.com/feed.xml]]</code> (or <code>…feed.xml@10</code>, the number of entries) shows an RSS or
  * Atom feed's newest entries; without <code>!</code>, links to it</li>
+ * <li><code>![[countdown:2027-01-31 17:00]]</code> shows a countdown that ticks every second (without <code>!</code>, in the
+ * line); a time zone (<code>Z</code>, <code>UTC</code>, <code>+01:00</code>) makes it the same moment for everyone</li>
  * <li><code>#tag</code> at the start of a line or after a space; not headings, not all digits</li>
  * </ul>
  * Nothing in fenced code blocks or inline code counts.
@@ -36,6 +38,8 @@ export interface WikiLink {
   figma?: FigmaRef | null;
   /** For [[feed:https://…@10]]: the feed's address and how many entries to show. */
   feed?: FeedRef | null;
+  /** For [[countdown:2027-01-31 17:00]]: the moment it counts down to. */
+  countdown?: CountdownRef | null;
   embed: boolean;
   /** Where the whole [[…]] is in the text. */
   from: number;
@@ -70,6 +74,53 @@ export const FEED_PREFIX = "feed:";
 /** Entries a feed shows when its link doesn't say, and the most it can. */
 export const FEED_DEFAULT_COUNT = 5;
 export const FEED_MAX_COUNT = 50;
+
+export const COUNTDOWN_PREFIX = "countdown:";
+
+/** The moment a countdown counts down to. */
+export interface CountdownRef {
+  /**
+   * For `new Date()`: 2027-01-31T17:00:00, with Z or +01:00 when a zone was given. Without one it's each reader's own
+   * local time (a date alone is midnight).
+   */
+  at: string;
+  /** As people write it: 2027-01-31 17:00, or 2027-01-31 17:00 UTC / +01:00. */
+  shown: string;
+}
+
+/** `2027-01-31`, `2027-01-31 17:00` or `2027-01-31T17:00:30`, and with a time, `Z`, `UTC` or an offset like `+01:00`. */
+const COUNTDOWN_AT =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?\s*(Z|UTC|GMT|[+-]\d{2}(?::?\d{2})?)?)?$/i;
+
+/** The moment in [[countdown:…]], or null if it isn't a real date and time. */
+export function countdownAt(text: string): CountdownRef | null {
+  const m = COUNTDOWN_AT.exec(text.trim());
+  if (!m) return null;
+  const [year, month, day, hour, minute, second] = [m[1], m[2], m[3], m[4] ?? "00", m[5] ?? "00", m[6] ?? "00"].map(
+    Number,
+  ) as [number, number, number, number, number, number];
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth || hour > 23 || minute > 59 || second > 59) return null;
+  let zone = "";
+  let zoneShown = "";
+  const z = m[7]?.toUpperCase();
+  if (z === "Z" || z === "UTC" || z === "GMT") {
+    zone = "Z";
+    zoneShown = " UTC";
+  } else if (z) {
+    const o = /^([+-])(\d{2}):?(\d{2})?$/.exec(z)!;
+    const [oh, om] = [Number(o[2]), Number(o[3] ?? "0")];
+    if (oh > 14 || om > 59) return null;
+    zone = `${o[1]}${o[2]}:${o[3] ?? "00"}`;
+    zoneShown = ` ${zone}`;
+  }
+  const date = `${m[1]}-${m[2]}-${m[3]}`;
+  const time = `${m[4] ?? "00"}:${m[5] ?? "00"}${m[6] ? `:${m[6]}` : ""}`;
+  return {
+    at: `${date}T${m[4] ?? "00"}:${m[5] ?? "00"}:${m[6] ?? "00"}${zone}`,
+    shown: m[4] ? `${date} ${time}${zoneShown}` : date,
+  };
+}
 
 /** An RSS or Atom feed in a doc. */
 export interface FeedRef {
@@ -155,7 +206,7 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
 
 const NO_TARGET = { target: null, heading: null, commentId: null, taskKey: null } as const;
 
-/** Feeds, charts and data sources' tables: null if the link isn't a good one, undefined if it isn't one of these at all. */
+/** Countdowns, feeds, charts and data sources' tables: null if the link isn't a good one, undefined if it isn't one of these at all. */
 function embedLink(
   inner: string,
   alias: string | null,
@@ -164,6 +215,10 @@ function embedLink(
   to: number,
 ): WikiLink | null | undefined {
   const lower = inner.toLowerCase();
+  if (lower.startsWith(COUNTDOWN_PREFIX)) {
+    const countdown = countdownAt(inner.slice(COUNTDOWN_PREFIX.length));
+    return countdown && { ...NO_TARGET, alias, countdown, embed, from, to };
+  }
   if (lower.startsWith(FEED_PREFIX)) {
     const feed = feedLink(inner.slice(FEED_PREFIX.length));
     return feed && { ...NO_TARGET, alias, feed, embed, from, to };

@@ -42,6 +42,10 @@ understands. [Everything a doc can do](https://demo.pinmeld.online/orgs/0193d000
   (up to 50), and `|Name` to give it a name of its own. The address of a blog's page works too, if the page names its
   feed. Pinmeld reads the feed for you, at most every 15 minutes, and only from addresses on the public internet; people
   reading a shared link see a link to the feed. Without the `!`, it's just a link. (Feeds aren't shown on this demo.)
+- `![[countdown:2027-01-31 17:00|Launch]]` shows a countdown to that moment, in days, hours, minutes and seconds,
+  ticking while the doc is open; once the time has gone it says when it ended. A date alone counts to midnight. Without
+  a time zone everyone counts to 17:00 where they are; add `UTC` or an offset like `+01:00` so everyone counts to the
+  same moment. Without the `!`, it ticks in the line: "Launch in 3d 04:12:09". People reading a shared link see it too.
 - `[[comment:…]]` embeds a page comment as a card: type `[[` and pick one, or paste a comment's link. The comment then
   lists the doc under **Docs that link**.
 - `[[task:DEMO-1]]` links a kanban task and shows its title and status.

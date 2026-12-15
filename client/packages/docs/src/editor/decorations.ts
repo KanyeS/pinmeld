@@ -53,6 +53,7 @@ export const linkMarks = matchPlugin(
       const isTask = /^\s*task:/i.test(inner);
       const isFigma = /^\s*figma:/i.test(inner);
       const isFeed = /^\s*feed:/i.test(inner);
+      const isCountdown = /^\s*countdown:/i.test(inner);
       return Decoration.mark({
         class: isComment
           ? "cm-wikilink cm-commentlink"
@@ -62,8 +63,12 @@ export const linkMarks = matchPlugin(
               ? "cm-wikilink cm-figmalink"
               : isFeed
                 ? "cm-wikilink cm-feedlink"
-                : "cm-wikilink",
-        attributes: { "data-link": inner, title: `${isMac ? "⌘" : "Ctrl"}+click to open` },
+                : isCountdown
+                  ? "cm-wikilink cm-countdownlink"
+                  : "cm-wikilink",
+        attributes: isCountdown
+          ? { "data-link": inner, title: "A countdown: it ticks in the reading view" }
+          : { "data-link": inner, title: `${isMac ? "⌘" : "Ctrl"}+click to open` },
       });
     },
   }),

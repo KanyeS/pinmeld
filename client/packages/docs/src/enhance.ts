@@ -1,11 +1,13 @@
 /**
- * Finishes a rendered doc (from reading.ts): draws $maths$ with KaTeX, mermaid diagrams, and colours code. Each library
+ * Finishes a rendered doc (from reading.ts): draws $maths$ with KaTeX, mermaid diagrams, colours code and starts
+ * countdowns. Each library
  * is loaded only when a doc first needs it, so docs without them cost nothing.
  *
  * Safety: KaTeX runs with trust off (no \href, \url or HTML); mermaid runs in its strict security mode (see diagrams.ts),
  * which escapes labels and sanitises the SVG it makes; highlight.js only wraps text it has escaped.
  */
 
+import { startCountdowns } from "./countdown";
 import { type DiagramError, describeError, onDiagramThemeChange, renderDiagram } from "./diagrams";
 import { addDiagramTools, type DiagramHooks, diagramErrorNote } from "./diagramTools";
 
@@ -15,6 +17,7 @@ export type { DiagramHooks } from "./diagramTools";
  * Finishes the doc in `root`. `hooks` are what the app can do with its diagrams (such as make a board of a flowchart).
  */
 export async function enhance(root: HTMLElement, hooks: DiagramHooks = {}): Promise<void> {
+  startCountdowns(root);
   await Promise.all([maths(root), diagrams(root, hooks), code(root)]);
 }
 

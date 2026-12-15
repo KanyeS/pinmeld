@@ -50,6 +50,9 @@ function outsideLink(link: WikiLink): string | null {
 
 /** One [[link]] as portable Markdown: a link if what it points to is known, else its text. */
 function portableLink(link: WikiLink, context: ExportContext): string {
+  if (link.countdown) {
+    return linkText(link.alias ? `${link.alias}: ${link.countdown.shown}` : `Countdown to ${link.countdown.shown}`);
+  }
   if (link.metric || link.snapshotId) {
     const chart = context.chart?.(link);
     // A block of its own, so its table is a table even when the link sat inside a line.

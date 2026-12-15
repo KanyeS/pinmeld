@@ -88,4 +88,11 @@ public sealed class DocMarkdownTests
         Assert.Equal("Roadmap", Assert.Single(links).Target);
         Assert.Equal([id], DocMarkdown.SnapshotIds($"![[snapshot:{id}]] again ![[snapshot:{id.ToString().ToUpperInvariant()}]] ![[snapshot:nope]]"));
     }
+
+    [Fact]
+    public void Countdowns_are_never_links_to_docs()
+    {
+        var links = DocMarkdown.Links("![[countdown:2027-01-31 17:00|Launch]] [[Countdown:2027-01-31]] and [[Roadmap]]");
+        Assert.Equal(["Roadmap"], links.Select(l => l.Target));
+    }
 }
