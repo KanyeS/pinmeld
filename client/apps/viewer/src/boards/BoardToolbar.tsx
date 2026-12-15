@@ -127,50 +127,54 @@ export function BoardToolbar(props: BoardToolbarProps) {
       <div className="board-toolbar">
         {canEdit && (
           <>
-            {DRAW_TOOLS.map((t) => (
-              <Tool key={t.tool} title={t.title} active={tools.tool === t.tool} onClick={() => tools.setTool(t.tool)}>
-                {t.icon}
-              </Tool>
-            ))}
-            <Tool
-              title={tools.keepTool ? "Keep the tool after drawing: on (Q)" : "Keep the tool after drawing: off (Q)"}
-              active={tools.keepTool}
-              onClick={() => tools.setKeepTool(!tools.keepTool)}
-            >
-              {tools.keepTool ? <Lock /> : <LockOpen />}
-            </Tool>
-            <Tool title="Snap to grid (Ctrl ')" active={tools.grid} onClick={() => tools.setGrid(!tools.grid)}>
-              <Grid3x3 />
-            </Tool>
-            <span className="board-toolbar-gap" />
-            <Tool title="Note (or double-click the board)" onClick={() => onAdd({ type: "note" })}>
-              <StickyNote />
-            </Tool>
-            <Tool title="Add a doc" active={popup === "doc"} onClick={() => setPopup(popup === "doc" ? null : "doc")}>
-              <FileText />
-            </Tool>
-            <Tool title="Column" onClick={() => onAdd({ type: "column", title: "Column" })}>
-              <Columns3 />
-            </Tool>
-            <Tool
-              title="Link to a web page"
-              active={popup === "link"}
-              onClick={() => setPopup(popup === "link" ? null : "link")}
-            >
-              <Link2 />
-            </Tool>
-            <Tool title="Picture" onClick={() => file.current?.click()}>
-              <Image />
-            </Tool>
-            {me.features.dataSources && (
+            <span className="contents" data-tour="board-draw">
+              {DRAW_TOOLS.map((t) => (
+                <Tool key={t.tool} title={t.title} active={tools.tool === t.tool} onClick={() => tools.setTool(t.tool)}>
+                  {t.icon}
+                </Tool>
+              ))}
               <Tool
-                title="Chart from a data source"
-                active={popup === "chart"}
-                onClick={() => setPopup(popup === "chart" ? null : "chart")}
+                title={tools.keepTool ? "Keep the tool after drawing: on (Q)" : "Keep the tool after drawing: off (Q)"}
+                active={tools.keepTool}
+                onClick={() => tools.setKeepTool(!tools.keepTool)}
               >
-                <LineChart />
+                {tools.keepTool ? <Lock /> : <LockOpen />}
               </Tool>
-            )}
+              <Tool title="Snap to grid (Ctrl ')" active={tools.grid} onClick={() => tools.setGrid(!tools.grid)}>
+                <Grid3x3 />
+              </Tool>
+            </span>
+            <span className="board-toolbar-gap" />
+            <span className="contents" data-tour="board-add">
+              <Tool title="Note (or double-click the board)" onClick={() => onAdd({ type: "note" })}>
+                <StickyNote />
+              </Tool>
+              <Tool title="Add a doc" active={popup === "doc"} onClick={() => setPopup(popup === "doc" ? null : "doc")}>
+                <FileText />
+              </Tool>
+              <Tool title="Column" onClick={() => onAdd({ type: "column", title: "Column" })}>
+                <Columns3 />
+              </Tool>
+              <Tool
+                title="Link to a web page"
+                active={popup === "link"}
+                onClick={() => setPopup(popup === "link" ? null : "link")}
+              >
+                <Link2 />
+              </Tool>
+              <Tool title="Picture" onClick={() => file.current?.click()}>
+                <Image />
+              </Tool>
+              {me.features.dataSources && (
+                <Tool
+                  title="Chart from a data source"
+                  active={popup === "chart"}
+                  onClick={() => setPopup(popup === "chart" ? null : "chart")}
+                >
+                  <LineChart />
+                </Tool>
+              )}
+            </span>
             <input
               ref={file}
               type="file"
@@ -201,29 +205,33 @@ export function BoardToolbar(props: BoardToolbarProps) {
             ))}
           </select>
         )}
-        <Tool
-          title="Arrows for [[links]] between docs"
-          active={props.showLinks}
-          onClick={() => props.setShowLinks(!props.showLinks)}
-        >
-          <Network />
-        </Tool>
-        <Tool
-          title="Page comments the docs link to"
-          active={props.showComments}
-          onClick={() => props.setShowComments(!props.showComments)}
-        >
-          <MessageSquare />
-        </Tool>
+        <span className="contents" data-tour="board-show">
+          <Tool
+            title="Arrows for [[links]] between docs"
+            active={props.showLinks}
+            onClick={() => props.setShowLinks(!props.showLinks)}
+          >
+            <Network />
+          </Tool>
+          <Tool
+            title="Page comments the docs link to"
+            active={props.showComments}
+            onClick={() => props.setShowComments(!props.showComments)}
+          >
+            <MessageSquare />
+          </Tool>
+        </span>
         {canEdit && (
           <>
             <span className="board-toolbar-gap" />
-            <Tool title="Undo (Ctrl Z)" disabled={undo.undoStack.length === 0} onClick={() => undo.undo()}>
-              <Undo2 />
-            </Tool>
-            <Tool title="Redo (Ctrl Shift Z)" disabled={undo.redoStack.length === 0} onClick={() => undo.redo()}>
-              <Redo2 />
-            </Tool>
+            <span className="contents" data-tour="board-undo">
+              <Tool title="Undo (Ctrl Z)" disabled={undo.undoStack.length === 0} onClick={() => undo.undo()}>
+                <Undo2 />
+              </Tool>
+              <Tool title="Redo (Ctrl Shift Z)" disabled={undo.redoStack.length === 0} onClick={() => undo.redo()}>
+                <Redo2 />
+              </Tool>
+            </span>
           </>
         )}
       </div>

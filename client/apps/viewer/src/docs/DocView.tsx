@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useMe } from "@/App";
 import { ErrorText, Loading } from "@/components/Layout";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { queries } from "@/lib/queries";
 import { DocSession } from "./collab";
 import { DocBody } from "./doc-view/DocBody";
@@ -63,6 +64,7 @@ export function DocView({ orgId, docId, tree, onTag }: DocViewProps) {
   const session = useDocSession(docId, liveCursors);
 
   const snapshot = useSessionState(session);
+  usePageTour("docs", !!info.data && !!snapshot?.loaded);
   const canEdit = snapshot?.canEdit ?? false;
   // On a demo server, sample people move about the doc with you (only in this browser).
   useDemoPeers(session, !!me.features.demo && liveCursors && !!snapshot?.loaded);

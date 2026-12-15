@@ -1,23 +1,11 @@
-import { useSyncExternalStore } from "react";
+import { closeTour, openTour, useActiveTour } from "@/components/tour/tour-store";
 
-/** Whether the welcome guide is open: one for the whole app, opened by itself once or from the account menu. */
-let open = false;
-const listeners = new Set<() => void>();
+/** The welcome tour is one of the app's tours: opened by itself once, or from the account menu. */
+export const WELCOME = "welcome";
 
-function set(next: boolean) {
-  open = next;
-  for (const listener of listeners) listener();
-}
-
-export const openWelcome = () => set(true);
-export const closeWelcome = () => set(false);
+export const openWelcome = () => openTour(WELCOME);
+export const closeWelcome = closeTour;
 
 export function useWelcomeOpen(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => open,
-  );
+  return useActiveTour() === WELCOME;
 }

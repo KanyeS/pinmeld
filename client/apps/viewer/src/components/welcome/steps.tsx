@@ -1,19 +1,11 @@
 import { isDesktop } from "@pinmeld/docs/host";
 import type { ReactNode } from "react";
+import type { TourStep } from "@/components/tour/Tour";
 import type { Me } from "@/lib/api";
 import { Link } from "@/lib/router";
 import { openVault, organizationsOf } from "@/lib/vault";
 import { EXTENSION_ID } from "@/sitemaps/OpenMapper";
 import { closeWelcome } from "./welcome-store";
-
-/** One stop on the tour: a bubble pointing at a button in the app, or (with no target) a card in the middle. */
-export interface TourStep {
-  id: string;
-  /** The `data-tour` value of the element it points at. A step whose element isn't on screen is left out. */
-  target?: string;
-  title: string;
-  body: ReactNode;
-}
 
 type Role = Me["organizations"][number]["role"];
 
@@ -110,7 +102,7 @@ export function tourSteps(me: Me, assistant: string): TourStep[] {
     },
     {
       id: "organisation",
-      target: "org-switcher",
+      target: '[data-tour="org-switcher"]',
       title: "Your organisation",
       body: (
         <>
@@ -147,7 +139,7 @@ export function tourSteps(me: Me, assistant: string): TourStep[] {
     },
     {
       id: "home",
-      target: "nav-home",
+      target: '[data-tour="nav-home"]',
       title: "Home",
       body: f.docs ? (
         <P>Your organisation as a graph: every doc and comment, and how they link to each other.</P>
@@ -157,7 +149,7 @@ export function tourSteps(me: Me, assistant: string): TourStep[] {
     },
     f.docs && {
       id: "docs",
-      target: "nav-docs",
+      target: '[data-tour="nav-docs"]',
       title: "Docs",
       body: (
         <>
@@ -171,7 +163,7 @@ export function tourSteps(me: Me, assistant: string): TourStep[] {
     },
     {
       id: "comments",
-      target: "nav-comments",
+      target: '[data-tour="nav-comments"]',
       title: "Comments",
       body: (
         <>
@@ -193,13 +185,13 @@ export function tourSteps(me: Me, assistant: string): TourStep[] {
     },
     f.kanban && {
       id: "tasks",
-      target: "nav-tasks",
+      target: '[data-tour="nav-tasks"]',
       title: "Tasks",
       body: <P>Your tasks from every kanban in one place, with assignees, due dates, tags and sub-tasks.</P>,
     },
     f.sites && {
       id: "sites",
-      target: "nav-sites",
+      target: '[data-tour="nav-sites"]',
       title: "Sites",
       body: (
         <>
@@ -210,7 +202,7 @@ export function tourSteps(me: Me, assistant: string): TourStep[] {
     },
     {
       id: "assistant",
-      target: "claude",
+      target: '[data-tour="claude"]',
       title: assistant,
       body: (
         <P>
@@ -226,7 +218,7 @@ export function tourSteps(me: Me, assistant: string): TourStep[] {
     },
     {
       id: "notifications",
-      target: "notifications",
+      target: '[data-tour="notifications"]',
       title: "Notifications",
       body: (
         <P>
@@ -237,7 +229,7 @@ export function tourSteps(me: Me, assistant: string): TourStep[] {
     },
     {
       id: "account",
-      target: "account",
+      target: '[data-tour="account"]',
       title: "Your account",
       body: <AccountBody me={me} />,
     },
@@ -286,7 +278,9 @@ function AccountBody({ me }: { me: Me }) {
       </li>
       {f.welcomeGuide && (
         <li>
-          <span className="font-medium">Welcome guide</span>: this tour again, any time.
+          <span className="font-medium">Welcome guide</span>: this tour again, and{" "}
+          <span className="font-medium">Tour this page</span> for one of the page you're on, such as docs, boards and
+          kanbans.
         </li>
       )}
       {me.isSystemAdmin && (

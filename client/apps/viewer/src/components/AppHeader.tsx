@@ -18,6 +18,7 @@ import {
   Check,
   ChevronsUpDown,
   Compass,
+  Footprints,
   Globe,
   House,
   LayoutGrid,
@@ -34,6 +35,7 @@ import { useMe } from "@/App";
 import { useAssistantName } from "@/claude/ClaudePanel";
 import { chatOffered, toggleClaude, useClaudeOpen } from "@/claude/desktop-chat";
 import { NotificationBell } from "@/components/NotificationBell";
+import { openTour, usePageTourId } from "@/components/tour/tour-store";
 import { openWelcome } from "@/components/welcome/welcome-store";
 import { api } from "@/lib/api";
 import { homeGraph, setLastOrg, setOrgScope, useCurrentOrg, useProductFilter } from "@/lib/orgs";
@@ -288,6 +290,8 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
 /** Your face; opens Settings, Admin (for instance administrators) and Sign out. */
 function AccountMenu() {
   const { me } = useMe();
+  // The page on screen's own tour, if it has one (and guides are on).
+  const pageTour = usePageTourId();
   const signOut = async () => {
     await forgetCache();
     await api.post("/auth/logout");
@@ -326,6 +330,12 @@ function AccountMenu() {
           <DropdownMenuItem onClick={openWelcome}>
             <Compass />
             Welcome guide
+          </DropdownMenuItem>
+        )}
+        {pageTour && (
+          <DropdownMenuItem onClick={() => openTour(pageTour)}>
+            <Footprints />
+            Tour this page
           </DropdownMenuItem>
         )}
         {me.isSystemAdmin && (

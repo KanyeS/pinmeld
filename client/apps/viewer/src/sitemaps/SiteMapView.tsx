@@ -9,6 +9,7 @@ import { ExternalLink, Network, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { TitleRow } from "@/docs/doc-view/DocHeader";
 import { docsApi } from "@/docs/docsApi";
 import { dateTime } from "@/lib/format";
@@ -44,6 +45,7 @@ export function SiteMapView({ orgId, docId }: { orgId: string; docId: string }) 
   const [error, setError] = useState<Error | null>(null);
   const runId = chosenRun ?? map.data?.runs[0]?.id ?? null;
   const run = useQuery({ ...siteMapQueries.run(docId, runId ?? ""), enabled: runId !== null });
+  usePageTour("sitemap", !!info.data && !!map.data);
 
   if (info.error || map.error) return <ErrorText error={info.error ?? map.error} />;
   if (!info.data || !map.data)
@@ -80,31 +82,37 @@ export function SiteMapView({ orgId, docId }: { orgId: string; docId: string }) 
           </a>
         )}
         {map.data.canRun && map.data.startUrl && (
-          <OpenMapperButton
-            link={{
-              url: map.data.startUrl,
-              orgId,
-              map: { docId, title: info.data.title },
-              projectId: info.data.projectId ?? null,
-            }}
-            label="Run again"
-            icon={<RefreshCw data-icon="inline-start" />}
-            title="Run this map again"
-            firefoxHint={
-              <>
-                In this browser, open {map.data.startUrl}, then choose <strong>Map this site</strong> in the Pinmeld
-                extension's menu and pick this map.
-              </>
-            }
-          >
-            <p>
-              The Pinmeld extension maps {map.data.startUrl} again, as a new run of this map. The runs before it are
-              kept, so the <strong>Changes</strong> tab shows what's different: routes added and gone, pages newly
-              broken or fixed, and problems new and resolved.
-            </p>
-          </OpenMapperButton>
+          <span className="contents" data-tour="sitemap-again">
+            <OpenMapperButton
+              link={{
+                url: map.data.startUrl,
+                orgId,
+                map: { docId, title: info.data.title },
+                projectId: info.data.projectId ?? null,
+              }}
+              label="Run again"
+              icon={<RefreshCw data-icon="inline-start" />}
+              title="Run this map again"
+              firefoxHint={
+                <>
+                  In this browser, open {map.data.startUrl}, then choose <strong>Map this site</strong> in the Pinmeld
+                  extension's menu and pick this map.
+                </>
+              }
+            >
+              <p>
+                The Pinmeld extension maps {map.data.startUrl} again, as a new run of this map. The runs before it are
+                kept, so the <strong>Changes</strong> tab shows what's different: routes added and gone, pages newly
+                broken or fixed, and problems new and resolved.
+              </p>
+            </OpenMapperButton>
+          </span>
         )}
-        {map.data.canRun && map.data.startUrl && <ServerRunsButton docId={docId} />}
+        {map.data.canRun && map.data.startUrl && (
+          <span className="contents" data-tour="sitemap-server">
+            <ServerRunsButton docId={docId} />
+          </span>
+        )}
         {info.data.canManage && (
           <ConfirmButton
             title={`Delete "${info.data.title}"?`}
