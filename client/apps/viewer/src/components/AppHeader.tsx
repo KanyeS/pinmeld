@@ -72,24 +72,24 @@ export function AppHeader({ wide }: { wide?: boolean }) {
         {org && <OrgSwitcher current={org} section={section} />}
         <span className="mx-1 h-5 w-px bg-border" aria-hidden />
         <nav className="flex items-center gap-0.5">
-          <NavLink to={home} icon={House} active={section === "home"}>
+          <NavLink to={home} icon={House} active={section === "home"} tour="nav-home">
             Home
           </NavLink>
           {org && docsOn && (
-            <NavLink to={`/orgs/${org.id}/docs`} icon={BookText} active={section === "docs"}>
+            <NavLink to={`/orgs/${org.id}/docs`} icon={BookText} active={section === "docs"} tour="nav-docs">
               Docs
             </NavLink>
           )}
-          <NavLink to="/comments" icon={MessageSquare} active={section === "comments"}>
+          <NavLink to="/comments" icon={MessageSquare} active={section === "comments"} tour="nav-comments">
             Comments
           </NavLink>
           {me.features.kanban && (
-            <NavLink to="/tasks" icon={ListChecks} active={section === "tasks"}>
+            <NavLink to="/tasks" icon={ListChecks} active={section === "tasks"} tour="nav-tasks">
               Tasks
             </NavLink>
           )}
           {me.features.sites && (
-            <NavLink to="/hosted-sites" icon={Globe} active={section === "sites"}>
+            <NavLink to="/hosted-sites" icon={Globe} active={section === "sites"} tour="nav-sites">
               Sites
             </NavLink>
           )}
@@ -140,11 +140,14 @@ function NavLink({
   to,
   icon: Icon,
   active,
+  tour,
   children,
 }: {
   to: string;
   icon: LucideIcon;
   active: boolean;
+  /** What the welcome tour calls it, to point at it. */
+  tour: string;
   children: string;
 }) {
   return (
@@ -155,6 +158,7 @@ function NavLink({
       className={cn(active ? "bg-muted text-foreground" : "text-muted-foreground")}
       aria-current={active ? "page" : undefined}
       title={children}
+      data-tour={tour}
       render={<Link to={to} />}
     >
       <Icon data-icon="inline-start" />
@@ -193,6 +197,7 @@ function OrgSwitcher({ current, section }: { current: Org; section: string | nul
             variant="ghost"
             size="sm"
             className={cn("max-w-72 font-medium", section === "products" && "bg-muted")}
+            data-tour="org-switcher"
             title={
               inVault
                 ? "Your vault: only you see it. Switch organisation here."
@@ -297,6 +302,7 @@ function AccountMenu() {
             className="rounded-full"
             title={`${me.fullName} · ${me.email}`}
             aria-label="Account"
+            data-tour="account"
           />
         }
       >
@@ -357,6 +363,7 @@ function ClaudeButton() {
       size="icon"
       className={cn("size-9", open && "bg-accent text-primary")}
       aria-label="Claude"
+      data-tour="claude"
       aria-pressed={open}
       title="Claude (Ctrl+J)"
       onClick={toggleClaude}
