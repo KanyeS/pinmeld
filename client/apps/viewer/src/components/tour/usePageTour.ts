@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useMe } from "@/App";
 import { useSetupOpen } from "@/components/setup/setup-store";
-import { activeTour, hasSeenTour, openTour, setPageTour } from "./tour-store";
+import { activeTour, openTour, setPageTour } from "./tour-store";
 
 /** Long enough for the page to settle (lazy parts, fonts) before the tour measures it. */
 const SETTLE_MS = 700;
@@ -27,7 +27,7 @@ export function usePageTour(id: string, ready: boolean) {
   useEffect(() => {
     if (!ready) return;
     const { me } = now.current;
-    if (!me.features.welcomeGuide || !me.welcomed || hasSeenTour(me.id, id)) return;
+    if (!me.features.welcomeGuide || !me.welcomed || me.toursSeen.includes(id)) return;
     const timer = window.setTimeout(() => {
       if (!activeTour() && !now.current.setupOpen && !document.querySelector("[role=dialog][data-open]")) openTour(id);
     }, SETTLE_MS);

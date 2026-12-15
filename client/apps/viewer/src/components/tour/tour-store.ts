@@ -38,24 +38,3 @@ export function setPageTour(id: string | null) {
 export function usePageTourId(): string | null {
   return useSyncExternalStore(subscribe, () => state.page);
 }
-
-/** Page tours seen, kept in this browser (or desktop app), per person. */
-const seenKey = (userId: string) => `pinmeld.toursSeen.${userId}`;
-
-export function hasSeenTour(userId: string, id: string): boolean {
-  try {
-    return (JSON.parse(localStorage.getItem(seenKey(userId)) ?? "[]") as string[]).includes(id);
-  } catch {
-    return false;
-  }
-}
-
-export function markTourSeen(userId: string, id: string) {
-  try {
-    const seen = new Set(JSON.parse(localStorage.getItem(seenKey(userId)) ?? "[]") as string[]);
-    seen.add(id);
-    localStorage.setItem(seenKey(userId), JSON.stringify([...seen]));
-  } catch {
-    // Storage full or off: at worst it opens once more.
-  }
-}

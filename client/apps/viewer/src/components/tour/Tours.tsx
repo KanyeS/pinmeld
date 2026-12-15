@@ -11,16 +11,29 @@ import { queries } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
 import { pageTourSteps } from "./page-tours";
 import { Tour } from "./Tour";
-import { closeTour, markTourSeen, openTour, useActiveTour } from "./tour-store";
+import { closeTour, openTour, useActiveTour } from "./tour-store";
 
-/** Records that they've seen the welcome, so it doesn't open by itself again (on this or any other device). */
-async function markWelcomed() {
+type Seen = { welcomed: true } | { tourSeen: string };
+
+/**
+ * Records on the server that they've seen the welcome or a page's tour, so it doesn't open by itself again on this or
+ * any other device. The app knows straight away; the server's answer follows.
+ */
+async function markSeen(seen: Seen) {
+  const key = queries.me().queryKey;
+  queryClient.setQueryData(key, (me) =>
+    !me
+      ? me
+      : "welcomed" in seen
+        ? { ...me, welcomed: true }
+        : { ...me, toursSeen: me.toursSeen.includes(seen.tourSeen) ? me.toursSeen : [...me.toursSeen, seen.tourSeen] },
+  );
   try {
-    await api.patch("/api/me", { body: { welcomed: true } });
-    await queryClient.invalidateQueries({ queryKey: queries.me().queryKey });
+    await api.patch("/api/me", { body: seen });
   } catch {
     // Not worth bothering anyone about: at worst it opens once more.
   }
+  await queryClient.invalidateQueries({ queryKey: key });
 }
 
 /**
@@ -49,10 +62,10 @@ export function Tours() {
   // Closing a tour however (the X, Escape, a link, Done) counts as having seen it.
   const close = useCallback(() => {
     if (active === WELCOME) {
-      if (!me.welcomed) void markWelcomed();
-    } else if (active) markTourSeen(me.id, active);
+      if (!me.welcomed) void markSeen({ welcomed: true });
+    } else if (active && !me.toursSeen.includes(active)) void markSeen({ tourSeen: active });
     closeTour();
-  }, [active, me.welcomed, me.id]);
+  }, [active, me.welcomed, me.toursSeen]);
 
   // The setup guide's dialog comes first; a tour waits for it to close.
   if (!active || setupOpen) return null;

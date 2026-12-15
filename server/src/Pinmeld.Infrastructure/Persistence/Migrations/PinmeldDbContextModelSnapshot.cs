@@ -3301,6 +3301,11 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ToursSeen")
+                        .IsRequired()
+                        .HasMaxLength(2050)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("WelcomedAt")
                         .HasColumnType("TEXT");
 
