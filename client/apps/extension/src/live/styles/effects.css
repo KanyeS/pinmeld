@@ -47,3 +47,43 @@ canvas.drawing {
     sans-serif;
   pointer-events: none;
 }
+/* The keys pressed, in the bottom right, newest at the bottom. */
+.keys {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.key {
+  max-width: 40vw;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(17, 17, 17, 0.82);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font:
+    600 20px system-ui,
+    sans-serif;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 300ms ease-out;
+  animation: key-in 120ms ease-out;
+}
+.key.typed {
+  font-weight: 500;
+}
+.key.fading {
+  opacity: 0;
+}
+@keyframes key-in {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}

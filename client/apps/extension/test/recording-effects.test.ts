@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { FADE_MS, fadeOf, RecordingEffects } from "../src/live/recording-effects";
+import { FADE_MS, fadeOf, keyPress, RecordingEffects } from "../src/live/recording-effects";
 
 describe("recording effects", () => {
   afterEach(() => {
@@ -28,5 +28,17 @@ describe("recording effects", () => {
 
     effects.setRecording(false);
     expect(document.querySelector("pinmeld-effects")).toBeNull();
+  });
+
+  it("labels key presses: typing as text, shortcuts as keys, password typing as dots", () => {
+    const key = (k: string, mods: KeyboardEventInit = {}) => new KeyboardEvent("keydown", { key: k, ...mods });
+    expect(keyPress(key("a"))).toEqual({ text: "a", typed: true });
+    expect(keyPress(key("A", { shiftKey: true }))).toEqual({ text: "A", typed: true });
+    expect(keyPress(key(" "))).toEqual({ text: " ", typed: true });
+    expect(keyPress(key("k", { ctrlKey: true, shiftKey: true }))).toEqual({ text: "Ctrl + Shift + K", typed: false });
+    expect(keyPress(key("Enter"))).toEqual({ text: "Enter ⏎", typed: false });
+    expect(keyPress(key("Tab", { shiftKey: true }))).toEqual({ text: "Shift + Tab ⇥", typed: false });
+    expect(keyPress(key("Shift", { shiftKey: true }))).toBeNull();
+    expect(keyPress(key("x"), true)).toEqual({ text: "•", typed: true });
   });
 });
