@@ -3,6 +3,7 @@ import { Tabs, TabsList, TabsTrigger } from "@pinmeld/ui/components/tabs";
 import { useQueries } from "@tanstack/react-query";
 import { ErrorText, Loading, Page, PageTitle } from "@/components/Layout";
 import { OrgScopePicker } from "@/components/OrgScopePicker";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { useOrgFilter } from "@/lib/orgs";
 import { navigate, usePath } from "@/lib/router";
 import { kanbanQueries } from "./kanbanApi";
@@ -33,6 +34,7 @@ export function TasksPage({ view }: { view: TasksView }) {
     queries: orgIds.map((id) => (view === "mine" ? kanbanQueries.myTasks(id) : kanbanQueries.unassignedTasks(id))),
   });
   const loading = results.some((r) => r.isPending);
+  usePageTour("tasks", !loading);
   const error = results.find((r) => r.error)?.error;
   const tasks = mergeTasks(results.map((r) => r.data));
   const { intro, empty } = VIEWS[view];

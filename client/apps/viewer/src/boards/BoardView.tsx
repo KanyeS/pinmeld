@@ -27,6 +27,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { DocSession } from "@/docs/collab";
 import { CopyMenuItems, canCopy, TemplateBadge, useTemplateToggle } from "@/docs/doc-view/CopyActions";
 import { PeopleHere, SaveStatus, TitleRow } from "@/docs/doc-view/DocHeader";
@@ -70,6 +71,7 @@ export function BoardView({ orgId, docId, tree }: { orgId: string; docId: string
   }, [docId, liveCursors]);
 
   const state = useSessionState(session);
+  usePageTour("board", !!info.data && !!state?.loaded);
   const canEdit = state?.canEdit ?? false;
   const [error, setError] = useState<Error | null>(null);
   const follow = useRef<((peerId: string) => void) | null>(null);
@@ -126,14 +128,14 @@ export function BoardView({ orgId, docId, tree }: { orgId: string; docId: string
           peers={state?.peers ?? []}
           onFollow={liveCursors ? (peerId) => follow.current?.(peerId) : undefined}
         />
-        <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(true)}>
+        <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(true)} data-tour="history">
           <History data-icon="inline-start" />
           History
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={!state?.loaded}
-            render={<Button variant="ghost" size="sm" title="Export the board" />}
+            render={<Button variant="ghost" size="sm" title="Export the board" data-tour="export" />}
           >
             <Download data-icon="inline-start" />
             Export

@@ -11304,8 +11304,8 @@ export interface components {
             fullName: string;
             preferredName: null | string;
             emailNotifications: boolean;
-            /** @default false */
-            welcomed?: boolean;
+            welcomed: boolean;
+            toursSeen: string[];
         };
         MetricCommentResponse: {
             /** Format: uuid */
@@ -12646,6 +12646,8 @@ export interface components {
             preferredName?: null | string;
             emailNotifications?: null | boolean;
             welcomed?: null | boolean;
+            tourSeen?: null | string;
+            toursAgain?: null | boolean;
         };
         UpdateMetricCommentRequest: {
             text?: null | string;

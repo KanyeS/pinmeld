@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, MessageSquare, Search, TextSearch } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText, Loading } from "@/components/Layout";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { useDocLook } from "@/lib/appearance";
 import { queries } from "@/lib/queries";
 import { Link, navigate } from "@/lib/router";
@@ -58,6 +59,7 @@ export function GraphPage({ orgId }: { orgId: string }) {
     [orgId, graph.data, tree.data, showComments, showTags, onlyTags, look],
   );
   const search = useGraphSearch(orgId, data?.nodes ?? []);
+  usePageTour("graph", !!data);
 
   if (graph.error || tree.error)
     return (
@@ -74,7 +76,7 @@ export function GraphPage({ orgId }: { orgId: string }) {
 
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
-      <div className="graph-controls">
+      <div className="graph-controls" data-tour="graph-options">
         <Button
           variant="ghost"
           size="sm"

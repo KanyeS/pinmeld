@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorText, Loading, Page, PageTitle } from "@/components/Layout";
 import { OrgScopePicker } from "@/components/OrgScopePicker";
 import { PagesTable } from "@/components/PagesTable";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { useOrgFilter } from "@/lib/orgs";
 import { queries } from "@/lib/queries";
 import { usePath } from "@/lib/router";
@@ -11,6 +12,7 @@ import { usePath } from "@/lib/router";
 /** Comments: every web page with comments, in the organisations picked (the one you're in, by default). */
 export function PagesPage() {
   const all = useQuery(queries.livePages());
+  usePageTour("comments", !!all.data);
   const filter = useOrgFilter(usePath());
   const pages = all.data?.filter((p) => filter.shows(p.organizationId, p.projectId));
 
@@ -42,7 +44,11 @@ export function PagesPage() {
           )}
         </Empty>
       )}
-      {pages && pages.length > 0 && <PagesTable pages={pages} showProject />}
+      {pages && pages.length > 0 && (
+        <div data-tour="pages-list">
+          <PagesTable pages={pages} showProject />
+        </div>
+      )}
     </Page>
   );
 }

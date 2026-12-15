@@ -292,10 +292,10 @@ export function Sidebar({
             {orgName}
           </Link>
           <div className="flex shrink-0 items-center">
-            <IconButton title={`Find a doc (${formatKeys("/")})`} onClick={onSearch}>
+            <IconButton title={`Find a doc (${formatKeys("/")})`} onClick={onSearch} tour="docs-find">
               <Search />
             </IconButton>
-            <IconButton title="Graph of links" onClick={() => navigate(`/orgs/${orgId}/graph`)}>
+            <IconButton title="Graph of links" onClick={() => navigate(`/orgs/${orgId}/graph`)} tour="docs-graph">
               <Network />
             </IconButton>
             {single?.canEdit && (

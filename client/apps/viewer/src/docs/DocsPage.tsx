@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useState } from "react";
 import { useMe } from "@/App";
 import { ErrorText, Loading } from "@/components/Layout";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { queries } from "@/lib/queries";
 import { Link } from "@/lib/router";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -146,6 +147,7 @@ function OwnView({ on, off, children }: { on: boolean | undefined; off: string; 
 
 function Welcome({ orgId, tree, onSearch }: { orgId: string; tree: DocTree; onSearch: () => void }) {
   const recent = [...tree.docs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8);
+  usePageTour("docs", true);
   return (
     <div className="mx-auto w-full max-w-2xl px-6 py-16 xl:col-span-2">
       <h1 className="font-heading text-2xl font-semibold tracking-tight">Docs</h1>

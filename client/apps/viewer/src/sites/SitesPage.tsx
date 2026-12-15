@@ -9,6 +9,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Ban, CheckCircle2, Exte
 import { useMemo, useState } from "react";
 import { ErrorText, Loading, Page, PageTitle } from "@/components/Layout";
 import { OrgScopePicker } from "@/components/OrgScopePicker";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { DocIcon } from "@/docs/docIcons";
 import { docPath } from "@/docs/paths";
 import { dateTime, timeAgo } from "@/lib/format";
@@ -43,6 +44,7 @@ const matches: Record<Filter, (s: SiteSummary) => boolean> = {
 /** Every hosted site in the organisations picked (the one you're in, by default): what each one is, its live version and its comments. */
 export function SitesPage() {
   const all = useQuery(siteQueries.list());
+  usePageTour("sites", !!all.data);
   const filter = useOrgFilter(usePath());
   const sites = all.data?.filter((s) => filter.shows(s.organizationId, s.projectId ?? null));
   return (

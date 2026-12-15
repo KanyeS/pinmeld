@@ -28,6 +28,20 @@ public sealed class User
     /// <summary>When they saw (or closed) the welcome guide. Null: they haven't yet, so the apps show it.</summary>
     public DateTime? WelcomedAt { get; set; }
 
+    public const int MaxToursSeen = 50;
+
+    public const int MaxTourIdLength = 40;
+
+    /// <summary>
+    /// The page tours they've seen (or closed), by id such as <c>docs</c> or <c>kanban</c>, so the apps don't open them by
+    /// themselves again, on any device.
+    /// </summary>
+    public IReadOnlyList<string> ToursSeen { get; set; } = [];
+
+    /// <summary>A tour's id as the apps name them: lower-case letters, digits and dashes.</summary>
+    public static bool IsTourId(string id) =>
+        id.Length is > 0 and <= MaxTourIdLength && id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
+
     public string? AvatarUrl { get; set; }
 
     /// <summary>Instance administrator: can create organisations, manage users and access every organisation.</summary>

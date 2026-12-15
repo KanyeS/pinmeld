@@ -21,6 +21,7 @@ import { type DragEvent, useRef, useState } from "react";
 import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { TitleRow } from "@/docs/doc-view/DocHeader";
 import { docsApi } from "@/docs/docsApi";
 import { dateTime, formatBytes } from "@/lib/format";
@@ -46,6 +47,7 @@ export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
   const { me } = useMe();
   const info = useQuery(queries.doc(docId));
   const site = useQuery(siteQueries.site(docId));
+  usePageTour("site", !!info.data && !!site.data);
   const client = useQueryClient();
   const [error, setError] = useState<Error | null>(null);
   const [refused, setRefused] = useState<SiteFinding[] | null>(null);
@@ -108,23 +110,25 @@ export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
           <TitleRow info={info.data} canEdit={site.data.canUpload && !!info.data.canManage} onError={setError} />
         </div>
         {live ? (
-          <Button render={<a href={site.data.url} target="_blank" rel="noopener noreferrer" />}>
+          <Button data-tour="site-open" render={<a href={site.data.url} target="_blank" rel="noopener noreferrer" />}>
             <ExternalLink data-icon="inline-start" />
             Open site
           </Button>
         ) : (
-          <Button disabled title="Upload a version first">
+          <Button disabled title="Upload a version first" data-tour="site-open">
             <ExternalLink data-icon="inline-start" />
             Open site
           </Button>
         )}
         {live && me.features.siteMaps && (
-          <MapSiteButton
-            siteUrl={new URL(site.data.url, publicOrigin()).href}
-            title={info.data.title}
-            orgId={orgId}
-            projectId={info.data.projectId ?? null}
-          />
+          <span className="contents" data-tour="site-map">
+            <MapSiteButton
+              siteUrl={new URL(site.data.url, publicOrigin()).href}
+              title={info.data.title}
+              orgId={orgId}
+              projectId={info.data.projectId ?? null}
+            />
+          </span>
         )}
         {info.data.canManage && (
           <ConfirmButton
@@ -179,7 +183,7 @@ export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
       )}
 
       {site.data.versions.length > 0 && (
-        <section className="mt-8">
+        <section className="mt-8" data-tour="site-versions">
           <h2 className="mb-3 font-heading text-base font-semibold">Versions</h2>
           <ul className="space-y-3">
             {site.data.versions.map((v) => (
@@ -306,6 +310,7 @@ function Dropzone({ uploading, onFile }: { uploading: boolean; onFile: (file: Fi
     <button
       type="button"
       disabled={uploading}
+      data-tour="site-upload"
       onClick={() => input.current?.click()}
       onDragOver={(e) => {
         e.preventDefault();

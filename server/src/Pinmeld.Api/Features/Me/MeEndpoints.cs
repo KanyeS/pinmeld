@@ -47,7 +47,7 @@ internal static class MeEndpoints
 
         return TypedResults.Ok(new MeResponse(user.Id, user.Email, user.Name, user.AvatarUrl, user.IsSystemAdmin, organizations,
             FeaturesResponse.From(await features.StatesAsync(ct)) with { Demo = demo.Info(limited: !user.IsSystemAdmin) },
-            user.DisplayName, user.PreferredName, user.EmailNotifications, user.WelcomedAt is not null));
+            user.DisplayName, user.PreferredName, user.EmailNotifications, user.WelcomedAt is not null, user.ToursSeen));
     }
 
     /// <summary>
@@ -117,6 +117,28 @@ internal static class MeEndpoints
         {
             user.WelcomedAt = welcomed ? user.WelcomedAt ?? clock.GetUtcNow().UtcDateTime : null;
         }
+
+        if (request.TourSeen is { } tour)
+        {
+            if (!User.IsTourId(tour))
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["tourSeen"] = [$"A tour's id: at most {User.MaxTourIdLength} lower-case letters, digits and dashes."],
+                });
+            }
+
+            // The newest last; the oldest go first if there are ever more tours than room.
+            if (!user.ToursSeen.Contains(tour))
+            {
+                user.ToursSeen = [.. user.ToursSeen.TakeLast(User.MaxToursSeen - 1), tour];
+            }
+        }
+
+        if (request.ToursAgain == true)
+        {
+            user.ToursSeen = [];
+        }
         await db.SaveChangesAsync(ct);
         return await MeAsync(currentUser, db, features, demo, ct);
     }
@@ -160,11 +182,15 @@ internal sealed record MyOrganization(Guid Id, string Name, Role Role, bool IsVa
 /// <param name="FullName">Their real name, from their sign-in provider.</param>
 /// <param name="PreferredName">The name they chose, if any.</param>
 /// <param name="Welcomed">They've seen the welcome guide (or closed it), so the apps don't open it by themselves.</param>
+/// <param name="ToursSeen">The page tours they've seen (or closed), such as <c>docs</c>: the apps don't open those by themselves.</param>
 internal sealed record MeResponse(
     Guid Id, string Email, string DisplayName, string? AvatarUrl, bool IsSystemAdmin, IReadOnlyList<MyOrganization> Organizations, FeaturesResponse Features,
-    string FullName, string? PreferredName, bool EmailNotifications, bool Welcomed = false);
+    string FullName, string? PreferredName, bool EmailNotifications, bool Welcomed, IReadOnlyList<string> ToursSeen);
 
 /// <param name="PreferredName">The name to be shown as; empty for your real name; null (or left out) to keep it.</param>
 /// <param name="EmailNotifications">Email me my notifications (when my organisation sends emails).</param>
 /// <param name="Welcomed">True once I've seen the welcome guide; false to have it open again next time.</param>
-internal sealed record UpdateMeRequest(string? PreferredName = null, bool? EmailNotifications = null, bool? Welcomed = null);
+/// <param name="TourSeen">A page tour I've seen, such as <c>docs</c>, to add to those the apps don't open by themselves.</param>
+/// <param name="ToursAgain">True to have every page tour open by itself again, the next time I'm on its page.</param>
+internal sealed record UpdateMeRequest(
+    string? PreferredName = null, bool? EmailNotifications = null, bool? Welcomed = null, string? TourSeen = null, bool? ToursAgain = null);
