@@ -9766,6 +9766,143 @@
         }
       }
     },
+    "/api/docs/{docId}/sitemap/screenshots": {
+      "put": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Turn full-page screenshots of the map\u0027s pages on or off for its next runs (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSiteMapScreenshotsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetSiteMapScreenshotsRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/sitemap/runs/{runId}/screenshot": {
+      "put": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Add a page\u0027s full-page screenshot to a running run (only the person who started it): ?url= the page, the image as the body",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "A page\u0027s full-page screenshot: ?url= the page",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/crawler/claim": {
       "post": {
         "tags": [
@@ -9857,6 +9994,54 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/crawler/runs/{runId}/screenshot": {
+      "put": {
+        "tags": [
+          "Crawler"
+        ],
+        "summary": "The crawler sends a page\u0027s full-page screenshot, after the page",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "No Content"
@@ -12107,6 +12292,10 @@
             "items": {
               "$ref": "#/components/schemas/CrawlerCookie"
             }
+          },
+          "screenshots": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -18327,6 +18516,17 @@
           }
         }
       },
+      "SetSiteMapScreenshotsRequest": {
+        "required": [
+          "takeScreenshots"
+        ],
+        "type": "object",
+        "properties": {
+          "takeScreenshots": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetSiteMapServerRequest": {
         "required": [
           "schedule",
@@ -19271,6 +19471,16 @@
               "null",
               "string"
             ]
+          },
+          "screenshot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteMapScreenshotResponse"
+              }
+            ]
           }
         }
       },
@@ -19323,6 +19533,10 @@
             "items": {
               "$ref": "#/components/schemas/SiteMapRouteRule"
             }
+          },
+          "takeScreenshots": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -19443,6 +19657,10 @@
           "stopRequested": {
             "type": "boolean",
             "default": false
+          },
+          "screenshots": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -19476,6 +19694,23 @@
             "type": "string"
           },
           "maxPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SiteMapScreenshotResponse": {
+        "required": [
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "height": {
             "type": "integer",
             "format": "int32"
           }
@@ -19660,6 +19895,10 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "takeScreenshots": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

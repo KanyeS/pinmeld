@@ -30,7 +30,17 @@ export type Request =
   | { type: "siteMap.create"; orgId: string; projectId: string | null; title: string }
   | { type: "siteMap.start"; docId: string; startUrl: string; maxPages: number }
   | { type: "siteMap.pages"; docId: string; runId: string; pages: SiteMapPageRequest[]; groups: string[] }
-  | { type: "siteMap.finish"; docId: string; runId: string; finish: FinishSiteMapRunRequest };
+  | { type: "siteMap.finish"; docId: string; runId: string; finish: FinishSiteMapRunRequest }
+  /** A page's full-page screenshot, as a data: URL (messages carry text). */
+  | {
+      type: "siteMap.screenshot";
+      docId: string;
+      runId: string;
+      url: string;
+      width: number;
+      height: number;
+      image: string;
+    };
 
 /** Where a site map can be made: an organisation's General space, or one of its products' spaces. */
 export interface SiteMapSpace {
@@ -67,6 +77,7 @@ export interface ResponseMap {
   setClaudeImprove: HelperStatus;
   setAssistant: HelperStatus;
   setPaused: null;
+  "siteMap.screenshot": null;
   "siteMap.find": SiteMapSummaryResponse[];
   "siteMap.spaces": SiteMapSpace[];
   /** The new site map's doc id. */

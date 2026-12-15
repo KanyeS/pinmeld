@@ -67,7 +67,7 @@ public sealed record CrawlerLogin(
 /// </param>
 public sealed record CrawlerJobResponse(
     Guid RunId, Guid DocId, string StartUrl, int MaxPages, string? Scope, IReadOnlyList<SiteMapRouteRule> Rules, string? VerifyToken, CrawlerLogin? Login,
-    IReadOnlyList<CrawlerCookie> Cookies);
+    IReadOnlyList<CrawlerCookie> Cookies, bool Screenshots = false);
 
 /// <param name="Stop">Someone asked the run to stop: finish it as stopped.</param>
 public sealed record CrawlerPagesResponse(bool Stop);
@@ -161,6 +161,7 @@ internal static partial class SiteMapServerEndpoints
             .WithSummary("The crawler sends a batch of the run's pages; the answer says whether to stop");
         crawler.MapPost("/runs/{runId:guid}/finish", CrawlerFinishAsync).Produces(StatusCodes.Status204NoContent)
             .WithSummary("The crawler finishes the run");
+        SiteMapScreenshots.Map(maps, crawler);
         return app;
     }
 
@@ -421,7 +422,7 @@ internal static partial class SiteMapServerEndpoints
         var run = new SiteMapRun
         {
             DocId = map.DocId, StartUrl = map.StartUrl, MaxPages = maxPages, StartedByUserId = userId, StartedAt = now, OnServer = true,
-            Status = SiteMapRunStatuses.Queued,
+            Status = SiteMapRunStatuses.Queued, Screenshots = map.TakeScreenshots,
         };
         db.SiteMapRuns.Add(run);
         await db.SaveChangesAsync(ct);
@@ -524,7 +525,8 @@ internal static partial class SiteMapServerEndpoints
             ]
             : [];
         return new CrawlerJobResponse(run.Id, run.DocId, run.StartUrl, run.MaxPages, hosted?.Folder,
-            SiteMapEndpoints.Read<SiteMapRouteRule>(map.RouteRules), hosted is null && !devSite ? map.VerifyToken : null, hosted is null ? login : null, cookies);
+            SiteMapEndpoints.Read<SiteMapRouteRule>(map.RouteRules), hosted is null && !devSite ? map.VerifyToken : null, hosted is null ? login : null, cookies,
+            run.Screenshots);
     }
 
     internal static async Task<IResult> CrawlerPagesAsync(Guid runId, SiteMapPagesRequest request, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
@@ -545,7 +547,8 @@ internal static partial class SiteMapServerEndpoints
     }
 
     internal static async Task<IResult> CrawlerFinishAsync(
-        Guid runId, FinishSiteMapRunRequest request, PinmeldDbContext db, DocIndexer indexer, TimeProvider clock, CancellationToken ct)
+        Guid runId, FinishSiteMapRunRequest request, PinmeldDbContext db, DocIndexer indexer, Media.IMediaStore store, Storage.StorageMeter meter, TimeProvider clock,
+        CancellationToken ct)
     {
         var run = await db.SiteMapRuns.AsNoTracking().SingleOrDefaultAsync(r => r.Id == runId && r.OnServer, ct);
         if (run is null)
@@ -561,7 +564,17 @@ internal static partial class SiteMapServerEndpoints
         var finish = run.StopRequested && request.Status == SiteMapRunStatuses.Stopped && request.Note is null
             ? request with { Note = "Stopped by hand." }
             : request;
-        return await SiteMapEndpoints.FinishRunAsync(run, finish, run.StartedByUserId, db, indexer, clock, ct) ?? TypedResults.NoContent();
+        if (await SiteMapEndpoints.FinishRunAsync(run, finish, run.StartedByUserId, db, indexer, clock, ct) is { } problem)
+        {
+            return problem;
+        }
+
+        if (finish.Status == SiteMapRunStatuses.Done)
+        {
+            await SiteMapScreenshots.DropOlderAsync(run.DocId, run.Id, db, store, meter, ct);
+        }
+
+        return TypedResults.NoContent();
     }
 
     /* ------------------------------------------------------------------ helpers */

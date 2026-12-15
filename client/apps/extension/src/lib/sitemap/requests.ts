@@ -1,4 +1,4 @@
-import { ApiError, api } from "../api";
+import { ApiError, api, putBytes } from "../api";
 import type { Request, ResponseMap, SiteMapSpace } from "../messages";
 
 /**
@@ -38,6 +38,16 @@ export async function handleSiteMap(request: SiteMapRequest): Promise<ResponseMa
         params: { path: { docId: request.docId, runId: request.runId } },
         body: request.finish,
       });
+    case "siteMap.screenshot": {
+      const query = new URLSearchParams({
+        url: request.url,
+        width: String(request.width),
+        height: String(request.height),
+      });
+      const image = await (await fetch(request.image)).blob();
+      await putBytes(`/api/docs/${request.docId}/sitemap/runs/${request.runId}/screenshot?${query}`, image);
+      return null;
+    }
   }
 }
 

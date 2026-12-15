@@ -67,6 +67,7 @@ export async function runJob(job: CrawlerJob, api: PinmeldApi, options: RunOptio
       ...(header ? { header } : {}),
     });
     const tab = session;
+    tab.screenshots = job.screenshots ?? false;
 
     if (job.verifyToken && !publishes(await tab.fetchText(origin + VERIFY_PATH), job.verifyToken)) {
       result = finish(
@@ -102,6 +103,7 @@ export async function runJob(job: CrawlerJob, api: PinmeldApi, options: RunOptio
           send: async (pages, groups) => {
             if (await api.pages(job.runId, pages, groups)) stop.abort();
           },
+          sendShot: (url, shot) => api.screenshot(job.runId, url, shot),
           wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
           now: () => Date.now(),
         },

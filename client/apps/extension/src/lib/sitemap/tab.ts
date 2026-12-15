@@ -1,4 +1,5 @@
-import { type CollectedPage, collectPage, runAxe } from "@pinmeld/sitemap";
+import { type CollectedPage, collectPage, type PageShot, runAxe } from "@pinmeld/sitemap";
+import { fullPageShot } from "./shot";
 
 /** axe-core's script, copied into the build by vite.config.ts. */
 export const AXE_SCRIPT = "axe.js";
@@ -25,6 +26,9 @@ const WINDOW = { width: 1280, height: 900 };
  * frames, lazy content never in view), so apps that draw their content after loading showed only their header.
  */
 export class CrawlTab {
+  /** Whether pages are screenshotted after they're read (the map takes screenshots, and the browser allows them). */
+  screenshots = false;
+
   private constructor(
     private readonly tabId: number,
     private readonly windowId: number | undefined,
@@ -41,7 +45,7 @@ export class CrawlTab {
    * Opens `url` and reads it; a sentence saying what went wrong when it can't. A page that sends the browser on after it
    * has loaded (a meta refresh, a script) is read where it lands, after at most {@link MAX_HOPS} such moves.
    */
-  async visit(url: string): Promise<CollectedPage | string> {
+  async visit(url: string): Promise<(CollectedPage & { shot?: PageShot | null }) | string> {
     try {
       const current = await chrome.tabs.get(this.tabId);
       // A change of fragment alone doesn't load anything: go through a blank page so the app starts on the new route.
@@ -73,6 +77,8 @@ export class CrawlTab {
           return "The page couldn't be read.";
         }
         page.axe = await this.audit();
+        if (this.screenshots && this.windowId !== undefined)
+          return { ...page, shot: await fullPageShot(this.tabId, this.windowId) };
         return page;
       } catch (error) {
         if (!(error instanceof MovedError)) return this.failure(error);
