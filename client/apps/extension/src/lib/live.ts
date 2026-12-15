@@ -5,7 +5,20 @@ import { api, apiBytes } from "./api";
 import { NotSignedInError } from "./auth";
 import { bytesToBase64 } from "./base64";
 import { attachThread, deleteChat, newChat, openChat, retry, sendMessage, settleAction } from "./claude-chat";
-import { HELPER_SETUP_PAGE, helperEnabled, helperOffered, IMPROVE_HINT_HIDDEN, improveDraft } from "./claude-helper";
+import {
+  HELPER_SETUP_PAGE,
+  helperEnabled,
+  helperOffered,
+  IMPROVE_HINT_HIDDEN,
+  improveDraft,
+  labelFor,
+  nameFor,
+  serverModel,
+} from "./claude-helper";
+
+/** A model's name as the server takes it for "via" (CreateReplyRequest.ViaPattern). */
+const VIA = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/;
+
 import type { LiveInit, LiveRequest, PageChecklist, PullRequestPage } from "./live-types";
 import { inbox, markRead } from "./notifications";
 import {
@@ -276,11 +289,14 @@ const HANDLERS: Handlers = {
     });
     return null;
   },
-  "live.reply": (r) =>
-    api.post("/api/annotations/{annotationId}/replies", {
+  // via: the chat drafted it. Its label is the model picked here, never what the page says.
+  "live.reply": async (r) => {
+    const via = r.via ? nameFor(await getSettings(), await serverModel().catch(() => null)) : "";
+    return api.post("/api/annotations/{annotationId}/replies", {
       params: { path: { annotationId: r.annotationId } },
-      body: { body: r.body, ...(r.via === "Claude" ? { via: "Claude" as const } : {}) },
-    }),
+      body: { body: r.body, ...(VIA.test(via) ? { via } : {}) },
+    });
+  },
   "live.replyDelete": async (r) => {
     await api.delete("/api/replies/{replyId}", { params: { path: { replyId: r.id }, query: { version: r.version } } });
     return null;
@@ -617,6 +633,7 @@ async function init(url: string): Promise<LiveInit> {
     accent: accentColor,
     pullRequest,
     claudeImprove,
+    assistant: labelFor(settings, on.assistant ?? null),
     claudeImproveHint: !claudeImprove && helperOffered() && stored[IMPROVE_HINT_HIDDEN] !== true,
   };
 }

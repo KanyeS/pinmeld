@@ -16,6 +16,8 @@ fn main() {
             "claude_chat",
             "take_claude_request",
             "set_claude",
+            "assistant_settings",
+            "set_assistant",
         ]),
     ))
     .expect("failed to run tauri-build");

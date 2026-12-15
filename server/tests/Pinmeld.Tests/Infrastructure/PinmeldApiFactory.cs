@@ -143,6 +143,7 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddHttpClient(Pinmeld.Api.Features.DataSources.MetricQueryService.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddHttpClient(Pinmeld.Api.Features.DataSources.MetricQueryService.SelfClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
             services.AddHttpClient(Pinmeld.Api.Features.Figma.FigmaClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+            services.AddHttpClient(Pinmeld.Api.Features.Assistant.AssistantClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Outbound).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         });
     }
 

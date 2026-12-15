@@ -40,6 +40,11 @@ export function useMe() {
   return value;
 }
 
+/** The signed-in person, or null on pages anyone can open. */
+export function useOptionalMe(): Me | null {
+  return useContext(MeContext)?.me ?? null;
+}
+
 export function App() {
   const path = usePath();
   const share = match("/s/:token", path);

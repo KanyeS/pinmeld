@@ -232,6 +232,9 @@ public sealed record FeaturesResponse(
     /// <summary>Set on a demo server: what it allows and when it resets. Null otherwise.</summary>
     public Demo.DemoInfo? Demo { get; init; }
 
+    /// <summary>The server's AI model, offered to everyone for Improve and the chat; null when it has none.</summary>
+    public Features.Assistant.AssistantInfo? Assistant { get; init; }
+
     public static FeaturesResponse From(IReadOnlyDictionary<Feature, FeatureState> states) =>
         new(states[Feature.Docs].Enabled, states[Feature.LiveCursors].Enabled, states[Feature.Mcp].Enabled,
             states[Feature.BugContext].Enabled, states[Feature.IssueTrackers].Enabled, states[Feature.Sharing].Enabled,

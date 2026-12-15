@@ -78,7 +78,7 @@ export class LiveSession {
   readonly #parts: CommentParts;
   readonly #activity: ActivityView;
   readonly #inbox: InboxView;
-  readonly #claude: ClaudeTab; // the Claude tab: a chat with Claude Code on this computer, the same on every page
+  readonly #claude: ClaudeTab; // the chat tab: with the model picked in Settings, the same on every page
 
   readonly #projects: Map<string, LiveProject>;
   /** Where new comments go: a project the user can comment in, or null if they can only view. */
@@ -95,6 +95,7 @@ export class LiveSession {
   /** The Improve button in comment boxes: the local Claude helper rewrites what's written (see improve.ts). */
   readonly #improver = new Improver({
     enabled: () => this.#init.claudeImprove === true,
+    assistant: () => this.#claude.assistant,
     offerSetUp: () => this.#init.claudeImproveHint === true,
     render: () => this.#render(),
     draft: () =>
@@ -592,10 +593,7 @@ export class LiveSession {
     this.#render();
   }
 
-  /**
-   * Makes sure a comment being opened is listed: resolved ones are hidden by default, and one in another product than
-   * the ones shown switches to all products (without changing the site's choice).
-   */
+  /** Lists a comment being opened: shows resolved ones, or all products (not the site's choice) for another's. */
   #reveal(a: PageAnnotation | undefined): void {
     if (a?.status === "Resolved") this.#list.showResolved = true;
     if (a && !this.#site.shows(a.projectId)) this.#site.set([], false);
@@ -654,7 +652,7 @@ export class LiveSession {
     return [
       header({
         view: this.#view,
-        claudeTab: this.#claude.offered,
+        claudeTab: this.#claude.offered ? this.#claude.assistant.name : null,
         ...this.#mover.headerControls(),
         busy: this.#busy,
         unread: this.#inbox.unread,

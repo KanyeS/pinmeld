@@ -33,6 +33,17 @@ async function authorizedFetch(request: Request): Promise<Response> {
   return response;
 }
 
+/** A JSON POST to the signed-in server, answered as it comes (the server's AI model streams its answers). */
+export function serverPost(path: string, body: unknown): Promise<Response> {
+  return authorizedFetch(
+    new Request(PLACEHOLDER + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
 /** The Pinmeld API, typed from the server's OpenAPI document (see @pinmeld/api). */
 export const api = createApi({ baseUrl: PLACEHOLDER, fetch: authorizedFetch });
 

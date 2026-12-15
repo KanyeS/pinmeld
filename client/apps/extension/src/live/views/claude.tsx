@@ -13,6 +13,7 @@ import {
 } from "@pinmeld/claude";
 import type { ComponentChild } from "preact";
 import { CLAUDE_CHAT, CLAUDE_CHATS } from "../../lib/claude-chat";
+import type { Assistant } from "../assistant";
 import { call, messageOf } from "../call";
 import { pageContext } from "../claude-context";
 import type { PanelContext } from "../context";
@@ -34,6 +35,8 @@ export interface ClaudeHost {
   ctx: PanelContext;
   /** The helper is on and answered last time (popup → Settings). */
   enabled(): boolean;
+  /** The model picked (popup → Settings). */
+  assistant(): Assistant;
 }
 
 const QUICK_PROMPTS = ["Summarise this thread", "Suggest a reply", "What might be causing this?"];
@@ -93,14 +96,17 @@ export class ClaudeView {
     const chat = this.#chat;
     const pending = isPending(chat);
     const lost = chat.pendingSince !== null && !pending;
+    const ai = this.#host.assistant();
     const empty = chat.messages.length === 0;
     return (
       <div className="claude">
         <div className="claude-log">
           {empty && chat.attaching.length === 0 && (
             <p className="muted claude-empty">
-              Ask about this page, or press <strong>Ask Claude</strong> on a comment to bring its thread here. Claude
-              Code runs on this computer, on your own Claude plan.
+              Ask about this page, or press <strong>Ask {ai.name}</strong> on a comment to bring its thread here.{" "}
+              {ai.claude
+                ? "Claude Code runs on this computer, on your own Claude plan."
+                : `The model is ${ai.where}; Pinmeld's server never sees the chat.`}
             </p>
           )}
           {attachedThreads(chat).length > 0 && (
@@ -136,12 +142,13 @@ export class ClaudeView {
           )}
           {pending && !chat.streaming && (
             <p className="claude-thinking" role="status">
-              <span className="spinner" aria-hidden="true" /> {chat.thinking ? "Claude is thinking…" : "Asking Claude…"}
+              <span className="spinner" aria-hidden="true" />{" "}
+              {chat.thinking ? `${ai.name} is thinking…` : `Asking ${ai.name}…`}
             </p>
           )}
           {(chat.error || lost) && (
             <p className="error" role="alert">
-              {chat.error ?? "Claude didn't answer."}{" "}
+              {chat.error ?? `${ai.name} didn't answer.`}{" "}
               <button type="button" className="link" onClick={() => void this.#run({ type: "live.claudeRetry" })}>
                 Try again
               </button>
@@ -177,8 +184,9 @@ export class ClaudeView {
   #action(messageId: string, index: number, a: ChatAction): ComponentChild {
     const n = this.#host.ctx.labelOf(a.commentId);
     const which = n > 0 ? `#${n}` : "the thread";
+    const name = this.#host.assistant().name;
     const title =
-      a.kind === "reply" ? `Claude suggests replying to ${which} as you` : `Claude suggests resolving ${which}`;
+      a.kind === "reply" ? `${name} suggests replying to ${which} as you` : `${name} suggests resolving ${which}`;
     const key = `${messageId}:${index}`;
     if (a.state !== "proposed") {
       return (
@@ -221,8 +229,7 @@ export class ClaudeView {
       return;
     }
     this.#host.ctx.mutate(async () => {
-      if (a.kind === "reply")
-        await call({ type: "live.reply", annotationId: a.commentId, body: a.text, via: "Claude" });
+      if (a.kind === "reply") await call({ type: "live.reply", annotationId: a.commentId, body: a.text, via: true });
       else if (annotation) {
         await call({ type: "live.update", id: annotation.id, version: annotation.version, status: "Resolved" });
       }
@@ -233,13 +240,14 @@ export class ClaudeView {
   #composer(pending: boolean): ComponentChild {
     const last = [...this.#chat.messages].reverse().find((m) => m.role === "claude");
     const send = () => void this.#send(this.#text);
+    const ai = this.#host.assistant();
     return (
       <div className="claude-compose">
         <div className="claude-input">
           <textarea
             rows={1}
-            aria-label="Message Claude"
-            placeholder={this.#chat.messages.length ? "Ask a follow-up…" : "Ask Claude…"}
+            aria-label={`Message ${ai.name}`}
+            placeholder={this.#chat.messages.length ? "Ask a follow-up…" : `Ask ${ai.name}…`}
             value={this.#text}
             onInput={(e) => {
               this.#text = (e.currentTarget as HTMLTextAreaElement).value;
@@ -257,7 +265,7 @@ export class ClaudeView {
         </div>
         <div className="row claude-foot">
           <span className="muted">
-            Claude Code on this computer
+            {ai.where}
             {last?.usage ? ` · ${usageText(last.usage)}` : ""}
             {this.#chat.messages.length > 0 ? ` · ${plural(this.#chat.messages.length, "message")}` : ""}
           </span>
@@ -374,12 +382,13 @@ function setUp(): ComponentChild {
   return (
     <div className="claude claude-setup">
       <p>
-        <strong>Chat with Claude about comments and pages.</strong> It runs on Claude Code on this computer, with your
-        own Claude plan; Pinmeld's server never sees the chat.
+        <strong>Chat with AI about comments and pages.</strong> It runs on this computer, with Claude Code on your own
+        Claude plan or an open model you choose (such as one in Ollama or LM Studio); Pinmeld's server never sees the
+        chat.
       </p>
       <p className="muted">
-        It needs Claude Code and Pinmeld's small helper, the same one the Improve button uses. Then turn it on in the
-        Pinmeld popup, under Settings.
+        It needs Pinmeld's small helper, the same one the Improve button uses. Then turn it on in the Pinmeld popup,
+        under Settings.
       </p>
       <div className="row">
         <button
@@ -387,7 +396,7 @@ function setUp(): ComponentChild {
           className="primary"
           onClick={() => void call({ type: "live.improveSetup" }).catch(() => undefined)}
         >
-          Set up Claude
+          Set it up
         </button>
       </div>
     </div>

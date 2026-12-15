@@ -1,4 +1,4 @@
-import type { AnnotationDetailResponse } from "@pinmeld/api";
+import type { AnnotationDetailResponse, AssistantInfo } from "@pinmeld/api";
 import {
   type ChatProgress,
   type ChatReply,
@@ -7,15 +7,19 @@ import {
   parseChat,
   parsePastChats,
   type Stored,
+  serverChat,
 } from "@pinmeld/claude";
 import { desktopHost } from "@pinmeld/docs/host";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 /**
- * The desktop app's chat with Claude Code (the chat itself is @pinmeld/claude): the app starts Claude Code on this
- * computer for the window's server (the claude_chat command), once the person has allowed that server in the launcher.
+ * The viewer's AI chat (the chat itself is @pinmeld/claude), with one of two models:
+ *  - local, in the desktop app only: the model picked in the launcher (Claude Code on this computer, or an open model
+ *    such as one in Ollama), which the app runs for the window's server (the claude_chat command) once the person has
+ *    allowed that server in the launcher;
+ *  - server: the model the server's administrator set up (/api/assistant/chat), in a browser too.
  * The chat and its History are kept in this computer's storage, apart for each server: every server's window shares
- * the app's origin.
+ * the desktop app's origin.
  */
 
 const PREFIX = "pinmeld.claude.";
@@ -24,6 +28,30 @@ const CHAT_KEY = () => `${PREFIX}chat:${server()}`;
 const PAST_KEY = () => `${PREFIX}past:${server()}`;
 /** Whether the panel is open, the same on every page and for every server. */
 const OPEN_KEY = `${PREFIX}open`;
+/** In the desktop app: which model this server's chat uses, "local" or "server". */
+const BACKEND_KEY = () => `${PREFIX}backend:${server()}`;
+
+export type Backend = "local" | "server";
+
+/** The model the chat uses: in a browser always the server's; in the desktop app the one picked (local by default). */
+export function backend(): Backend {
+  if (!desktopHost()) return "server";
+  return localStorage.getItem(BACKEND_KEY()) === "server" ? "server" : "local";
+}
+
+export function setBackend(next: Backend): void {
+  localStorage.setItem(BACKEND_KEY(), next);
+  changed();
+}
+
+/** A signed-in POST to this server, answered as it comes (the server's model streams). */
+const viewerPost = (path: string, body: unknown) =>
+  fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-Pinmeld-Csrf": "1" },
+    body: JSON.stringify(body),
+  });
 
 const EMPTY: Stored = { chat: EMPTY_CHAT, past: [] };
 const listeners = new Set<() => void>();
@@ -38,7 +66,7 @@ function json(key: string): unknown {
 }
 
 function read(): Stored {
-  if (!desktopHost()) return EMPTY;
+  if (typeof localStorage === "undefined") return EMPTY;
   return { chat: parseChat(json(CHAT_KEY())), past: parsePastChats(json(PAST_KEY())) };
 }
 
@@ -79,6 +107,7 @@ export const claude = chatStore({
     changed();
   },
   talk: async (request, onProgress) => {
+    if (backend() === "server") return serverChat(viewerPost, request, onProgress);
     const { Channel, invoke } = await import("@tauri-apps/api/core");
     const progress = new Channel<ChatProgress>();
     progress.onmessage = onProgress;
@@ -94,26 +123,60 @@ export function useClaudeChat(): Stored {
   });
 }
 
+/** Whether the person has the panel open (Layout shows it only where a model is offered: see chatOffered). */
 export function useClaudeOpen(): boolean {
-  return useSyncExternalStore(subscribe, () => !!desktopHost() && localStorage.getItem(OPEN_KEY) === "1");
+  return useSyncExternalStore(subscribe, () => localStorage.getItem(OPEN_KEY) === "1");
+}
+
+/** Where the chat is offered at all: the desktop app (its own models), or a server with a model of its own. */
+export function chatOffered(server: AssistantInfo | null | undefined): boolean {
+  return !!desktopHost() || !!server;
+}
+
+export function useBackend(): Backend {
+  return useSyncExternalStore(subscribe, backend);
 }
 
 export function setClaudeOpen(open: boolean): void {
-  if (!desktopHost()) return;
   localStorage.setItem(OPEN_KEY, open ? "1" : "0");
   changed();
 }
 
 export const toggleClaude = () => setClaudeOpen(localStorage.getItem(OPEN_KEY) !== "1");
 
+/** The desktop app's own model for this server: the one picked in the launcher. */
 export interface ClaudeStatus {
-  /** The person allowed this server to use Claude Code (in the launcher). */
+  /** The person allowed this server to use it (in the launcher). */
   allowed: boolean;
-  /** Claude Code's version, or null when it isn't installed. */
+  /** Ready: Claude Code's version, or the open model and where it runs; null when it can't be used (see error). */
   installed: string | null;
+  /** Why the open model can't be used, if it can't. */
+  error?: string | null;
+  /** "claude" (Claude Code) or "open" (an open model). Missing from apps before open models: Claude Code. */
+  kind?: "claude" | "open";
+  /** What it's called ("Claude", "Qwen3") and where it runs. */
+  name?: string;
+  where?: string;
 }
 
-/** Whether this server may use Claude Code and it's installed; null while checking. Follows the launcher's switch. */
+/** The desktop app's model as last checked (by the panel, or once for its name): null until then, and in a browser. */
+let lastStatus: ClaudeStatus | null = null;
+let statusAsked = false;
+
+/** The desktop app's model's name and kind, checked once, without checking again on every page. */
+export function useLastStatus(): ClaudeStatus | null {
+  useEffect(() => {
+    if (!desktopHost() || statusAsked) return;
+    statusAsked = true;
+    void import("@tauri-apps/api/core").then(async ({ invoke }) => {
+      lastStatus = await invoke<ClaudeStatus>("claude_status").catch(() => null);
+      changed();
+    });
+  }, []);
+  return useSyncExternalStore(subscribe, () => lastStatus);
+}
+
+/** Whether this server may use the desktop app's model and it's ready; null while checking. Follows the launcher. */
 export function useClaudeStatus(): { status: ClaudeStatus | null; recheck: () => void } {
   const [status, setStatus] = useState<ClaudeStatus | null>(null);
   const [round, setRound] = useState(0);
@@ -128,6 +191,8 @@ export function useClaudeStatus(): { status: ClaudeStatus | null; recheck: () =>
         if (gone) return unlisten();
         stop = unlisten;
         const now = await invoke<ClaudeStatus>("claude_status").catch(() => null);
+        lastStatus = now;
+        changed();
         if (!gone) setStatus(now);
       },
     );

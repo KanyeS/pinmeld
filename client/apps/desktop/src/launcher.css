@@ -164,3 +164,38 @@ button.claude-on {
   font-size: 12px;
   border-radius: 999px;
 }
+/* The AI assistant: Claude Code or an open model. */
+.choice button {
+  flex: 1;
+}
+.choice button[aria-pressed="true"] {
+  background: var(--sel);
+  border-color: var(--accent);
+}
+.note {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}
+.note.warn {
+  color: #b7791f;
+}
+.note.bad {
+  color: #d4442e;
+}
+button.link {
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}
+#open-model .row {
+  margin-top: 0.6rem;
+}

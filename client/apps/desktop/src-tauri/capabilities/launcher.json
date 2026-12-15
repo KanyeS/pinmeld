@@ -11,6 +11,8 @@
     "allow-open-server",
     "allow-take-pending-link",
     "allow-take-claude-request",
-    "allow-set-claude"
+    "allow-set-claude",
+    "allow-assistant-settings",
+    "allow-set-assistant"
   ]
 }

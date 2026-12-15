@@ -3240,6 +3240,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The server's AI model, if any: offered to everyone for Improve and the chat */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAssistantResponse"];
+                    };
+                };
+            };
+        };
+        /** Set the server's AI model, or turn it off. The API key is kept encrypted and never sent back. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateAssistantRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAssistantResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/assistant/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a model before saving it: its server answers and has it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateAssistantRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AssistantCheckResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/sign-in-providers": {
         parameters: {
             query?: never;
@@ -3873,6 +3991,104 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/assistant/improve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rewrite a comment draft with the server's AI model (the extension's Improve button) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssistantImproveRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AssistantAnswer"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** One chat turn with the server's AI model, streamed as server-sent events: thinking, delta, then done or error. The server keeps no chats: send the earlier turns. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssistantChatRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["SseItemOfAssistantEvent"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/annotations/{annotationId}/context": {
@@ -9673,6 +9889,17 @@ export interface components {
             label?: null | string;
             texts: string[];
         };
+        AdminAssistantResponse: {
+            enabled: boolean;
+            baseUrl: string;
+            model: string;
+            hasKey: boolean;
+            fromConfiguration: boolean;
+            name: null | string;
+            /** Format: int32 */
+            turnsPerHour: number;
+            needsKey: boolean;
+        };
         AdminUserResponse: {
             /** Format: uuid */
             id: string;
@@ -9873,6 +10100,64 @@ export interface components {
         };
         ApproveAccessRequest: {
             role?: null | components["schemas"]["Role"];
+        };
+        AssistantAnswer: {
+            text: string;
+            usage: components["schemas"]["AssistantUsage"];
+        };
+        AssistantChatRequest: {
+            message?: null | string;
+            context?: null | string;
+            history?: null | components["schemas"]["AssistantTurn"][];
+        };
+        AssistantCheckResponse: {
+            ok: boolean;
+            message: string;
+        };
+        AssistantElement: {
+            tag: null | string;
+            selector: null | string;
+            label: null | string;
+            text: null | string;
+            html: null | string;
+        };
+        AssistantEvent: {
+            text?: null | string;
+            usage?: null | components["schemas"]["AssistantUsage"];
+            message?: null | string;
+        };
+        AssistantImproveRequest: {
+            text?: null | string;
+            url?: null | string;
+            page?: null | components["schemas"]["AssistantPage"];
+        };
+        AssistantInfo: {
+            name: string;
+            model: string;
+        };
+        AssistantPage: {
+            title: null | string;
+            description: null | string;
+            outline: null | string[];
+            section: null | string;
+            element: null | components["schemas"]["AssistantElement"];
+            quote: null | string;
+        };
+        AssistantTurn: {
+            role: string;
+            text: null | string;
+            context?: null | string;
+        };
+        AssistantUsage: {
+            /** Format: int32 */
+            inputTokens: number;
+            /** Format: int32 */
+            outputTokens: number;
+            /** Format: double */
+            costUsd: null | number;
+            model: null | string;
+            /** Format: int64 */
+            durationMs: number;
         };
         AuditEventResponse: {
             /** Format: uuid */
@@ -10149,8 +10434,7 @@ export interface components {
         };
         CreateReplyRequest: {
             body?: null | string;
-            /** @enum {null|string} */
-            via?: null | "" | "Claude";
+            via?: null | string;
         };
         CreateShareRequest: {
             kind: string;
@@ -10579,6 +10863,7 @@ export interface components {
             /** @default false */
             welcomeGuide?: boolean;
             demo?: null | components["schemas"]["DemoInfo"];
+            assistant?: null | components["schemas"]["AssistantInfo"];
         };
         FeedItemResponse: {
             title: null | string;
@@ -10764,6 +11049,17 @@ export interface components {
             color?: null | string;
             /** Format: uuid */
             projectId?: null | string;
+        };
+        HttpValidationProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
+            errors?: {
+                [key: string]: string[];
+            };
         };
         ImportFigmaSiteRequest: {
             url?: null | string;
@@ -11953,6 +12249,12 @@ export interface components {
             i?: null | string[];
             s?: null | string;
         };
+        SseItemOfAssistantEvent: {
+            data?: components["schemas"]["AssistantEvent"];
+            eventType?: null | string;
+            eventId?: null | string;
+            reconnectionInterval?: null | string;
+        };
         StartServerSiteMapRunRequest: {
             /** Format: int32 */
             maxPages?: null | number;
@@ -12269,6 +12571,12 @@ export interface components {
             accent?: null | string;
             docs?: null | components["schemas"]["DocTheme"];
         };
+        UpdateAssistantRequest: {
+            enabled: boolean;
+            baseUrl?: null | string;
+            model?: null | string;
+            apiKey?: null | string;
+        };
         UpdateDataSourceRequest: {
             name?: null | string;
             settings?: null | {
@@ -12461,6 +12769,7 @@ export type ActivityActor = components['schemas']['ActivityActor'];
 export type ActivityItemResponse = components['schemas']['ActivityItemResponse'];
 export type ActivityResponse = components['schemas']['ActivityResponse'];
 export type AddSiteMapChecksRequest = components['schemas']['AddSiteMapChecksRequest'];
+export type AdminAssistantResponse = components['schemas']['AdminAssistantResponse'];
 export type AdminUserResponse = components['schemas']['AdminUserResponse'];
 export type AnnotationContextRequest = components['schemas']['AnnotationContextRequest'];
 export type AnnotationContextResponse = components['schemas']['AnnotationContextResponse'];
@@ -12475,6 +12784,16 @@ export type AnnouncementResponse = components['schemas']['AnnouncementResponse']
 export type AppearanceResponse = components['schemas']['AppearanceResponse'];
 export type ApplyFeaturePresetRequest = components['schemas']['ApplyFeaturePresetRequest'];
 export type ApproveAccessRequest = components['schemas']['ApproveAccessRequest'];
+export type AssistantAnswer = components['schemas']['AssistantAnswer'];
+export type AssistantChatRequest = components['schemas']['AssistantChatRequest'];
+export type AssistantCheckResponse = components['schemas']['AssistantCheckResponse'];
+export type AssistantElement = components['schemas']['AssistantElement'];
+export type AssistantEvent = components['schemas']['AssistantEvent'];
+export type AssistantImproveRequest = components['schemas']['AssistantImproveRequest'];
+export type AssistantInfo = components['schemas']['AssistantInfo'];
+export type AssistantPage = components['schemas']['AssistantPage'];
+export type AssistantTurn = components['schemas']['AssistantTurn'];
+export type AssistantUsage = components['schemas']['AssistantUsage'];
 export type AuditEventResponse = components['schemas']['AuditEventResponse'];
 export type AuthorSummary = components['schemas']['AuthorSummary'];
 export type AxeNode = components['schemas']['AxeNode'];
@@ -12570,6 +12889,7 @@ export type FoundIssue = components['schemas']['FoundIssue'];
 export type GrafanaDashboardResponse = components['schemas']['GrafanaDashboardResponse'];
 export type GrantResponse = components['schemas']['GrantResponse'];
 export type HostedSiteSummaryResponse = components['schemas']['HostedSiteSummaryResponse'];
+export type HttpValidationProblemDetails = components['schemas']['HttpValidationProblemDetails'];
 export type ImportFigmaSiteRequest = components['schemas']['ImportFigmaSiteRequest'];
 export type ImportGrafanaRequest = components['schemas']['ImportGrafanaRequest'];
 export type ImportGrafanaResponse = components['schemas']['ImportGrafanaResponse'];
@@ -12703,6 +13023,7 @@ export type SiteResponse = components['schemas']['SiteResponse'];
 export type SiteUploadResponse = components['schemas']['SiteUploadResponse'];
 export type SiteVersionResponse = components['schemas']['SiteVersionResponse'];
 export type SkeletonBlock = components['schemas']['SkeletonBlock'];
+export type SseItemOfAssistantEvent = components['schemas']['SseItemOfAssistantEvent'];
 export type StartServerSiteMapRunRequest = components['schemas']['StartServerSiteMapRunRequest'];
 export type StartSiteMapAuditRequest = components['schemas']['StartSiteMapAuditRequest'];
 export type StartSiteMapRunRequest = components['schemas']['StartSiteMapRunRequest'];
@@ -12738,6 +13059,7 @@ export type TrackerStatusResponse = components['schemas']['TrackerStatusResponse
 export type UpdateAnnotationRequest = components['schemas']['UpdateAnnotationRequest'];
 export type UpdateAnnouncementRequest = components['schemas']['UpdateAnnouncementRequest'];
 export type UpdateAppearanceRequest = components['schemas']['UpdateAppearanceRequest'];
+export type UpdateAssistantRequest = components['schemas']['UpdateAssistantRequest'];
 export type UpdateDataSourceRequest = components['schemas']['UpdateDataSourceRequest'];
 export type UpdateDocRequest = components['schemas']['UpdateDocRequest'];
 export type UpdateDocThemeRequest = components['schemas']['UpdateDocThemeRequest'];

@@ -6,7 +6,7 @@ interface Server {
   id: string;
   origin: string;
   name: string;
-  /** Its pages may chat with Claude Code on this computer. */
+  /** Its pages may chat with the AI assistant on this computer (Claude Code or the open model picked below). */
   claude: boolean;
 }
 
@@ -50,8 +50,8 @@ function render(): void {
         const claude = document.createElement("button");
         claude.type = "button";
         claude.className = "claude-on";
-        claude.textContent = "Claude on";
-        claude.title = `Stop ${server.name} using Claude Code on this computer`;
+        claude.textContent = "AI on";
+        claude.title = `Stop ${server.name} using the AI assistant on this computer`;
         claude.addEventListener("click", (event) => {
           event.stopPropagation();
           void setClaude(server, false);
@@ -125,6 +125,7 @@ const claudeSection = document.getElementById("claude") as HTMLElement;
 const claudeServer = document.getElementById("claude-server") as HTMLElement;
 const claudeAllow = document.getElementById("claude-allow") as HTMLButtonElement;
 const claudeDeny = document.getElementById("claude-deny") as HTMLButtonElement;
+const claudeModel = document.getElementById("claude-model") as HTMLElement;
 let claudeAsking: Server | null = null;
 
 async function setClaude(server: Server, allowed: boolean): Promise<void> {
@@ -137,6 +138,7 @@ async function showClaudeRequest(): Promise<void> {
   claudeSection.hidden = !claudeAsking;
   if (!claudeAsking) return;
   claudeServer.textContent = claudeAsking.name;
+  claudeModel.textContent = assistant?.kind === "open" ? `${assistant.model} (an open model)` : "Claude Code";
   error.textContent = "";
   claudeAllow.focus();
 }
@@ -153,6 +155,118 @@ claudeDeny.addEventListener("click", () => {
   claudeSection.hidden = true;
   (servers.length ? list : address).focus();
 });
+
+/* ---------------------------------------------------------------- the AI assistant: Claude Code or an open model */
+
+interface AssistantSettings {
+  kind: "claude" | "open";
+  baseUrl: string;
+  model: string;
+  hasKey: boolean;
+}
+
+const useClaude = document.getElementById("use-claude") as HTMLButtonElement;
+const useOpen = document.getElementById("use-open") as HTMLButtonElement;
+const about = document.getElementById("assistant-about") as HTMLParagraphElement;
+const openForm = document.getElementById("open-model") as HTMLFormElement;
+const openUrl = document.getElementById("open-url") as HTMLInputElement;
+const openName = document.getElementById("open-name") as HTMLInputElement;
+const openKey = document.getElementById("open-key") as HTMLInputElement;
+const openRemote = document.getElementById("open-remote") as HTMLParagraphElement;
+const assistantStatus = document.getElementById("assistant-status") as HTMLParagraphElement;
+let assistant: AssistantSettings | null = null;
+
+/** Whether an address stays on this computer or a private network (anything else is the internet). */
+function isLocal(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.replace(/^\[|\]$/g, "");
+  } catch {
+    return true;
+  }
+  return (
+    host === "localhost" ||
+    host.endsWith(".local") ||
+    host === "::1" ||
+    /^(127|10)\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  );
+}
+
+function renderAssistant(showForm = assistant?.kind === "open"): void {
+  if (!assistant) return;
+  useClaude.setAttribute("aria-pressed", String(assistant.kind === "claude" && !showForm));
+  useOpen.setAttribute("aria-pressed", String(showForm));
+  openForm.hidden = !showForm;
+  about.textContent = showForm
+    ? "A model on a server you choose, such as Ollama or LM Studio on this computer. Pick one of about 14B parameters or more: smaller ones often miss the chat's suggested replies."
+    : "Claude Code on this computer, on your own Claude plan.";
+  openKey.placeholder = assistant.hasKey ? "Kept in the keychain (type to replace)" : "";
+}
+
+function showRemote(): void {
+  const url = openUrl.value.trim();
+  openRemote.hidden = !url || isLocal(url);
+  openRemote.textContent = `That server isn't on this computer or your network: chats and the pages' text will be sent to it${url.startsWith("http:") ? ", unencrypted" : ""}.`;
+}
+
+async function setAssistant(args: Record<string, unknown>): Promise<void> {
+  assistantStatus.className = "note";
+  assistantStatus.textContent = "Checking…";
+  try {
+    const result = await invoke<{ settings: AssistantSettings; checked: { Ok?: string; Err?: string } }>(
+      "set_assistant",
+      args,
+    );
+    assistant = result.settings;
+    openKey.value = "";
+    renderAssistant();
+    const problem = result.checked.Err;
+    assistantStatus.className = problem ? "note bad" : "note";
+    assistantStatus.textContent = problem
+      ? `Saved, but: ${problem}`
+      : assistant.kind === "open"
+        ? `Ready: ${result.checked.Ok}.`
+        : "Ready.";
+  } catch (e) {
+    assistantStatus.className = "note bad";
+    assistantStatus.textContent = String(e);
+  }
+}
+
+useClaude.addEventListener("click", () => void setAssistant({ kind: "claude" }));
+useOpen.addEventListener("click", () => {
+  renderAssistant(true);
+  openUrl.focus();
+});
+openForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void setAssistant({
+    kind: "open",
+    baseUrl: openUrl.value,
+    model: openName.value,
+    // Empty: keep the key in the keychain (there's no way to see it to clear it but this).
+    apiKey: openKey.value.trim() ? openKey.value : null,
+  });
+});
+openUrl.addEventListener("input", showRemote);
+for (const preset of openForm.querySelectorAll<HTMLButtonElement>("button[data-url]")) {
+  preset.addEventListener("click", () => {
+    openUrl.value = preset.dataset.url ?? "";
+    if (!openName.value) openName.value = preset.dataset.model ?? "";
+    showRemote();
+    openName.focus();
+  });
+}
+
+async function loadAssistant(): Promise<void> {
+  assistant = await invoke<AssistantSettings>("assistant_settings");
+  openUrl.value = assistant.baseUrl;
+  openName.value = assistant.model;
+  showRemote();
+  renderAssistant();
+}
 
 function showError(e: unknown): void {
   error.textContent = String(e);
@@ -221,6 +335,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+void loadAssistant().catch(showError);
 void load().then(showPendingLink).then(showClaudeRequest);
 void listen("pinmeld://pending-link", () => void showPendingLink());
 void listen("pinmeld://claude-request", () => void showClaudeRequest());

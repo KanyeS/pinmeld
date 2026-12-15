@@ -64,7 +64,7 @@ describe.runIf(process.platform !== "win32")("downloaded installers", () => {
       readFileSync(join(root, ".mozilla", "native-messaging-hosts", "com.pinmeld.claude.json"), "utf8"),
     );
     expect(firefox).toMatchObject({ path: manifest.path, allowed_extensions: ["pinmeld-extension@pinmeld"] });
-    expect(await ping(manifest.path)).toEqual({ ok: true, version: "3", claude: "9.9.9 (Claude Code)" });
+    expect(await ping(manifest.path)).toEqual({ ok: true, version: "4", claude: "9.9.9 (Claude Code)" });
   });
 
   // The installer also looks where Homebrew and other installers put node (a double-click gets a short PATH), so this
@@ -77,6 +77,20 @@ describe.runIf(process.platform !== "win32")("downloaded installers", () => {
     const run = spawnSync("/bin/sh", [file], { env: { HOME: root, PATH: "/nowhere" }, encoding: "utf8", input: "" });
     expect(run.stdout).toContain("needs Node.js");
     expect(run.status).toBe(1);
+  });
+
+  const claudeInUsualPlaces = ["/usr/local/bin/claude", "/opt/homebrew/bin/claude"].some((p) => existsSync(p));
+  it.skipIf(claudeInUsualPlaces)("installs without Claude Code, for open models, and says so", () => {
+    const { root } = home("no-claude");
+    const file = join(root, "install.js");
+    writeFileSync(file, windowsInstaller());
+    // Only node's own folder on PATH: no claude anywhere the installer looks.
+    const env = { HOME: root, PATH: join(process.execPath, "..") };
+    const run = spawnSync(process.execPath, [file], { env, encoding: "utf8" });
+    expect(run.stdout).toContain("Claude Code isn't installed, so the helper will only work with an open model");
+    expect(run.stdout).toContain("Installed. It uses an open model");
+    expect(run.status).toBe(0);
+    expect(readFileSync(manifestOf(root).path, "utf8")).not.toContain("PINMELD_CLAUDE");
   });
 
   it("the Windows installer's JavaScript runs (here on Node directly), behind its batch lines", async () => {

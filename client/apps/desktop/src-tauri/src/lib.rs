@@ -1,10 +1,12 @@
 //! Pinmeld for the desktop: each Pinmeld server's viewer and docs in a window of its own, signed in once, opening at
 //! once from a local copy. See the modules for the parts: [servers], [auth], [cache], [protocol], [windows], [links].
 
+mod assistant;
 mod auth;
 mod cache;
 mod claude;
 mod links;
+mod open_model;
 mod protocol;
 mod servers;
 mod tray;
@@ -23,6 +25,8 @@ use servers::{Server, ServerStore};
 
 pub struct AppState {
     pub servers: Mutex<ServerStore>,
+    /// The model the viewer's chat uses on this computer (the launcher sets it).
+    pub assistant: Mutex<assistant::AssistantStore>,
     pub auth: Arc<auth::Auth>,
     pub cache: Arc<cache::AssetCache>,
     pub http: reqwest::Client,
@@ -193,10 +197,18 @@ fn print_html(app: AppHandle, title: String, html: String) -> CommandResult<()> 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ClaudeStatus {
-    /// The person allowed this server to use Claude Code (in the launcher).
+    /// The person allowed this server to use the chat on this computer (in the launcher).
     allowed: bool,
-    /// Claude Code's version, if it's installed.
+    /// Ready to chat: Claude Code's version, or the open model and where it runs; None when it can't (see error).
     installed: Option<String>,
+    /// Why the open model can't be used, if it can't.
+    error: Option<String>,
+    /// The model picked in the launcher: "claude" or "open".
+    kind: assistant::Kind,
+    /// What it's called where people see it ("Claude", "Qwen3"), and where it runs.
+    name: String,
+    #[serde(rename = "where")]
+    location: String,
 }
 
 /// The server of a server's window.
@@ -216,13 +228,32 @@ async fn claude_status(
     state: tauri::State<'_, Arc<AppState>>,
 ) -> CommandResult<ClaudeStatus> {
     let server = window_server(&window, &state).await?;
-    let installed = match claude::find() {
-        Some(path) => claude::version(&path).await,
-        None => None,
+    let (settings, open) = {
+        let store = state.assistant.lock().await;
+        (store.get(), store.open_model().await)
+    };
+    let (name, location) = settings.label();
+    let (installed, error) = match open {
+        None => (
+            match claude::find() {
+                Some(path) => claude::version(&path).await,
+                None => None,
+            },
+            None,
+        ),
+        Some(Err(e)) => (None, Some(e)),
+        Some(Ok(model)) => match open_model::check(&state.http, &model).await {
+            Ok(described) => (Some(described), None),
+            Err(e) => (None, Some(e)),
+        },
     };
     Ok(ClaudeStatus {
         allowed: server.claude,
         installed,
+        error,
+        kind: settings.kind,
+        name,
+        location,
     })
 }
 
@@ -282,7 +313,14 @@ async fn claude_chat(
 ) -> CommandResult<claude::ChatReply> {
     let server = window_server(&window, &state).await?;
     if !server.claude {
-        return Err("Claude isn't allowed for this server yet.".into());
+        return Err("The chat isn't allowed for this server yet.".into());
+    }
+    let open = state.assistant.lock().await.open_model().await;
+    if let Some(model) = open {
+        return open_model::chat(&state.http, &model?, request, |progress| {
+            let _ = on_progress.send(progress);
+        })
+        .await;
     }
     let path = claude::find().ok_or("Claude Code isn't installed on this computer.")?;
     let dir = app
@@ -296,6 +334,63 @@ async fn claude_chat(
         let _ = on_progress.send(progress);
     })
     .await
+}
+
+/// The model the chat uses on this computer, for the launcher.
+#[tauri::command]
+async fn assistant_settings(
+    state: tauri::State<'_, Arc<AppState>>,
+) -> CommandResult<assistant::Settings> {
+    Ok(state.assistant.lock().await.get())
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AssistantSet {
+    settings: assistant::Settings,
+    /// The open model answered ("qwen3:14b at localhost:11434"), or why not: saved either way.
+    checked: Result<String, String>,
+}
+
+/// The launcher picks the model: Claude Code, or an open model (saved, then checked). Servers' windows hear so.
+#[tauri::command]
+async fn set_assistant(
+    app: AppHandle,
+    state: tauri::State<'_, Arc<AppState>>,
+    kind: assistant::Kind,
+    base_url: Option<String>,
+    model: Option<String>,
+    api_key: Option<String>,
+) -> CommandResult<AssistantSet> {
+    let (settings, open) = {
+        let mut store = state.assistant.lock().await;
+        let settings = store
+            .set(
+                kind,
+                base_url.as_deref(),
+                model.as_deref(),
+                api_key.as_deref(),
+            )
+            .await?;
+        (settings, store.open_model().await)
+    };
+    let checked = match open {
+        None => claude::find()
+            .ok_or_else(|| "Claude Code isn't installed on this computer.".to_owned())
+            .map(|p| p.display().to_string()),
+        Some(model) => match model {
+            Ok(model) => open_model::check(&state.http, &model).await,
+            Err(e) => Err(e),
+        },
+    };
+    for server in state.servers.lock().await.list() {
+        let _ = app.emit_to(
+            server.label().as_str(),
+            "pinmeld://claude-changed",
+            server.claude,
+        );
+    }
+    Ok(AssistantSet { settings, checked })
 }
 
 #[tauri::command]
@@ -405,7 +500,9 @@ pub fn run() {
             claude_request,
             take_claude_request,
             set_claude,
-            claude_chat
+            claude_chat,
+            assistant_settings,
+            set_assistant
         ])
         .setup(|app| {
             let http = reqwest::Client::builder()
@@ -417,6 +514,9 @@ pub fn run() {
             let state = Arc::new(AppState {
                 servers: Mutex::new(ServerStore::load(
                     paths.app_config_dir()?.join("servers.json"),
+                )),
+                assistant: Mutex::new(assistant::AssistantStore::load(
+                    paths.app_config_dir()?.join("assistant.json"),
                 )),
                 auth: Arc::new(auth::Auth::new(http.clone())),
                 cache: Arc::new(cache::AssetCache::new(

@@ -33,6 +33,9 @@ public sealed class InstanceSetting
     /// <summary>The first-run setup guide, as JSON (<c>{"state":"dismissed","step":"email"}</c>). Missing: never opened.</summary>
     public const string Setup = "setup";
 
+    /// <summary>The server's AI model, as JSON (<c>{"enabled":true,"baseUrl":…,"model":…,"protectedApiKey":…}</c>). Missing: the server's configuration.</summary>
+    public const string Assistant = "assistant";
+
     public required string Key { get; init; }
 
     public required string Value { get; set; }

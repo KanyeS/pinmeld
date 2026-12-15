@@ -8,7 +8,7 @@ import hostSource from "@claude-plugin/improve/pinmeld-claude-host.mjs?raw";
  *  - macOS: a .command in a .zip (a downloaded file loses its permission to run; a zip keeps it),
  *  - Windows: a .cmd,
  *  - Linux: a .sh, run with `sh` (file managers don't run downloaded scripts).
- * They need Node.js and Claude Code; they say so if either is missing. Unit-tested: test/helper-installers.test.ts.
+ * They need Node.js; without Claude Code the helper works only with an open model, and they say so. Unit-tested: test/helper-installers.test.ts.
  */
 
 export type InstallerOs = "mac" | "win" | "linux";

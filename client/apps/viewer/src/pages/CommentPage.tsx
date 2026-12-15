@@ -1,5 +1,5 @@
 import type { AnnotationContextResponse, AnnotationDetailResponse, AuthorSummary } from "@pinmeld/api";
-import { isDesktop, publicOrigin } from "@pinmeld/docs/host";
+import { publicOrigin } from "@pinmeld/docs/host";
 import { commentParts, openOnPageUrl } from "@pinmeld/overlay";
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
@@ -7,7 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, FileText, MessageSquare, Sparkles } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { useMe } from "@/App";
-import { askClaudeAbout } from "@/claude/desktop-chat";
+import { useAssistantName } from "@/claude/ClaudePanel";
+import { askClaudeAbout, chatOffered } from "@/claude/desktop-chat";
 import { CreateIssueButton } from "@/components/CreateIssue";
 import { IssueChips, IssueCommentItem } from "@/components/Issues";
 import { ErrorText, Loading, Page } from "@/components/Layout";
@@ -239,12 +240,18 @@ function safePath(url: string): string {
   }
 }
 
-/** In the desktop app: brings this thread into the Claude panel. */
+/** Where there's a model to chat with (the desktop app's, or the server's): brings this thread into the AI panel. */
 function AskClaude({ comment }: { comment: AnnotationDetailResponse }) {
-  if (!isDesktop()) return null;
+  const { me } = useMe();
+  if (!chatOffered(me.features.assistant)) return null;
+  return <AskButton comment={comment} />;
+}
+
+function AskButton({ comment }: { comment: AnnotationDetailResponse }) {
+  const name = useAssistantName();
   return (
     <Button variant="outline" onClick={() => void askClaudeAbout(comment)}>
-      <Sparkles /> Ask Claude
+      <Sparkles /> Ask {name}
     </Button>
   );
 }

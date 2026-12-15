@@ -45,6 +45,7 @@
     <EmbeddedResource Include="Demo/Samples/*" LogicalName="Pinmeld.Api.Demo.Samples.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Demo/Guide/*.md" LogicalName="Pinmeld.Api.Demo.Guide.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Features/Mcp/DocSyntax.md" LogicalName="Pinmeld.Api.Mcp.DocSyntax.md" />
+    <EmbeddedResource Include="Features/Assistant/*.txt" LogicalName="Pinmeld.Api.Assistant.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Demo/Guide/images/*" LogicalName="Pinmeld.Api.Demo.Guide.images.%(Filename)%(Extension)" />
   </ItemGroup>
 

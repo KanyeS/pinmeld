@@ -180,10 +180,41 @@ button.link.danger {
   min-width: 0;
 }
 .header .tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 8px;
+}
+.header .tab:not(.active) {
+  padding: 3px 6px;
+}
+.header .tab svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+/* The open tab shows its name instead of its icon (there's no room for both beside the panel's icons). */
+.header .tab.active svg {
+  display: none;
+}
+/* Only the open tab's name shows; the rest stay readable to screen readers (and in their tooltips). */
+.header .tab:not(.active) .tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
+}
+/* A very long model name still gives way, rather than pushing the icons out of the panel. */
+.header .tab.active .tab-label {
+  min-width: 0;
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 0;
+  white-space: nowrap;
 }
 .actions {
   display: flex;
@@ -193,7 +224,7 @@ button.link.danger {
   flex: none;
 }
 .actions .icon.svg {
-  padding: 4px 5px;
+  padding: 4px;
   border-width: 0;
 }
 .corner-pin {

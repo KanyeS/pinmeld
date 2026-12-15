@@ -65,12 +65,21 @@ public sealed record AnnotationResponse(
 /// <summary>A reply in a comment's thread, oldest first.</summary>
 public sealed record ReplyResponse(Guid Id, string Body, AuthorSummary Author, DateTime CreatedAt, DateTime UpdatedAt, int Version, bool CanEdit, bool CanDelete)
 {
-    /// <summary>The app that wrote the reply for its author ("Claude", "Claude Code"), shown as "via …"; empty if they wrote it themselves.</summary>
+    /// <summary>The app or AI model that wrote the reply for its author ("Claude Code", "Claude", "Qwen3"), shown as "via …"; empty if they wrote it themselves.</summary>
     public string Via { get; init; } = "";
 }
 
-/// <param name="Via">"Claude" when Claude drafted the reply in the extension's chat and the author posted it; nothing else is accepted.</param>
-public sealed record CreateReplyRequest([property: Required, StringLength(10_000)] string? Body, [property: AllowedValues(null, "", "Claude")] string? Via = null);
+/// <param name="Via">
+/// The AI model that drafted the reply in a chat, which the author then posted: "Claude", or an open model's short name
+/// ("Qwen3", "Llama-3.3-70B"). A model's name only: letters, digits and <c>. _ + -</c>, no spaces, at most 40 characters.
+/// </param>
+public sealed record CreateReplyRequest(
+    [property: Required, StringLength(10_000)] string? Body,
+    [property: RegularExpression(CreateReplyRequest.ViaPattern, ErrorMessage = "Name the model that drafted it, such as Claude or Qwen3."), StringLength(40)] string? Via = null)
+{
+    /// <summary>What a model's name in <see cref="Via"/> may look like.</summary>
+    public const string ViaPattern = "^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$";
+}
 
 public sealed record UpdateReplyRequest([property: Range(1, int.MaxValue)] int Version, [property: Required, StringLength(10_000)] string? Body);
 

@@ -32,6 +32,71 @@ pub struct ChatRequest {
     /// Claude Code's session, to continue a conversation.
     #[serde(default)]
     pub session_id: Option<String>,
+    /// The turns before this one, oldest first: what an open model is given each time, and what Claude Code starts
+    /// from when it can't resume a session (a chat begun with another model).
+    #[serde(default)]
+    pub history: Vec<Turn>,
+}
+
+/// An earlier turn: what the person said (and attached), or the answer.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Turn {
+    pub role: Role,
+    pub text: String,
+    #[serde(default)]
+    pub context: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    User,
+    Assistant,
+}
+
+/// The most of a chat's earlier turns passed on, in characters: the newest are kept.
+const MAX_HISTORY: usize = 100_000;
+
+/// The newest earlier turns that fit in MAX_HISTORY, without an answer at the start whose question didn't fit (some
+/// APIs refuse a conversation the assistant begins).
+pub fn history_of(turns: &[Turn]) -> Vec<Turn> {
+    let mut kept = Vec::new();
+    let mut size = 0;
+    for turn in turns.iter().rev() {
+        size +=
+            turn.text.chars().count() + turn.context.as_deref().map_or(0, |c| c.chars().count());
+        if size > MAX_HISTORY {
+            break;
+        }
+        kept.push(turn.clone());
+    }
+    kept.reverse();
+    let first_question = kept
+        .iter()
+        .position(|t| t.role == Role::User)
+        .unwrap_or(kept.len());
+    kept.split_off(first_question)
+}
+
+/// The first message to Claude Code of a chat that began elsewhere: the earlier turns as a transcript, then this turn
+/// (as the helper writes it).
+pub fn prompt_with_history(message: &str, context: Option<&str>, history: &[Turn]) -> String {
+    if history.is_empty() {
+        return prompt(message, context);
+    }
+    let said: Vec<String> = history
+        .iter()
+        .map(|t| match t.role {
+            Role::User => prompt(&t.text, t.context.as_deref()),
+            Role::Assistant => format!("<answer>\n{}\n</answer>", t.text),
+        })
+        .collect();
+    format!(
+        "<earlier_conversation>\n{}\n</earlier_conversation>\n{}",
+        said.join("\n"),
+        prompt(message, context)
+    )
 }
 
 /// What the viewer hears while Claude answers.
@@ -121,7 +186,7 @@ pub fn is_session_id(id: &str) -> bool {
             .all(|p| p.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
-fn new_session_id() -> String {
+pub fn new_session_id() -> String {
     let mut b: [u8; 16] = rand::random();
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
@@ -289,7 +354,15 @@ pub async fn chat(
         }
     })?;
 
-    let input = prompt(message, request.context.as_deref());
+    let input = if resume.is_some() {
+        prompt(message, request.context.as_deref())
+    } else {
+        prompt_with_history(
+            message,
+            request.context.as_deref(),
+            &history_of(&request.history),
+        )
+    };
     let mut stdin = child.stdin.take().ok_or("Couldn't talk to Claude Code.")?;
     let stdout = child.stdout.take().ok_or("Couldn't talk to Claude Code.")?;
     let mut stderr = child.stderr.take().ok_or("Couldn't talk to Claude Code.")?;
@@ -366,6 +439,33 @@ mod tests {
     }
 
     #[test]
+    fn picks_up_a_chat_begun_elsewhere_from_its_history() {
+        let turn = |role, text: &str, context: Option<&str>| Turn {
+            role,
+            text: text.into(),
+            context: context.map(str::to_owned),
+        };
+        let history = vec![
+            turn(Role::User, "Hi", Some("<page/>")),
+            turn(Role::Assistant, "Hello.", None),
+        ];
+        assert_eq!(
+            prompt_with_history("Go on", None, &history),
+            "<earlier_conversation>\n<attached>\n<page/>\n</attached>\n<message>\nHi\n</message>\n<answer>\nHello.\n</answer>\n</earlier_conversation>\n<message>\nGo on\n</message>"
+        );
+        // Too much: the newest that fit, never beginning with an answer.
+        let big = "x".repeat(60_000);
+        let long = vec![
+            turn(Role::User, "first", Some(&big)),
+            turn(Role::Assistant, "a", None),
+            turn(Role::User, "second", Some(&big[..50_000])),
+            turn(Role::Assistant, "b", None),
+        ];
+        let kept: Vec<String> = history_of(&long).into_iter().map(|t| t.text).collect();
+        assert_eq!(kept, vec!["second", "b"]);
+    }
+
+    #[test]
     fn reads_progress_from_the_stream() {
         let line = |delta: &str| {
             format!(
@@ -436,6 +536,7 @@ mod tests {
             message: "Hello".into(),
             context: None,
             session_id: None,
+            history: vec![],
         };
         let reply = chat(&fake, "sonnet", &chats, request, |p| {
             heard.lock().unwrap().push(p)

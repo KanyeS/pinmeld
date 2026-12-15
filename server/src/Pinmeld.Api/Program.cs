@@ -70,6 +70,7 @@ try
     Pinmeld.Api.Features.Docs.LinkPreviewer.Configure(builder.Services);
     Pinmeld.Api.Features.Docs.FeedReader.Configure(builder.Services);
     builder.Services.AddPinmeldDataSources(builder.Configuration);
+    Pinmeld.Api.Features.Assistant.AssistantSetup.AddPinmeldAssistant(builder.Services);
     Pinmeld.Api.Features.Diagrams.DiagramService.Configure(builder.Services, builder.Configuration);
     builder.Services.AddValidation();
     builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -102,6 +103,7 @@ try
     Pinmeld.Api.Features.Updates.UpdateEndpoints.MapUpdaterEndpoints(app);
     Pinmeld.Api.Demo.DemoSetup.MapDemoEndpoints(app);
     app.MapAnnotationEndpoints();
+    Pinmeld.Api.Features.Assistant.AssistantEndpoints.MapAssistantEndpoints(app);
     app.MapContextEndpoints();
     app.MapPublicMediaEndpoints();
     app.MapMediaEndpoints();

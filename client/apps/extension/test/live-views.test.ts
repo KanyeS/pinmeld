@@ -78,7 +78,7 @@ describe("launcher", () => {
 describe("header", () => {
   const options = (overrides: Partial<HeaderOptions> = {}): HeaderOptions => ({
     view: "comments",
-    claudeTab: false,
+    claudeTab: null,
     docked: false,
     onDock: vi.fn(),
     busy: false,
@@ -831,7 +831,7 @@ describe("the comments section", () => {
 describe("header: Claude and docking", () => {
   const base = (overrides: Partial<HeaderOptions> = {}): HeaderOptions => ({
     view: "comments",
-    claudeTab: false,
+    claudeTab: null,
     docked: false,
     onDock: vi.fn(),
     busy: false,
@@ -854,10 +854,15 @@ describe("header: Claude and docking", () => {
   it("offers the Claude tab only when Claude is", () => {
     expect(texts(mountOne(header(base())), ".tab")).toEqual(["Comments", "Activity"]);
     const onView = vi.fn();
-    const bar = mountOne(header(base({ claudeTab: true, onView })));
+    const bar = mountOne(header(base({ claudeTab: "Claude", onView })));
     expect(texts(bar, ".tab")).toEqual(["Comments", "Activity", "Claude"]);
     clickButton(bar, "Claude");
     expect(onView).toHaveBeenCalledWith("claude");
+  });
+
+  it("names the tab after the model picked", () => {
+    const bar = mountOne(header(base({ claudeTab: "Qwen3" })));
+    expect(texts(bar, ".tab")).toEqual(["Comments", "Activity", "Qwen3"]);
   });
 
   it("docks and floats, and a docked panel can't be dragged", () => {
