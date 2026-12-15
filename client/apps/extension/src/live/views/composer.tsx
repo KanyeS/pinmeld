@@ -20,24 +20,39 @@ export interface ToolbarOptions {
   drafting: boolean;
   /** Tools this server doesn't allow (a demo server has no freehand drawing). */
   hiddenTools?: readonly Tool[];
+  /** Offer the user's vault in the menu: they have no product there yet. Picking it makes one (onVault). */
+  offerVault?: boolean;
   onTarget(projectId: string): void;
+  onVault?(): void;
   onTool(tool: Tool): void;
   onColor(color: string): void;
 }
+
+/** The menu entry for the user's vault before it has a product (not a product id). */
+export const VAULT_OPTION = "vault";
 
 /** "New comments go to …" (a menu when there's a choice), the tools, the colours, and what to do next. */
 export function toolbar(o: ToolbarOptions): ComponentChild {
   return (
     <>
-      {o.commentable.length > 1 ? (
+      {o.commentable.length > 1 || o.offerVault ? (
         <label className="target">
           New comments go to
-          <select value={o.target.id} onChange={(e) => o.onTarget((e.currentTarget as HTMLSelectElement).value)}>
+          <select
+            value={o.target.id}
+            onChange={(e) => {
+              const select = e.currentTarget as HTMLSelectElement;
+              if (select.value !== VAULT_OPTION) return o.onTarget(select.value);
+              select.value = o.target.id; // stays on the current product until the vault's is ready
+              o.onVault?.();
+            }}
+          >
             {o.commentable.map((p) => (
               <option key={p.id} value={p.id}>
                 {organizationLabel(p)} / {p.name}
               </option>
             ))}
+            {o.offerVault && <option value={VAULT_OPTION}>My vault (only you)</option>}
           </select>
         </label>
       ) : (

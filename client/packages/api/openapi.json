@@ -5549,6 +5549,26 @@
         }
       }
     },
+    "/api/live/vault": {
+      "post": {
+        "tags": [
+          "Live"
+        ],
+        "summary": "A product in your vault for live comments only you see: opens the vault and makes the product the first time",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveProjectResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/live/pages": {
       "get": {
         "tags": [

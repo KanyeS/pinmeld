@@ -274,6 +274,11 @@ const HANDLERS: Handlers = {
     await chrome.storage.local.set({ lastLiveProjectId: projectId });
     return created;
   },
+  "live.vault": async () => {
+    const product = await api.post("/api/live/vault");
+    projects.clear(); // so the next page lists it
+    return product;
+  },
   "live.features": async (r) =>
     (await api.get("/api/projects/{projectId}/features", { params: { path: { projectId: r.projectId } } })).map(
       (f) => ({ id: f.id, name: f.name }),

@@ -90,6 +90,8 @@ export type LiveRequest =
       featureId?: string;
     }
   | { type: "live.features"; projectId: string }
+  /** A product in the user's vault, for comments only they see: made (with the vault) the first time. */
+  | { type: "live.vault" }
   | { type: "live.update"; id: string; version: number; status?: "Open" | "Resolved"; body?: string }
   | { type: "live.delete"; id: string; version: number }
   | { type: "live.activity"; thisSite: boolean; kind?: ActivityItem["kind"]; before?: string }

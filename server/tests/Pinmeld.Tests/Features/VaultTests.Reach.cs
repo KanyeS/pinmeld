@@ -212,3 +212,33 @@ public sealed partial class VaultTests
         _ = roadmap;
     }
 }
+
+public sealed record VaultLiveProductDto(Guid Id, string Name, Guid OrganizationId, bool CanComment, bool InVault);
+
+public sealed partial class VaultTests
+{
+    [Fact]
+    public async Task Live_comments_can_go_to_the_vault_which_is_made_with_a_product_the_first_time()
+    {
+        var admin = await factory.SignInAsAdminAsync();
+        var org = await Scenario.CreateOrganizationAsync(admin);
+        var (client, _) = await Scenario.AddMemberAsync(factory, admin, org.Id, "Commenter");
+        using var _a = admin;
+        using var _c = client;
+
+        using var first = await client.PostJsonAsync("/api/live/vault", new { });
+        var product = await first.ReadAsync<VaultLiveProductDto>(HttpStatusCode.OK);
+        Assert.True(product.InVault);
+        Assert.True(product.CanComment);
+        Assert.Equal("My comments", product.Name);
+
+        // Asked again: the same product, not another one.
+        using var again = await client.PostJsonAsync("/api/live/vault", new { });
+        Assert.Equal(product.Id, (await again.ReadAsync<VaultLiveProductDto>(HttpStatusCode.OK)).Id);
+
+        var vault = await OpenVaultAsync(client);
+        Assert.Equal(vault.Id, product.OrganizationId);
+        var projects = await GetAsync<List<VaultLiveProductDto>>(client, "/api/live/projects");
+        Assert.True(Assert.Single(projects, p => p.InVault).Id == product.Id);
+    }
+}

@@ -705,18 +705,28 @@ export class LiveSession {
       tool: this.#tool,
       color: this.#color,
       drafting: this.#draft !== null,
-      onTarget: (projectId) => {
-        this.#target = this.#projects.get(projectId) ?? this.#target;
-        // Not among the products shown: add it, so what's written there stays in view.
-        if (!this.#site.shows(projectId)) this.#setFilter([...this.#site.ids, projectId]);
-        else this.#render();
-      },
+      offerVault: !this.#init.features.demo?.limited && !this.#init.projects.some((p) => p.inVault && p.canComment),
+      onTarget: (projectId) => this.#setTarget(projectId),
+      onVault: () =>
+        void this.#mutate(async () => {
+          const product = await call<LiveProject>({ type: "live.vault" });
+          if (!this.#projects.has(product.id)) this.#init.projects.push(product);
+          this.#projects.set(product.id, product);
+          this.#setTarget(product.id);
+        }),
       onTool: (tool) => this.#setTool(tool),
       onColor: (color) => {
         this.#color = color;
         this.#setTool(this.#tool);
       },
     });
+  }
+
+  /** New comments go to this product; it's added to the products shown, so what's written there stays in view. */
+  #setTarget(projectId: string): void {
+    this.#target = this.#projects.get(projectId) ?? this.#target;
+    if (!this.#site.shows(projectId)) this.#setFilter([...this.#site.ids, projectId]);
+    else this.#render();
   }
 
   #setEditing(editing: { id: string; draft: TextDraft } | null): void {
