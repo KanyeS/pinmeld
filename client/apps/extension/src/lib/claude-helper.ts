@@ -1,5 +1,13 @@
-import type { ChatProgress, ChatReply, ChatRequest } from "@pinmeld/claude";
-import { getSettings } from "./settings";
+import {
+  assistantName,
+  type ChatProgress,
+  type ChatReply,
+  type ChatRequest,
+  serverChat,
+  serverImprove,
+} from "@pinmeld/claude";
+import { api, serverPost } from "./api";
+import { type AssistantKind, getSettings, type OpenModel, type Settings } from "./settings";
 
 /**
  * The local Claude helper (claude-plugin/improve): a native messaging host that rewrites comment drafts with the Claude Code CLI
@@ -100,13 +108,116 @@ export function capPage(page: PageForImprove | undefined): PageForImprove | unde
   };
 }
 
-export type HelperStatus =
-  | { enabled: boolean; permission: boolean; ready: true; claude: string }
-  | { enabled: boolean; permission: boolean; ready: false; error: string | null };
+/**
+ * kind and name: the model picked (Settings) and what it's called where people see it ("Claude", "Qwen3"); openModel:
+ * the open model's saved settings, for the popup's form; serverModel: the Pinmeld server's own model, if it has one.
+ */
+export type HelperStatus = {
+  enabled: boolean;
+  permission: boolean;
+  kind: AssistantKind;
+  name: string;
+  openModel: OpenModel | null;
+  serverModel: ServerModel | null;
+} & ({ ready: true; claude: string } | { ready: false; error: string | null });
 
 type HostReply =
   | { ok: true; text?: string; usage?: ImproveUsage; version?: string; claude?: string; sessionId?: string }
   | { ok: false; error: string };
+
+/** The helper's version that first knew open models; older ones would quietly use Claude Code instead. */
+const OPEN_MODELS_VERSION = 4;
+const UPDATE_HELPER =
+  "Your Pinmeld helper is out of date. Update it with: claude plugin update pinmeld@pinmeld, or download the installer again (popup → Settings).";
+
+/** The model as the helper takes it: nothing for Claude Code (its default), the open model's settings otherwise. */
+export function providerFor(settings: Pick<Settings, "assistant" | "openModel">): object | undefined {
+  if (settings.assistant !== "open") return undefined;
+  const open: OpenModel = settings.openModel ?? { baseUrl: "", model: "", apiKey: "" };
+  return { kind: "open", baseUrl: open.baseUrl, model: open.model, ...(open.apiKey ? { apiKey: open.apiKey } : {}) };
+}
+
+/**
+ * The settings for a model picked in the popup, checked: an unknown kind is Claude Code, and an open model's fields are
+ * trimmed and capped (the helper checks the address itself, and says what's wrong with it). Without `openModel` the
+ * one already saved stays.
+ */
+export function assistantSettings(
+  kind: unknown,
+  openModel: Partial<OpenModel> | undefined,
+  current: Pick<Settings, "openModel">,
+): Pick<Settings, "assistant" | "openModel"> {
+  const assistant: AssistantKind = kind === "open" || kind === "server" ? kind : "claude";
+  const field = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+  return {
+    assistant,
+    openModel: openModel
+      ? {
+          baseUrl: field(openModel.baseUrl, 500),
+          model: field(openModel.model, 200),
+          apiKey: field(openModel.apiKey, 500),
+        }
+      : current.openModel,
+  };
+}
+
+/** The picked model as the panel shows it: its name ("Claude", "Qwen3") and where it runs. */
+export interface AssistantLabel {
+  name: string;
+  where: string;
+}
+
+export function labelFor(
+  settings: Pick<Settings, "assistant" | "openModel" | "serverUrl">,
+  server?: ServerModel | null,
+): AssistantLabel {
+  if (settings.assistant === "server") {
+    let host = "";
+    try {
+      host = new URL(settings.serverUrl ?? "").host;
+    } catch {
+      // not signed in
+    }
+    return {
+      name: nameFor(settings, server),
+      where: `${server?.model ?? "The model"} on ${host || "the Pinmeld server"}`,
+    };
+  }
+  if (settings.assistant === "open") {
+    let host = "";
+    try {
+      host = new URL(settings.openModel?.baseUrl ?? "").host;
+    } catch {
+      // not set yet
+    }
+    const model = settings.openModel?.model || "Open model";
+    return { name: nameFor(settings), where: host ? `${model} at ${host}` : model };
+  }
+  return { name: "Claude", where: "Claude Code on this computer" };
+}
+
+/** The Pinmeld server's own model (an administrator set it up), as /api/features names it. */
+export interface ServerModel {
+  name: string;
+  model: string;
+}
+
+let serverModelCache: { at: number; value: ServerModel | null } | null = null;
+
+/** The server's model, if it has one (checked at most once a minute). */
+export async function serverModel(fresh = false): Promise<ServerModel | null> {
+  if (fresh || !serverModelCache || Date.now() - serverModelCache.at > 60_000) {
+    const features = await api.get("/api/features");
+    serverModelCache = { at: Date.now(), value: features.assistant ?? null };
+  }
+  return serverModelCache.value;
+}
+
+/** What the picked model is called where people see it. */
+export function nameFor(settings: Pick<Settings, "assistant" | "openModel">, server?: ServerModel | null): string {
+  if (settings.assistant === "server") return server?.name ?? "The server's model";
+  return settings.assistant === "open" ? assistantName(settings.openModel?.model) : "Claude";
+}
 
 async function hasPermission(): Promise<boolean> {
   return chrome.permissions.contains(NATIVE_MESSAGING);
@@ -115,15 +226,15 @@ async function hasPermission(): Promise<boolean> {
 /** Sends one message to the helper. Without the permission, chrome.runtime.sendNativeMessage doesn't exist. */
 async function sendToHost(message: object, timeoutMs: number): Promise<HostReply> {
   if (!(await hasPermission()) || !chrome.runtime.sendNativeMessage) {
-    throw new Error("Allow Pinmeld to use the Claude helper first (popup → Settings).");
+    throw new Error("Allow Pinmeld to use its helper first (popup → Settings).");
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("Claude took too long to answer.")), timeoutMs);
+    timer = setTimeout(() => reject(new Error("The model took too long to answer.")), timeoutMs);
   });
   try {
     const reply = (await Promise.race([chrome.runtime.sendNativeMessage(HOST, message), timeout])) as HostReply;
-    if (!reply || typeof reply !== "object") throw new Error("The Claude helper gave no answer.");
+    if (!reply || typeof reply !== "object") throw new Error("Pinmeld's helper gave no answer.");
     return reply;
   } catch (error) {
     throw new Error(friendly(error));
@@ -136,50 +247,86 @@ async function sendToHost(message: object, timeoutMs: number): Promise<HostReply
 function friendly(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/not found|forbidden|exited|failed to start|no such native application/i.test(message))
-    return "The Claude helper isn't set up on this computer yet: see Settings in the Pinmeld popup.";
+    return "Pinmeld's helper isn't set up on this computer yet: see Settings in the Pinmeld popup.";
   return message;
 }
 
-/** Whether the Improve button should show: turned on, allowed, and the helper answered last time. */
+/**
+ * Whether the Improve button and the chat should work: turned on, and the helper answered last time (for Claude Code
+ * and open models), or the server has a model (for the server's).
+ */
 export async function helperEnabled(): Promise<boolean> {
-  const [{ claudeImprove }, permission, stored] = await Promise.all([
-    getSettings(),
-    hasPermission(),
-    chrome.storage.local.get(READY_KEY),
-  ]);
-  return claudeImprove && permission && stored[READY_KEY] === true;
+  const settings = await getSettings();
+  if (!settings.claudeImprove) return false;
+  if (settings.assistant === "server") return (await serverModel().catch(() => null)) !== null;
+  const [permission, stored] = await Promise.all([hasPermission(), chrome.storage.local.get(READY_KEY)]);
+  return permission && stored[READY_KEY] === true;
 }
 
-/** Checks the helper and Claude Code are installed, and remembers the answer. */
+/** Checks the helper and the picked model (Claude Code, or the open model's server) answer, and remembers that. */
 export async function helperStatus(): Promise<HelperStatus> {
-  const [{ claudeImprove: enabled }, permission] = await Promise.all([getSettings(), hasPermission()]);
+  const [settings, permission, server] = await Promise.all([
+    getSettings(),
+    hasPermission(),
+    serverModel(true).catch(() => null),
+  ]);
+  const enabled = settings.claudeImprove;
+  const about = {
+    enabled,
+    permission,
+    kind: settings.assistant,
+    name: nameFor(settings, server),
+    openModel: settings.openModel,
+    serverModel: server,
+  };
+  // The server's model needs no helper, and no permission to reach one.
+  if (settings.assistant === "server") {
+    const ready = enabled && server !== null;
+    await chrome.storage.local.set({ [READY_KEY]: false });
+    return ready
+      ? { ...about, permission: true, ready: true, claude: labelFor(settings, server).where }
+      : {
+          ...about,
+          permission: true,
+          ready: false,
+          error: enabled ? "This server has no AI model any more. Ask an administrator, or pick another model." : null,
+        };
+  }
   if (!enabled || !permission) {
     await chrome.storage.local.set({ [READY_KEY]: false });
     const error = enabled ? "Pinmeld no longer has permission to use the helper. Turn this off and on again." : null;
-    return { enabled, permission, ready: false, error };
+    return { ...about, ready: false, error };
   }
   try {
-    const reply = await sendToHost({ type: "ping" }, PING_TIMEOUT_MS);
+    const provider = providerFor(settings);
+    const reply = await sendToHost({ type: "ping", ...(provider ? { provider } : {}) }, PING_TIMEOUT_MS);
     if (!reply.ok) throw new Error(reply.error);
+    if (provider && !(Number(reply.version) >= OPEN_MODELS_VERSION)) throw new Error(UPDATE_HELPER);
     await chrome.storage.local.set({ [READY_KEY]: true });
-    return { enabled, permission, ready: true, claude: reply.claude ?? "" };
+    return { ...about, ready: true, claude: reply.claude ?? "" };
   } catch (error) {
     await chrome.storage.local.set({ [READY_KEY]: false });
-    return { enabled, permission, ready: false, error: error instanceof Error ? error.message : String(error) };
+    return { ...about, ready: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
-/** Asks Claude to rewrite a comment draft; resolves with the new text and what it used. */
+/** Asks the model to rewrite a comment draft; resolves with the new text and what it used. */
 export async function improveDraft(request: ImproveRequest): Promise<Improved> {
-  if (!(await helperEnabled())) throw new Error("Improving comments with Claude is turned off (popup → Settings).");
+  if (!(await helperEnabled())) throw new Error("Improving comments is turned off (popup → Settings).");
   const text = request.text.slice(0, MAX_IMPROVE_TEXT);
   if (!text.trim()) throw new Error("Write something first.");
+  const settings = await getSettings();
+  if (settings.assistant === "server") {
+    const improved = await serverImprove(serverPost, { text, url: request.url, page: capPage(request.page) });
+    return { text: improved.text, usage: improved.usage };
+  }
+  const provider = providerFor(settings);
   const reply = await sendToHost(
-    { type: "improve", text, url: request.url, page: capPage(request.page) },
+    { type: "improve", text, url: request.url, page: capPage(request.page), ...(provider ? { provider } : {}) },
     IMPROVE_TIMEOUT_MS,
   );
   if (!reply.ok) throw new Error(reply.error);
-  if (!reply.text) throw new Error("Claude returned an empty comment.");
+  if (!reply.text) throw new Error("The model returned an empty comment.");
   return { text: reply.text, usage: reply.usage ?? null };
 }
 
@@ -197,10 +344,12 @@ export async function chatWithClaude(
   onProgress: (progress: ChatProgress) => void = () => undefined,
 ): Promise<ChatReply> {
   if (!(await helperEnabled()))
-    throw new Error("Claude is turned off: turn it on in the Pinmeld popup, under Settings.");
+    throw new Error("The assistant is turned off: turn it on in the Pinmeld popup, under Settings.");
+  if ((await getSettings()).assistant === "server") return serverChat(serverPost, request, onProgress);
   if (!(await hasPermission()) || !chrome.runtime.connectNative) {
-    throw new Error("Allow Pinmeld to use the Claude helper first (popup → Settings).");
+    throw new Error("Allow Pinmeld to use its helper first (popup → Settings).");
   }
+  const provider = providerFor(await getSettings());
   const reply = await new Promise<HostReply>((resolve, reject) => {
     const port = chrome.runtime.connectNative(HOST);
     let settled = false;
@@ -212,7 +361,7 @@ export async function chatWithClaude(
       if (error) reject(new Error(friendly(error)));
       else resolve(value as HostReply);
     };
-    const timer = setTimeout(() => finish(new Error("Claude took too long to answer.")), CHAT_TIMEOUT_MS);
+    const timer = setTimeout(() => finish(new Error("The model took too long to answer.")), CHAT_TIMEOUT_MS);
     port.onMessage.addListener((message: unknown) => {
       const m = message as { type?: string; text?: unknown; ok?: unknown } | null;
       if (m?.type === "thinking") onProgress({ type: "thinking" });
@@ -220,7 +369,7 @@ export async function chatWithClaude(
       else if (m && typeof m.ok === "boolean") finish(null, m as HostReply);
     });
     port.onDisconnect.addListener(() =>
-      finish(new Error(chrome.runtime.lastError?.message || "The Claude helper stopped without answering.")),
+      finish(new Error(chrome.runtime.lastError?.message || "Pinmeld's helper stopped without answering.")),
     );
     port.postMessage({
       type: "chat",
@@ -228,14 +377,15 @@ export async function chatWithClaude(
       message: request.message,
       ...(request.sessionId ? { sessionId: request.sessionId } : {}),
       ...(request.context ? { context: request.context.slice(0, MAX_CHAT_CONTEXT) } : {}),
+      ...(request.history?.length ? { history: request.history } : {}),
+      ...(provider ? { provider } : {}),
     });
   });
   if (!reply.ok) {
     // Helpers from before the chat answer every new request so.
-    if (reply.error === "Unknown request.")
-      throw new Error("Your Claude helper is out of date. Update it with: claude plugin update pinmeld@pinmeld");
+    if (reply.error === "Unknown request.") throw new Error(UPDATE_HELPER);
     throw new Error(reply.error);
   }
-  if (!reply.text || !reply.sessionId) throw new Error("Claude gave an empty answer.");
+  if (!reply.text || !reply.sessionId) throw new Error("The model gave an empty answer.");
   return { text: reply.text, sessionId: reply.sessionId, usage: reply.usage ?? null };
 }

@@ -124,13 +124,14 @@ function write(file, content, mode) {
 
 const shellQuote = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
 
+/** claude: where Claude Code is, or null without it (the helper then works only with open models). */
 function shellWrapper(claude, script) {
-  const path = [...new Set([dirname(process.execPath), dirname(claude), "/usr/local/bin", "/usr/bin", "/bin"])];
+  const dirs = [dirname(process.execPath), ...(claude ? [dirname(claude)] : []), "/usr/local/bin", "/usr/bin", "/bin"];
+  const path = [...new Set(dirs)];
   return `#!/bin/sh
 # Pinmeld's local Claude helper, started by the browser. Written by install.cjs; run it again to update.
 export PATH=${shellQuote(path.join(":"))}
-export PINMELD_CLAUDE=${shellQuote(claude)}
-exec ${shellQuote(process.execPath)} ${shellQuote(script)} "$@"
+${claude ? `export PINMELD_CLAUDE=${shellQuote(claude)}\n` : ""}exec ${shellQuote(process.execPath)} ${shellQuote(script)} "$@"
 `;
 }
 
@@ -139,21 +140,22 @@ function batchWrapper(claude, script) {
   return [
     "@echo off",
     "rem Pinmeld's local Claude helper, started by the browser. Written by install.cjs; run it again to update.",
-    `set "PATH=${dirname(process.execPath)};${dirname(claude)};%PATH%"`,
-    `set "PINMELD_CLAUDE=${claude}"`,
+    `set "PATH=${dirname(process.execPath)};${claude ? `${dirname(claude)};` : ""}%PATH%"`,
+    ...(claude ? [`set "PINMELD_CLAUDE=${claude}"`] : []),
     `"${process.execPath}" "${script}" %*`,
     "",
   ].join("\r\n");
 }
 
 function install() {
+  // Without Claude Code it still installs: it works with an open model (Ollama and the like) until Claude Code is
+  // installed and this is run again.
   const claude = which("claude");
   if (!claude) {
-    console.error(
-      "Couldn't find Claude Code. Install it and sign in first (https://claude.com/claude-code), then run this again.",
+    say(
+      "Claude Code isn't installed, so the helper will only work with an open model (set in Pinmeld's settings).\n" +
+        "To use Claude, install Claude Code and sign in (https://claude.com/claude-code), then run this again.\n",
     );
-    process.exitCode = 1;
-    return;
   }
   const dir = installDir();
   fs.mkdirSync(dir, { recursive: true });
@@ -167,7 +169,7 @@ function install() {
     `${JSON.stringify(
       {
         name: HOST_NAME,
-        description: "Pinmeld: improve comments with the Claude Code CLI on this computer",
+        description: "Pinmeld: comments and chat with Claude Code or an open model on this computer",
         path: wrapper,
         type: "stdio",
         ...who,
@@ -204,8 +206,8 @@ function install() {
       say(`Registered for Firefox (${firefox.hosts})`);
     }
   }
-  say(`\nInstalled. It uses ${claude} with ${process.execPath}.`);
-  say('In the Pinmeld popup, open Settings and turn on "Improve comments with Claude".');
+  say(`\nInstalled. It uses ${claude ?? "an open model"} with ${process.execPath}.`);
+  say("In the Pinmeld popup, open Settings and turn on the AI assistant.");
 }
 
 function uninstall() {

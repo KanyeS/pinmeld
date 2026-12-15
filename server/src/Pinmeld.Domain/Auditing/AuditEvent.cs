@@ -80,4 +80,5 @@ public static class AuditActions
     public const string DocThemeChanged = "org.doc_theme_changed";
     public const string UpdatesChanged = "updates.changed";
     public const string UpdateRequested = "updates.install_requested";
+    public const string AssistantChanged = "assistant.changed";
 }

@@ -42,6 +42,10 @@ public sealed partial class ReviewClientTests(PinmeldApiFactory factory)
         Assert.Equal(me.Id, (await (await api.GetAsync(Me)).ReadAsync<MeDto>()).Id);
         Assert.False(string.IsNullOrEmpty(tokens.RefreshToken));
 
+        // Apps people connect bring their own models: the server's is for the viewer and Pinmeld's own apps.
+        using var assistant = await api.PostAsJsonAsync("/api/assistant/chat", new { message = "Hi" });
+        Assert.Equal(HttpStatusCode.Forbidden, assistant.StatusCode);
+
         // Its tokens are for the API, not for MCP.
         using var mcp = await api.PostAsJsonAsync("/api/mcp", new { jsonrpc = "2.0", id = 1, method = "ping" });
         Assert.True(mcp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized, mcp.StatusCode.ToString());

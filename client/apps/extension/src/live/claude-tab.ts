@@ -1,5 +1,6 @@
 import type { ComponentChild } from "preact";
 import type { LiveInit } from "../lib/live";
+import { type Assistant, assistantOf } from "./assistant";
 import { threadContext, threadLabel } from "./claude-context";
 import type { PageAnnotation, PanelContext } from "./context";
 import { ClaudeView } from "./views/claude";
@@ -16,12 +17,17 @@ export class ClaudeTab {
   constructor(init: LiveInit, ctx: PanelContext) {
     this.#init = init;
     this.#ctx = ctx;
-    this.#view = new ClaudeView({ ctx, enabled: () => this.#enabled });
+    this.#view = new ClaudeView({ ctx, enabled: () => this.#enabled, assistant: () => this.assistant });
   }
 
   /** The helper is on (popup → Settings) and answered last time. */
   get #enabled(): boolean {
     return this.#init.claudeImprove === true;
+  }
+
+  /** The model picked (popup → Settings), which names the tab. */
+  get assistant(): Assistant {
+    return assistantOf(this.#init);
   }
 
   /** The tab is offered: the helper is on, or this browser can set it up and the offer wasn't hidden. */

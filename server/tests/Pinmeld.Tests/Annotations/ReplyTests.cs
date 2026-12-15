@@ -57,19 +57,26 @@ public sealed class ReplyTests(PinmeldApiFactory factory)
     public sealed record ViaThreadPageDto(List<ViaThreadDto> Annotations);
 
     [Fact]
-    public async Task A_reply_Claude_drafted_says_so_and_nothing_else_is_taken_as_via()
+    public async Task A_reply_a_model_drafted_says_which_and_nothing_else_is_taken_as_via()
     {
         var (_, _, _, ana, _, _, url, comment) = await SetUpAsync();
 
         using var drafted = await ana.PostJsonAsync($"/api/annotations/{comment.Id}/replies", new { body = "Reproduced at 375px", via = "Claude" });
         Assert.Equal("Claude", (await drafted.ReadAsync<ViaReplyDto>(HttpStatusCode.Created)).Via);
-        await ana.PostJsonAsync($"/api/annotations/{comment.Id}/replies", new { body = "Spoofed", via = "The CEO" }).ExpectAsync(HttpStatusCode.BadRequest);
+        using var open = await ana.PostJsonAsync($"/api/annotations/{comment.Id}/replies", new { body = "Likely the CSS", via = "Llama-3.3-70B" });
+        Assert.Equal("Llama-3.3-70B", (await open.ReadAsync<ViaReplyDto>(HttpStatusCode.Created)).Via);
+        // Names, not sentences: nothing a person might take for someone, and not the review helper's "Claude Code".
+        foreach (var spoof in new[] { "The CEO", "Claude Code", "<b>x</b>", "-x", new string('a', 41) })
+        {
+            await ana.PostJsonAsync($"/api/annotations/{comment.Id}/replies", new { body = "Spoofed", via = spoof }).ExpectAsync(HttpStatusCode.BadRequest);
+        }
+
         using var plain = await ana.PostJsonAsync($"/api/annotations/{comment.Id}/replies", new { body = "Mine" });
         Assert.Equal("", (await plain.ReadAsync<ViaReplyDto>(HttpStatusCode.Created)).Via);
 
         using var response = await ana.GetAsync(new Uri($"/api/live/annotations?url={Uri.EscapeDataString(url)}", UriKind.Relative));
         var thread = Assert.Single(Assert.Single(await response.ReadAsync<List<ViaThreadPageDto>>()).Annotations);
-        Assert.Equal(["Claude", ""], thread.Replies.Select(r => r.Via));
+        Assert.Equal(["Claude", "Llama-3.3-70B", ""], thread.Replies.Select(r => r.Via));
     }
 
     [Fact]

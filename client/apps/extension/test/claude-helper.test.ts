@@ -2,12 +2,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOST, helperEnabled, helperOffered, helperStatus, improveDraft } from "../src/lib/claude-helper";
 import { HANDLED_REQUEST_TYPES, handleLive } from "../src/lib/live";
 
-/** A browser with the local Claude helper in some state: setting, permission, and what the helper answers. */
-function browser(o: { on: boolean; permission: boolean; host?: (message: { type: string }) => unknown }) {
+/**
+ * A browser with the local Claude helper in some state: setting, permission, and what the helper answers; and a
+ * Pinmeld server, with its own model or not, that answers what `server` says.
+ */
+function browser(o: {
+  on: boolean;
+  permission: boolean;
+  host?: (message: { type: string }) => unknown;
+  settings?: Record<string, unknown>;
+  serverModel?: { name: string; model: string } | null;
+  server?: (path: string, body: unknown) => Response;
+}) {
   const stored: Record<string, unknown> = {
+    ...o.settings,
     claudeImprove: o.on,
     serverUrl: "https://pinmeld.example",
-    tokens: { accessToken: "a", refreshToken: null, expiresAt: Date.now() + 60_000 },
+    tokens: { accessToken: "a", refreshToken: null, expiresAt: Date.now() + 3_600_000 },
   };
   const sendNativeMessage = vi.fn(async (_host: string, message: { type: string }) => {
     if (!o.host) throw new Error("Specified native messaging host not found.");
@@ -27,15 +38,25 @@ function browser(o: { on: boolean; permission: boolean; host?: (message: { type:
       },
     },
   });
-  return { stored, sendNativeMessage };
+  const fetch = vi.fn(async (url: URL | string, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname;
+    if (path === "/api/features")
+      return Response.json({ assistant: o.serverModel ?? null }, { headers: { "content-type": "application/json" } });
+    const body = init?.body ? JSON.parse(new TextDecoder().decode(init.body as ArrayBuffer)) : null;
+    return o.server?.(path, body) ?? new Response(null, { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetch);
+  return { stored, sendNativeMessage, fetch };
 }
+
+const CLAUDE = { kind: "claude", name: "Claude", openModel: null, serverModel: null };
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("local Claude helper", () => {
   it("is off until the person turns it on and allows it", async () => {
     browser({ on: false, permission: true, host: () => ({ ok: true }) });
-    expect(await helperStatus()).toEqual({ enabled: false, permission: true, ready: false, error: null });
+    expect(await helperStatus()).toEqual({ ...CLAUDE, enabled: false, permission: true, ready: false, error: null });
     expect(await helperEnabled()).toBe(false);
     await expect(improveDraft({ text: "broken" })).rejects.toThrow("turned off");
   });
@@ -67,7 +88,13 @@ describe("local Claude helper", () => {
               usage: { inputTokens: 9, outputTokens: 3, costUsd: 0.01, model: "m", durationMs: 5 },
             },
     });
-    expect(await helperStatus()).toEqual({ enabled: true, permission: true, ready: true, claude: "2.1 (Claude Code)" });
+    expect(await helperStatus()).toEqual({
+      ...CLAUDE,
+      enabled: true,
+      permission: true,
+      ready: true,
+      claude: "2.1 (Claude Code)",
+    });
     expect(await helperEnabled()).toBe(true);
     const page = {
       title: "Settings",
@@ -85,6 +112,69 @@ describe("local Claude helper", () => {
     const sent = (message as unknown as { page: { title: string; outline: string[]; element: { text: string } } }).page;
     expect(sent).toMatchObject({ title: "Settings", outline: ["a", "b"] });
     expect(sent.element.text).toHaveLength(3000);
+  });
+
+  it("sends an open model's settings with every request, and needs a helper that knows them", async () => {
+    const openModel = { baseUrl: "http://localhost:11434/v1", model: "qwen3:14b", apiKey: "" };
+    const old = browser({
+      on: true,
+      permission: true,
+      settings: { assistant: "open", openModel },
+      host: () => ({ ok: true, version: "3", claude: "2.1 (Claude Code)" }),
+    });
+    // An older helper would quietly use Claude Code instead.
+    const outdated = await helperStatus();
+    expect(outdated.ready === false && outdated.error).toContain("out of date");
+    expect(old.sendNativeMessage.mock.calls[0]?.[1]).toEqual({
+      type: "ping",
+      provider: { kind: "open", baseUrl: "http://localhost:11434/v1", model: "qwen3:14b" },
+    });
+
+    const { sendNativeMessage } = browser({
+      on: true,
+      permission: true,
+      settings: { assistant: "open", openModel },
+      host: (m) =>
+        m.type === "ping"
+          ? { ok: true, version: "4", claude: "qwen3:14b at localhost:11434" }
+          : { ok: true, text: "Better." },
+    });
+    expect(await helperStatus()).toMatchObject({ kind: "open", name: "Qwen3", ready: true });
+    await improveDraft({ text: "bad" });
+    expect(sendNativeMessage.mock.calls[1]?.[1]).toMatchObject({ type: "improve", provider: { model: "qwen3:14b" } });
+  });
+
+  it("uses the server's model without any helper", async () => {
+    const serverModel = { name: "Qwen3", model: "qwen3:14b" };
+    const { sendNativeMessage, fetch } = browser({
+      on: true,
+      permission: false,
+      settings: { assistant: "server" },
+      serverModel,
+      server: (path, body) =>
+        path === "/api/assistant/improve"
+          ? Response.json({ text: `Better: ${(body as { text: string }).text}`, usage: null })
+          : new Response(null, { status: 404 }),
+    });
+    expect(await helperStatus()).toEqual({
+      kind: "server",
+      name: "Qwen3",
+      openModel: null,
+      serverModel,
+      enabled: true,
+      permission: true,
+      ready: true,
+      claude: "qwen3:14b on pinmeld.example",
+    });
+    expect(await helperEnabled()).toBe(true);
+    expect(await improveDraft({ text: "bad" })).toEqual({ text: "Better: bad", usage: null });
+    expect(sendNativeMessage).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledWith(new URL("https://pinmeld.example/api/assistant/improve"), expect.anything());
+
+    // The administrator took it away: off, and said so.
+    browser({ on: true, permission: false, settings: { assistant: "server" }, serverModel: null });
+    const gone = await helperStatus();
+    expect(gone.ready === false && gone.error).toContain("no AI model");
   });
 
   it("passes on what went wrong in the helper", async () => {

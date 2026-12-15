@@ -9,6 +9,7 @@ const {
   attachedThreads,
   chatTitle,
   EMPTY_CHAT,
+  historyBefore,
   isPending,
   parseAnswer,
   parseChat,
@@ -101,7 +102,12 @@ describe("the background's chat", () => {
     });
     await attachThread({ commentId: "c1", label: "#1 Maya" }, "<thread id=c1/>");
     await sendMessage("Why?", "<page/>");
-    expect(chatWithClaude.mock.lastCall?.[0]).toEqual({ sessionId: null, message: "Why?", context: "<thread id=c1/>" });
+    expect(chatWithClaude.mock.lastCall?.[0]).toEqual({
+      sessionId: null,
+      message: "Why?",
+      context: "<thread id=c1/>",
+      history: [],
+    });
     expect(chat().messages.map((m) => [m.role, m.text])).toEqual([
       ["you", "Why?"],
       ["claude", "Looks like the bar."],
@@ -112,7 +118,34 @@ describe("the background's chat", () => {
 
     chatWithClaude.mockResolvedValueOnce({ text: "Sure.", sessionId: "s1", usage: null });
     await sendMessage("And then?", "<page/>");
-    expect(chatWithClaude.mock.lastCall?.[0]).toEqual({ sessionId: "s1", message: "And then?", context: undefined });
+    // The earlier turns go with it, the answer as it was written (with its proposal), for models without a session.
+    expect(chatWithClaude.mock.lastCall?.[0]).toEqual({
+      sessionId: "s1",
+      message: "And then?",
+      history: [
+        { role: "user", text: "Why?", context: "<thread id=c1/>" },
+        {
+          role: "assistant",
+          text: 'Looks like the bar.\n<pinmeld-action kind="reply" comment="c1">On it</pinmeld-action>',
+        },
+      ],
+    });
+  });
+
+  it("sends only the newest earlier turns that fit", () => {
+    const say = (id: string, role: "you" | "claude", text: string, context?: string) => ({ id, role, text, context });
+    const chat = {
+      ...EMPTY_CHAT,
+      messages: [
+        say("1", "you", "first", "x".repeat(60_000)),
+        say("2", "claude", "a"),
+        say("3", "you", "second", "y".repeat(50_000)),
+        say("4", "claude", "b"),
+        say("5", "you", "now"),
+      ],
+    };
+    expect(historyBefore(chat, "5").map((t) => t.text)).toEqual(["second", "b"]);
+    expect(historyBefore(chat, "2").map((t) => t.text)).toEqual(["first"]);
   });
 
   it("sends the page with a first message that has nothing attached", async () => {
@@ -122,6 +155,7 @@ describe("the background's chat", () => {
       sessionId: null,
       message: "What's on this page?",
       context: "<page/>",
+      history: [],
     });
   });
 
@@ -232,5 +266,18 @@ describe("chat titles and streamed text", () => {
   it("hides a proposal while it's still being written", () => {
     expect(streamingText('Done.\n<pinmeld-action kind="reply" comment="c1">Half')).toBe("Done.");
     expect(streamingText("Almost <pinmeld-act")).toBe("Almost");
+  });
+});
+
+describe("assistantName", () => {
+  it("is Claude, or an open model's short name", async () => {
+    const { assistantName } = await import("@pinmeld/claude");
+    expect(assistantName(null)).toBe("Claude");
+    expect(assistantName("claude")).toBe("Claude");
+    expect(assistantName("qwen3:14b")).toBe("Qwen3");
+    expect(assistantName("meta-llama/Llama-3.3-70B-Instruct")).toBe("Llama-3.3-70B-Instruct");
+    expect(assistantName("hf.co/bartowski/gemma-3-12b-it-GGUF:Q4_K_M")).toBe("Gemma-3-12b-it-GGUF");
+    expect(assistantName("<script>")).toBe("Script");
+    expect(assistantName("::")).toBe("The model");
   });
 });

@@ -30,10 +30,12 @@ internal static class FeatureEndpoints
 {
     public static IEndpointRouteBuilder MapFeatureEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/features", async (FeatureSwitches switches, Demo.DemoPolicy demo, CurrentUser currentUser, CancellationToken ct) =>
+        app.MapGet("/api/features", async (FeatureSwitches switches, Demo.DemoPolicy demo, CurrentUser currentUser,
+                Features.Assistant.AssistantSettings assistant, CancellationToken ct) =>
                 TypedResults.Ok(FeaturesResponse.From(await switches.StatesAsync(ct)) with
                 {
                     Demo = demo.Info(limited: (await currentUser.GetAsync(ct))?.IsSystemAdmin != true),
+                    Assistant = await assistant.InfoAsync(ct),
                 }))
             .WithTags("Features").RequireAuthorization().WithSummary("Which features are on, so apps can show or hide them");
         return app;

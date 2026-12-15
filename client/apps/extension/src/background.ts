@@ -1,7 +1,7 @@
 import { refreshAccent } from "./lib/accent-sync";
 import { api, type Me } from "./lib/api";
 import { NotSignedInError, redirectUri, signIn, signOut } from "./lib/auth";
-import { helperStatus } from "./lib/claude-helper";
+import { assistantSettings, helperStatus } from "./lib/claude-helper";
 import { handleLive, isLiveRequest, type LiveRequest, openLiveInTab, stopLive, syncLiveScript } from "./lib/live";
 import { isOwnPage, type Request, type Response, type StateResponse } from "./lib/messages";
 import { inbox, markRead, pauseNotifications, resumeNotifications, startNotifications } from "./lib/notifications";
@@ -131,6 +131,9 @@ async function handle(request: Request): Promise<unknown> {
       return helperStatus();
     case "setClaudeImprove":
       await updateSettings({ claudeImprove: request.on });
+      return helperStatus();
+    case "setAssistant":
+      await updateSettings(assistantSettings(request.kind, request.openModel, await getSettings()));
       return helperStatus();
     case "setPaused":
       await setPaused(request.on);

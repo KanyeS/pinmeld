@@ -6,11 +6,29 @@ export interface Tokens {
   expiresAt: number;
 }
 
+/**
+ * Which model the AI features (Improve, the chat tab) use:
+ *  - claude: Claude Code on this computer, on the person's own Claude plan, through the local helper;
+ *  - open: an open model on an OpenAI-compatible server the person chose (Ollama, LM Studio...), through the same helper;
+ *  - server: the model the Pinmeld server's administrator set up, through the server, with no helper.
+ */
+export type AssistantKind = "claude" | "open" | "server";
+
+/** An open model: its server's API root (the part before /chat/completions), the model's name, and a key if it needs one. */
+export interface OpenModel {
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
 export interface Settings {
   serverUrl: string | null;
   tokens: Tokens | null;
-  /** The Improve button in the comment box, which uses the local Claude helper (see claude-helper.ts). */
+  /** The AI features (Improve, the chat tab) are on, with the model `assistant` names (see claude-helper.ts). */
   claudeImprove: boolean;
+  assistant: AssistantKind;
+  /** The open model's settings, kept when another is picked so switching back needs no retyping. */
+  openModel: OpenModel | null;
   /**
    * Paused from the popup: nothing runs on pages (the content scripts are unregistered), and the background stops
    * polling, so the extension costs the browser nothing until it's resumed. The sign-in is kept.
@@ -18,7 +36,14 @@ export interface Settings {
   paused: boolean;
 }
 
-const DEFAULTS: Settings = { serverUrl: null, tokens: null, claudeImprove: false, paused: false };
+const DEFAULTS: Settings = {
+  serverUrl: null,
+  tokens: null,
+  claudeImprove: false,
+  assistant: "claude",
+  openModel: null,
+  paused: false,
+};
 
 export async function isPaused(): Promise<boolean> {
   return (await chrome.storage.local.get("paused")).paused === true;

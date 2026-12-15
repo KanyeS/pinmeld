@@ -15,12 +15,14 @@ import {
   Paintbrush,
   PlugZap,
   RefreshCw,
+  Sparkles,
   ToggleRight,
   Users,
 } from "lucide-react";
 import { useState } from "react";
 import { useMe } from "@/App";
 import { AppearanceSection } from "@/components/AppearanceSettings";
+import { AssistantSection } from "@/components/AssistantSection";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { EmailSetupSection } from "@/components/EmailSetupSection";
 import { FeaturesSection } from "@/components/FeaturesSection";
@@ -69,6 +71,7 @@ function adminGroups(me: Me): NavGroup[] {
         ...(me.features.issueTrackers
           ? [{ id: "tracker-apps", label: "Tracker apps", icon: PlugZap, render: () => <TrackerAppsSection /> }]
           : []),
+        { id: "ai-model", label: "AI model", icon: Sparkles, render: () => <AssistantSection /> },
         { id: "email", label: "Email", icon: Mail, render: () => <EmailSetupSection /> },
         { id: "storage", label: "Storage", icon: HardDrive, render: () => <StorageSection scope={{}} /> },
         { id: "performance", label: "Performance", icon: Gauge, render: () => <PerformanceSection /> },

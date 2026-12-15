@@ -8,6 +8,7 @@ import type {
 import type { Me } from "./api";
 import type { HelperStatus } from "./claude-helper";
 import type { Inbox } from "./notifications";
+import type { AssistantKind, OpenModel } from "./settings";
 
 /** Messages from the popup to the background worker, and what each one returns. */
 export type Request =
@@ -22,6 +23,7 @@ export type Request =
   | { type: "connectedApps" }
   | { type: "claudeStatus" }
   | { type: "setClaudeImprove"; on: boolean }
+  | { type: "setAssistant"; kind: AssistantKind; openModel?: OpenModel }
   | { type: "setPaused"; on: boolean }
   | { type: "siteMap.find"; origin: string }
   | { type: "siteMap.spaces" }
@@ -60,9 +62,10 @@ export interface ResponseMap {
   notificationsRead: null;
   /** How many AI assistants (MCP clients) the person has connected; the extension itself isn't one. */
   connectedApps: number;
-  /** The local Claude helper: turned on, allowed, installed. */
+  /** The AI features: turned on, allowed, and the picked model (through the helper, or the server's) answers. */
   claudeStatus: HelperStatus;
   setClaudeImprove: HelperStatus;
+  setAssistant: HelperStatus;
   setPaused: null;
   "siteMap.find": SiteMapSummaryResponse[];
   "siteMap.spaces": SiteMapSpace[];

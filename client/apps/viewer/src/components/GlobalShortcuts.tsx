@@ -18,11 +18,11 @@ const WINDOW_SHORTCUTS: Shortcut[] = [
   { id: "zoom-reset", keys: ["Mod+0"], title: "Actual size", group: "Window", run: () => zoom(0) },
 ];
 
-/** The desktop app's Claude panel, on or off. */
+/** The AI panel, on or off. */
 const CLAUDE_SHORTCUT: Shortcut = {
   id: "claude",
   keys: ["Mod+J"],
-  title: "Claude",
+  title: "AI chat",
   group: "General",
   run: toggleClaude,
 };

@@ -1,5 +1,6 @@
 import type { Anchor, Draft } from "@pinmeld/overlay";
 import { IMPROVE_HINT_HIDDEN, type Improved, type ImproveUsage, type PageForImprove } from "../lib/claude-helper";
+import type { Assistant } from "./assistant";
 import { call, messageOf, remember } from "./call";
 import { pageForImprove } from "./improve-context";
 import type { TextDraft } from "./suggestions";
@@ -17,6 +18,8 @@ export interface ImproveControls {
   canUndo: boolean;
   /** What the last rewrite used, shown with Undo. */
   usage: ImproveUsage | null;
+  /** The model that rewrites it. */
+  assistant: Assistant;
   onImprove(): void;
   onUndo(): void;
 }
@@ -46,6 +49,8 @@ export interface ImproveHint {
 export interface ImproveBoxes {
   /** The local Claude helper is on (popup → Settings) and installed. */
   enabled(): boolean;
+  /** The model picked. */
+  assistant(): Assistant;
   /** Offer to set it up (it isn't, this browser can use it, and the person didn't hide the offer). */
   offerSetUp?(): boolean;
   render(): void;
@@ -126,6 +131,7 @@ export class Improver {
       error: state?.error ?? null,
       canUndo: Boolean(state?.before && state.improved === text),
       usage: state?.usage ?? null,
+      assistant: this.#boxes.assistant(),
       onImprove: () => void this.#improve(key, current, apply, context),
       onUndo: () => {
         const s = this.#state;
@@ -164,7 +170,7 @@ export class Improver {
       const now = current();
       if (!now) return;
       if (now.text !== before.text) {
-        state.error = "The comment changed while Claude was working on it. Try again.";
+        state.error = "The comment changed while it was being rewritten. Try again.";
       } else {
         state.before = before;
         state.improved = text;

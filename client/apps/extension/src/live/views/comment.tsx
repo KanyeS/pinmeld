@@ -1,7 +1,9 @@
 /** @jsxImportSource preact */
+
 import { stopPropagation } from "@pinmeld/overlay";
 import { type ComponentChild, Fragment } from "preact";
 import { personTitle } from "../../lib/people";
+import { assistantOf } from "../assistant";
 import { docUrl, type PageAnnotation, type PanelContext } from "../context";
 import { addressOf, plural, timeAgo } from "../format";
 import { icon } from "../icons";
@@ -208,7 +210,7 @@ function entryActions(ctx: PanelContext, a: PageAnnotation, o: ListEntryOptions)
       {copyButton("Copy link", `${ctx.init.serverUrl}/comments/${a.id}`, {
         title: "Copy a link to this comment, to paste into a doc",
       })}
-      {o.askClaude && <LinkButton label="Ask Claude" run={o.askClaude} />}
+      {o.askClaude && <LinkButton label={`Ask ${assistantOf(ctx.init).name}`} run={o.askClaude} />}
       {a.canDelete && (
         <LinkButton
           label="Delete"
@@ -283,7 +285,7 @@ export function bubbleContent(
           {o.askClaude && (
             <button type="button" className="link ask-claude" onClick={o.askClaude}>
               {icon("sparkle")}
-              Ask Claude
+              Ask {assistantOf(ctx.init).name}
             </button>
           )}
         </div>

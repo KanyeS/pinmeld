@@ -5,11 +5,11 @@
  * Claude can't change anything itself. Where the chat is kept and how it reaches Claude Code is up to each (ChatPlace).
  */
 
-/** What a turn used, as Claude Code reports it. */
+/** What a turn used, as Claude Code or the model's server reports it. */
 export interface ChatUsage {
   inputTokens: number;
   outputTokens: number;
-  /** At API list prices; on a Claude plan it counts towards the plan's limits instead. */
+  /** At API list prices; on a Claude plan it counts towards the plan's limits instead. Null for open models. */
   costUsd: number | null;
   model: string | null;
   durationMs: number | null;
@@ -87,6 +87,8 @@ const MAX_CONTEXT = 40_000;
 const MAX_ATTACHMENTS = 5;
 const MAX_ACTIONS = 3;
 const MAX_PAST_CHATS = 20;
+/** The most of a chat's earlier turns sent with each message, in characters: the newest are kept. */
+export const MAX_HISTORY = 100_000;
 /** How often a streamed answer is written to storage, which every open page follows. */
 const STREAM_WRITE_MS = 250;
 
@@ -161,6 +163,34 @@ export function parseAnswer(text: string, attached: string[]): { text: string; a
 
 const newId = () => crypto.randomUUID();
 
+/** An answer as the model wrote it: its text, then its proposals in their tags. */
+function asWritten(m: ChatMessage): string {
+  const tags = (m.actions ?? []).map(
+    (a) => `<pinmeld-action kind="${a.kind}" comment="${a.commentId}">${a.text}</pinmeld-action>`,
+  );
+  return [m.text, ...tags].filter(Boolean).join("\n");
+}
+
+/** The chat's turns before `before` (a message's id), newest kept, as sent with it. */
+export function historyBefore(chat: ClaudeChat, before: string): ChatTurn[] {
+  const end = chat.messages.findIndex((m) => m.id === before);
+  const earlier = end < 0 ? chat.messages : chat.messages.slice(0, end);
+  const turns: ChatTurn[] = [];
+  let size = 0;
+  for (const m of [...earlier].reverse()) {
+    const turn: ChatTurn =
+      m.role === "you"
+        ? { role: "user", text: m.text, ...(m.context ? { context: m.context } : {}) }
+        : { role: "assistant", text: asWritten(m) };
+    size += turn.text.length + (turn.context?.length ?? 0);
+    if (size > MAX_HISTORY) break;
+    turns.unshift(turn);
+  }
+  // An answer whose question didn't fit goes too: some APIs refuse a conversation the assistant begins.
+  while (turns[0]?.role === "assistant") turns.shift();
+  return turns;
+}
+
 /** A new, empty chat. */
 export function freshChat(): ClaudeChat {
   return { ...EMPTY_CHAT, id: newId(), updatedAt: Date.now() };
@@ -182,12 +212,25 @@ export interface Stored {
   past: PastChat[];
 }
 
-/** One turn as sent to Claude Code. */
+/** An earlier turn of the chat, as sent with the next: what the person said (and attached), or the answer. */
+export interface ChatTurn {
+  role: "user" | "assistant";
+  text: string;
+  context?: string;
+}
+
+/** One turn as sent to the model. */
 export interface ChatRequest {
+  /**
+   * Claude Code's session, to continue (open models have none: their id only says the chat has begun). Without one
+   * Claude Code can resume, the history is the conversation so far.
+   */
   sessionId: string | null;
   message: string;
-  /** What's attached (threads, the page), as text; only what's new to the conversation. */
+  /** What's attached (threads, the page) with this message, as text. */
   context?: string;
+  /** The turns before this one, oldest first, as many as fit in MAX_HISTORY characters. */
+  history?: ChatTurn[];
 }
 
 export interface ChatReply {
@@ -349,14 +392,17 @@ export function chatStore(place: ChatPlace) {
 
   async function answer(chat: ClaudeChat, sent: ChatMessage): Promise<void> {
     try {
-      // A chat whose earlier turns were never answered starts without a session: send what they attached too.
-      const context = chat.sessionId
-        ? sent.context
-        : chat.messages
-            .map((m) => m.context)
-            .filter(Boolean)
-            .join("\n") || undefined;
-      const reply = await place.talk({ sessionId: chat.sessionId, message: sent.text, context }, streamInto(sent.id));
+      // The earlier turns go too: an open model keeps no session, and Claude Code starts from them when it can't
+      // resume one (a chat begun with another model, or never answered).
+      const reply = await place.talk(
+        {
+          sessionId: chat.sessionId,
+          message: sent.text,
+          ...(sent.context ? { context: sent.context } : {}),
+          history: historyBefore(chat, sent.id),
+        },
+        streamInto(sent.id),
+      );
       await change((c) => {
         // A new chat was started meanwhile: this answer belongs to the old one.
         if (!c.messages.some((m) => m.id === sent.id)) return null;
@@ -445,4 +491,113 @@ function modelName(model: string | null): string | null {
   const known = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-|$)/.exec(model);
   if (!known?.[1]) return model;
   return `${known[1].charAt(0).toUpperCase()}${known[1].slice(1)} ${known[2]}${known[3] ? `.${known[3]}` : ""}`;
+}
+
+/**
+ * What the assistant is called where people see it (the chat tab, "via …" on a reply it drafted): Claude, or a short
+ * form of an open model's name, its last path part without its tag: "qwen3:14b" → "Qwen3",
+ * "meta-llama/Llama-3.3-70B-Instruct" → "Llama-3.3-70B-Instruct". Only letters, digits and . _ + - are kept (no
+ * spaces), as the server allows for "via". Null or "claude": Claude.
+ */
+export function assistantName(model: string | null | undefined): string {
+  if (!model || model === "claude") return "Claude";
+  const last = model.split("/").filter(Boolean).at(-1) ?? "";
+  const name = (last.split(":")[0] ?? "")
+    .replace(/[^A-Za-z0-9._+-]/g, "")
+    .replace(/^[^A-Za-z0-9]+/, "")
+    .slice(0, 40);
+  return name ? `${name.charAt(0).toUpperCase()}${name.slice(1)}` : "The model";
+}
+
+/* ------------------------------------------------------------------ the server's model */
+
+/** Sends a request to the Pinmeld server, signed in (the extension's token, or the viewer's session). */
+export type ServerPost = (path: string, body: unknown) => Promise<Response>;
+
+/** The server's own message for a refused request (a problem's title), or its status. */
+async function problemOf(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { title?: unknown; errors?: Record<string, unknown> };
+    const first = body.errors && Object.values(body.errors).flat()[0];
+    if (typeof first === "string") return first;
+    if (typeof body.title === "string" && body.title) return body.title;
+  } catch {
+    // not JSON
+  }
+  return `The server answered ${response.status}.`;
+}
+
+/** Server-sent events, as they arrive: each event's name and its data, parsed. */
+export async function* serverSentEvents(response: Response): AsyncGenerator<{ event: string; data: unknown }> {
+  const reader = response.body?.getReader();
+  if (!reader) return;
+  const decoder = new TextDecoder();
+  let pending = "";
+  const parse = (block: string) => {
+    let event = "message";
+    const data: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+    }
+    if (data.length === 0) return null;
+    try {
+      return { event, data: JSON.parse(data.join("\n")) as unknown };
+    } catch {
+      return { event, data: data.join("\n") as unknown };
+    }
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    pending += decoder.decode(value, { stream: !done });
+    const blocks = pending.split(/\r?\n\r?\n/);
+    pending = done ? "" : (blocks.pop() ?? "");
+    for (const block of blocks) {
+      const parsed = block.trim() ? parse(block) : null;
+      if (parsed) yield parsed;
+    }
+    if (done) return;
+  }
+}
+
+/**
+ * One chat turn with the server's model (POST /api/assistant/chat), streamed: thinking, then the answer's text as it's
+ * written. The server keeps no chats, so the earlier turns go with each one; the id only says the chat has begun (it's
+ * never a Claude Code session's, so Claude Code, picking the chat up later, starts afresh from the history).
+ */
+export async function serverChat(
+  post: ServerPost,
+  request: ChatRequest,
+  onProgress: (progress: ChatProgress) => void,
+): Promise<ChatReply> {
+  const response = await post("/api/assistant/chat", {
+    message: request.message,
+    ...(request.context ? { context: request.context } : {}),
+    history: request.history ?? [],
+  });
+  if (!response.ok) throw new Error(await problemOf(response));
+  for await (const { event, data } of serverSentEvents(response)) {
+    const d = (data ?? {}) as { text?: unknown; usage?: ChatUsage; message?: unknown };
+    if (event === "thinking") onProgress({ type: "thinking" });
+    else if (event === "delta" && typeof d.text === "string") onProgress({ type: "delta", text: d.text });
+    else if (event === "error")
+      throw new Error(typeof d.message === "string" ? d.message : "The model couldn't answer.");
+    else if (event === "done" && typeof d.text === "string") {
+      const sessionId = request.sessionId?.startsWith("server-") ? request.sessionId : `server-${crypto.randomUUID()}`;
+      return { text: d.text, sessionId, usage: d.usage ?? null };
+    }
+  }
+  throw new Error("The server's model stopped without answering.");
+}
+
+/** Rewrites a comment draft with the server's model (POST /api/assistant/improve). */
+export async function serverImprove(
+  post: ServerPost,
+  request: { text: string; url?: string; page?: unknown },
+): Promise<{ text: string; usage: ChatUsage | null }> {
+  const response = await post("/api/assistant/improve", request);
+  if (!response.ok) throw new Error(await problemOf(response));
+  const body = (await response.json()) as { text?: unknown; usage?: ChatUsage };
+  if (typeof body.text !== "string" || !body.text) throw new Error("The model returned an empty comment.");
+  return { text: body.text, usage: body.usage ?? null };
 }

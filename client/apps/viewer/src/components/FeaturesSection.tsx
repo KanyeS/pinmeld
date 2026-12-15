@@ -8,7 +8,7 @@ import { api, type Features } from "@/lib/api";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
 
-type FeatureSetting = FeatureSettingResponse & { feature: Exclude<keyof Features, "demo"> };
+type FeatureSetting = FeatureSettingResponse & { feature: Exclude<keyof Features, "demo" | "assistant"> };
 
 /** The startup setting for each feature, for telling admins which variable sets it. */
 const ENV_NAMES: Record<FeatureSetting["feature"], string> = {

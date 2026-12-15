@@ -62,6 +62,8 @@ export interface LiveInit {
   pullRequest: PullRequestPageResponse | null;
   /** Whether the Improve button shows: the person turned on the local Claude helper and it's installed. */
   claudeImprove?: boolean;
+  /** The AI model picked (popup → Settings): its name and where it runs. Missing: Claude Code. */
+  assistant?: { name: string; where: string };
   /** Offer to set the helper up, under the comment box: it isn't set up, this browser can use it, and it wasn't hidden. */
   claudeImproveHint?: boolean;
 }
@@ -110,7 +112,8 @@ export type LiveRequest =
   | { type: "live.recordingUpload"; annotationId: string; recordingId: string }
   | { type: "live.recordingDiscard"; recordingId: string }
   | { type: "live.screenshot"; annotationId: string }
-  | { type: "live.reply"; annotationId: string; body: string; via?: "Claude" }
+  /** via: the chat tab drafted it (the background names the model). */
+  | { type: "live.reply"; annotationId: string; body: string; via?: boolean }
   | { type: "live.replyDelete"; id: string; version: number }
   | { type: "live.trackers"; projectId: string }
   | { type: "live.issue"; annotationId: string; connectionId: string; parent?: string; issueType?: string }

@@ -1,10 +1,14 @@
 import { spawn } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 // @ts-expect-error: a plain JavaScript module without types
-import { CHAT_SYSTEM_PROMPT, claudeCommand } from "../../claude-plugin/improve/pinmeld-claude-host.mjs";
+import * as host from "../../claude-plugin/improve/pinmeld-claude-host.mjs";
+
+const { CHAT_SYSTEM_PROMPT, claudeCommand, openProvider, thinkFilter } = host;
 
 /** The native messaging host (claude-plugin/improve/pinmeld-claude-host.mjs), run as the browser runs it, with a fake claude. */
 
@@ -69,7 +73,7 @@ function askAll(claude: string, message: unknown, env: Record<string, string> = 
 describe("Claude helper host", () => {
   it("answers a ping with the Claude Code version", async () => {
     const claude = fakeClaude("version", 'echo "2.1.0 (Claude Code)"');
-    expect(await ask(claude, { type: "ping" })).toEqual({ ok: true, version: "3", claude: "2.1.0 (Claude Code)" });
+    expect(await ask(claude, { type: "ping" })).toEqual({ ok: true, version: "4", claude: "2.1.0 (Claude Code)" });
   });
 
   it("sends the draft with its page to claude, without tools, and returns the rewrite", async () => {
@@ -152,7 +156,7 @@ describe("Claude helper host", () => {
     expect(args).not.toContain("--no-session-persistence");
     // Claude Code finds sessions by folder: every turn runs in the same one, with the chat's own system prompt.
     expect(readFileSync(`${seen}.cwd`, "utf8").trim()).toBe(chatDir);
-    expect(readFileSync(args[args.indexOf("--system-prompt-file") + 1], "utf8")).toContain("<pinmeld-action");
+    expect(readFileSync(args[args.indexOf("--system-prompt-file") + 1] ?? "", "utf8")).toContain("<pinmeld-action");
   });
 
   it("continues a chat from its session", async () => {
@@ -271,5 +275,239 @@ describe("the chat's instructions", () => {
     // The desktop app builds them in (src-tauri/src/claude.rs); this is where they're written.
     const desktop = join(__dirname, "..", "apps", "desktop", "src-tauri", "src", "chat-system-prompt.txt");
     expect(readFileSync(desktop, "utf8")).toBe(CHAT_SYSTEM_PROMPT);
+  });
+});
+
+/** A stand-in for an OpenAI-compatible model server (Ollama and the like), answering each request with `reply`. */
+interface FakeModel {
+  url: string;
+  requests: { path: string; auth?: string; body: Record<string, unknown> | null }[];
+  close: () => Promise<void>;
+}
+
+async function fakeModel(
+  reply: (path: string, body: Record<string, unknown> | null) => { status?: number; type?: string; body: string },
+): Promise<FakeModel> {
+  const requests: FakeModel["requests"] = [];
+  const read = (req: IncomingMessage) =>
+    new Promise<string>((resolve) => {
+      let data = "";
+      req.on("data", (d) => {
+        data += d;
+      });
+      req.on("end", () => resolve(data));
+    });
+  const server: Server = createServer(async (req, res) => {
+    const text = await read(req);
+    const body = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+    const path = req.url ?? "";
+    requests.push({ path, auth: req.headers.authorization, body });
+    const answer = reply(path, body);
+    res.writeHead(answer.status ?? 200, { "content-type": answer.type ?? "application/json" });
+    res.end(answer.body);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}/v1`,
+    requests,
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+}
+
+/** An answer streamed the OpenAI way: a server-sent event per chunk, usage last. */
+function sse(chunks: object[]): { type: string; body: string } {
+  return {
+    type: "text/event-stream",
+    body: `${[...chunks.map((c) => `data: ${JSON.stringify(c)}`), "data: [DONE]"].join("\n\n")}\n\n`,
+  };
+}
+const piece = (delta: object) => ({ model: "qwen3:14b", choices: [{ index: 0, delta }] });
+
+describe("open models", () => {
+  // The helper never starts claude for an open model: one that fails the test if it does.
+  const noClaude = () => fakeClaude("no-claude", "echo claude-was-started >&2; exit 1");
+
+  it("checks the server has the model", async () => {
+    const model = await fakeModel(() => ({
+      body: JSON.stringify({ data: [{ id: "qwen3:latest" }, { id: "gemma3:12b" }] }),
+    }));
+    try {
+      const provider = { kind: "open", baseUrl: `${model.url}/`, model: "qwen3", apiKey: "k1" };
+      expect(await ask(noClaude(), { type: "ping", provider })).toEqual({
+        ok: true,
+        version: "4",
+        claude: `qwen3 at ${new URL(model.url).host}`,
+        model: "qwen3",
+      });
+      expect(model.requests[0]).toMatchObject({ path: "/v1/models", auth: "Bearer k1" });
+      expect(await ask(noClaude(), { type: "ping", provider: { ...provider, model: "llama3.3" } })).toEqual({
+        ok: false,
+        error: `${new URL(model.url).host} has no model called llama3.3. It has: qwen3:latest, gemma3:12b`,
+      });
+    } finally {
+      await model.close();
+    }
+  });
+
+  it("says when nothing answers at the address", async () => {
+    const model = await fakeModel(() => ({ body: "{}" }));
+    await model.close();
+    expect(await ask(noClaude(), { type: "ping", provider: { kind: "open", baseUrl: model.url, model: "m" } })).toEqual(
+      {
+        ok: false,
+        error: `Couldn't reach the open model at ${model.url}. Is it running?`,
+      },
+    );
+  });
+
+  it("improves a draft with the same instructions, and reports tokens without a price", async () => {
+    const model = await fakeModel(() =>
+      sse([
+        piece({ content: "The Save button " }),
+        piece({ content: "does nothing." }),
+        { usage: { prompt_tokens: 120, completion_tokens: 8 } },
+      ]),
+    );
+    try {
+      const reply = await ask(noClaude(), {
+        type: "improve",
+        text: "save broken",
+        provider: { kind: "open", baseUrl: model.url, model: "qwen3:14b" },
+      });
+      expect(reply).toMatchObject({
+        ok: true,
+        text: "The Save button does nothing.",
+        usage: { inputTokens: 120, outputTokens: 8, costUsd: null, model: "qwen3:14b" },
+      });
+      const body = model.requests[0]?.body as {
+        model: string;
+        stream: boolean;
+        messages: { role: string; content: string }[];
+      };
+      expect(model.requests[0]?.path).toBe("/v1/chat/completions");
+      expect(model.requests[0]?.auth).toBeUndefined();
+      expect(body.model).toBe("qwen3:14b");
+      expect(body.stream).toBe(true);
+      expect(body.messages[0]?.content).toContain("Output only the finished comment");
+      expect(body.messages[1]).toEqual({ role: "user", content: "<draft>\nsave broken\n</draft>" });
+    } finally {
+      await model.close();
+    }
+  });
+
+  it("chats with the earlier turns, streams the answer without its thinking, and names no Claude session", async () => {
+    const model = await fakeModel(() =>
+      sse([
+        piece({ content: "<think>The user " }),
+        piece({ content: "wants...</think>\n\n" }),
+        piece({ content: "Hello" }),
+        piece({ content: " again." }),
+      ]),
+    );
+    try {
+      const messages = await askAll(noClaude(), {
+        type: "chat",
+        stream: true,
+        message: "And now?",
+        context: "<thread/>",
+        sessionId: "0b8a3f8e-6b7c-4d1e-9f2a-3c4d5e6f7a8b",
+        history: [
+          { role: "assistant", text: "orphan" },
+          { role: "user", text: "Hi", context: "<page/>" },
+          { role: "assistant", text: "Hello." },
+          { role: "system", text: "ignored" },
+        ],
+        provider: { kind: "open", baseUrl: model.url, model: "qwen3:14b" },
+      });
+      expect(messages[0]).toEqual({ type: "thinking" });
+      expect(messages[1]).toEqual({ type: "delta", text: "Hello again." });
+      expect(messages[2]).toMatchObject({ ok: true, text: "Hello again." });
+      // Not the Claude Code session it came with: Claude Code, later, starts afresh from the history.
+      expect((messages[2] as { sessionId: string }).sessionId).toMatch(/^open-[0-9a-f-]{36}$/);
+      const sent =
+        (model.requests[0]?.body as { messages: { role: string; content: string }[] } | undefined)?.messages ?? [];
+      expect(sent[0]?.content).toMatch(/^You are the assistant inside Pinmeld/);
+      expect(sent.slice(1)).toEqual([
+        { role: "user", content: "<attached>\n<page/>\n</attached>\n<message>\nHi\n</message>" },
+        { role: "assistant", content: "Hello." },
+        { role: "user", content: "<attached>\n<thread/>\n</attached>\n<message>\nAnd now?\n</message>" },
+      ]);
+    } finally {
+      await model.close();
+    }
+  });
+
+  it("passes on the server's error", async () => {
+    const model = await fakeModel(() => ({
+      status: 404,
+      body: JSON.stringify({ error: { message: 'model "nope" not found, try pulling it first' } }),
+    }));
+    try {
+      expect(
+        await ask(noClaude(), {
+          type: "chat",
+          message: "Hi",
+          provider: { kind: "open", baseUrl: model.url, model: "nope" },
+        }),
+      ).toEqual({ ok: false, error: 'model "nope" not found, try pulling it first' });
+    } finally {
+      await model.close();
+    }
+  });
+
+  it("checks the settings", () => {
+    expect(openProvider({ kind: "open", baseUrl: "ftp://x", model: "m" })).toMatch(/http/);
+    expect(openProvider({ kind: "open", baseUrl: "localhost", model: "m" })).toMatch(/web address/);
+    expect(openProvider({ kind: "open", baseUrl: "http://h/v1", model: " " })).toMatch(/Name the model/);
+    expect(openProvider({ kind: "open", baseUrl: " http://h:1/v1/?x#y ", model: "m", apiKey: " " })).toEqual({
+      baseUrl: "http://h:1/v1",
+      model: "m",
+      apiKey: null,
+    });
+  });
+
+  it("hides a reasoning model's thinking, even while its tag is still being written", () => {
+    const push = thinkFilter();
+    expect(push("<thi")).toEqual({ added: "", thinking: false, visible: "" });
+    expect(push("<think>hmm")).toEqual({ added: "", thinking: true, visible: "" });
+    expect(push("<think>hmm</think>\nAnswer")).toEqual({ added: "Answer", thinking: false, visible: "Answer" });
+    expect(thinkFilter()("No thinking")).toMatchObject({ added: "No thinking" });
+  });
+});
+
+describe("Claude Code picking up a chat begun elsewhere", () => {
+  it("starts a new session with the earlier turns as a transcript", async () => {
+    const seen = join(dir, "pickup");
+    const claude = fakeClaude(
+      "pickup",
+      `cat > ${seen}.in; printf '%s\\n' "$@" > ${seen}.args; echo '{"type":"result","is_error":false,"result":"Sure."}'`,
+    );
+    const reply = await ask(
+      claude,
+      {
+        type: "chat",
+        message: "Go on",
+        sessionId: "open-0b8a3f8e-6b7c-4d1e-9f2a-3c4d5e6f7a8b",
+        history: [
+          { role: "user", text: "Hi", context: "<page/>" },
+          { role: "assistant", text: "Hello." },
+        ],
+      },
+      { PINMELD_CLAUDE_CHAT_DIR: join(dir, "chat-dir") },
+    );
+    expect(reply).toMatchObject({ ok: true, text: "Sure." });
+    expect(readFileSync(`${seen}.in`, "utf8")).toBe(
+      [
+        "<earlier_conversation>",
+        "<attached>\n<page/>\n</attached>\n<message>\nHi\n</message>",
+        "<answer>\nHello.\n</answer>",
+        "</earlier_conversation>",
+        "<message>\nGo on\n</message>",
+      ].join("\n"),
+    );
+    const args = readFileSync(`${seen}.args`, "utf8").split("\n");
+    expect(args).not.toContain("--resume");
+    expect(args[args.indexOf("--session-id") + 1]).toMatch(/^[0-9a-f-]{36}$/);
   });
 });

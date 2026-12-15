@@ -1,8 +1,9 @@
 import { Spinner } from "@pinmeld/ui/components/spinner";
 import { cn } from "@pinmeld/ui/lib/utils";
 import type { ReactNode } from "react";
+import { useOptionalMe } from "@/App";
 import { ClaudePanel } from "@/claude/ClaudePanel";
-import { useClaudeOpen } from "@/claude/desktop-chat";
+import { chatOffered, useClaudeOpen } from "@/claude/desktop-chat";
 import { AppHeader } from "@/components/AppHeader";
 
 /**
@@ -11,8 +12,9 @@ import { AppHeader } from "@/components/AppHeader";
  * the window never scrolls.
  */
 export function Layout({ children, wide, fill }: { children: ReactNode; wide?: boolean; fill?: boolean }) {
-  // The desktop app's Claude panel docks on the right of every page while it's open.
-  const claude = useClaudeOpen();
+  // The AI panel docks on the right of every page while it's open, where there's a model to chat with.
+  const me = useOptionalMe();
+  const claude = useClaudeOpen() && !!me && chatOffered(me.features.assistant);
   const page = (
     <div className={cn("flex flex-col", fill ? "h-svh" : "min-h-svh", claude && "min-w-0 flex-1")}>
       <AppHeader wide={wide} />

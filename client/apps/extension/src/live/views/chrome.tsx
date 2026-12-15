@@ -4,7 +4,7 @@ import type { ComponentChild } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { View } from "../context";
 import { badgeCount, plural, shortDate } from "../format";
-import { icon } from "../icons";
+import { type IconName, icon } from "../icons";
 
 /**
  * The panel's frame: the collapsed launcher button, the header with its tabs and icons, the corner pin, and the notices
@@ -75,8 +75,8 @@ function IconButton({ name, title, onClick, on, disabled = false, extraClass, ch
 
 export interface HeaderOptions {
   view: View;
-  /** The Claude tab is offered (the helper is on, or can be set up). */
-  claudeTab: boolean;
+  /** The chat tab's name ("Claude", "Qwen3": the model picked), when it's offered (the helper is on, or can be set up). */
+  claudeTab: string | null;
   /** Docked to the side of the page, rather than floating over it. */
   docked: boolean;
   busy: boolean;
@@ -100,9 +100,17 @@ export interface HeaderOptions {
 
 /** Tabs on the left; share, bubbles, marks, notifications and minimise on the right. Drags the panel when unpinned. */
 export function header(o: HeaderOptions): ComponentChild {
-  const tab = (view: "comments" | "activity" | "claude", label: string) => (
-    <button type="button" className={o.view === view ? "tab active" : "tab"} onClick={() => o.onView(view)}>
-      {label}
+  // The open tab shows its name; the others only their icon (CSS hides the open one's) (the name is their tooltip, and still read out), so the
+  // tabs fit beside the icons without cutting a name short.
+  const tab = (view: "comments" | "activity" | "claude", label: string, name: IconName) => (
+    <button
+      type="button"
+      className={o.view === view ? "tab active" : "tab"}
+      title={label}
+      onClick={() => o.onView(view)}
+    >
+      {icon(name)}
+      <span className="tab-label">{label}</span>
     </button>
   );
   const inbox = o.view === "inbox";
@@ -128,9 +136,9 @@ export function header(o: HeaderOptions): ComponentChild {
         </span>
       )}
       <div className="tabs">
-        {tab("comments", "Comments")}
-        {tab("activity", "Activity")}
-        {o.claudeTab && tab("claude", "Claude")}
+        {tab("comments", "Comments", "message")}
+        {tab("activity", "Activity", "activity")}
+        {o.claudeTab && tab("claude", o.claudeTab, "sparkle")}
       </div>
       <div className="actions">
         {o.shareProject !== null && (

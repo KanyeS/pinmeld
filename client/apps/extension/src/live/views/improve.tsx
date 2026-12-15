@@ -17,7 +17,11 @@ export function improveButton(c: ImproveControls): ComponentChild {
       className={c.busy ? "improve busy" : "improve"}
       disabled={c.busy}
       aria-busy={c.busy}
-      title="Rewrite this comment with Claude Code on this computer, using your own Claude plan"
+      title={
+        c.assistant.claude
+          ? "Rewrite this comment with Claude Code on this computer, using your own Claude plan"
+          : `Rewrite this comment with ${c.assistant.where}`
+      }
       onClick={(e) => {
         stop(e);
         c.onImprove();
@@ -43,7 +47,7 @@ export function improveNote(c: ImproveControls): ComponentChild {
   if (c.busy)
     return (
       <p className="improve-note" role="status">
-        ✨ Claude is rewriting your comment…
+        ✨ {c.assistant.name} is rewriting your comment…
       </p>
     );
   if (c.error)
@@ -55,11 +59,15 @@ export function improveNote(c: ImproveControls): ComponentChild {
   if (!c.canUndo) return null;
   return (
     <p className="improve-note">
-      Rewritten by Claude
+      Rewritten by {c.assistant.name}
       {c.usage && (
         <span
           className="improve-usage"
-          title="On a Claude plan this counts towards your plan's limits; the cost is what it would be on an API key."
+          title={
+            c.assistant.claude
+              ? "On a Claude plan this counts towards your plan's limits; the cost is what it would be on an API key."
+              : undefined
+          }
         >
           {` · ${usageText(c.usage)}`}
         </span>
@@ -87,13 +95,13 @@ export function improveHint(h: ImproveHint): ComponentChild {
       <button
         type="button"
         className="link"
-        title="Opens the setup in a new tab. It needs Claude Code on this computer."
+        title="Opens the setup in a new tab. It needs Claude Code, or an open model such as one in Ollama, on this computer."
         onClick={(e) => {
           stop(e);
           h.onSetUp();
         }}
       >
-        Improve with Claude: set up
+        Improve with AI: set up
       </button>
       {" · "}
       <button

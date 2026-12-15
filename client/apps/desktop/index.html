@@ -30,10 +30,10 @@
         </div>
       </section>
       <section id="claude" hidden aria-labelledby="claude-heading">
-        <h2 id="claude-heading">Use Claude here?</h2>
+        <h2 id="claude-heading">Use the AI assistant here?</h2>
         <p>
-          <strong id="claude-server"></strong> asks to chat with Claude Code on this computer. Chats run on your own
-          Claude plan, and that server's pages see what you and Claude write in them. Claude can't change anything
+          <strong id="claude-server"></strong> asks to chat with <span id="claude-model">Claude Code</span> on this
+          computer. That server's pages see what you and the model write in the chat. The model can't change anything
           itself: it only suggests replies, which you post.
         </p>
         <div class="row">
@@ -49,8 +49,30 @@
         </div>
         <p id="error" role="alert"></p>
       </form>
+      <section aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">AI assistant</h2>
+        <div class="row choice">
+          <button type="button" id="use-claude" class="secondary" aria-pressed="false">Claude Code</button>
+          <button type="button" id="use-open" class="secondary" aria-pressed="false">Open model</button>
+        </div>
+        <p class="note" id="assistant-about"></p>
+        <form id="open-model" hidden>
+          <p class="note">
+            Any server with an OpenAI-compatible API:
+            <button type="button" class="link" data-url="http://localhost:11434/v1" data-model="qwen3:14b">Ollama</button> ·
+            <button type="button" class="link" data-url="http://localhost:1234/v1" data-model="qwen/qwen3-14b">LM Studio</button> ·
+            <button type="button" class="link" data-url="http://localhost:8080/v1" data-model="default">llama.cpp</button>
+          </p>
+          <span class="field">Address <input id="open-url" placeholder="http://localhost:11434/v1" spellcheck="false" required /></span>
+          <span class="field">Model <input id="open-name" placeholder="qwen3:14b" spellcheck="false" required /></span>
+          <span class="field">API key, if it needs one <input id="open-key" type="password" autocomplete="off" /></span>
+          <p class="note warn" id="open-remote" hidden></p>
+          <div class="row"><button type="submit">Use this model</button></div>
+        </form>
+        <p class="note" id="assistant-status" role="status"></p>
+      </section>
       <footer>
-        <kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> open · <kbd id="mod-n">Ctrl N</kbd> add · <kbd>Del</kbd> remove · <kbd>C</kbd> Claude on or off
+        <kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> open · <kbd id="mod-n">Ctrl N</kbd> add · <kbd>Del</kbd> remove · <kbd>C</kbd> AI chat on or off
       </footer>
     </main>
     <script type="module" src="/src/launcher.ts"></script>

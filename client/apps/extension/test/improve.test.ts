@@ -73,6 +73,7 @@ function box(answer: (message: { type: string; text?: string }) => unknown, text
 function boxes(o: Partial<ImproveBoxes>): ImproveBoxes {
   return {
     enabled: () => true,
+    assistant: () => ({ name: "Claude", where: "Claude Code on this computer", claude: true }),
     render: () => undefined,
     draft: () => null,
     setDraftText: vi.fn(),
@@ -184,7 +185,7 @@ describe("Improve button", () => {
     finish({ ok: true, value: { text: "Rewritten.", usage: null } });
     await settle();
     expect(b.draft.text).toBe("button broke on Firefox");
-    expect(b.root.textContent).toContain("changed while Claude was working");
+    expect(b.root.textContent).toContain("changed while it was being rewritten");
   });
 
   it("forgets the box when it's reset", async () => {
@@ -271,8 +272,8 @@ describe("the offer to set Improve up", () => {
         onCancel: vi.fn(),
       }),
     );
-    expect(root.querySelector(".improve-hint")?.textContent).toBe("✨ Improve with Claude: set up · Don't show this");
-    clickButton(root, "Improve with Claude: set up");
+    expect(root.querySelector(".improve-hint")?.textContent).toBe("✨ Improve with AI: set up · Don't show this");
+    clickButton(root, "Improve with AI: set up");
     clickButton(root, "Don't show this");
     expect(onSetUp).toHaveBeenCalledOnce();
     expect(onHide).toHaveBeenCalledOnce();

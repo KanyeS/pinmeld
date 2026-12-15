@@ -358,7 +358,7 @@ fn page(title: &str, text: &str) -> String {
 // The keychain is reached synchronously (D-Bus, Security framework, Credential Manager), so off the async threads.
 // If there is none (a Linux without a Secret Service), sign-ins last until the app quits.
 
-async fn keychain_get(origin: &str) -> Option<String> {
+pub(crate) async fn keychain_get(origin: &str) -> Option<String> {
     let origin = origin.to_owned();
     tokio::task::spawn_blocking(move || {
         keyring::Entry::new(KEYRING_SERVICE, &origin).and_then(|e| e.get_password())
@@ -373,7 +373,7 @@ async fn keychain_get(origin: &str) -> Option<String> {
     .ok()
 }
 
-async fn keychain_set(origin: &str, secret: &str) {
+pub(crate) async fn keychain_set(origin: &str, secret: &str) {
     let (origin, secret) = (origin.to_owned(), secret.to_owned());
     let result = tokio::task::spawn_blocking(move || {
         keyring::Entry::new(KEYRING_SERVICE, &origin).and_then(|e| e.set_password(&secret))
@@ -384,7 +384,7 @@ async fn keychain_set(origin: &str, secret: &str) {
     }
 }
 
-async fn keychain_delete(origin: &str) {
+pub(crate) async fn keychain_delete(origin: &str) {
     let origin = origin.to_owned();
     let _ = tokio::task::spawn_blocking(move || {
         keyring::Entry::new(KEYRING_SERVICE, &origin).and_then(|e| e.delete_credential())

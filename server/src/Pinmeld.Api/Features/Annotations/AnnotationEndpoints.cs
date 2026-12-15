@@ -304,8 +304,8 @@ internal static partial class AnnotationEndpoints
 
         var userId = currentUser.Id!.Value;
         var now = clock.GetUtcNow().UtcDateTime;
-        // The review helper's tools write as Claude Code; otherwise the author's own app may say Claude drafted it.
-        var via = Auth.FirstPartyClientSeeder.ViaFor(currentUser.ClientId) is { Length: > 0 } app ? app : request.Via == "Claude" ? "Claude" : "";
+        // The review helper's tools write as Claude Code; otherwise the author's own app may say which model drafted it.
+        var via = Auth.FirstPartyClientSeeder.ViaFor(currentUser.ClientId) is { Length: > 0 } app ? app : request.Via?.Trim() ?? "";
         var reply = new AnnotationReply { AnnotationId = annotation.Id, AuthorUserId = userId, Body = body, CreatedAt = now, UpdatedAt = now, Via = via };
         db.AnnotationReplies.Add(reply);
         await db.SaveChangesAsync(ct);
