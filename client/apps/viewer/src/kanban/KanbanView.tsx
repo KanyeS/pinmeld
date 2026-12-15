@@ -27,6 +27,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
+import { usePageTour } from "@/components/tour/usePageTour";
 import { DocSession } from "@/docs/collab";
 import { PeopleHere, SaveStatus, TitleRow } from "@/docs/doc-view/DocHeader";
 import { OrgShareButton } from "@/docs/doc-view/OrgShareDialog";
@@ -109,6 +110,7 @@ export function KanbanView({ orgId, docId, tree }: { orgId: string; docId: strin
   }, [docId, liveCursors]);
 
   const sessionState = useSessionState(session);
+  usePageTour("kanban", !!info.data && !!sessionState?.loaded);
   const canEdit = sessionState?.canEdit ?? false;
   const [error, setError] = useState<Error | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -169,14 +171,14 @@ export function KanbanView({ orgId, docId, tree }: { orgId: string; docId: strin
         )}
         <SaveStatus status={sessionState?.status ?? "connecting"} canEdit={canEdit} />
         <PeopleHere peers={sessionState?.peers ?? []} />
-        <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(true)}>
+        <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(true)} data-tour="history">
           <History data-icon="inline-start" />
           History
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={!sessionState?.loaded}
-            render={<Button variant="ghost" size="sm" title="Export the kanban" />}
+            render={<Button variant="ghost" size="sm" title="Export the kanban" data-tour="export" />}
           >
             <Download data-icon="inline-start" />
             Export
@@ -204,7 +206,7 @@ export function KanbanView({ orgId, docId, tree }: { orgId: string; docId: strin
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)}>
+        <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} data-tour="kanban-settings">
           <Settings data-icon="inline-start" />
           Settings
         </Button>

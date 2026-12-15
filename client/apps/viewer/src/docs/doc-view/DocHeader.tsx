@@ -289,13 +289,23 @@ function DocTools({
         title={infoOpen ? "Hide links and outline" : "Show links and outline"}
         aria-label={infoOpen ? "Hide links and outline" : "Show links and outline"}
         aria-pressed={infoOpen}
+        data-tour="doc-links"
         onClick={() => setInfoOpen(!infoOpen)}
       >
         {infoOpen ? <PanelRightClose /> : <PanelRightOpen />}
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon" className="size-8" title="More" aria-label="More" />}
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              title="More"
+              aria-label="More"
+              data-tour="doc-more"
+            />
+          }
         >
           <MoreHorizontal />
         </DropdownMenuTrigger>
@@ -415,7 +425,7 @@ function ModeButton({
   if (!other) return null;
   if (mode !== "read") {
     return (
-      <Button variant="ghost" size="sm" onClick={() => setMode("read")} title="Reading view">
+      <Button variant="ghost" size="sm" onClick={() => setMode("read")} title="Reading view" data-tour="doc-mode">
         <BookOpen data-icon="inline-start" />
         Read
       </Button>
@@ -428,6 +438,7 @@ function ModeButton({
       size="sm"
       onClick={() => setMode(other)}
       title={editing ? "Edit" : "Review the Markdown (read only)"}
+      data-tour="doc-mode"
     >
       {editing ? <PenLine data-icon="inline-start" /> : <Code data-icon="inline-start" />}
       {editing ? "Edit" : "Review"}

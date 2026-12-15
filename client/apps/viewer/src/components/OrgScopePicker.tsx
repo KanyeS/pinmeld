@@ -34,7 +34,15 @@ export function OrgScopePicker({ filter }: { filter: OrgFilter }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="outline" size="sm" className="max-w-64" title="Which organisations to show" />}
+        render={
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-w-64"
+            title="Which organisations to show"
+            data-tour="org-scope"
+          />
+        }
       >
         <Building2 data-icon="inline-start" />
         <span className="truncate">{filter.label}</span>

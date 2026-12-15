@@ -318,6 +318,11 @@ export function GraphCanvas(props: GraphCanvasProps) {
   }, [focus?.seq, data]);
 
   return (
-    <canvas ref={canvasRef} className="block size-full cursor-grab touch-none" aria-label="Graph of docs and links" />
+    <canvas
+      ref={canvasRef}
+      className="block size-full cursor-grab touch-none"
+      aria-label="Graph of docs and links"
+      data-tour="graph-canvas"
+    />
   );
 }

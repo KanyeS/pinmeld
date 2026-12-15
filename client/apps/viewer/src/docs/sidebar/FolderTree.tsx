@@ -271,11 +271,14 @@ export function IconButton({
   onClick,
   children,
   small,
+  tour,
 }: {
   title: string;
   onClick: () => void;
   children: ReactNode;
   small?: boolean;
+  /** What a page tour calls it, to point at it. */
+  tour?: string;
 }) {
   return (
     <Button
@@ -285,6 +288,7 @@ export function IconButton({
       className={small ? "size-6 [&_svg]:size-3.5" : "size-8"}
       title={title}
       aria-label={title}
+      data-tour={tour}
       onClick={onClick}
     >
       {children}
@@ -356,6 +360,7 @@ export function AddMenu({
             className={small ? "size-6 [&_svg]:size-3.5" : "size-8"}
             title={title}
             aria-label={title}
+            data-tour="docs-add"
           />
         }
       >

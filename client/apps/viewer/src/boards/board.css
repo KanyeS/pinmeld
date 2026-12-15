@@ -336,6 +336,17 @@
     cursor: grab;
   }
 
+  /* What's drawn over the board (the shape being drawn, lasers, others' pointers and marquees), above every card.
+     Cards stack by card.z + 1, which grows each time one is brought to front, so a small z-index here falls behind. */
+  .board-canvas .react-flow__viewport-portal {
+    z-index: 2147483000;
+  }
+
+  /* Connectors' labels, above every card too, but under the pointers and lasers above. */
+  .board-canvas .react-flow__edgelabel-renderer {
+    z-index: 2147482000;
+  }
+
   .board-draw-preview {
     @apply pointer-events-none absolute top-0 left-0 overflow-visible;
   }

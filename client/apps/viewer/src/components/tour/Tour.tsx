@@ -1,10 +1,10 @@
 import { Button } from "@pinmeld/ui/components/button";
 import { cn } from "@pinmeld/ui/lib/utils";
-import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -12,30 +12,38 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
-import { useMe } from "@/App";
-import { useAssistantName } from "@/claude/ClaudePanel";
-import { useSetupOpen } from "@/components/setup/setup-store";
-import { api } from "@/lib/api";
-import { queries } from "@/lib/queries";
-import { queryClient } from "@/lib/query";
-import { type TourStep, tourSteps } from "./steps";
-import { closeWelcome, openWelcome, useWelcomeOpen } from "./welcome-store";
 
-/** Records that they've seen it, so it doesn't open by itself again (on this or any other device). */
-async function markWelcomed() {
-  try {
-    await api.patch("/api/me", { body: { welcomed: true } });
-    await queryClient.invalidateQueries({ queryKey: queries.me().queryKey });
-  } catch {
-    // Not worth bothering anyone about: at worst it opens once more.
-  }
+/** One stop on a tour: a bubble pointing at something on the page, or (with no target) a card in the middle. */
+export interface TourStep {
+  id: string;
+  /** A CSS selector for what it points at, such as `[data-tour="nav-home"]`. Left out while nothing it matches is on screen. */
+  target?: string;
+  title: string;
+  body: ReactNode;
 }
 
-/** The element a step points at, if it's on screen now (the top bar hides some buttons on small screens). */
+/**
+ * Where an element is on screen. A `display: contents` wrapper (a way to mark a group of buttons without changing the
+ * layout) has no box of its own, so it's the box around its children.
+ */
+function rectOf(el: HTMLElement): DOMRect {
+  if (getComputedStyle(el).display !== "contents") return el.getBoundingClientRect();
+  const boxes = [...el.children].map((c) => rectOf(c as HTMLElement)).filter((r) => r.width > 0 && r.height > 0);
+  if (boxes.length === 0) return new DOMRect();
+  const left = Math.min(...boxes.map((r) => r.left));
+  const top = Math.min(...boxes.map((r) => r.top));
+  const right = Math.max(...boxes.map((r) => r.right));
+  const bottom = Math.max(...boxes.map((r) => r.bottom));
+  return new DOMRect(left, top, right - left, bottom - top);
+}
+
+/**
+ * The element a step points at: the first one its selector matches that's on screen now (the top bar hides some
+ * buttons on small screens, and a page shows some only to editors).
+ */
 function findTarget(target: string): HTMLElement | null {
-  for (const el of document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`)) {
-    const r = el.getBoundingClientRect();
+  for (const el of document.querySelectorAll<HTMLElement>(target)) {
+    const r = rectOf(el);
     if (r.width > 0 && r.height > 0) return el;
   }
   return null;
@@ -60,9 +68,9 @@ function useTargetRect(target: string | undefined, active: boolean): DOMRect | n
     let frame = 0;
     const measure = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setRect(el.getBoundingClientRect()));
+      frame = requestAnimationFrame(() => setRect(rectOf(el)));
     };
-    setRect(el.getBoundingClientRect());
+    setRect(rectOf(el));
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     window.addEventListener("resize", measure);
@@ -81,41 +89,69 @@ const PAD = 6; // Room around the highlighted button.
 const GAP = 12; // Between it and the bubble.
 const EDGE = 12; // Closest the bubble comes to the window's edge.
 
+const MIN_ROOM = 220; // The least height worth putting the bubble in, above or below.
+
+type Side = "top" | "bottom" | "left" | "right";
+
+/** Which edge of the bubble its arrow is on, pointing back at the element. */
+const ARROW_SIDES: Record<Side, string> = {
+  top: "-top-1.5 -translate-x-1/2 border-t border-l",
+  bottom: "-bottom-1.5 -translate-x-1/2 border-r border-b",
+  left: "-left-1.5 -translate-y-1/2 border-b border-l",
+  right: "-right-1.5 -translate-y-1/2 border-t border-r",
+};
+
 /**
- * The welcome tour: the page dims and a bubble points at each of the top bar's buttons in turn, saying what it's for,
- * following the features that are on and their roles. It opens by itself the first time they sign in (in the browser
- * or the desktop app, whichever is first), unless an administrator turned it off, and from the account menu any time.
+ * Where the bubble goes: below or above the element when there's room (below first in the top half of the window),
+ * else beside it (a tall sidebar), else inside it at the bottom (a canvas filling the window). With no element, in the
+ * middle of the window.
  */
-export function WelcomeGuide() {
-  const { me } = useMe();
-  const isOpen = useWelcomeOpen();
-  const setupOpen = useSetupOpen().isOpen;
-  // A new server's first administrator sets the server up first; the welcome comes after.
-  const setup = useQuery({ ...queries.admin.setup(), enabled: me.isSystemAdmin });
-  const setupFirst = me.isSystemAdmin && (setup.isPending || setup.data?.state === "new");
-  const autoOpened = useRef(false);
-  const assistant = useAssistantName();
-
-  useEffect(() => {
-    if (me.features.welcomeGuide && !me.welcomed && !setupOpen && !setupFirst && !autoOpened.current) {
-      autoOpened.current = true;
-      openWelcome();
-    }
-  }, [me.features.welcomeGuide, me.welcomed, setupOpen, setupFirst]);
-
-  // Closing it however (the X, Escape, a link, Done) counts as having seen it.
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (wasOpen.current && !isOpen && !me.welcomed) void markWelcomed();
-    wasOpen.current = isOpen;
-  }, [isOpen, me.welcomed]);
-
-  // The setup guide's dialog comes first; the tour waits for it to close.
-  if (!isOpen || setupOpen) return null;
-  return createPortal(<Tour steps={tourSteps(me, assistant)} />, document.body);
+function place(
+  rect: DOMRect | null,
+  vw: number,
+  vh: number,
+): { position: CSSProperties; arrow: { side: Side; at: number } | null } {
+  const width = Math.min(360, vw - EDGE * 2);
+  if (!rect) {
+    return {
+      position: { left: (vw - width) / 2, top: "50%", width, maxHeight: vh - EDGE * 2, transform: "translateY(-50%)" },
+      arrow: null,
+    };
+  }
+  const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
+  const centreX = rect.left + rect.width / 2;
+  const left = clamp(centreX - width / 2, EDGE, vw - width - EDGE);
+  const roomBelow = vh - rect.bottom - PAD - GAP - EDGE;
+  const roomAbove = rect.top - PAD - GAP - EDGE;
+  const arrowX = clamp(centreX - left, 20, width - 20);
+  const below = { left, top: rect.bottom + PAD + GAP, width, maxHeight: roomBelow };
+  const above = { left, bottom: vh - rect.top + PAD + GAP, width, maxHeight: roomAbove };
+  const order = rect.top + rect.height / 2 < vh / 2 ? (["below", "above"] as const) : (["above", "below"] as const);
+  for (const where of order) {
+    if (where === "below" && roomBelow >= MIN_ROOM) return { position: below, arrow: { side: "top", at: arrowX } };
+    if (where === "above" && roomAbove >= MIN_ROOM) return { position: above, arrow: { side: "bottom", at: arrowX } };
+  }
+  // Beside it, pointing near its top (the middle of a tall sidebar is just more sidebar).
+  const anchorY = clamp(rect.top + Math.min(rect.height / 2, 48), EDGE + 20, vh - EDGE - 20);
+  const top = clamp(anchorY - 32, EDGE, Math.max(EDGE, vh - EDGE - 280));
+  const beside = { top, width, maxHeight: vh - top - EDGE };
+  const arrowY = clamp(anchorY - top, 20, 260);
+  if (vw - rect.right - PAD - GAP - EDGE >= width) {
+    return { position: { ...beside, left: rect.right + PAD + GAP }, arrow: { side: "left", at: arrowY } };
+  }
+  if (rect.left - PAD - GAP - EDGE >= width) {
+    return { position: { ...beside, left: rect.left - PAD - GAP - width }, arrow: { side: "right", at: arrowY } };
+  }
+  const bottom = vh - Math.min(rect.bottom, vh) + 24;
+  return { position: { left, bottom, width, maxHeight: vh - bottom - EDGE }, arrow: null };
 }
 
-function Tour({ steps: all }: { steps: TourStep[] }) {
+/**
+ * A guided tour: the page dims and a bubble points at one element after another, saying what it's for. Steps whose
+ * element isn't on screen when the tour starts are left out. Closing it any way (X, Escape, Done, a link in it) calls
+ * `onClose`.
+ */
+export function Tour({ steps: all, onClose }: { steps: TourStep[]; onClose: () => void }) {
   // Only the steps whose buttons are on screen, worked out when the tour starts.
   const [steps] = useState(() => all.filter(shown));
   const [index, setIndex] = useState(0);
@@ -127,6 +163,11 @@ function Tour({ steps: all }: { steps: TourStep[] }) {
   const last = at === steps.length - 1;
 
   const go = useCallback((to: number) => setIndex(Math.max(0, Math.min(to, steps.length - 1))), [steps.length]);
+
+  // Nothing it points at is on screen: there's nothing to show.
+  useEffect(() => {
+    if (steps.length === 0) onClose();
+  }, [steps.length, onClose]);
 
   // Focus follows the bubble, and goes back where it was when the tour ends.
   useEffect(() => {
@@ -143,7 +184,7 @@ function Tour({ steps: all }: { steps: TourStep[] }) {
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
-      closeWelcome();
+      onClose();
     } else if (e.key === "ArrowRight" && !last) go(at + 1);
     else if (e.key === "ArrowLeft") go(at - 1);
     else if (e.key === "Tab") {
@@ -162,23 +203,7 @@ function Tour({ steps: all }: { steps: TourStep[] }) {
     }
   };
 
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const width = Math.min(360, vw - EDGE * 2);
-  let position: CSSProperties;
-  let arrow: { left: number; side: "top" | "bottom" } | null = null;
-  if (rect) {
-    const centre = rect.left + rect.width / 2;
-    const left = Math.max(EDGE, Math.min(centre - width / 2, vw - width - EDGE));
-    // Below the button when it's in the top half of the window (the top bar always is), above it otherwise.
-    const below = rect.top + rect.height / 2 < vh / 2;
-    position = below
-      ? { left, top: rect.bottom + PAD + GAP, width, maxHeight: vh - rect.bottom - PAD - GAP - EDGE }
-      : { left, bottom: vh - rect.top + PAD + GAP, width, maxHeight: rect.top - PAD - GAP - EDGE };
-    arrow = { left: Math.max(20, Math.min(centre - left, width - 20)), side: below ? "top" : "bottom" };
-  } else {
-    position = { left: (vw - width) / 2, top: "50%", width, maxHeight: vh - EDGE * 2, transform: "translateY(-50%)" };
-  }
+  const { position, arrow } = place(rect, window.innerWidth, window.innerHeight);
 
   return (
     <div className="fixed inset-0 z-[100]" onKeyDown={onKeyDown}>
@@ -216,18 +241,15 @@ function Tour({ steps: all }: { steps: TourStep[] }) {
         {arrow && (
           <span
             aria-hidden
-            className={cn(
-              "absolute size-3 -translate-x-1/2 rotate-45 border-foreground/10 bg-popover",
-              arrow.side === "top" ? "-top-1.5 border-t border-l" : "-bottom-1.5 border-r border-b",
-            )}
-            style={{ left: arrow.left }}
+            className={cn("absolute size-3 rotate-45 border-foreground/10 bg-popover", ARROW_SIDES[arrow.side])}
+            style={arrow.side === "top" || arrow.side === "bottom" ? { left: arrow.at } : { top: arrow.at }}
           />
         )}
         <header className="flex items-start gap-2 px-4 pt-3.5">
           <h2 id={titleId} className="min-w-0 flex-1 pt-1 font-heading text-base font-semibold">
             {step.title}
           </h2>
-          <Button variant="ghost" size="icon-sm" aria-label="Close the welcome guide" onClick={closeWelcome}>
+          <Button variant="ghost" size="icon-sm" aria-label="Close the tour" onClick={onClose}>
             <X />
           </Button>
         </header>
@@ -249,7 +271,7 @@ function Tour({ steps: all }: { steps: TourStep[] }) {
             ))}
           </span>
           {at === 0 ? (
-            <Button variant="ghost" size="sm" onClick={closeWelcome}>
+            <Button variant="ghost" size="sm" onClick={onClose}>
               Skip
             </Button>
           ) : (
@@ -258,7 +280,7 @@ function Tour({ steps: all }: { steps: TourStep[] }) {
             </Button>
           )}
           {last ? (
-            <Button size="sm" onClick={closeWelcome}>
+            <Button size="sm" onClick={onClose}>
               Done
             </Button>
           ) : (

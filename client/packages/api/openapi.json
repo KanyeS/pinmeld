@@ -15932,7 +15932,9 @@
           "features",
           "fullName",
           "preferredName",
-          "emailNotifications"
+          "emailNotifications",
+          "welcomed",
+          "toursSeen"
         ],
         "type": "object",
         "properties": {
@@ -15977,8 +15979,13 @@
             "type": "boolean"
           },
           "welcomed": {
-            "type": "boolean",
-            "default": false
+            "type": "boolean"
+          },
+          "toursSeen": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -21372,6 +21379,18 @@
             ]
           },
           "welcomed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "tourSeen": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toursAgain": {
             "type": [
               "null",
               "boolean"
