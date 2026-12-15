@@ -1,18 +1,8 @@
 /** @jsxImportSource preact */
-import {
-  type Anchor,
-  type AnchorQuality,
-  type Draft,
-  Overlay,
-  type OverlayMessage,
-  shadowTokens,
-  type Tool,
-} from "@pinmeld/overlay";
-import themeTokens from "@pinmeld/ui/tokens.css?inline";
+import { type Anchor, type AnchorQuality, type Draft, Overlay, type OverlayMessage, type Tool } from "@pinmeld/overlay";
 import { type ComponentChild, render } from "preact";
 import type { LiveAnnotation, LiveInit, LivePage, LiveProject, PullRequestPage } from "../lib/live";
 import type { RecorderState } from "../lib/recorder-protocol";
-import { withAccent } from "./accent-css";
 import { call, messageOf, remember } from "./call";
 import { Captures } from "./captures";
 import { Carry, scopeFor } from "./carry";
@@ -30,11 +20,11 @@ import { NextFrame } from "./next-frame";
 import { panelHost } from "./page-io";
 import { watchPage } from "./page-watch";
 import { PanelMover } from "./panel-mover";
+import { panelStyles } from "./panel-styles";
 import { SettleTimer } from "./settle-timer";
 import { ShareFlow } from "./share";
 import { SiteProduct } from "./site-product";
 import { type SettingChanges, type StoredSettings, watchSettings } from "./stored-settings";
-import panelCss from "./styles/panel.css?inline";
 import { draftBody, EMPTY_DRAFT, type TextDraft } from "./suggestions";
 import { ActivityView } from "./views/activity";
 import { cornerPin, header, launcher, sizeBar } from "./views/chrome";
@@ -45,9 +35,6 @@ import { CommentsSection } from "./views/filter";
 import { InboxView } from "./views/inbox";
 import { pullRequestBox } from "./views/pull-request";
 import { SizeMatcher } from "./window-size";
-
-/** The panel's and bubbles' styles: the theme's tokens scoped to the shadow root, then the panel's own CSS. */
-export const PANEL_STYLES = `${shadowTokens(themeTokens)}\n${panelCss}`;
 
 const REANCHOR_DELAY_MS = 400;
 const REANCHOR_MAX_WAIT_MS = 1500;
@@ -177,7 +164,7 @@ export class LiveSession {
     this.#target = startingProduct(init, (id) => this.#site.shows(id));
     this.#setPages(init.pages);
 
-    [this.#host, this.#shadow, this.#root] = panelHost(withAccent(PANEL_STYLES, init.accent));
+    [this.#host, this.#shadow, this.#root] = panelHost(panelStyles(init.accent));
 
     this.#ctx = this.#panelContext();
     this.#mover = new PanelMover(
@@ -197,7 +184,7 @@ export class LiveSession {
           REANCHOR_MAX_WAIT_MS,
         ),
     });
-    this.#bubbles = new HoverBubbles(withAccent(PANEL_STYLES, init.accent), {
+    this.#bubbles = new HoverBubbles(panelStyles(init.accent), {
       visible: () => this.#visible(),
       marksVisible: () => this.#marksVisible,
       allOpen: () => this.#bubblesOpen,

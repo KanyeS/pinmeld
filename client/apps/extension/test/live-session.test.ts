@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LivePage } from "../src/lib/live";
-import { LiveSession, PANEL_STYLES } from "../src/live/session";
+import { PANEL_STYLES } from "../src/live/panel-styles";
+import { LiveSession } from "../src/live/session";
 import { annotation, clickButton, fakeChrome, init, project, texts } from "./live-fixtures";
 
 /**
