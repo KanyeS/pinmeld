@@ -40,9 +40,10 @@ public static partial class DocMarkdown
 
     /// <summary>
     /// <c>![[metric:Name]]</c> and <c>![[snapshot:&lt;id&gt;]]</c> are charts, and <c>![[table:...]]</c> and <c>![[schema:...]]</c>
-    /// a data source's tables, drawn by the viewer; <c>![[feed:https://…]]</c> is an RSS or Atom feed's entries. Never links to docs.
+    /// a data source's tables, drawn by the viewer; <c>![[feed:https://…]]</c> is an RSS or Atom feed's entries, and
+    /// <c>[[countdown:2027-01-31 17:00]]</c> a countdown. Never links to docs.
     /// </summary>
-    public static readonly string[] ChartPrefixes = ["metric:", "snapshot:", "table:", "schema:", "feed:"];
+    public static readonly string[] ChartPrefixes = ["metric:", "snapshot:", "table:", "schema:", "feed:", "countdown:"];
 
     public const string FigmaPrefix = "figma:";
 

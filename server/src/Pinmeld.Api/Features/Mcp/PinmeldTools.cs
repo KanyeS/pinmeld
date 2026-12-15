@@ -65,7 +65,7 @@ internal static class PinmeldTools
           [data-diagram="2"]). People download a diagram as PNG, animated GIF or SVG with the buttons on it in the doc. For
           things people will rearrange (brainstorms, maps of work), make a board instead of a diagram.
         - Docs embed more than text: ![[Doc]] and ![[Board]], live charts ![[metric:Name]], database tables ![[table:Source/schema.table]]
-          and diagrams ![[schema:Source]], ![[figma:…]] frames and RSS/Atom feeds ![[feed:https://…]]; also > [!note] callouts,
+          and diagrams ![[schema:Source]], ![[figma:…]] frames, RSS/Atom feeds ![[feed:https://…]] and countdowns ![[countdown:2027-01-31 17:00 UTC]]; also > [!note] callouts,
           - [ ] task lists, $maths$, footnotes and ==highlights==. doc_syntax (or the resource pinmeld://help/doc-syntax.md) has
           the details: read it before using these. list_charts gives a space's chart and table names with their embed text;
           never guess them.
