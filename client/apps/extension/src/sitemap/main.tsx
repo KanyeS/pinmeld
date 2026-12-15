@@ -2,6 +2,7 @@ import type { FinishSiteMapRunRequest, SiteMapRouteRule, SiteMapSummaryResponse 
 import { followColorScheme } from "@pinmeld/overlay";
 import { type CrawlProgress, crawl, hostedScope } from "@pinmeld/sitemap";
 import { Button } from "@pinmeld/ui/components/button";
+import { Checkbox } from "@pinmeld/ui/components/checkbox";
 import { Input } from "@pinmeld/ui/components/input";
 import { Label } from "@pinmeld/ui/components/label";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@pinmeld/ui/components/native-select";
@@ -157,6 +158,8 @@ function SiteMapper() {
   const [choice, setChoice] = useState("");
   const [title, setTitle] = useState("");
   const [maxPages, setMaxPages] = useState<number>(200);
+  /** Whether the run takes screenshots: the chosen map's setting until it's changed here (which saves it to the map). */
+  const [screenshots, setScreenshots] = useState(false);
   const [phase, setPhase] = useState<Phase>({ name: "setup" });
   const [error, setError] = useState("");
   const abort = useRef<AbortController | null>(null);
@@ -222,6 +225,11 @@ function SiteMapper() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [phase.name]);
 
+  // A map run again starts from its own setting; a new map from off.
+  useEffect(() => {
+    setScreenshots(maps.find((m) => `map:${m.docId}` === choice)?.takeScreenshots ?? false);
+  }, [choice, maps]);
+
   const target = (): Target | null => {
     if (!choice) return null; // not decided yet: the maps to run again are still being looked up
     if (choice.startsWith("map:")) {
@@ -238,11 +246,10 @@ function SiteMapper() {
       setError("Give the address of a web page (starting with https://).");
       return;
     }
-    // The permission request has to come first, inside the click. A map that takes screenshots asks for access to all
-    // sites, which browsers require for screenshots; without it, the map is still made, without them.
+    // The permission request has to come first, inside the click. Screenshots ask for access to all sites, which
+    // browsers require for them; without it, the map is still made, without them.
     const chosen = target();
-    const wantsShots = chosen?.kind === "map" && chosen.map.takeScreenshots;
-    const granted = await chrome.permissions.request({ origins: wantsShots ? ["<all_urls>"] : [`${origin}/*`] });
+    const granted = await chrome.permissions.request({ origins: screenshots ? ["<all_urls>"] : [`${origin}/*`] });
     if (!granted && !(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) {
       setError("Pinmeld needs access to the site to read its pages.");
       return;
@@ -258,7 +265,14 @@ function SiteMapper() {
     let shots = false;
     try {
       map = await mapFor(chosen, title.trim() || new URL(origin).host);
-      const started = await send({ type: "siteMap.start", docId: map.docId, startUrl, maxPages });
+      const saved = chosen.kind === "map" ? chosen.map.takeScreenshots : false;
+      const started = await send({
+        type: "siteMap.start",
+        docId: map.docId,
+        startUrl,
+        maxPages,
+        ...(screenshots !== saved && { screenshots }),
+      });
       runId = started.run.id;
       rules = started.rules;
       shots = started.run.screenshots ?? false;
@@ -390,6 +404,20 @@ function SiteMapper() {
               <Hint>
                 It keeps going until no pages are left to open. A big site can take hours: at a few seconds a page,
                 2,000 pages is around two hours. You can stop it at any time and keep what it found.
+              </Hint>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label className="flex items-center gap-2 font-normal">
+              <Checkbox checked={screenshots} onCheckedChange={(on) => setScreenshots(on === true)} />
+              Take a full-page screenshot of each page
+            </Label>
+            {screenshots && (
+              <Hint>
+                Your browser asks for access to all sites: it allows screenshots only with that. Kept for this
+                map&apos;s latest run only, and its later runs take them too until it&apos;s turned off (here or on the
+                map).
               </Hint>
             )}
           </div>
