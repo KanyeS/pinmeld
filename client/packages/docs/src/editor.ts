@@ -22,6 +22,7 @@ import { diagramPreviews } from "./editor/diagramPreview";
 import type { DocEditor, EditorHooks, EditorSession } from "./editor/hooks";
 import { obsidianStyle, theme } from "./editor/theme";
 import { applyFormat } from "./formatting";
+import { DATA_PICTURE, dataUrlPicture, PICTURE_TYPES, pictureName, preparePicture } from "./pictures";
 
 export type { DocEditor, EditorHooks, EditorSession } from "./editor/hooks";
 
@@ -127,6 +128,66 @@ async function jsonDataBlock(file: File): Promise<string> {
   return `\`\`\`json data=${name}\n${body}\n\`\`\``;
 }
 
+let uploads = 0;
+
+/**
+ * Puts `insert` in place of `from`–`to`, its pictures uploading: each `#uploading-N` address in it (N an index into
+ * `pictures`) becomes the picture's own address once it's kept. One that can't be kept becomes a note saying why. The
+ * placeholders are found again by their address, so edits made meanwhile (by anyone) don't matter.
+ */
+function putPictures(
+  view: EditorView,
+  hooks: EditorHooks,
+  from: number,
+  to: number,
+  insert: string,
+  pictures: { blob: Blob; name: string }[],
+) {
+  const upload = hooks.uploadPicture;
+  if (!upload) return;
+  const tags = pictures.map(() => `#uploading-${Date.now().toString(36)}-${++uploads}`);
+  const text = insert.replace(/#uploading-(\d+)/g, (_, n: string) => tags[Number(n)] ?? "");
+  view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
+  pictures.forEach(({ blob, name }, i) => {
+    const tag = tags[i]!;
+    const replace = (pattern: RegExp, by: string) => {
+      const doc = view.state.doc.toString();
+      const found = pattern.exec(doc);
+      if (found) view.dispatch({ changes: { from: found.index, to: found.index + found[0].length, insert: by } });
+    };
+    void preparePicture(blob)
+      .then(upload)
+      .then(
+        (url) => replace(new RegExp(`${escapeRegExp(tag)}(?![\\w-])`), url),
+        (error: unknown) =>
+          replace(
+            new RegExp(`!\\[[^\\]\\n]*\\]\\(${escapeRegExp(tag)}\\)`),
+            `*(${name} couldn't be added: ${(error as Error).message || "the upload failed"})*`,
+          ),
+      );
+  });
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Pictures among pasted or dropped files. */
+const pictureFiles = (files: FileList | undefined) => [...(files ?? [])].filter((f) => PICTURE_TYPES.includes(f.type));
+
+/** Dropped or pasted picture files, each as `![name](…)` on its own line. */
+function putPictureFiles(view: EditorView, hooks: EditorHooks, at: number, files: File[]) {
+  const line = view.state.doc.lineAt(Math.min(at, view.state.doc.length));
+  const before = line.length && at > line.from ? "\n" : "";
+  const markdown = files.map((f, i) => `![${pictureName(f.name)}](#uploading-${i})`).join("\n");
+  putPictures(
+    view,
+    hooks,
+    at,
+    at,
+    `${before}${markdown}\n`,
+    files.map((f) => ({ blob: f, name: f.name || "picture" })),
+  );
+}
+
 function editorEvents(hooks: EditorHooks) {
   let pointerTimer = 0;
   const extension = EditorView.domEventHandlers({
@@ -164,6 +225,14 @@ function editorEvents(hooks: EditorHooks) {
       return false;
     },
     drop(event, view) {
+      // Pictures are kept as files, and linked where they're dropped.
+      const pictures = pictureFiles(event.dataTransfer?.files);
+      if (pictures.length && hooks.uploadPicture && view.state.facet(EditorView.editable)) {
+        event.preventDefault();
+        const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head;
+        putPictureFiles(view, hooks, pos, pictures);
+        return true;
+      }
       // A .json file becomes a data block where it's dropped, for {{ }} and {% for %} to read.
       const file = [...(event.dataTransfer?.files ?? [])].find(
         (f) => f.type === "application/json" || f.name.toLowerCase().endsWith(".json"),
@@ -181,6 +250,36 @@ function editorEvents(hooks: EditorHooks) {
       return true;
     },
     paste(event, view) {
+      if (hooks.uploadPicture && view.state.facet(EditorView.editable)) {
+        const { from, to } = view.state.selection.main;
+        // A copied picture (a screenshot, an image from a page) is kept as a file.
+        const pictures = pictureFiles(event.clipboardData?.files);
+        if (pictures.length) {
+          event.preventDefault();
+          view.dispatch({ changes: { from, to } });
+          putPictureFiles(view, hooks, from, pictures);
+          return true;
+        }
+        // So is Markdown with the picture in it (![…](data:image/…)): it would be copied into every edit and history entry.
+        const raw = event.clipboardData?.getData("text/plain") ?? "";
+        const found = [...raw.matchAll(DATA_PICTURE)]
+          .map((m) => ({ match: m[0], blob: dataUrlPicture(m[0]) }))
+          .filter((p): p is { match: string; blob: Blob } => p.blob !== null);
+        if (found.length) {
+          event.preventDefault();
+          let n = 0;
+          const insert = raw.replace(DATA_PICTURE, (m) => (dataUrlPicture(m) ? `#uploading-${n++}` : m));
+          putPictures(
+            view,
+            hooks,
+            from,
+            to,
+            insert,
+            found.map((p) => ({ blob: p.blob, name: "picture" })),
+          );
+          return true;
+        }
+      }
       const text = event.clipboardData?.getData("text/plain").trim() ?? "";
       // A Figma frame's address shows the frame.
       const frame = figmaFrameOf(text);

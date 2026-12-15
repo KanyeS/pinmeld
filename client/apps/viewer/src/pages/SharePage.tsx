@@ -42,7 +42,7 @@ export function SharePage({ token }: { token: string }) {
         ) : !share.data ? (
           <p className="text-muted-foreground">Loading…</p>
         ) : share.data.doc ? (
-          <SharedDoc title={share.data.title} doc={share.data.doc} />
+          <SharedDoc token={token} title={share.data.title} doc={share.data.doc} />
         ) : (
           <SharedComments token={token} share={share.data} />
         )}
@@ -56,11 +56,13 @@ export function SharePage({ token }: { token: string }) {
   );
 }
 
-function SharedDoc({ title, doc }: { title: string; doc: NonNullable<PublicShare["doc"]> }) {
+function SharedDoc({ token, title, doc }: { token: string; title: string; doc: NonNullable<PublicShare["doc"]> }) {
   const html = useMemo(
     () =>
       renderMarkdown(doc.markdown, {
         guest: true,
+        // The doc's pictures come through the link (guests can't read the doc's own addresses).
+        picture: (_docId, pictureId) => `/api/public/shares/${encodeURIComponent(token)}/pictures/${pictureId}`,
         // Links to other public docs lead to their own share links; anything else is plain text.
         doc: (link) => {
           const key = link.target?.toLowerCase();
@@ -72,7 +74,7 @@ function SharedDoc({ title, doc }: { title: string; doc: NonNullable<PublicShare
             : null;
         },
       }),
-    [doc],
+    [doc, token],
   );
   const body = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: draws maths, diagrams and charts again whenever the HTML changes

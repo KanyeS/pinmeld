@@ -3,7 +3,7 @@
  * wiki exports, our own exports). What it does is the export's portable Markdown in reverse:
  *  - links to this app's docs, comments and tasks become [[Doc]], [[comment:…]] and [[task:…]];
  *  - links between the imported files become [[Folder/Title]] links to the docs they become;
- *  - pictures inside the zip are put in the doc (as data: images, up to a size);
+ *  - pictures inside the zip are put in the doc (uploaded as its pictures, by the caller: see `ImportContext.image`);
  *  - @Name becomes a mention when exactly one person in the organisation has that name;
  *  - Notion's ids are taken off file and folder names ("Roadmap 1a2b…32 hex.md" → "Roadmap").
  * Code (fenced and inline) is left exactly as it is.
@@ -19,7 +19,7 @@ export interface ImportContext {
   docById(id: string): string | null;
   /** A Markdown file in the import, by its path in the zip: how to link the doc it becomes, or null. */
   file(path: string): string | null;
-  /** A picture in the import, by its path in the zip, as a data: URL (null if it isn't there or is too big). */
+  /** A picture in the import, by its path in the zip: the address to put in the text (null if it isn't there or can't go in a doc). */
   image(path: string): string | null;
   /** A person's id, if exactly one person in the organisation has this name. */
   person(name: string): string | null;
@@ -224,15 +224,4 @@ export function planDocImport(
     return { path: file.path, folder: docFolder, title, text };
   });
   return { docs, folders: [...folders].sort((a, b) => a.split("/").length - b.split("/").length), images };
-}
-
-/** A picture's bytes as a data: URL, or null past `maxBytes` (it would make the doc huge). */
-export function imageDataUrl(path: string, data: Uint8Array, maxBytes = 2 * 1024 * 1024): string | null {
-  if (data.length > maxBytes) return null;
-  const ext = path.split(".").pop()?.toLowerCase();
-  const type = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "svg" ? "image/svg+xml" : `image/${ext}`;
-  if (type === "image/svg+xml") return null; // the doc's reading view only shows raster pictures from data: URLs
-  let binary = "";
-  for (let i = 0; i < data.length; i += 0x8000) binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
-  return `data:${type};base64,${btoa(binary)}`;
 }

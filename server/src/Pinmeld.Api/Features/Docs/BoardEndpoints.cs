@@ -39,7 +39,7 @@ internal static partial class BoardEndpoints
     public const int ExcerptLength = 600;
     public const long MaxImageBytes = 10 * 1024 * 1024;
 
-    private static readonly Dictionary<string, string> ImageTypes = new()
+    internal static readonly Dictionary<string, string> ImageTypes = new()
     {
         ["image/png"] = "png",
         ["image/jpeg"] = "jpg",
@@ -181,7 +181,7 @@ internal static partial class BoardEndpoints
         return TypedResults.Ok(await previewer.PreviewAsync(uri, ct));
     }
 
-    private static bool LooksLike(string type, byte[] head) =>
+    internal static bool LooksLike(string type, byte[] head) =>
         type == "image/gif"
             ? head.Length >= 6 && head[0] == 'G' && head[1] == 'I' && head[2] == 'F' && head[3] == '8'
             : Annotations.ContextEndpoints.LooksLike(type, head);

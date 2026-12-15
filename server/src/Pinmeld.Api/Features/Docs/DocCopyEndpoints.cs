@@ -21,7 +21,7 @@ public sealed record DocTemplateRequest(bool IsTemplate);
 
 /// <summary>
 /// Duplicating docs and templates. A copy is a new doc with the original's text (as it is now, live edits included), icon and
-/// colour, and for a board its pictures too. It starts with its own history, unlocked and not a template.
+/// colour, and its pictures too (a board's, or those in a doc's text, which then point at the copy's own). It starts with its own history, unlocked and not a template.
 /// </summary>
 internal static class DocCopyEndpoints
 {
@@ -80,9 +80,10 @@ internal static class DocCopyEndpoints
 
         title = await FreeTitleAsync(db, source.OrganizationId, request.ProjectId, folder, title, ct);
 
-        var pictures = source.Kind == DocKinds.Board
-            ? await db.StoredObjects.AsNoTracking().Where(o => o.DocId == source.Id && o.Kind == StoredObjectKinds.BoardImage).ToListAsync(ct)
-            : [];
+        var pictureKind = source.Kind switch { DocKinds.Board => StoredObjectKinds.BoardImage, DocKinds.Doc => StoredObjectKinds.DocImage, _ => null };
+        var pictures = pictureKind is null
+            ? []
+            : await db.StoredObjects.AsNoTracking().Where(o => o.DocId == source.Id && o.Kind == pictureKind).ToListAsync(ct);
         if (pictures.Count > 0 && await meter.RefusalAsync(source.OrganizationId, pictures.Sum(p => p.Size), ct) is { } full)
         {
             return Storage.StorageEndpoints.Full(full);
@@ -90,13 +91,18 @@ internal static class DocCopyEndpoints
 
         var updates = await db.DocUpdates.AsNoTracking().Where(u => u.DocId == source.Id && u.Seq > source.SnapshotSeq).OrderBy(u => u.Seq)
             .Select(u => u.Bytes).ToListAsync(ct);
-        var (state, text) = Merged(source.State, updates, source.Kind == DocKinds.Doc);
+        var copyId = Guid.CreateVersion7();
+        // A doc's pictures are addressed under it: the copy's text points at the copy's own.
+        var repoint = pictures.Count > 0 && source.Kind == DocKinds.Doc
+            ? (DocPictureEndpoints.UrlPrefix(source.Id), DocPictureEndpoints.UrlPrefix(copyId))
+            : ((string From, string To)?)null;
+        var (state, text) = Merged(source.State, updates, source.Kind == DocKinds.Doc, repoint);
 
         var userId = currentUser.Id!.Value;
         var now = clock.GetUtcNow().UtcDateTime;
         var copy = new Doc
         {
-            OrganizationId = source.OrganizationId, ProjectId = request.ProjectId,
+            Id = copyId, OrganizationId = source.OrganizationId, ProjectId = request.ProjectId,
             FeatureId = request.ProjectId == source.ProjectId ? source.FeatureId : null,
             Kind = source.Kind, CreatedByUserId = userId, CreatedAt = now, UpdatedByUserId = userId, UpdatedAt = now,
             Icon = source.Icon, Color = source.Color, State = state,
@@ -119,11 +125,11 @@ internal static class DocCopyEndpoints
             using var buffer = new MemoryStream();
             await file.Content.CopyToAsync(buffer, ct);
             buffer.Position = 0;
-            var key = BoardEndpoints.MediaKey(copy.Id, mediaId);
+            var key = picture.Kind == StoredObjectKinds.DocImage ? DocPictureEndpoints.Key(copy.Id, mediaId) : BoardEndpoints.MediaKey(copy.Id, mediaId);
             await store.PutAsync(key, buffer, picture.ContentType, ct);
             db.StoredObjects.Add(new StoredObject
             {
-                StorageKey = key, Kind = StoredObjectKinds.BoardImage, Size = buffer.Length, ContentType = picture.ContentType,
+                StorageKey = key, Kind = picture.Kind, Size = buffer.Length, ContentType = picture.ContentType,
                 OrganizationId = copy.OrganizationId, DocId = copy.Id, UploadedByUserId = userId, CreatedAt = now,
             });
             copied += buffer.Length;
@@ -195,7 +201,7 @@ internal static class DocCopyEndpoints
     }
 
     /// <summary>The doc's snapshot and the updates after it, as one Yjs state for a new doc, and (for a doc) its text.</summary>
-    private static (byte[]? State, string Text) Merged(byte[]? state, IReadOnlyList<byte[]> updates, bool hasText)
+    private static (byte[]? State, string Text) Merged(byte[]? state, IReadOnlyList<byte[]> updates, bool hasText, (string From, string To)? repoint = null)
     {
         if (state is null && updates.Count == 0)
         {
@@ -203,6 +209,11 @@ internal static class DocCopyEndpoints
         }
 
         using var ydoc = DocText.Load(state, updates);
+        if (hasText && repoint is { } r)
+        {
+            Repoint(ydoc, r.From, r.To);
+        }
+
         var text = hasText ? DocText.TextOf(ydoc) : "";
         using var read = ydoc.ReadTransaction();
         using var empty = new YDotNet.Document.Doc();
@@ -213,6 +224,32 @@ internal static class DocCopyEndpoints
         }
 
         return (read.StateDiffV1(nothing), text);
+    }
+
+    /// <summary>Every <paramref name="from"/> in the text becomes <paramref name="to"/>, last first so earlier offsets stay put.</summary>
+    internal static void Repoint(YDotNet.Document.Doc ydoc, string from, string to)
+    {
+        var text = DocText.TextOf(ydoc);
+        var at = new List<int>();
+        for (var i = text.IndexOf(from, StringComparison.Ordinal); i >= 0; i = text.IndexOf(from, i + from.Length, StringComparison.Ordinal))
+        {
+            at.Add(i);
+        }
+
+        if (at.Count == 0)
+        {
+            return;
+        }
+
+        var content = ydoc.Text("content");
+        using var write = ydoc.WriteTransaction();
+        foreach (var i in Enumerable.Reverse(at))
+        {
+            content.RemoveRange(write, (uint)i, (uint)from.Length);
+            content.Insert(write, (uint)i, to);
+        }
+
+        write.Commit();
     }
 
     private static IResult Invalid(string field, string message) =>

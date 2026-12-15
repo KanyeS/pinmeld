@@ -31,6 +31,11 @@ export interface EditorHooks {
   metrics?(query: string): Promise<{ name: string; detail?: string }[]>;
   /** Makes a board of a flowchart's boxes and arrows (and opens it). Without it, diagrams have no "Make a board". */
   diagramToBoard?(source: string): Promise<void> | void;
+  /**
+   * Keeps a picture pasted or dropped into the text (or pasted as a data: URL) as a file, and returns its address for
+   * `![alt](url)`. Without it, pictures aren't taken: files are ignored and data: URLs stay as they were pasted.
+   */
+  uploadPicture?(picture: Blob): Promise<string>;
   /** Where this person's pointer is in the text, for others to see; null when it leaves. */
   onPointer(pointer: { pos: number; dx: number; dy: number } | null): void;
 }

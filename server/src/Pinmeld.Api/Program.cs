@@ -120,6 +120,7 @@ try
     app.MapPresenceEndpoints();
     app.MapDocEndpoints();
     app.MapBoardEndpoints();
+    app.MapDocPictureEndpoints();
     app.MapFeedEndpoints();
     app.MapKanbanEndpoints();
     app.MapKanbanTrackerEndpoints();

@@ -42,6 +42,7 @@ internal static class PublicShareEndpoints
         var shares = app.MapGroup("/api/public/shares").WithTags("Sharing").AllowAnonymous().RequireRateLimiting(RateLimitPolicy);
         shares.MapGet("/{token}", GetAsync).Produces<PublicShareResponse>().WithSummary("A shared page, project or doc, read-only");
         shares.MapGet("/{token}/screenshots/{commentId:guid}", ScreenshotAsync).WithSummary("A shared comment's screenshot");
+        shares.MapGet("/{token}/pictures/{pictureId}", PictureAsync).WithSummary("A picture in a shared doc");
         return app;
     }
 
@@ -159,6 +160,21 @@ internal static class PublicShareEndpoints
 
         http.Response.Headers.CacheControl = "private, max-age=300";
         return TypedResults.File(screenshot.Bytes, screenshot.ContentType);
+    }
+
+    /// <summary>A picture in the shared doc's text (<c>/api/docs/{docId}/pictures/{id}</c>), for guests, who can't read that address.</summary>
+    private static async Task<IResult> PictureAsync(
+        string token, string pictureId, PinmeldDbContext db, FeatureSwitches features, Media.IMediaStore store, TimeProvider clock, HttpContext http, CancellationToken ct)
+    {
+        var share = await FindAsync(db, token, clock.GetUtcNow().UtcDateTime, ct);
+        if (share is not { Kind: ShareKinds.Doc, DocId: { } docId } || !DocPictureEndpoints.PictureId().IsMatch(pictureId)
+            || !await features.IsEnabledAsync(Feature.Docs, ct) || !await db.Docs.AnyAsync(d => d.Id == docId && d.DeletedAt == null, ct))
+        {
+            return TypedResults.NotFound();
+        }
+
+        http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        return await DocPictureEndpoints.SendAsync(http, store, docId, pictureId, "private", ct);
     }
 
     private static IResult Gone() =>
