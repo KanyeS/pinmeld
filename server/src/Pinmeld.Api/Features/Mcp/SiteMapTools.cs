@@ -95,9 +95,10 @@ internal static class SiteMapTools
     [McpServerTool(Name = "read_site_map_page", ReadOnly = true), Description(
         "One page of a site map's run in full: status, title, depth, load timing, the accessibility rules it breaks with the CSS " +
         "selectors and HTML of the elements at fault, problems with its structure (headings, labels, landmarks), clickable things " +
-        "keyboards can't reach, its links, and the full addresses (with a query) links reached it at, which some pages need to " +
+        "keyboards can't reach, everything on it a person can use (links, buttons, fields, tabs, menu items, anything focusable; " +
+        "with their names, states and CSS selectors, those with problems unless allElements), its links, and the full addresses (with a query) links reached it at, which some pages need to " +
         "show anything, and the checklists kept on its elements (with this run's ticks). With allElements, every element of the " +
-        "page with its CSS selector, to start a checklist on one with add_site_map_checks. Pages are kept without their query: " +
+        "page and every control with its CSS selector, to start a checklist on one with add_site_map_checks. Pages are kept without their query: " +
         "give the address as read_site_map lists it.")]
     public static async Task<string> ReadSiteMapPage(
         [Description("Site map id")] Guid mapId, [Description("Run id, from read_site_map")] Guid runId,
@@ -139,6 +140,14 @@ internal static class SiteMapTools
                 Page = page.Skeleton.Issues,
                 Elements = page.Skeleton.Blocks.Where(b => allElements || b.I is { Count: > 0 })
                     .Select(b => new { Kind = b.K, Label = b.T, Level = b.L, Problems = b.I, Selector = b.S }),
+            },
+            Controls = page.Skeleton?.Controls is not { } controls ? null : new
+            {
+                Count = controls.Count,
+                MoreNotListed = page.Skeleton.ControlsCapped,
+                ByRole = controls.GroupBy(c => c.K).ToDictionary(g => g.Key, g => g.Count()),
+                Listed = controls.Where(c => allElements || c.I is { Count: > 0 })
+                    .Select(c => new { Role = c.K, Name = c.N, Element = c.T, States = c.St, Problems = c.I, Selector = c.S }),
             },
             Checklists = Checklists(checks.Checks.Where(c => c.Route == page.Route), page),
             KeyboardCantReach = page.Clickables,
@@ -238,7 +247,7 @@ internal static class SiteMapTools
         [Description("The items to add, in order")] string[] texts,
         AccessService access, CurrentUser currentUser, PinmeldDbContext db, Demo.DemoPolicy demo, IHttpContextAccessor http, TimeProvider clock,
         CancellationToken ct,
-        [Description("The element's kind (field, button, link, heading, form, image…), as read_site_map_page gives it")] string? kind = null,
+        [Description("The element's kind (field, button, link, heading, form, image…) or a control's role, as read_site_map_page gives it")] string? kind = null,
         [Description("The element's label, as read_site_map_page gives it")] string? label = null)
     {
         var added = ToolResults.Value<List<SiteMapCheckResponse>>(await SiteMapChecks.AddAsync(
@@ -297,7 +306,8 @@ internal static class SiteMapTools
     /// <summary>A page's checklists, by element, saying when an element isn't on the page any more.</summary>
     private static IEnumerable<object> Checklists(IEnumerable<SiteMapCheckResponse> checks, SiteMapPageResponse page)
     {
-        var found = page.Skeleton?.Blocks.Select(b => b.S).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var found = page.Skeleton?.Blocks.Select(b => b.S).OfType<string>()
+            .Concat(page.Skeleton?.Controls?.Select(c => c.S) ?? []).ToHashSet(StringComparer.Ordinal);
         return checks.GroupBy(c => c.Selector).Select(g => (object)new
         {
             Selector = g.Key,

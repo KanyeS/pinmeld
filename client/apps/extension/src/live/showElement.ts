@@ -11,17 +11,32 @@ const POLL_MS = 250;
 /** How long the outline stays. */
 const SHOW_MS = 8_000;
 
+/**
+ * Finds the element: a site map writes one inside a shadow root as the host's selector, " >>> ", then the element's
+ * within the root (open roots only).
+ */
+export function findElement(selector: string): Element | null {
+  let scope: Document | ShadowRoot | null = document;
+  let found: Element | null = null;
+  for (const part of selector.split(" >>> ")) {
+    if (!scope) return null;
+    found = scope.querySelector(part);
+    scope = found?.shadowRoot ?? null;
+  }
+  return found;
+}
+
 export async function showElement(selector: string): Promise<void> {
   let element: Element | null;
   try {
-    element = document.querySelector(selector);
+    element = findElement(selector);
   } catch {
     note(`Pinmeld can't look for this element: “${shorten(selector)}” isn't a selector this browser understands.`);
     return;
   }
   for (let waited = 0; !element && waited < WAIT_MS; waited += POLL_MS) {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-    element = document.querySelector(selector);
+    element = findElement(selector);
   }
   if (!element) {
     note(

@@ -16900,6 +16900,59 @@
           }
         }
       },
+      "PageControl": {
+        "required": [
+          "k",
+          "n",
+          "s"
+        ],
+        "type": "object",
+        "properties": {
+          "k": {
+            "type": "string"
+          },
+          "n": {
+            "type": "string"
+          },
+          "s": {
+            "type": "string"
+          },
+          "t": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "r": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "st": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "i": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PageSpeedField": {
         "required": [
           "lcpMs",
@@ -19850,6 +19903,19 @@
             "items": {
               "type": "string"
             }
+          },
+          "controls": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PageControl"
+            }
+          },
+          "controlsCapped": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

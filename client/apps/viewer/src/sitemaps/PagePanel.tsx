@@ -1,19 +1,11 @@
 import type { SiteMapAuditResponse, SiteMapPageResponse, SiteMapRouteRule } from "@pinmeld/api";
-import { elementOnPageUrl } from "@pinmeld/overlay";
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@pinmeld/ui/components/dropdown-menu";
 import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
 import { Spinner } from "@pinmeld/ui/components/spinner";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Crosshair, ExternalLink, Gauge, MessageSquarePlus, Search as SearchIcon } from "lucide-react";
+import { ExternalLink, Gauge, MessageSquarePlus, Search as SearchIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useMe } from "@/App";
 import { ErrorText } from "@/components/Layout";
@@ -21,7 +13,9 @@ import { ApiError } from "@/lib/api";
 import { formatBytes, timeAgo } from "@/lib/format";
 import { formatValue } from "@/metrics/chartModel";
 import { PageChecklists } from "./Checklists";
+import { PageControls } from "./Controls";
 import { bySelector, type CheckTarget, countBySelector, targetOf } from "./checklists";
+import { GoTo } from "./GoTo";
 import { type CommentTarget, IssueCommentDialog } from "./IssueCommentDialog";
 import { PageScreenshot } from "./Screenshots";
 import { SkeletonView } from "./Skeleton";
@@ -307,6 +301,18 @@ function PageDetail({
         )}
       </section>
 
+      {page.skeleton && (
+        <PageControls
+          skeleton={page.skeleton}
+          pageUrl={page.finalUrl ?? page.url}
+          addresses={page.finalUrl ? [] : addresses}
+          marks={marks}
+          picked={picked?.selector ?? null}
+          canEdit={checks.data?.canEdit ?? false}
+          onPick={(target) => setPicked(picked?.selector === target.selector ? null : target)}
+        />
+      )}
+
       {!page.error && (
         <PageChecklists
           docId={context.docId}
@@ -402,57 +408,6 @@ function IssueItem({
       )}
     </li>
   );
-}
-
-const GO_TO_HINT = "Opens the page, scrolled to this element and outlined (with the Pinmeld extension)";
-
-/**
- * Opens the live page at the element. A page kept without its query but found with one (`/watch?v=…`) is offered at
- * each address it was found at: the element may be on some of them only.
- */
-function GoTo({ selector, pageUrl, addresses }: { selector: string; pageUrl: string; addresses: string[] }) {
-  if (addresses.length <= 1) {
-    return (
-      <Button
-        variant="link"
-        size="xs"
-        render={
-          <a href={elementOnPageUrl(addresses[0] ?? pageUrl, selector)} target="_blank" rel="noopener noreferrer" />
-        }
-        title={GO_TO_HINT}
-      >
-        <Crosshair />
-        Go to
-      </Button>
-    );
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="link" size="xs" title={GO_TO_HINT} />}>
-        <Crosshair />
-        Go to…
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="max-w-96">
-        <DropdownMenuLabel>Found at {addresses.length} addresses</DropdownMenuLabel>
-        {addresses.map((address) => (
-          <DropdownMenuItem
-            key={address}
-            render={<a href={elementOnPageUrl(address, selector)} target="_blank" rel="noopener noreferrer" />}
-          >
-            <span className="truncate font-mono text-xs" title={address}>
-              {shortAddress(address)}
-            </span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** An address without its origin: the path and query are what tell a page's addresses apart. */
-function shortAddress(address: string): string {
-  const url = new URL(address);
-  return url.pathname + url.search + url.hash;
 }
 
 function Timing({ page }: { page: SiteMapPageResponse }) {

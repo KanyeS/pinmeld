@@ -106,6 +106,58 @@ public sealed class SiteMapDetailTests(PinmeldApiFactory factory)
     }
 
     [Fact]
+    public async Task Pages_keep_everything_on_them_a_person_can_use_within_bounds()
+    {
+        var (ana, viewer, mapId) = await MapAsync();
+        using var started = await ana.PostJsonAsync($"/api/docs/{mapId}/sitemap/runs", new { startUrl = Site + "/" });
+        var runId = (await started.ReadAsync<SiteMapRunDto>(HttpStatusCode.Created)).Id;
+        object[] controls =
+        [
+            new { k = "button", n = "Add to basket", t = "button", s = "#add", r = new[] { 10, 9000, 120, 40 }, st = new[] { "disabled", "sparkly" } },
+            new { k = "tab", n = "", t = "div", s = "main > div > div:nth-of-type(2)", i = new[] { "no-name", "made-up" }, st = new[] { "hidden", "selected" } },
+            new { k = "checkbox", n = "Gift wrap", t = "checkbox", s = "my-widget >>> input", r = new[] { 0, 0, 0, 0 }, st = new[] { "checked" } },
+            new { k = "blink", n = "Old", t = "blink", s = "blink" },
+            new { k = "link", n = "No selector", t = "a", s = "" },
+        ];
+        var many = Enumerable.Range(0, SiteMapDetails.MaxControls + 5).Select(i => (object)new { k = "link", n = $"Link {i}", t = "a", s = $"#l{i}" }).ToArray();
+        await ana.PostJsonAsync($"/api/docs/{mapId}/sitemap/runs/{runId}/pages", new
+        {
+            pages = new object[]
+            {
+                Page("/", "/", 0, new { w = 1280, h = 2000, blocks = Array.Empty<object>(), issues = Array.Empty<string>(), controls }, null),
+                Page("/links", "/links", 1, new { w = 1280, h = 2000, blocks = Array.Empty<object>(), issues = Array.Empty<string>(), controls = many }, null),
+                Page("/old", "/old", 1, Skeleton(), null),
+            },
+        }).ExpectAsync(HttpStatusCode.OK);
+
+        SiteMapSkeleton? SkeletonOf(SiteMapDetailRunDto run, string path) => run.Pages.Single(p => p.Url == Site + path).Skeleton;
+        using var response = await viewer.GetAsync(new Uri($"/api/docs/{mapId}/sitemap/runs/{runId}", UriKind.Relative));
+        var detail = await response.ReadAsync<SiteMapDetailRunDto>();
+
+        // Unknown roles, states and problems are dropped, and so are controls without a selector; empty boxes are forgotten.
+        var home = SkeletonOf(detail, "/")!;
+        Assert.Equal(["button", "tab", "checkbox"], home.Controls!.Select(c => c.K));
+        Assert.Equal(["disabled"], home.Controls![0].St);
+        Assert.Equal([10, 9000, 120, 40], home.Controls![0].R);
+        Assert.Equal(["no-name"], home.Controls![1].I);
+        Assert.Null(home.Controls![2].R);
+        Assert.Equal("my-widget >>> input", home.Controls![2].S);
+        Assert.False(home.ControlsCapped);
+
+        // A page with more than the most kept says so; pages crawled before the list have none.
+        var links = SkeletonOf(detail, "/links")!;
+        Assert.Equal(SiteMapDetails.MaxControls, links.Controls!.Count);
+        Assert.True(links.ControlsCapped);
+        Assert.Null(SkeletonOf(detail, "/old")!.Controls);
+
+        // A checklist kept on a control is kept as the kind of element it is.
+        using var added = await ana.PostJsonAsync($"/api/docs/{mapId}/sitemap/checks",
+            new { route = "/", selector = "my-widget >>> input", kind = "checkbox", label = "Gift wrap", texts = new[] { "Space ticks it" } });
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        Assert.Contains("\"kind\":\"field\"", await added.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Accessibility_and_structure_problems_are_reported_once_per_rule_across_pages()
     {
         var (ana, viewer, mapId) = await MapAsync();

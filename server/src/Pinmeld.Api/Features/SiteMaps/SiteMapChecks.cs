@@ -113,7 +113,7 @@ internal static class SiteMapChecks
             errors["selector"] = [$"Give the element's CSS selector, at most {SiteMapCheck.MaxSelectorLength} characters."];
         }
 
-        var kind = string.IsNullOrWhiteSpace(request.Kind) ? (selector == PageSelector ? "page" : "") : request.Kind.Trim();
+        var kind = string.IsNullOrWhiteSpace(request.Kind) ? (selector == PageSelector ? "page" : "") : SiteMapDetails.CheckKind(request.Kind.Trim());
         if (kind.Length > 0 && !Kinds.Contains(kind))
         {
             errors["kind"] = ["The kind is one of the skeleton's: field, button, link, heading… or page."];
