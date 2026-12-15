@@ -54,7 +54,7 @@ export function PageChecklists({
   const elements = new Map<string, SiteMapCheckResponse[]>();
   for (const c of checks) elements.set(c.selector, [...(elements.get(c.selector) ?? []), c]);
   const blocks = (page.skeleton?.blocks ?? []).filter((b): b is SkeletonBlock & { s: string } => !!b.s);
-  const found = new Set(blocks.map((b) => b.s));
+  const found = new Set([...blocks.map((b) => b.s), ...(page.skeleton?.controls ?? []).map((c) => c.s)]);
   const canEdit = data?.canEdit ?? false;
 
   return (

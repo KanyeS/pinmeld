@@ -17,6 +17,32 @@ export interface SkeletonBlock {
   s?: string;
 }
 
+/**
+ * One thing on a page a person can use: a link, a button, a field, a tab, a menu item, anything focusable, or something
+ * that looks clickable. Unlike the skeleton's boxes these aren't capped per kind and include hidden ones (a closed menu's
+ * items) and those far down the page.
+ */
+export interface PageControl {
+  /**
+   * Its role: link, button, textbox, searchbox, spinbutton, checkbox, radio, switch, combobox, listbox, option, slider,
+   * tab, menuitem, menuitemcheckbox, menuitemradio, treeitem, file, disclosure (a summary), editable (contenteditable),
+   * media (a video or audio with controls), focusable (only a tabindex) or clickable (looks clickable, not focusable).
+   */
+  k: string;
+  /** Its accessible name, or a field's label. */
+  n: string;
+  /** The element: its tag, or an input's type. */
+  t?: string;
+  /** A CSS selector for it; inside a shadow root, the host's selector, " >>> ", then its own. */
+  s: string;
+  /** Where it was, when it was showing. */
+  r?: [number, number, number, number];
+  /** disabled, hidden, expanded, collapsed, checked, mixed, pressed, selected, required, readonly. */
+  st?: string[];
+  /** Problems: no-name, no-label, placeholder-label, keyboard (can't be reached), positive-tabindex. */
+  i?: string[];
+}
+
 export interface Skeleton {
   /** The page's width and (cut-off) height. */
   w: number;
@@ -24,6 +50,10 @@ export interface Skeleton {
   blocks: SkeletonBlock[];
   /** Problems with the page as a whole: no-h1, many-h1, no-main, no-lang, no-title. */
   issues: string[];
+  /** Everything on the page a person can use, in page order (at most MAX_CONTROLS). */
+  controls?: PageControl[];
+  /** Whether there were more than that. */
+  controlsCapped?: boolean;
 }
 
 export interface Timing {
@@ -59,6 +89,7 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
   const MAX_CLICKABLES = 20;
   const MAX_ELEMENTS = 6000;
   const MAX_HEIGHT = 8000;
+  const MAX_CONTROLS = 1000;
   const MAX_BLOCKS = {
     landmark: 40,
     heading: 60,
@@ -116,9 +147,10 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
   const nameOf = (el: Element): string => {
     const labelledBy = el.getAttribute("aria-labelledby");
     if (labelledBy) {
+      const root = el.getRootNode() as Document | ShadowRoot;
       const text = labelledBy
         .split(/\s+/)
-        .map((id) => document.getElementById(id)?.textContent ?? "")
+        .map((id) => root.getElementById(id)?.textContent ?? "")
         .join(" ");
       if (text.trim()) return short(text, 80);
     }
@@ -138,17 +170,26 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
     const aria = el.getAttribute("aria-label") || el.getAttribute("aria-labelledby");
     if (aria) return nameOf(el);
     const id = el.id;
-    const label = (id && document.querySelector(`label[for="${CSS.escape(id)}"]`)) || el.closest("label");
+    const root = el.getRootNode() as Document | ShadowRoot;
+    const label = (id && root.querySelector(`label[for="${CSS.escape(id)}"]`)) || el.closest("label");
     if (label?.textContent?.trim()) return short(label.textContent, 80);
     return short(el.getAttribute("title") ?? "", 80);
   };
 
-  /** A selector that finds the element again, ending with its tag: its id if unique, else a path of nth-of-type steps. */
+  /**
+   * A selector that finds the element again, ending with its tag: its id if unique, else a path of nth-of-type steps.
+   * Inside a shadow root it's the host's selector, " >>> ", then the element's within the root.
+   */
   const selectorOf = (el: Element): string => {
+    const root = el.getRootNode();
+    if (root instanceof ShadowRoot) return `${selectorOf(root.host)} >>> ${selectorIn(el, root)}`;
+    return selectorIn(el, document);
+  };
+  const selectorIn = (el: Element, root: Document | ShadowRoot): string => {
     const steps: string[] = [];
     let current: Element | null = el;
     while (current && current !== document.documentElement && steps.length < 12) {
-      if (current.id && document.querySelectorAll(`#${CSS.escape(current.id)}`).length === 1) {
+      if (current.id && root.querySelectorAll(`#${CSS.escape(current.id)}`).length === 1) {
         steps.unshift(`${current.localName}#${CSS.escape(current.id)}`);
         return steps.join(" > ");
       }
@@ -293,22 +334,175 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
     const unreachable = (el: HTMLElement) =>
       looksClickable(el) && !el.matches(INTERACTIVE) && !el.closest(INTERACTIVE) && !el.querySelector(INTERACTIVE);
     const clickables: { text: string; element: string }[] = [];
-    const counted: Element[] = [];
+    const counted: HTMLElement[] = [];
     const all = Array.from(document.body?.querySelectorAll("*") ?? []).slice(0, MAX_ELEMENTS);
     for (const el of all) {
-      if (clickables.length >= MAX_CLICKABLES) break;
+      if (counted.length >= MAX_CONTROLS) break;
       if (!(el instanceof HTMLElement) || !unreachable(el) || counted.some((c) => c.contains(el))) continue;
       const box = el.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       counted.push(el);
+      if (clickables.length >= MAX_CLICKABLES) continue;
       const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/)[0] : "";
       const text = short(el.textContent ?? el.getAttribute("aria-label") ?? "", 80);
       clickables.push({ text, element: el.tagName.toLowerCase() + (cls ? `.${short(cls, 40)}` : "") });
       add(el, "clickable", { t: text, i: ["keyboard"] });
     }
-    return clickables;
+    return { clickables, unreachable: counted };
   };
-  const clickables = unreachables();
+  const { clickables, unreachable } = unreachables();
+
+  const controlsOf = () => {
+    // Everything a person can use, in the page and in open shadow roots: what's native, what has an interactive role,
+    // what only has a tabindex, and (last) what looks clickable but can't be reached.
+    const ROLES = new Set([
+      "link",
+      "button",
+      "textbox",
+      "searchbox",
+      "spinbutton",
+      "checkbox",
+      "radio",
+      "switch",
+      "combobox",
+      "listbox",
+      "option",
+      "slider",
+      "tab",
+      "menuitem",
+      "menuitemcheckbox",
+      "menuitemradio",
+      "treeitem",
+    ]);
+    const CANDIDATES =
+      "a[href], area[href], button, input, select, textarea, summary, [contenteditable], video[controls], audio[controls], [role], [tabindex]";
+    const INPUT_ROLES: Record<string, string> = {
+      button: "button",
+      submit: "button",
+      reset: "button",
+      image: "button",
+      checkbox: "checkbox",
+      radio: "radio",
+      range: "slider",
+      number: "spinbutton",
+      search: "searchbox",
+      file: "file",
+    };
+    // The role an element has without an ARIA one, for each kind of element that has one.
+    const NATIVE: [string, (el: Element) => string | null][] = [
+      ["a[href], area[href]", () => "link"],
+      ["button", () => "button"],
+      [
+        "input",
+        (el) =>
+          (el as HTMLInputElement).type === "hidden" ? null : (INPUT_ROLES[(el as HTMLInputElement).type] ?? "textbox"),
+      ],
+      [
+        "select",
+        (el) => ((el as HTMLSelectElement).multiple || (el as HTMLSelectElement).size > 1 ? "listbox" : "combobox"),
+      ],
+      ["textarea", () => "textbox"],
+      ["details > summary", () => "disclosure"],
+      ["video[controls], audio[controls]", () => "media"],
+      [
+        "[contenteditable]",
+        (el) => ((el as HTMLElement).isContentEditable && !el.parentElement?.isContentEditable ? "editable" : null),
+      ],
+    ];
+    const roleOf = (el: Element): string | null => {
+      const role = el.getAttribute("role")?.trim().split(/\s+/)[0] ?? "";
+      if (ROLES.has(role)) return role;
+      const native = NATIVE.find(([selector]) => el.matches(selector));
+      if (native) return native[1](el);
+      const tabindex = Number(el.getAttribute("tabindex") ?? Number.NaN);
+      return tabindex >= 0 ? "focusable" : null;
+    };
+    const shows = (el: Element) => {
+      const check = (el as Element & { checkVisibility?: (o: object) => boolean }).checkVisibility;
+      if (check) return check.call(el, { visibilityProperty: true, opacityProperty: true });
+      return el.getClientRects().length > 0 && visible(el);
+    };
+    const boxOf = (el: Element): [number, number, number, number] | undefined => {
+      const b = el.getBoundingClientRect();
+      if (b.width < 1 || b.height < 1) return undefined;
+      return [Math.round(b.left + scrollX), Math.round(b.top + scrollY), Math.round(b.width), Math.round(b.height)];
+    };
+    const checkedOf = (el: Element) => {
+      if (!(el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")))
+        return el.getAttribute("aria-checked");
+      return el.indeterminate ? "mixed" : String(el.checked);
+    };
+    const statesOf = (el: Element, role: string) => {
+      const aria = (name: string) => el.getAttribute(`aria-${name}`) === "true";
+      const expanded =
+        role === "disclosure"
+          ? String((el.parentElement as HTMLDetailsElement).open)
+          : el.getAttribute("aria-expanded");
+      const checked = checkedOf(el);
+      const readOnly = (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.readOnly;
+      const states: [string, boolean][] = [
+        ["disabled", el.matches(":disabled") || aria("disabled")],
+        ["expanded", expanded === "true"],
+        ["collapsed", expanded === "false"],
+        ["checked", checked === "true"],
+        ["mixed", checked === "mixed"],
+        ["pressed", aria("pressed")],
+        ["selected", aria("selected")],
+        ["required", el.hasAttribute("required") || aria("required")],
+        ["readonly", readOnly || aria("readonly")],
+      ];
+      return states.filter(([, on]) => on).map(([state]) => state);
+    };
+    const FIELDS = new Set(["textbox", "searchbox", "spinbutton", "combobox", "listbox", "slider", "file"]);
+    const controls: PageControl[] = [];
+    let capped = false;
+    /** Its name, and the problem with it when it has none. */
+    const named = (el: Element, k: string): [string, string | null] => {
+      const field =
+        el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement;
+      if (el instanceof HTMLInputElement && ["submit", "button", "reset", "image"].includes(el.type)) {
+        const n = short(el.getAttribute("aria-label") || el.value || el.getAttribute("alt") || "", 80);
+        return [n, n ? null : "no-name"];
+      }
+      if (!field && !FIELDS.has(k)) {
+        const n = nameOf(el);
+        return [n, n ? null : "no-name"];
+      }
+      const n = labelOf(el as HTMLElement);
+      if (n) return [n, null];
+      const placeholder = el.getAttribute("placeholder");
+      return placeholder ? [short(placeholder, 80), "placeholder-label"] : ["", "no-label"];
+    };
+    const controlOf = (el: Element, k: string, issues: string[]): PageControl => {
+      const [n, problem] = named(el, k);
+      const i = [...issues, ...(problem && k !== "clickable" ? [problem] : [])];
+      if (Number(el.getAttribute("tabindex")) > 0) i.push("positive-tabindex");
+      const r = shows(el) ? boxOf(el) : undefined;
+      const st = [...statesOf(el, k), ...(r ? [] : ["hidden"])];
+      const t = el instanceof HTMLInputElement ? el.type : el.localName;
+      return { k, n, t, s: selectorOf(el), ...(r && { r }), ...(st.length > 0 && { st }), ...(i.length > 0 && { i }) };
+    };
+    const push = (el: Element, k: string, issues: string[] = []) => {
+      if (controls.length < MAX_CONTROLS) controls.push(controlOf(el, k, issues));
+      else capped = true;
+    };
+    let walked = 0;
+    const walk = (root: Document | ShadowRoot) => {
+      for (const el of Array.from(root.querySelectorAll("*"))) {
+        if (++walked > MAX_ELEMENTS * 5) return;
+        if (el.matches(CANDIDATES)) {
+          const role = roleOf(el);
+          const presentational = ["presentation", "none"].includes(el.getAttribute("role") ?? "");
+          if (role && !(presentational && role === "focusable")) push(el, role);
+        }
+        if (el.shadowRoot) walk(el.shadowRoot);
+      }
+    };
+    walk(document);
+    for (const el of unreachable) push(el, "clickable", ["keyboard"]);
+    return { controls, capped };
+  };
+  const controls = controlsOf();
 
   const pageProblems = () => {
     const pageIssues: string[] = [];
@@ -338,6 +532,8 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
       h: Math.min(document.documentElement.scrollHeight, MAX_HEIGHT),
       blocks,
       issues: pageIssues,
+      controls: controls.controls,
+      controlsCapped: controls.capped,
     },
     timing: {
       ttfb: ms(nav?.responseStart),

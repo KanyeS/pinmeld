@@ -11827,6 +11827,15 @@ export interface components {
             createdAt: string;
             myRole: components["schemas"]["Role"];
         };
+        PageControl: {
+            k: string;
+            n: string;
+            s: string;
+            t?: null | string;
+            r?: null | number[];
+            st?: null | string[];
+            i?: null | string[];
+        };
         PageSpeedField: {
             /** Format: double */
             lcpMs: null | number;
@@ -12557,6 +12566,9 @@ export interface components {
             h: number;
             blocks: components["schemas"]["SkeletonBlock"][];
             issues: string[];
+            controls?: null | components["schemas"]["PageControl"][];
+            /** @default false */
+            controlsCapped?: boolean;
         };
         SiteMapSummaryResponse: {
             /** Format: uuid */
@@ -13313,6 +13325,7 @@ export type NotificationActor = components['schemas']['NotificationActor'];
 export type NotificationResponse = components['schemas']['NotificationResponse'];
 export type OAuthCheckResponse = components['schemas']['OAuthCheckResponse'];
 export type OrganizationResponse = components['schemas']['OrganizationResponse'];
+export type PageControl = components['schemas']['PageControl'];
 export type PageSpeedField = components['schemas']['PageSpeedField'];
 export type PageSpeedLab = components['schemas']['PageSpeedLab'];
 export type PageSpeedScores = components['schemas']['PageSpeedScores'];
