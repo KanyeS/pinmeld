@@ -1,7 +1,10 @@
 import { type IconLibrary, iconPath } from "../docIcons";
 import {
+  activityOf,
+  badgeText,
   type Edge,
   type Highlight,
+  heatOf,
   LABEL_GAP_PX,
   LABEL_LINE,
   LABEL_PX,
@@ -61,7 +64,14 @@ export interface Scene {
   icons: IconLibrary | null;
   /** Titles at every zoom (Always show titles), shrinking into their room when zoomed out, not only when zoomed in. */
   allTitles: boolean;
+  /** Docs' activity this week as a count on each, and a glow on the hottest. */
+  showActivity: boolean;
 }
+
+/** The activity badge's colour, and the glow's around the hottest docs. */
+const HEAT = "#F97316";
+/** Docs at least this hot (next to the busiest) glow. */
+const GLOW_FROM = 0.5;
 
 function colorOf(n: Node, palette: Palette): string {
   if (n.color) return n.color;
@@ -78,10 +88,14 @@ export function drawGraph(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.scale(view.k, view.k);
   const focus = hover ? (scene.neighbours.get(hover.id) ?? null) : null;
   drawEdges(ctx, scene, hover, focus);
+  const dimmed = (n: Node) => (focus ? !focus.has(n.id) : !matches(n, scene.highlight));
+  const busiest = scene.showActivity ? Math.max(0, ...scene.nodes.map(activityOf)) : 0;
   for (const n of scene.nodes) {
-    const dim = focus ? !focus.has(n.id) : !matches(n, scene.highlight);
-    drawNode(ctx, n, { alpha: dim ? 0.2 : 1, hovered: n === hover, palette: scene.palette, icons: scene.icons });
+    const alpha = dimmed(n) ? 0.2 : 1;
+    if (busiest > 0) drawGlow(ctx, n, heatOf(n, busiest), alpha);
+    drawNode(ctx, n, { alpha, hovered: n === hover, palette: scene.palette, icons: scene.icons });
   }
+  if (busiest > 0) for (const n of scene.nodes) drawBadge(ctx, n, dimmed(n) ? 0.2 : 1, scene.palette);
   drawLabels(ctx, scene, hover, focus);
   ctx.restore();
 }
@@ -115,12 +129,17 @@ function drawEdges(
  */
 function drawLabels(
   ctx: CanvasRenderingContext2D,
-  { nodes, highlight, palette, view, allTitles }: Scene,
+  { nodes, highlight, palette, view, allTitles, showActivity }: Scene,
   hover: Node | null,
   focus: Set<string> | null,
 ) {
   const scale = 1 / view.k;
   const roomScale = Math.min(1, view.k / LABELS_FROM_ZOOM);
+  // The hovered doc's title says how busy it's been.
+  const labelText = (n: Node) =>
+    n === hover && showActivity && activityOf(n) > 0
+      ? `${shortLabel(n.label)} · ${activityText(n)}`
+      : shortLabel(n.label);
   const rank = (n: Node) => (n === hover ? 3 : highlight?.has(n.id) ? 2 : focus?.has(n.id) ? 1 : 0);
   const shown = nodes
     .filter((n) => labelVisible(n, { hovered: n === hover, focus, zoom: view.k, highlight, allTitles }))
@@ -131,7 +150,9 @@ function drawLabels(
     x: n.x ?? 0,
     y: n.y ?? 0,
     r: radius(n),
-    width: (n.labelWidth || ctx.measureText(shortLabel(n.label)).width) * scale,
+    width:
+      (n === hover ? ctx.measureText(labelText(n)).width : n.labelWidth || ctx.measureText(shortLabel(n.label)).width) *
+      scale,
     height: LABEL_PX * LABEL_LINE * scale,
     gap: LABEL_GAP_PX * scale,
     roomScale,
@@ -148,7 +169,7 @@ function drawLabels(
     ctx.font = `${LABEL_PX * scale * box.scale}px system-ui, sans-serif`;
     ctx.globalAlpha = focus && !focus.has(n.id) ? 0.2 : 1;
     ctx.fillStyle = n === hover ? palette.text : palette.muted;
-    ctx.fillText(shortLabel(n.label), box.left + box.width / 2, box.top);
+    ctx.fillText(labelText(n), box.left + box.width / 2, box.top);
   }
 }
 
@@ -192,4 +213,52 @@ function drawNode(
   ctx.lineJoin = "round";
   ctx.stroke(iconPath(icon));
   ctx.restore();
+}
+
+/** "12 views, 3 edits this week". */
+function activityText(n: Node): string {
+  const views = n.views ?? 0;
+  const edits = n.edits ?? 0;
+  const parts = [
+    views > 0 && `${views} view${views === 1 ? "" : "s"}`,
+    edits > 0 && `${edits} edit${edits === 1 ? "" : "s"}`,
+  ];
+  return `${parts.filter(Boolean).join(", ")} this week`;
+}
+
+/** A soft ring around a hot doc, stronger the hotter it is. */
+function drawGlow(ctx: CanvasRenderingContext2D, n: Node, heat: number, alpha: number): void {
+  if (heat < GLOW_FROM) return;
+  const r = radius(n);
+  ctx.beginPath();
+  ctx.arc(n.x ?? 0, n.y ?? 0, r + 3, 0, Math.PI * 2);
+  ctx.globalAlpha = alpha * (0.25 + 0.45 * heat);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = HEAT;
+  ctx.stroke();
+}
+
+/** The doc's activity this week as a small count on its top right. */
+function drawBadge(ctx: CanvasRenderingContext2D, n: Node, alpha: number, palette: Palette): void {
+  const activity = activityOf(n);
+  if (activity <= 0) return;
+  const r = radius(n);
+  const text = badgeText(activity);
+  const h = Math.max(5.5, r * 0.45);
+  ctx.font = `600 ${h * 1.2}px system-ui, sans-serif`;
+  const w = Math.max(h * 2, ctx.measureText(text).width + h);
+  const cx = (n.x ?? 0) + r * 0.75;
+  const cy = (n.y ?? 0) - r * 0.75;
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.roundRect(cx - w / 2, cy - h, w, h * 2, h);
+  ctx.fillStyle = HEAT;
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = palette.bg;
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, cx, cy + h * 0.05);
 }

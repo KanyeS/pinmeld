@@ -103,6 +103,15 @@ internal sealed class DocOrgShareConfiguration : IEntityTypeConfiguration<DocOrg
     }
 }
 
+internal sealed class DocActivityDayConfiguration : IEntityTypeConfiguration<DocActivityDay>
+{
+    public void Configure(EntityTypeBuilder<DocActivityDay> builder)
+    {
+        builder.HasKey(a => new { a.DocId, a.Day });
+        builder.HasOne<Doc>().WithMany().HasForeignKey(a => a.DocId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class DocTagStyleConfiguration : IEntityTypeConfiguration<DocTagStyle>
 {
     public void Configure(EntityTypeBuilder<DocTagStyle> builder)

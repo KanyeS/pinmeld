@@ -98,7 +98,7 @@ internal sealed class DocsRegistry(IOptions<PresenceOptions> options)
 [Authorize(AuthenticationSchemes = PresenceTicketHandler.SchemeName)]
 internal sealed partial class DocsHub(
     DocsRegistry registry, PinmeldDbContext db, DocIndexer indexer, DocEditBuffer edits, IOptions<PresenceOptions> options, TimeProvider clock,
-    FeatureSwitches features, Notifications.NotificationService notifications, Demo.DemoDocGuard demo) : Hub
+    FeatureSwitches features, Notifications.NotificationService notifications, Demo.DemoDocGuard demo, DocActivity activity) : Hub
 {
     /// <summary>Ask an editor for a snapshot once this many updates are waiting, and again every <see cref="CompactEvery"/> after.</summary>
     public const int CompactAfter = 100;
@@ -211,6 +211,7 @@ internal sealed partial class DocsHub(
         await DemoCheckAsync(() => demo.CheckUpdateAsync(docId, LimitedUser(me), update, () => StoredForDemoAsync(docId)));
         var (seq, snapshotSeq) = await edits.AppendAsync(docId, me.Peer.UserId, update, Context.ConnectionAborted);
         await Clients.OthersInGroup(Group(docId)).SendAsync("update", docId, seq, update);
+        await CountEditAsync(docId, me.Peer.UserId);
         var waiting = seq - snapshotSeq;
         if (waiting >= CompactAfter && (waiting - CompactAfter) % CompactEvery == 0)
         {
@@ -375,6 +376,18 @@ internal sealed partial class DocsHub(
             .Select(u => u.Bytes).ToListAsync();
         await tx.CommitAsync();
         return new Demo.DemoDocGuard.Stored(doc.State, updates, doc.Kind);
+    }
+
+    /// <summary>Counts the edit in the doc's activity (once a person a day); the edit stands even if this can't be saved.</summary>
+    private async Task CountEditAsync(Guid docId, Guid userId)
+    {
+        try
+        {
+            await activity.EditedAsync(db, docId, userId, Context.ConnectionAborted);
+        }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
+        {
+        }
     }
 
     private DocsConnection Me() => registry.Get(Context.ConnectionId) ?? throw new HubException("This connection is closing.");

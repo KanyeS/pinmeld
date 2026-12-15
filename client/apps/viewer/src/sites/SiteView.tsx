@@ -26,6 +26,7 @@ import { docsApi } from "@/docs/docsApi";
 import { dateTime, formatBytes } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { Link, navigate } from "@/lib/router";
+import { useDocVisit } from "../docs/DocActivity";
 import { FigmaImport } from "./FigmaImport";
 import { MapSiteButton } from "./MapSiteButton";
 import {
@@ -45,6 +46,7 @@ import {
 export function SiteView({ orgId, docId }: { orgId: string; docId: string }) {
   const { me } = useMe();
   const info = useQuery(queries.doc(docId));
+  useDocVisit(docId); // counts in the doc's activity, shown on the graph
   const site = useQuery(siteQueries.site(docId));
   const client = useQueryClient();
   const [error, setError] = useState<Error | null>(null);

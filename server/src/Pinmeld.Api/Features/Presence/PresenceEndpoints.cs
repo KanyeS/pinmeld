@@ -49,6 +49,7 @@ internal static class PresenceEndpoints
         services.AddSingleton<Docs.DocEditBuffer>();
         services.AddHostedService(sp => sp.GetRequiredService<Docs.DocEditBuffer>());
         services.AddScoped<Docs.DocIndexer>();
+        services.AddSingleton<Docs.DocActivity>();
         return services;
     }
 

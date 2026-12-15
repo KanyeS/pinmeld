@@ -36,6 +36,7 @@ import { type DocInfo, type DocTree, docsApi } from "@/docs/docsApi";
 import { spaceOf, summaryDocs } from "@/docs/links";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
+import { useDocVisit } from "../docs/DocActivity";
 import { BoardCanvas } from "./BoardCanvas";
 import { BoardHistory } from "./BoardHistory";
 import { type BoardExportFormat, exportBoard } from "./boardExport";
@@ -51,6 +52,7 @@ const INFO_REFRESH_MS = 15_000;
  */
 export function BoardView({ orgId, docId, tree }: { orgId: string; docId: string; tree: DocTree }) {
   const info = useQuery({ ...queries.doc(docId), refetchInterval: INFO_REFRESH_MS });
+  useDocVisit(docId); // counts in the doc's activity, shown on the graph
   const { me } = useMe();
   const liveCursors = me.features.liveCursors;
   const treeRef = useRef(tree);

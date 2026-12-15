@@ -6269,6 +6269,37 @@
         }
       }
     },
+    "/api/docs/{docId}/visit": {
+      "post": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "Count an open of the doc in its activity (each person once a day, anonymously); returns its activity this week",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocActivityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/docs/{docId}/space": {
       "put": {
         "tags": [
@@ -12901,6 +12932,28 @@
           }
         }
       },
+      "DocActivityResponse": {
+        "required": [
+          "views",
+          "edits"
+        ],
+        "type": "object",
+        "properties": {
+          "views": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "edits": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32",
+            "default": 7
+          }
+        }
+      },
       "DocActor": {
         "required": [
           "id",
@@ -13111,6 +13164,16 @@
           "site": {
             "type": "boolean",
             "default": false
+          },
+          "views": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "edits": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },

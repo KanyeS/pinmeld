@@ -126,6 +126,8 @@ public sealed class PinmeldDbContext(DbContextOptions<PinmeldDbContext> options)
 
     public DbSet<DocOrgShare> DocOrgShares => Set<DocOrgShare>();
 
+    public DbSet<DocActivityDay> DocActivityDays => Set<DocActivityDay>();
+
     public DbSet<KanbanBoard> KanbanBoards => Set<KanbanBoard>();
 
     public DbSet<HostedSite> HostedSites => Set<HostedSite>();

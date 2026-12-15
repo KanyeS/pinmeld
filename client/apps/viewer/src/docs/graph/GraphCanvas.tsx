@@ -50,6 +50,8 @@ export interface GraphCanvasProps {
   spacing: number;
   /** Titles at every zoom, not only when zoomed in. */
   allTitles: boolean;
+  /** Docs' activity this week on the graph: a count on each, and a glow on the hottest. */
+  showActivity: boolean;
 }
 
 interface Drag {
@@ -66,7 +68,7 @@ interface Drag {
  * chosen from the search is glided to and lit.
  */
 export function GraphCanvas(props: GraphCanvasProps) {
-  const { data, highlight, focus, onClearFocus, nodeSize, spacing, allTitles } = props;
+  const { data, highlight, focus, onClearFocus, nodeSize, spacing, allTitles, showActivity } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const highlightRef = useRef(highlight);
   highlightRef.current = highlight;
@@ -81,6 +83,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
   const resizeNodes = useRef<(size: number) => void>(() => undefined);
   const allTitlesRef = useRef(allTitles);
   allTitlesRef.current = allTitles;
+  const showActivityRef = useRef(showActivity);
+  showActivityRef.current = showActivity;
   const spacingRef = useRef(spacing);
   spacingRef.current = spacing;
   const respace = useRef<(spacing: number) => void>(() => undefined);
@@ -108,6 +112,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
       palette: readPalette(),
       icons: null,
       allTitles: allTitlesRef.current,
+      showActivity: showActivityRef.current,
     };
     let dragging: Drag | null = null;
     let frame = 0;
@@ -119,6 +124,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
       scene.selected = focusRef.current ? (byId.get(focusRef.current) ?? null) : null;
       scene.icons = libraryRef.current;
       scene.allTitles = allTitlesRef.current;
+      scene.showActivity = showActivityRef.current;
       drawGraph(ctx, scene);
     };
     const schedule = () => {
@@ -297,9 +303,10 @@ export function GraphCanvas(props: GraphCanvasProps) {
     };
   }, [data]);
 
-  // Redraw when the search's results or chosen node change, when the icons arrive, and when titles are turned on or off.
+  // Redraw when the search's results or chosen node change, when the icons arrive, and when titles or activity are turned
+  // on or off.
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are what the drawing depends on; redraw is a ref
-  useEffect(() => redraw.current(), [highlight, focusId, library, allTitles]);
+  useEffect(() => redraw.current(), [highlight, focusId, library, allTitles, showActivity]);
 
   useEffect(() => resizeNodes.current(nodeSize), [nodeSize]);
   useEffect(() => respace.current(spacing), [spacing]);

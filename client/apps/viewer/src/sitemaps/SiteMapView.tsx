@@ -14,6 +14,7 @@ import { docsApi } from "@/docs/docsApi";
 import { dateTime } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
+import { useDocVisit } from "../docs/DocActivity";
 import { ChecklistReport } from "./ChecklistReport";
 import { countByRoute } from "./checklists";
 import { OpenMapperButton } from "./OpenMapper";
@@ -39,6 +40,7 @@ const STATUS_LABELS: Record<SiteMapRunResponse["status"], string> = {
  */
 export function SiteMapView({ orgId, docId }: { orgId: string; docId: string }) {
   const info = useQuery(queries.doc(docId));
+  useDocVisit(docId); // counts in the doc's activity, shown on the graph
   const map = useQuery(siteMapQueries.map(docId));
   const [chosenRun, setChosenRun] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);

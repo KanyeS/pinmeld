@@ -1145,6 +1145,25 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.ToTable("Docs");
                 });
 
+            modelBuilder.Entity("Pinmeld.Domain.Docs.DocActivityDay", b =>
+                {
+                    b.Property<Guid>("DocId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Edits")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Views")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("DocId", "Day");
+
+                    b.ToTable("DocActivityDays");
+                });
+
             modelBuilder.Entity("Pinmeld.Domain.Docs.DocFolder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3556,6 +3575,15 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("Pinmeld.Domain.Docs.DocActivityDay", b =>
+                {
+                    b.HasOne("Pinmeld.Domain.Docs.Doc", null)
+                        .WithMany()
+                        .HasForeignKey("DocId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Pinmeld.Domain.Docs.DocFolder", b =>

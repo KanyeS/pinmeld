@@ -22,6 +22,10 @@ export interface Node extends SimulationNodeDatum {
   labelWidth?: number;
   /** How big nodes are drawn, as a multiple of their usual radius (the graph's Node size slider); unset for 1. */
   size?: number;
+  /** For docs: opens this week, each person once a day (anonymous). */
+  views?: number;
+  /** For docs: edits this week, each person once a day (anonymous). */
+  edits?: number;
 }
 
 /** A slider's range and default. */
@@ -114,6 +118,7 @@ export function buildGraph(
         href: n.kind === "doc" ? docPath(orgId, n.docId ?? "") : `/comments/${n.annotationId}`,
         icon: n.icon ?? look.icons[kind],
         color: n.color ?? look.colors[kind],
+        ...(n.kind === "doc" && { views: n.views ?? 0, edits: n.edits ?? 0 }),
       };
     });
   const ids = new Set(nodes.map((n) => n.id));
@@ -183,6 +188,29 @@ export function neighboursOf(nodes: Node[], edges: Edge[]): Map<string, Set<stri
 export function radius(n: Pick<Node, "kind" | "degree" | "size">): number {
   const base = n.kind === "doc" ? 10 + Math.sqrt(n.degree) * 2.4 : n.kind === "tag" ? 9 : 8;
   return base * (n.size ?? 1);
+}
+
+/** How busy a doc has been this week: its opens and edits together; 0 for other nodes. */
+export function activityOf(n: Pick<Node, "views" | "edits">): number {
+  return (n.views ?? 0) + (n.edits ?? 0);
+}
+
+/** How hot a node is next to the busiest one shown, from 0 (no activity) to 1 (the busiest). */
+export function heatOf(n: Pick<Node, "views" | "edits">, busiest: number): number {
+  return busiest > 0 ? activityOf(n) / busiest : 0;
+}
+
+/** The count drawn on a node's activity badge: short enough to fit. */
+export function badgeText(activity: number): string {
+  return activity > 99 ? "99+" : String(activity);
+}
+
+/** The docs with the most activity this week, busiest first (ties by title); docs with none are left out. */
+export function hottest(nodes: readonly Node[], count: number): Node[] {
+  return nodes
+    .filter((n) => n.kind === "doc" && activityOf(n) > 0)
+    .sort((a, b) => activityOf(b) - activityOf(a) || a.label.localeCompare(b.label))
+    .slice(0, count);
 }
 
 /** A label short enough to draw. */

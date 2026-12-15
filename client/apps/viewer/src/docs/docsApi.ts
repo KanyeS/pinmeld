@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 export type {
   AnnotationDetailResponse as CommentInfo,
   DeletedDocResponse as DeletedDoc,
+  DocActivityResponse as DocActivity,
   DocActor,
   DocCommentLinkResponse as DocCommentLink,
   DocGraphResponse as DocGraph,
@@ -75,6 +76,8 @@ export const docsApi = {
     }) as Promise<DocTagCountResponse>,
   graph: (orgId: string) => api.get("/api/orgs/{orgId}/docs/graph", org(orgId)),
   doc: (docId: string) => api.get("/api/docs/{docId}", doc(docId)),
+  /** Counts this open of the doc (once a person a day, anonymously) and returns how busy it's been this week. */
+  visit: (docId: string) => api.post("/api/docs/{docId}/visit", doc(docId)),
   update: (docId: string, body: { version: number; title?: string; folder?: string }) =>
     api.patch("/api/docs/{docId}", { ...doc(docId), body }),
   /**

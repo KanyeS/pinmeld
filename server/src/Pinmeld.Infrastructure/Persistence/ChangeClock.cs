@@ -60,7 +60,7 @@ public sealed partial class ChangeClock
     /// <summary>Tables whose writes never change what the polled pages show.</summary>
     private static readonly HashSet<string> Quiet = new(StringComparer.Ordinal)
     {
-        "DocUpdates", "OutboundMessages", "ErrorEvents", "AuditEvents", "DataProtectionKeys",
+        "DocUpdates", "DocActivityDays", "OutboundMessages", "ErrorEvents", "AuditEvents", "DataProtectionKeys",
         "OpenIddictTokens", "OpenIddictAuthorizations", "OpenIddictApplications", "OpenIddictScopes", "__EFMigrationsHistory",
     };
 

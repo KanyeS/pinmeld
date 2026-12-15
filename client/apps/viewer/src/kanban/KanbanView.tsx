@@ -36,6 +36,7 @@ import { spaceOf, summaryDocs } from "@/docs/links";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
 import { useShortcuts } from "@/lib/shortcuts";
+import { useDocVisit } from "../docs/DocActivity";
 import { type GroupBy, KanbanColumns } from "./KanbanColumns";
 import { KanbanHistory } from "./KanbanHistory";
 import { KanbanSettingsDialog } from "./KanbanSettings";
@@ -88,6 +89,7 @@ function setTaskInUrl(key: string | null): void {
  */
 export function KanbanView({ orgId, docId, tree }: { orgId: string; docId: string; tree: DocTree }) {
   const info = useQuery({ ...queries.doc(docId), refetchInterval: INFO_REFRESH_MS });
+  useDocVisit(docId); // counts in the doc's activity, shown on the graph
   const people = useQuery(kanbanQueries.people(docId));
   const { me } = useMe();
   const liveCursors = me.features.liveCursors;

@@ -28,7 +28,7 @@ public sealed record DocTagDto(string Tag, int Count, string? Icon = null, strin
 
 public sealed record DocGraphDto(List<DocGraphNodeDto> Nodes, List<DocGraphEdgeDto> Edges);
 
-public sealed record DocGraphNodeDto(string Id, string Kind, string Label, string? Icon = null, string? Color = null, bool Board = false);
+public sealed record DocGraphNodeDto(string Id, string Kind, string Label, string? Icon = null, string? Color = null, bool Board = false, int Views = 0, int Edits = 0);
 
 public sealed record DocGraphEdgeDto(string Source, string Target);
 

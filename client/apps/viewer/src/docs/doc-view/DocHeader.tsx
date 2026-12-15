@@ -50,6 +50,7 @@ import { refreshAll } from "@/lib/query";
 import { navigate } from "@/lib/router";
 import { isVault } from "@/lib/vault";
 import type { DocSession, Peer, SessionStatus } from "../collab";
+import { DocActivityCount } from "../DocActivity";
 import { DocIcon } from "../docIcons";
 import { type DocInfo, type DocTree, docsApi } from "../docsApi";
 import { type Appearance, IconPicker } from "../IconPicker";
@@ -118,15 +119,18 @@ export function DocHeader(props: DocHeaderProps) {
       {/* Renaming and the icon belong to the doc's own organisation. */}
       <TitleRow info={info} canEdit={canEdit && !!info.canManage} onError={setError} />
       <TagBar orgId={orgId} tree={tree} session={session} fallback={info.tags} canEdit={canEdit} onTag={props.onTag} />
-      <p className="mt-1 text-xs text-muted-foreground">
-        {info.updatedBy ? (
-          <>
-            Edited by <span title={personTitle(info.updatedBy)}>{info.updatedBy.displayName}</span>{" "}
-            {timeAgo(info.updatedAt)}
-          </>
-        ) : (
-          `Created ${timeAgo(info.createdAt)}`
-        )}
+      <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+        <span>
+          {info.updatedBy ? (
+            <>
+              Edited by <span title={personTitle(info.updatedBy)}>{info.updatedBy.displayName}</span>{" "}
+              {timeAgo(info.updatedAt)}
+            </>
+          ) : (
+            `Created ${timeAgo(info.createdAt)}`
+          )}
+        </span>
+        <DocActivityCount docId={info.id} separated />
       </p>
       <ErrorText error={error} />
     </div>

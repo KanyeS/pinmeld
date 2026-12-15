@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { DocGraph, DocTree } from "../src/docs/docsApi";
 import {
+  activityOf,
+  badgeText,
   buildGraph,
   centreOn,
   FOCUS_ZOOM,
   footprint,
   forceRoom,
+  heatOf,
+  hottest,
   inRange,
   LABEL_PX,
   labelVisible,
@@ -285,5 +289,37 @@ describe("layout room for titles", () => {
     nodes.forEach((a, i) => {
       for (const b of nodes.slice(i + 1)) expect(separation(footprint(a), footprint(b), 0)).toBeNull();
     });
+  });
+});
+
+describe("activity", () => {
+  const busy = {
+    nodes: [
+      { id: "d:1", kind: "doc", label: "Plan", docId: "1", views: 4, edits: 2 },
+      { id: "d:2", kind: "doc", label: "Notes", docId: "2", views: 3 },
+      { id: "d:3", kind: "doc", label: "Ops", docId: "3", views: 0, edits: 0 },
+      { id: "d:4", kind: "doc", label: "Alpha", docId: "4", views: 3 },
+      { id: "c:9", kind: "comment", label: "Fix the button", annotationId: "9" },
+    ],
+    edges: [],
+  } as unknown as DocGraph;
+  const options = { showComments: true, showTags: false, onlyTags: new Set<string>() };
+  const nodes = buildGraph("org", busy, { docs: [] }, options).nodes;
+
+  it("carries each doc's views and edits this week, and counts them together", () => {
+    const plan = nodes.find((n) => n.id === "d:1")!;
+    expect([plan.views, plan.edits, activityOf(plan)]).toEqual([4, 2, 6]);
+    expect(activityOf(nodes.find((n) => n.id === "c:9")!)).toBe(0);
+  });
+
+  it("lists the busiest docs first, ties by title, leaving out docs with none", () => {
+    expect(hottest(nodes, 5).map((n) => n.label)).toEqual(["Plan", "Alpha", "Notes"]);
+    expect(hottest(nodes, 1).map((n) => n.label)).toEqual(["Plan"]);
+  });
+
+  it("rates heat against the busiest, and keeps badges short", () => {
+    expect(heatOf({ views: 3 }, 6)).toBe(0.5);
+    expect(heatOf({ views: 3 }, 0)).toBe(0);
+    expect([badgeText(7), badgeText(99), badgeText(100)]).toEqual(["7", "99", "99+"]);
   });
 });

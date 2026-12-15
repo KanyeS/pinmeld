@@ -6546,6 +6546,44 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/docs/{docId}/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count an open of the doc in its activity (each person once a day, anonymously); returns its activity this week */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocActivityResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/docs/{docId}/space": {
         parameters: {
             query?: never;
@@ -10518,6 +10556,17 @@ export interface components {
             nextResetAt: string;
             limited: boolean;
         };
+        DocActivityResponse: {
+            /** Format: int32 */
+            views: number;
+            /** Format: int32 */
+            edits: number;
+            /**
+             * Format: int32
+             * @default 7
+             */
+            days?: number;
+        };
         DocActor: {
             /** Format: uuid */
             id: string;
@@ -10572,6 +10621,16 @@ export interface components {
             kanban?: boolean;
             /** @default false */
             site?: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            views?: number;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            edits?: number;
         };
         DocGraphResponse: {
             nodes: components["schemas"]["DocGraphNode"][];
@@ -12838,6 +12897,7 @@ export type DataSourceSpaces = components['schemas']['DataSourceSpaces'];
 export type DataSourceTestResponse = components['schemas']['DataSourceTestResponse'];
 export type DeletedDocResponse = components['schemas']['DeletedDocResponse'];
 export type DemoInfo = components['schemas']['DemoInfo'];
+export type DocActivityResponse = components['schemas']['DocActivityResponse'];
 export type DocActor = components['schemas']['DocActor'];
 export type DocAppearanceRequest = components['schemas']['DocAppearanceRequest'];
 export type DocChangedResponse = components['schemas']['DocChangedResponse'];

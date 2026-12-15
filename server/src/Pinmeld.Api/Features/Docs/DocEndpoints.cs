@@ -160,9 +160,11 @@ public sealed record DocTagCountResponse(string Tag, int Count, string? Icon = n
 /// <param name="Board">For a doc node: whether it's a board.</param>
 /// <param name="Kanban">For a doc node: whether it's a kanban.</param>
 /// <param name="Site">For a doc node: whether it's a hosted site. Comments left on the site are linked to it.</param>
+/// <param name="Views">For a doc node: opens in the last week, counting each person once a day (anonymous).</param>
+/// <param name="Edits">For a doc node: edits in the last week, counting each person once a day (anonymous).</param>
 public sealed record DocGraphNode(
     string Id, [property: AllowedValues("doc", "comment")] string Kind, string Label, Guid? DocId, Guid? AnnotationId, string? Folder, string? Icon = null,
-    string? Color = null, bool Board = false, bool Kanban = false, bool Site = false);
+    string? Color = null, bool Board = false, bool Kanban = false, bool Site = false, int Views = 0, int Edits = 0);
 
 public sealed record DocGraphEdge(string Source, string Target);
 
@@ -196,6 +198,8 @@ internal static class DocEndpoints
 
         var docs = app.MapGroup("/api/docs").WithTags("Docs").RequireAuthorization();
         docs.MapGet("/{docId:guid}", GetAsync).WithChangeStamp(ChangeAreas.Docs).Produces<DocResponse>().WithSummary("A doc's details, links and backlinks (the text comes from the docs hub)");
+        docs.MapPost("/{docId:guid}/visit", VisitAsync).Produces<DocActivityResponse>()
+            .WithSummary("Count an open of the doc in its activity (each person once a day, anonymously); returns its activity this week");
         docs.MapPatch("/{docId:guid}", UpdateAsync).Produces<DocChangedResponse>().WithSummary("Rename or move a doc");
         docs.MapPut("/{docId:guid}/space", MoveSpaceAsync).Produces<DocChangedResponse>().WithSummary("Move a doc to another space: a product, or General (Commenter and above in both)");
         docs.MapPut("/{docId:guid}/lock", SetLockAsync).Produces<DocResponse>().WithSummary("Lock or unlock a doc (Managers and above in its own space): locked, everyone else only reads it");
@@ -414,6 +418,24 @@ internal static class DocEndpoints
 
         var check = await access.CheckDocAsync(doc.Id, Permission.View, ct);
         return check.IsAllowed ? TypedResults.Ok(await ResponseAsync(doc, check.Access!, currentUser, db, ct)) : check.Denied!;
+    }
+
+    /// <summary>Counts an open of the doc (anyone who can see it), and returns how busy it's been this week.</summary>
+    private static async Task<IResult> VisitAsync(Guid docId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocActivity activity, CancellationToken ct)
+    {
+        if (!await db.Docs.AnyAsync(d => d.Id == docId && d.DeletedAt == null, ct))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var check = await access.CheckDocAsync(docId, Permission.View, ct);
+        if (!check.IsAllowed)
+        {
+            return check.Denied!;
+        }
+
+        await activity.ViewedAsync(db, docId, currentUser.Id!.Value, ct);
+        return TypedResults.Ok(await activity.OfAsync(db, docId, ct));
     }
 
     internal static async Task<IResult> UpdateAsync(
@@ -1128,7 +1150,8 @@ internal static class DocEndpoints
     /// <summary>The most comments shown around one hosted site in the graph (the newest).</summary>
     internal const int MaxSiteComments = 200;
 
-    private static async Task<IResult> GraphAsync(Guid orgId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
+    private static async Task<IResult> GraphAsync(
+        Guid orgId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocActivity activity, CancellationToken ct)
     {
         var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
         if (!check.IsAllowed)
@@ -1170,8 +1193,10 @@ internal static class DocEndpoints
             .Select(a => new { a.Id, a.Body, a.ProjectId }).ToListAsync(ct);
         comments = [.. comments.Where(c => visibleProjects.Contains(c.ProjectId))];
 
+        var busy = await activity.OfAsync(db, docIds, ct);
         var nodes = docs.Select(d => new DocGraphNode(
-                $"d:{d.Id}", "doc", d.Title, d.Id, null, d.Folder, d.Icon, d.Color, d.Kind == DocKinds.Board, d.Kind == DocKinds.Kanban, d.Kind == DocKinds.Site))
+                $"d:{d.Id}", "doc", d.Title, d.Id, null, d.Folder, d.Icon, d.Color, d.Kind == DocKinds.Board, d.Kind == DocKinds.Kanban, d.Kind == DocKinds.Site,
+                busy.GetValueOrDefault(d.Id)?.Views ?? 0, busy.GetValueOrDefault(d.Id)?.Edits ?? 0))
             .Concat(comments.Select(c => new DocGraphNode($"c:{c.Id}", "comment", Preview(c.Body, 60), null, c.Id, null)))
             .ToList();
         var ids = nodes.Select(n => n.Id).ToHashSet(StringComparer.Ordinal);

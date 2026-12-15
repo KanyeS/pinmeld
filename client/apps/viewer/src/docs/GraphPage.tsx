@@ -4,7 +4,7 @@ import { Input } from "@pinmeld/ui/components/input";
 import { Label } from "@pinmeld/ui/components/label";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, MessageSquare, Search, TextSearch } from "lucide-react";
+import { ArrowLeft, Flame, MessageSquare, Search, TextSearch } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText, Loading } from "@/components/Layout";
 import { useDocLook } from "@/lib/appearance";
@@ -13,7 +13,16 @@ import { Link, navigate } from "@/lib/router";
 import { useShortcuts } from "@/lib/shortcuts";
 import { type DocSearchResult, docsApi } from "./docsApi";
 import { GraphCanvas, type GraphFocus } from "./graph/GraphCanvas";
-import { buildGraph, inRange, NODE_SIZE, type Node, type SliderRange, SPACING } from "./graph/graphModel";
+import {
+  activityOf,
+  buildGraph,
+  hottest,
+  inRange,
+  NODE_SIZE,
+  type Node,
+  type SliderRange,
+  SPACING,
+} from "./graph/graphModel";
 import { type GraphHit, searchGraph, textHitsById } from "./graph/graphSearch";
 import { Snippet } from "./QuickSwitcher";
 import { TagPill } from "./tags";
@@ -40,6 +49,12 @@ export function GraphPage({ orgId }: { orgId: string }) {
   const changeAllTitles = (on: boolean) => {
     setAllTitles(on);
     localStorage.setItem(ALL_TITLES_KEY, on ? "1" : "0");
+  };
+  // On unless turned off.
+  const [showActivity, setShowActivity] = useState(() => localStorage.getItem(ACTIVITY_KEY) !== "0");
+  const changeShowActivity = (on: boolean) => {
+    setShowActivity(on);
+    localStorage.setItem(ACTIVITY_KEY, on ? "1" : "0");
   };
   // Only docs with any of these tags; empty for every doc.
   const [onlyTags, setOnlyTags] = useState<ReadonlySet<string>>(new Set());
@@ -98,6 +113,14 @@ export function GraphPage({ orgId }: { orgId: string }) {
           <Checkbox checked={allTitles} onCheckedChange={(v) => changeAllTitles(v === true)} />
           Always show titles
         </Label>
+        <Label
+          className="flex items-center gap-2 font-normal"
+          title="How many times each doc was opened and edited this week. Each person counts once a day, and who isn't recorded."
+        >
+          <Checkbox checked={showActivity} onCheckedChange={(v) => changeShowActivity(v === true)} />
+          Activity this week
+        </Label>
+        {showActivity && <HotDocs nodes={data.nodes} onChoose={(id) => search.setFocus(id)} />}
         <GraphSlider label="Node size" range={NODE_SIZE} value={nodeSize} onChange={setNodeSize} />
         <GraphSlider label="Spacing" range={SPACING} value={spacing} onChange={setSpacing} />
         {(tree.data.tags?.length ?? 0) > 0 && (
@@ -130,6 +153,7 @@ export function GraphPage({ orgId }: { orgId: string }) {
         nodeSize={nodeSize}
         spacing={spacing}
         allTitles={allTitles}
+        showActivity={showActivity}
       />
     </div>
   );
@@ -137,6 +161,35 @@ export function GraphPage({ orgId }: { orgId: string }) {
 
 /** Whether titles show at every zoom (Always show titles), remembered in the browser. */
 const ALL_TITLES_KEY = "pinmeld.graph.allTitles";
+/** Whether docs' activity shows on the graph, remembered in the browser. */
+const ACTIVITY_KEY = "pinmeld.graph.activity";
+/** How many of the busiest docs the Hot this week list shows. */
+const HOT_DOCS = 5;
+
+/** The busiest docs this week, each with its count; choosing one glides the graph to it. */
+function HotDocs({ nodes, onChoose }: { nodes: readonly Node[]; onChoose: (id: string) => void }) {
+  const hot = hottest(nodes, HOT_DOCS);
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs text-muted-foreground">Hot this week</span>
+      {hot.length === 0 && <p className="text-xs text-muted-foreground">No activity yet this week.</p>}
+      {hot.map((n) => (
+        <button
+          key={n.id}
+          type="button"
+          className="flex items-center gap-2 rounded-lg px-2 py-1 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+          onClick={() => onChoose(n.id)}
+          onDoubleClick={() => n.href && navigate(n.href)}
+          title={`${n.views ?? 0} views, ${n.edits ?? 0} edits this week · double-click to open`}
+        >
+          <Flame className="size-3.5 shrink-0 text-orange-500" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{n.label}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{activityOf(n)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** One of the graph's sliders, remembered in the browser. */
 function useStoredSetting(key: string, range: SliderRange): [number, (value: number) => void] {
