@@ -84,6 +84,67 @@ public sealed partial class IssueTrackerTests
         }
     }
 
+    [Fact]
+    public async Task A_browser_that_has_a_file_already_gets_a_304_until_it_changes()
+    {
+        var (admin, projectId, ana, _, viewer) = await ProjectAsync();
+        using var _a = admin;
+        using var _b = ana;
+        using var _c = viewer;
+        var comment = await CommentAsync(ana, projectId, "Footer overlaps on long pages");
+        var path = $"/api/annotations/{comment}/media/fullpage";
+        await PutImageAsync(ana, path, FullPagePng);
+
+        EntityTagHeaderValue etag;
+        using (var first = await viewer.GetAsync(new Uri(path, UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+            etag = first.Headers.ETag!;
+            Assert.Contains("max-age", first.Headers.CacheControl!.ToString());
+        }
+
+        async Task<HttpResponseMessage> AskAsync(EntityTagHeaderValue tag, RangeHeaderValue? range = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.IfNoneMatch.Add(tag);
+            request.Headers.Range = range;
+            return await viewer.SendAsync(request);
+        }
+
+        // The same file: no bytes, whole or in parts.
+        using (var same = await AskAsync(etag))
+        {
+            Assert.Equal(HttpStatusCode.NotModified, same.StatusCode);
+            Assert.Empty(await same.Content.ReadAsByteArrayAsync());
+        }
+
+        using (var samePart = await AskAsync(etag, new RangeHeaderValue(0, 9)))
+        {
+            Assert.Equal(HttpStatusCode.NotModified, samePart.StatusCode);
+        }
+
+        // Replaced: the old tag gets the new file, with a new tag.
+        var second = FullPagePng.Reverse().ToArray();
+        Png.CopyTo(second, 0);
+        await PutImageAsync(ana, path, second);
+        using (var changed = await AskAsync(etag))
+        {
+            Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+            Assert.Equal(second, await changed.Content.ReadAsByteArrayAsync());
+            Assert.NotEqual(etag, changed.Headers.ETag);
+        }
+
+        // A range against an old copy (If-Range) gets the whole new file.
+        using (var request = new HttpRequestMessage(HttpMethod.Get, path))
+        {
+            request.Headers.Range = new RangeHeaderValue(0, 9);
+            request.Headers.IfRange = new RangeConditionHeaderValue(etag);
+            using var stale = await viewer.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
+            Assert.Equal(second, await stale.Content.ReadAsByteArrayAsync());
+        }
+    }
+
     /// <summary>A tracker's fake API for issues with files; returns the tracker's settings.</summary>
     private object InstallFileTracker(string kind)
     {
