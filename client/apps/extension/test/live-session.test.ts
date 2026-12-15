@@ -19,6 +19,14 @@ Element.prototype.scrollIntoView ??= () => undefined;
 let shadowRoots: ShadowRoot[] = [];
 let fake: ReturnType<typeof fakeChrome>;
 let pages: LivePage[];
+/** What the background answers when the vault is picked. */
+const mine = project({
+  id: "v1",
+  name: "My comments",
+  organizationId: "vault",
+  organizationName: "My vault",
+  inVault: true,
+});
 
 function panel(): ShadowRoot {
   const root = shadowRoots.find((r) => r.host.localName === "pinmeld-live");
@@ -45,6 +53,7 @@ beforeEach(() => {
     if (message.type === "live.list") return pages;
     if (message.type === "live.activity") return { items: [], kinds: ["comments"], nextBefore: null };
     if (message.type === "live.font") throw new Error("no font in tests");
+    if (message.type === "live.vault") return mine;
     return null;
   });
   vi.stubGlobal("chrome", fake.chrome);
@@ -76,9 +85,37 @@ describe("the live panel", () => {
     await session.start(false);
     (panel().querySelector(".launcher") as HTMLButtonElement).click();
     expect(texts(panel(), ".tab")).toEqual(["Comments", "Activity"]);
-    expect(panel().querySelector(".hint")?.textContent).toBe("New comments go to Website.");
+    // One product, and the vault offered beside it.
+    expect(texts(panel(), ".target option")).toEqual(["Acme / Website", "My vault (only you)"]);
     expect(texts(panel(), ".tool")).toEqual(["Select", "Pin", "Element", "Text", "Box", "Arrow", "Draw"]);
     expect(texts(panel(), ".list .body")).toEqual(["Fix this"]);
+  });
+
+  it("sends new comments to the vault, made the first time it's picked", async () => {
+    const session = new LiveSession(init({ pages }));
+    await session.start(true);
+    const select = panel().querySelector(".target select") as HTMLSelectElement;
+    select.value = "vault";
+    select.dispatchEvent(new Event("change"));
+    await settle();
+    expect(fake.sendMessage).toHaveBeenCalledWith({ type: "live.vault" });
+    // Picked, and no longer offered: it's a product like the others now.
+    expect((panel().querySelector(".target select") as HTMLSelectElement).value).toBe("v1");
+    expect(texts(panel(), ".target option")).toEqual(["Acme / Website", "My vault (only you) / My comments"]);
+  });
+
+  it("doesn't offer the vault once it has a product: it's listed like the others", async () => {
+    const session = new LiveSession(init({ pages, projects: [project(), mine] }));
+    await session.start(true);
+    expect(texts(panel(), ".target option")).toEqual(["Acme / Website", "My vault (only you) / My comments"]);
+  });
+
+  it("says where comments go when the vault's product is the only place", async () => {
+    const session = new LiveSession(init({ pages: [], projects: [mine] }));
+    await session.start(true);
+    expect(panel().querySelector(".hint")?.textContent).toBe(
+      "New comments go to My comments, in your vault: only you see them.",
+    );
   });
 
   it("resolves a comment through the background, then reloads", async () => {
