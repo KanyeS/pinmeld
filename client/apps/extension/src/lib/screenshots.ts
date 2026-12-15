@@ -178,7 +178,12 @@ export async function finishFullPage(annotationId: string): Promise<void> {
   const stitch = stitches.get(annotationId);
   stitches.delete(annotationId);
   if (!stitch) throw new Error("No full-page screenshot is being taken.");
-  let blob = await stitch.canvas.convertToBlob({ type: "image/jpeg", quality: 0.82 });
+  // WebP is about a third smaller than JPEG for a page, so less to send each time it's opened. A browser that can't make
+  // WebP hands back a PNG instead: JPEG then. (The image is at most 12,000 pixels tall, within WebP's 16,383.)
+  let blob = await stitch.canvas.convertToBlob({ type: "image/webp", quality: 0.8 });
+  if (blob.type !== "image/webp" || blob.size > MAX_FULL_BYTES) {
+    blob = await stitch.canvas.convertToBlob({ type: "image/jpeg", quality: 0.82 });
+  }
   if (blob.size > MAX_FULL_BYTES) blob = await stitch.canvas.convertToBlob({ type: "image/jpeg", quality: 0.6 });
   if (blob.size > MAX_FULL_BYTES) throw new Error("the full-page screenshot was too large to upload.");
   const query = `width=${stitch.canvas.width}&height=${stitch.canvas.height}`;

@@ -66,6 +66,6 @@ internal static class PublicMediaEndpoints
 
         headers.XContentTypeOptions = "nosniff";
         headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-        return TypedResults.File(screenshot.Bytes, screenshot.ContentType);
+        return TypedResults.File(screenshot.Bytes, screenshot.ContentType, entityTag: ContextEndpoints.ScreenshotTag(screenshot));
     }
 }

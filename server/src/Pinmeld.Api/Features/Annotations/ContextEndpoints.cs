@@ -5,6 +5,7 @@ using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 
 namespace Pinmeld.Api.Features.Annotations;
 
@@ -176,8 +177,15 @@ internal static class ContextEndpoints
 
         context.Response.Headers.CacheControl = "private, max-age=86400";
         context.Response.Headers.XContentTypeOptions = "nosniff";
-        return TypedResults.File(screenshot.Bytes, screenshot.ContentType);
+        return TypedResults.File(screenshot.Bytes, screenshot.ContentType, entityTag: ScreenshotTag(screenshot));
     }
+
+    /// <summary>
+    /// The screenshot's ETag, from when it was taken: a browser whose cached copy has expired gets a 304 (handled by
+    /// <c>TypedResults.File</c>) instead of the image again. A new screenshot has a new time.
+    /// </summary>
+    internal static EntityTagHeaderValue ScreenshotTag(AnnotationScreenshot screenshot) =>
+        new($"\"s{screenshot.CreatedAt.Ticks:x}-{screenshot.Bytes.Length:x}\"");
 
     /// <summary>The page details of each comment, and which have a screenshot.</summary>
     internal static async Task<(Dictionary<Guid, AnnotationContextResponse> Contexts, HashSet<Guid> Screenshots)> ForAsync(

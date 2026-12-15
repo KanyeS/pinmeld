@@ -193,7 +193,18 @@ internal static class MediaEndpoints
     }
 
     /// <summary>
+    /// The file's ETag. A stored file never changes (a new one gets a new key), so its key names its bytes: a browser
+    /// whose cached copy has expired asks with it, and gets a 304 and no bytes instead of the file again.
+    /// </summary>
+    internal static string ETag(AnnotationMedia media) => $"\"{Path.GetFileNameWithoutExtension(media.StorageKey)}\"";
+
+    /// <summary>Whether the request's <c>If-None-Match</c> names <paramref name="etag"/> (or is <c>*</c>).</summary>
+    internal static bool Matches(HttpRequest request, string etag) =>
+        request.Headers.IfNoneMatch.Any(value => value is not null && value.Split(',').Select(t => t.Trim()).Any(t => t == "*" || t == etag || t == "W/" + etag));
+
+    /// <summary>
     /// Passes a stored file on: the whole of it, or the part a <c>Range</c> header asks for (so videos can be skipped through).
+    /// A browser that already has it gets a 304, before anything is read from the store.
     /// Never run as a page: nosniff, and a sandbox.
     /// </summary>
     internal static async Task<IResult> SendAsync(HttpContext http, IMediaStore store, AnnotationMedia media, CancellationToken ct)
@@ -202,9 +213,19 @@ internal static class MediaEndpoints
         headers.XContentTypeOptions = "nosniff";
         headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
         headers.AcceptRanges = "bytes";
+        var etag = ETag(media);
+        headers.ETag = etag;
+        if (Matches(http.Request, etag))
+        {
+            return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+        }
+
+        // A range against a copy the browser kept (If-Range) only applies if that copy is still this file.
+        var ifRange = http.Request.Headers.IfRange.ToString();
+        var rangeApplies = ifRange.Length == 0 || ifRange == etag;
 
         long? from = null, to = null;
-        if (RangeHeaderValue.TryParse(http.Request.Headers.Range.ToString(), out var range) && range.Unit == "bytes" && range.Ranges.Count == 1)
+        if (rangeApplies && RangeHeaderValue.TryParse(http.Request.Headers.Range.ToString(), out var range) && range.Unit == "bytes" && range.Ranges.Count == 1)
         {
             var part = range.Ranges.First();
             if (part.From is { } start && start < media.Size)

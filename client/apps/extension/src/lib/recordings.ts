@@ -15,12 +15,13 @@ export const MAX_RECORDING_SECONDS = 60;
 
 /**
  * How recordings are made, kept small: a page barely changes from frame to frame, so a lower frame rate and size and a
- * modest bitrate keep text readable at a fraction of the size (at most about 6 MB a minute; a mostly still page, far less).
+ * modest bitrate keep text readable at a fraction of the size (at most about 3.75 MB a minute; a mostly still page, far less).
+ * VP9 holds text sharp at this rate; fast scrolling softens a little until the page settles.
  * Taller screens are scaled down to `MAX_RECORDING_HEIGHT`, keeping their shape.
  */
 export const MAX_RECORDING_HEIGHT = 1080;
 export const MAX_RECORDING_FPS = 15;
-export const RECORDING_BITS_PER_SECOND = 800_000;
+export const RECORDING_BITS_PER_SECOND = 500_000;
 
 /** For getDisplayMedia's `video`. */
 export const recordingVideo: MediaTrackConstraints = {
