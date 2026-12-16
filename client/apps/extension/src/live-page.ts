@@ -186,10 +186,26 @@ if (!globalThis.__pinmeldLive && window.top === window) {
   } else {
     // Automatically, only if this site has comments, or this page is a pull request with comments linked to it (the
     // background checks both locally before asking about this page).
-    const check = () =>
-      startSession(() => call<LiveInit | null>({ type: "live.check", url: location.href }), false).catch(
-        () => undefined,
+    const retryDelays = [250, 500, 1000, 2000, 4000];
+    let failedChecks = 0;
+    let retry: number | undefined;
+    const check = () => {
+      if (session || paused) return;
+      void startSession(() => call<LiveInit | null>({ type: "live.check", url: location.href }), false).then(
+        () => {
+          if (retry !== undefined) window.clearTimeout(retry);
+          retry = undefined;
+          failedChecks = 0;
+        },
+        () => {
+          if (retry !== undefined || failedChecks >= retryDelays.length) return;
+          retry = window.setTimeout(() => {
+            retry = undefined;
+            check();
+          }, retryDelays[failedChecks++]!);
+        },
       );
+    };
     void check();
     // Sites like GitHub change pages without reloading: check again when the address changes, until a session starts.
     let checked = location.href;

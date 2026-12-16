@@ -216,6 +216,7 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
     const style = getComputedStyle(el);
     return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) !== 0;
   };
+  const removedWithPopup = (el: Element) => el.closest("[data-pinmeld-popup-hidden]") !== null;
 
   const blocks: SkeletonBlock[] = [];
   const counts: Record<string, number> = {};
@@ -304,6 +305,7 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
     const links: { href: string; text: string }[] = [];
     const seen = new Set<string>();
     for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement | HTMLAreaElement>("a[href], area[href]"))) {
+      if (removedWithPopup(a)) continue;
       const name = nameOf(a);
       if (a instanceof HTMLAnchorElement) add(a, "link", { t: name, i: name ? [] : ["no-text"] });
       if (links.length >= MAX_LINKS) continue;
@@ -492,6 +494,7 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
     const walk = (root: Document | ShadowRoot) => {
       for (const el of Array.from(root.querySelectorAll("*"))) {
         if (++walked > MAX_ELEMENTS * 5) return;
+        if (removedWithPopup(el)) continue;
         if (el.matches(CANDIDATES)) {
           const role = roleOf(el);
           const presentational = ["presentation", "none"].includes(el.getAttribute("role") ?? "");

@@ -28,6 +28,8 @@ const ME = {
 export class FakeServer {
   /** The sites the server says have comments; the launcher shows by itself only on these. */
   originsWithComments: string[] = [];
+  /** Number of upcoming origin lookups to fail, for testing transient request failures. */
+  failLiveOrigins = 0;
   /** Answers requests before the built-in answers do (undefined: not handled), with the request's JSON body. */
   handle: ((method: string, pathname: string, body: unknown) => unknown) | null = null;
   #server: Server | null = null;
@@ -44,6 +46,12 @@ export class FakeServer {
         const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
         const text = Buffer.concat(chunks).toString("utf8");
         const sent = text ? (JSON.parse(text) as unknown) : null;
+        if (pathname === "/api/live/origins" && this.failLiveOrigins > 0) {
+          this.failLiveOrigins--;
+          res.writeHead(503, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Try again." }));
+          return;
+        }
         const body = this.handle?.(req.method ?? "GET", pathname, sent) ?? this.#answer(pathname);
         res.writeHead(body === undefined ? 404 : 200, { "Content-Type": "application/json" });
         res.end(body === undefined ? "{}" : JSON.stringify(body));

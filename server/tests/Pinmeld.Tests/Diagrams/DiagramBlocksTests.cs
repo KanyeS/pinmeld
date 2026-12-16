@@ -33,13 +33,21 @@ public sealed class DiagramBlocksTests
 public sealed class DiagramServiceTests : IDisposable
 {
     // Like the real script: a JSON list of diagrams in, a promise of a JSON list of problems out. LOOP never finishes,
-    // GREEDY fills the heap, and a diagram saying BROKEN can't be drawn on line 2.
+    // GREEDY exceeds the checked heap without reaching V8's process-fatal limit, and BROKEN can't be drawn on line 2.
     private const string Script = """
-        globalThis.pinmeldCheckDiagrams = async (json) => JSON.stringify(JSON.parse(json).map((s) => {
-          if (s === "LOOP") for (;;) {}
-          if (s === "GREEDY") { const keep = []; for (;;) keep.push(new Array(100000).fill(keep.length)); }
-          return s.includes("BROKEN") ? { line: 2, message: "didn't expect \"BROKEN\" here", detail: "Parse error" } : null;
-        }));
+        globalThis.pinmeldCheckDiagrams = async (json) => {
+          const results = [];
+          for (const s of JSON.parse(json)) {
+            if (s === "LOOP") for (;;) {}
+            if (s === "GREEDY") {
+              const keep = [];
+              for (let i = 0; i < 128; i++) keep.push(new Array(100000).fill(i));
+              for (;;) {}
+            }
+            results.push(s.includes("BROKEN") ? { line: 2, message: "didn't expect \"BROKEN\" here", detail: "Parse error" } : null);
+          }
+          return JSON.stringify(results);
+        };
         """;
 
     private readonly string dir = Directory.CreateTempSubdirectory("pinmeld-diagrams-").FullName;

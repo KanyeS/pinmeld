@@ -1,4 +1,12 @@
-import { type CollectedPage, collectPage, dismissPopups, LEFT_SITE, type PageShot, runAxe } from "@pinmeld/sitemap";
+import {
+  type CollectedPage,
+  collectPage,
+  dismissPopups,
+  hidePopups,
+  LEFT_SITE,
+  type PageShot,
+  runAxe,
+} from "@pinmeld/sitemap";
 import { fullPageShot } from "./shot";
 
 /** axe-core's script, copied into the build by vite.config.ts. */
@@ -62,6 +70,7 @@ export class CrawlTab {
       return this.failure(error);
     }
     await this.dismissPopups();
+    if (this.screenshots) await this.hideDetectedPopups();
     for (let hop = 0; ; hop++) {
       const moved = this.whenLoading();
       try {
@@ -166,6 +175,19 @@ export class CrawlTab {
       if (typeof result?.result === "number" && result.result > 0) this.dismissedOnce = true;
     } catch {
       // not a page Pinmeld can run in, or it moved on: it's read (or not) as usual
+    }
+  }
+
+  /** Hides automatically detected pop-ups before reading, so the map outline matches its screenshot. */
+  private async hideDetectedPopups(): Promise<void> {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: this.tabId },
+        func: hidePopups,
+        args: [[]],
+      });
+    } catch {
+      // not a page Pinmeld can run in, or it moved on: read it as usual
     }
   }
 

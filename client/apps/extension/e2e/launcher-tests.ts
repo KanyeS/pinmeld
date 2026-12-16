@@ -80,6 +80,14 @@ export function launcherTests(browser: string, launch: () => Promise<Driver>): v
       await tab.close();
     });
 
+    test("retries a transient failure checking the site's comments", async () => {
+      await signIn();
+      server.failLiveOrigins = 1;
+      const tab = await driver.open(site);
+      await waitForLauncher(tab, true);
+      await tab.close();
+    });
+
     // Hosted prototype sites run in a CSP sandbox (an opaque origin): the extension must still work on them.
     test("shows by itself on a sandboxed page, as hosted sites are served", async () => {
       const tab = await driver.open(sandboxedSite.url);

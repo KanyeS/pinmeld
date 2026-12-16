@@ -3,9 +3,10 @@ export const MAX_HIDE_SELECTORS = 30;
 export const MAX_HIDE_SELECTOR_LENGTH = 300;
 
 /**
- * In the page, just before its screenshot: hides what pops up over pages rather than being part of them, so screenshots
- * show the page and not the same cookie banner on every one. It hides
- * - the elements `extra` names (a map's own list, CSS selectors);
+ * In the page, before it's read for a screenshot-enabled map it hides automatically detected pop-ups, then before its
+ * screenshot it also hides what `extra` names (a map's own list, CSS selectors), so the map and its screenshots show
+ * the page and not the same cookie banner on every one. It hides
+ * - the elements `extra` names;
  * - the consent banners and chat bubbles of the common tools, by their known ids and classes;
  * - dialogs and overlays fixed to the screen: open modal dialogs, anything fixed that talks about cookies, consent or
  *   newsletters, and large fixed layers stacked above the page (a backdrop, a sign-up box). A header or toolbar fixed

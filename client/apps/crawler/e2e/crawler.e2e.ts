@@ -81,6 +81,17 @@ describe("the crawler service, in headless Chromium", () => {
           );
         case "/about":
           return html(page("About", `<a href="/">Home</a>`));
+        case "/popup":
+          return html(
+            page(
+              "Popup",
+              `<a href="/visible">Visible link</a>
+               <dialog open><a href="/overlay-link">Overlay link</a><button>Overlay button</button></dialog>`,
+            ),
+          );
+        case "/visible":
+        case "/overlay-link":
+          return html(page("Linked page", ""));
         case "/leak":
           // A page that tries to reach the machine's own services, by every route a page has.
           return html(
@@ -176,6 +187,7 @@ describe("the crawler service, in headless Chromium", () => {
         sent.push(...pages);
         return false;
       },
+      screenshot: async () => {},
       finish: async (_runId: string, finish: FinishRequest) => {
         finished = finish;
       },
@@ -258,6 +270,21 @@ describe("the crawler service, in headless Chromium", () => {
     // Shown where signing in lands and on the first page read, where it was clicked away; the site remembered, so the
     // other pages (and the sign-ins after) came without it.
     expect(popupsServed).toBe(2);
+  });
+
+  it("doesn't include automatically hidden pop-ups in the page map", async () => {
+    const pinmeld = fakeApi();
+    const result = await runJob(
+      job({ startUrl: `http://127.0.0.1:${sitePort}/popup`, screenshots: true, maxPages: 3 }),
+      pinmeld.api,
+      options(),
+    );
+    expect(result.status, result.note ?? "").toBe("done");
+    const mapped = pinmeld.sent.find((p) => new URL(p.url).pathname === "/popup");
+    expect(mapped?.skeleton).toBeTruthy();
+    expect(JSON.stringify(mapped?.skeleton)).not.toContain("Overlay");
+    expect(pinmeld.sent.map((p) => new URL(p.url).pathname)).not.toContain("/overlay-link");
+    expect(pinmeld.sent.map((p) => new URL(p.url).pathname)).toContain("/visible");
   });
 
   it("refuses a site that doesn't publish the map's line", async () => {
