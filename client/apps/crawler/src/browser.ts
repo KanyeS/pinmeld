@@ -216,9 +216,7 @@ export class CrawlSession {
 
   /** Hides automatically detected pop-ups before reading, so the map outline matches its screenshot. */
   private async hideDetectedPopups(): Promise<void> {
-    await this.page
-      .evaluate(`(${hidePopups.toString()})([])`)
-      .catch(() => undefined); // a page that moved on is read (or not) as usual
+    await this.page.evaluate(`(${hidePopups.toString()})([])`).catch(() => undefined); // a page that moved on is read (or not) as usual
   }
 
   /** The whole page as a JPEG (Playwright makes no WebP), from the top, at most {@link MAX_SHOT_HEIGHT} tall; null when it can't. */
