@@ -283,3 +283,142 @@ export function HttpJsonFields({ space, sourceId, query, set }: KindFieldProps) 
     </div>
   );
 }
+
+/** ChurnZero: an entity's rows, counted or added up, by a field or over time by a date field, filtered in OData. */
+export function ChurnZeroFields({ space, sourceId, query, set, onChart }: KindFieldProps) {
+  const catalog = useQuery(metricQueries.catalog(space, sourceId, ""));
+  const update = (change: Record<string, unknown>) => set(merged(query, change));
+  const entries = catalog.data?.entries ?? [];
+  const fields = entries.filter((e) => e.kind === "field");
+  const measure = text(query.measure) || "count";
+  const over = query.over === "time" ? "time" : "total";
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field className="w-auto">
+          <FieldLabel htmlFor="metric-cz-entity">Read</FieldLabel>
+          <Input
+            id="metric-cz-entity"
+            className="w-44 font-mono text-sm"
+            list="metric-cz-entities"
+            placeholder="Account"
+            value={text(query.entity)}
+            onChange={(e) => update({ entity: e.target.value.trim() })}
+          />
+          <datalist id="metric-cz-entities">
+            {entries
+              .filter((e) => e.kind === "entity")
+              .map((e) => (
+                <option key={e.name} value={e.name}>
+                  {e.description}
+                </option>
+              ))}
+          </datalist>
+        </Field>
+        <Choose
+          id="metric-cz-measure"
+          label="Measure"
+          className="w-40"
+          value={measure}
+          options={[
+            { value: "count", label: "Count of rows" },
+            { value: "sum", label: "Sum of" },
+            { value: "avg", label: "Average of" },
+            { value: "min", label: "Smallest" },
+            { value: "max", label: "Largest" },
+          ]}
+          onChange={(v) => update({ measure: v === "count" ? undefined : v })}
+        />
+        {measure !== "count" && (
+          <FieldInput
+            id="metric-cz-field"
+            label="Field"
+            value={text(query.field)}
+            fields={fields}
+            only="number"
+            onChange={(v) => update({ field: v })}
+          />
+        )}
+        <OverSelect id="metric-cz-over" value={over} onChange={(v) => update({ over: v })} onChart={onChart} />
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <FieldInput
+          id="metric-cz-group"
+          label="Group by"
+          value={text(query.groupBy)}
+          fields={fields}
+          placeholder="OwnerUserAccount"
+          onChange={(v) => update({ groupBy: v })}
+        />
+        {over === "time" && (
+          <FieldInput
+            id="metric-cz-date"
+            label="Date field"
+            value={text(query.dateField)}
+            fields={fields}
+            only="date"
+            placeholder="StartDate"
+            onChange={(v) => update({ dateField: v })}
+          />
+        )}
+      </div>
+      <Field>
+        <FieldLabel htmlFor="metric-cz-filter">Filter (OData)</FieldLabel>
+        <Input
+          id="metric-cz-filter"
+          className="font-mono text-sm"
+          placeholder="IsActive eq true and TotalContractAmount gt 10000"
+          value={text(query.filter)}
+          onChange={(e) => update({ filter: e.target.value })}
+        />
+        <FieldDescription>
+          ChurnZero filters the rows before Pinmeld counts them; ChurnZero's Generate Query tool (Admin → API Keys)
+          writes these. Over time, only rows whose date falls in the chart's range are read. At most 10,000 rows.
+        </FieldDescription>
+      </Field>
+      <ErrorText error={catalog.error} />
+    </div>
+  );
+}
+
+function FieldInput({
+  id,
+  label,
+  value,
+  fields,
+  only,
+  placeholder,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  fields: CatalogEntry[];
+  /** Offer only fields of this kind (from an Account's row). */
+  only?: string;
+  placeholder?: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field className="w-auto">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
+        className="w-52 font-mono text-sm"
+        list={`${id}-list`}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value.trim())}
+      />
+      <datalist id={`${id}-list`}>
+        {fields
+          .filter((f) => !only || f.description === only)
+          .map((f) => (
+            <option key={f.name} value={f.name}>
+              {f.description}
+            </option>
+          ))}
+      </datalist>
+    </Field>
+  );
+}

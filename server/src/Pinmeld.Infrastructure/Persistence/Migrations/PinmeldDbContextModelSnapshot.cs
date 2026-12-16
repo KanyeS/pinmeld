@@ -1685,6 +1685,10 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ScheduledByUserId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ScreenshotHide")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ServerOrigin")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
@@ -2971,6 +2975,9 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
                     b.Property<long?>("StorageLimitBytes")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("TaskFields")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 

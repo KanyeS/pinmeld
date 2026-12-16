@@ -68,6 +68,7 @@ export async function runJob(job: CrawlerJob, api: PinmeldApi, options: RunOptio
     });
     const tab = session;
     tab.screenshots = job.screenshots ?? false;
+    tab.hide = job.hide ?? [];
 
     if (job.verifyToken && !publishes(await tab.fetchText(origin + VERIFY_PATH), job.verifyToken)) {
       result = finish(

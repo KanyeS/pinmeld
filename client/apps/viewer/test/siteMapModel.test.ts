@@ -9,6 +9,7 @@ import {
   pageAddresses,
   pageIssues,
   routeEdges,
+  searchRoutes,
   tagOf,
   tally,
 } from "../src/sitemaps/siteMapModel";
@@ -224,5 +225,67 @@ describe("the addresses a page was found at", () => {
     expect(pageAddresses(`${SITE}/search`, routes.values(), `${SITE}/search?q=shoes`)).toEqual([
       `${SITE}/search?q=shoes`,
     ]);
+  });
+});
+
+describe("the paths layout", () => {
+  // A start page with 3 sections, one of them with 20 products: a tidy tree, not 4 rows and endless columns.
+  const products = Array.from({ length: 20 }, (_, i) => [`/shop/p${i}`, `/shop/p${i}`] as [string, string]);
+  const routes = buildRoutes(
+    detail([
+      page("/", "/", 0, [
+        ["/shop", "/shop"],
+        ["/about", "/about"],
+        ["/help", "/help"],
+      ]),
+      page("/shop", "/shop", 1, products),
+      page("/help", "/help", 1, [["/help/faq", "/help/faq"]]),
+      page("/orphan", "/orphan", 3),
+    ]),
+  );
+  const placed = layoutRoutes(routes);
+  const at = (r: string) => placed.find((p) => p.route === r)!;
+
+  it("places every route once, with none on top of another", () => {
+    expect(placed).toHaveLength(routes.size);
+    const spots = new Set(placed.map((p) => `${p.x},${p.y}`));
+    expect(spots.size).toBe(placed.length);
+  });
+
+  it("puts each route right of the page it's reached from, on the same row or below", () => {
+    for (const p of placed.filter((p) => p.parent)) {
+      expect(p.x).toBeGreaterThan(at(p.parent!).x);
+      expect(p.y).toBeGreaterThanOrEqual(at(p.parent!).y);
+    }
+    expect(at("/help/faq").parent).toBe("/help");
+  });
+
+  it("wraps a long run of leaves into a block a few cards wide", () => {
+    const xs = new Set(products.map(([r]) => at(r).x));
+    expect(xs.size).toBeGreaterThan(1);
+    expect(xs.size).toBeLessThan(products.length);
+  });
+
+  it("keeps the older columns layout on request", () => {
+    const columns = layoutRoutes(routes, "columns");
+    expect(columns).toHaveLength(routes.size);
+    expect(columns.find((p) => p.route === "/")!.x).toBe(0);
+  });
+});
+
+describe("finding a page", () => {
+  const routes = buildRoutes(
+    detail([
+      page("/", "/", 0, [["/products/1", "/products/:id"]], { title: "Home" }),
+      page("/products/1", "/products/:id", 1, [], { title: "Blue teapot" }),
+      page("/about", "/about", 1, [], { title: "About products" }),
+    ]),
+  );
+
+  it("matches the route, the title or an address, routes first", () => {
+    expect(searchRoutes(routes, "products").map((r) => r.route)).toEqual(["/products/:id", "/about"]);
+    expect(searchRoutes(routes, "teapot").map((r) => r.route)).toEqual(["/products/:id"]);
+    expect(searchRoutes(routes, "products/1").map((r) => r.route)).toEqual(["/products/:id"]);
+    expect(searchRoutes(routes, "  ")).toEqual([]);
   });
 });

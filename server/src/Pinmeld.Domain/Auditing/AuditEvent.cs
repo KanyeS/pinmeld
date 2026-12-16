@@ -78,6 +78,7 @@ public static class AuditActions
     public const string AnnouncementDeleted = "announcement.deleted";
     public const string AppearanceChanged = "appearance.changed";
     public const string DocThemeChanged = "org.doc_theme_changed";
+    public const string TaskFieldsChanged = "org.task_fields_changed";
     public const string UpdatesChanged = "updates.changed";
     public const string UpdateRequested = "updates.install_requested";
     public const string AssistantChanged = "assistant.changed";

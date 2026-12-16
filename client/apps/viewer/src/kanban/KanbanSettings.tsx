@@ -6,17 +6,26 @@ import { type FormEvent, useEffect, useState } from "react";
 import type * as Y from "yjs";
 import { useMe } from "@/App";
 import { ErrorText } from "@/components/Layout";
+import { Link } from "@/lib/router";
+import { FieldDefsEditor } from "./FieldInputs";
 import { kanbanApi, kanbanQueries } from "./kanbanApi";
+import { useKanbanState } from "./kanbanContext";
+import { addField, removeField, setDocLinks, updateField, useOrgFields } from "./kanbanFields";
 import { TrackerSync } from "./TrackerSync";
 
 /** The kanban's key prefix, and its sync with a Jira project. */
 export function KanbanSettingsDialog({
   kanbanId,
+  orgId,
+  canEdit,
   doc,
   open,
   onOpenChange,
 }: {
   kanbanId: string;
+  orgId: string;
+  /** Whether the caller can edit the kanban (its fields and switches are in its document). */
+  canEdit: boolean;
   /** The live kanban, for its columns. */
   doc: Y.Doc;
   open: boolean;
@@ -51,7 +60,7 @@ export function KanbanSettingsDialog({
         <DialogHeader>
           <DialogTitle>Kanban settings</DialogTitle>
           <DialogDescription>
-            How its tasks are numbered, and whether it stays in step with a Jira project.
+            How its tasks are numbered, the fields they have, and whether it stays in step with a Jira project.
           </DialogDescription>
         </DialogHeader>
         <ErrorText error={error ?? settings.error} />
@@ -85,10 +94,70 @@ export function KanbanSettingsDialog({
             </Button>
           )}
         </form>
+        <KanbanFieldsSettings doc={doc} kanbanId={kanbanId} orgId={orgId} canEdit={canEdit} />
         {me.features.issueTrackers && settings.data && (
           <TrackerSync kanbanId={kanbanId} doc={doc} settings={settings.data} canManage={canManage} />
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The kanban's own task fields, the organisation's (read only here), and whether tasks can become or link docs. */
+function KanbanFieldsSettings({
+  doc,
+  kanbanId,
+  orgId,
+  canEdit,
+}: {
+  doc: Y.Doc;
+  kanbanId: string;
+  orgId: string;
+  canEdit: boolean;
+}) {
+  const state = useKanbanState(doc);
+  const orgFields = useOrgFields(kanbanId);
+  return (
+    <section className="space-y-3 border-t pt-3">
+      <div>
+        <h3 className="text-sm font-medium">Task fields</h3>
+        <p className="text-xs text-muted-foreground">
+          Fields every task on this kanban has, besides status, assignees, dates and tags. They show in a task's
+          details, can be filtered on, and are exported.
+        </p>
+      </div>
+      <FieldDefsEditor
+        fields={state.fields}
+        disabled={!canEdit}
+        onAdd={(f) => addField(doc, f)}
+        onRename={(id, name) => updateField(doc, id, { name })}
+        onOptions={(id, options) => updateField(doc, id, { options })}
+        onRemove={(id) => removeField(doc, id)}
+        removeWarning="Every task's value for it goes too (the kanban's history keeps them)."
+      />
+      <p className="text-xs text-muted-foreground">
+        {orgFields.length > 0
+          ? `From the organisation, on every kanban: ${orgFields.map((f) => f.name).join(", ")}. `
+          : "Fields for every kanban in the organisation are set by its Admins "}
+        <Link className="underline" to={`/orgs/${orgId}?tab=task-fields`}>
+          {orgFields.length > 0 ? "Change them in the organisation's settings." : "in the organisation's settings."}
+        </Link>
+      </p>
+      <label className="flex items-start gap-2 border-t pt-3 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={state.settings.docLinks}
+          disabled={!canEdit}
+          onChange={(e) => setDocLinks(doc, e.target.checked)}
+        />
+        <span>
+          Tasks can become docs or link one
+          <span className="block text-xs text-muted-foreground">
+            Off hides "Open as doc" and "Link a doc" on this kanban's tasks. Docs already linked stay linked.
+          </span>
+        </span>
+      </label>
+    </section>
   );
 }

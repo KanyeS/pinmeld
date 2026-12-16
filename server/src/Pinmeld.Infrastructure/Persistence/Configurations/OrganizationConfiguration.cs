@@ -23,6 +23,9 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         builder.Property(o => o.DocTheme).HasConversion(
             theme => theme == null ? null : JsonSerializer.Serialize(theme, Json),
             json => json == null ? null : JsonSerializer.Deserialize<DocTheme>(json, Json));
+        builder.Property(o => o.TaskFields).HasConversion(
+            fields => fields == null ? null : JsonSerializer.Serialize(fields, Json),
+            json => json == null ? null : JsonSerializer.Deserialize<TaskFields>(json, Json));
         builder.HasMany(o => o.Domains).WithOne().HasForeignKey(d => d.OrganizationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(o => o.Members).WithOne().HasForeignKey(m => m.OrganizationId).OnDelete(DeleteBehavior.Cascade);
     }

@@ -41,6 +41,17 @@ public sealed class SiteMap
     /// </summary>
     public bool TakeScreenshots { get; set; }
 
+    /// <summary>The most selectors <see cref="ScreenshotHide"/> keeps, and the longest one.</summary>
+    public const int MaxHideSelectors = 30;
+
+    public const int MaxHideSelectorLength = 300;
+
+    /// <summary>
+    /// CSS selectors of things to hide from the map's screenshots (a site's own pop-ups), as a JSON list of strings,
+    /// besides the cookie banners, chat bubbles and dialogs the crawl hides by itself.
+    /// </summary>
+    public string ScreenshotHide { get; set; } = "[]";
+
     /* Runs on Pinmeld's server: the crawler service crawls in headless Chromium, by hand or on a schedule. */
 
     public const int MaxLoginFieldLength = 500;

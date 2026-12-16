@@ -41,6 +41,9 @@ public static class DataSourceKinds
     /// <summary>A Sentry organisation's errors and transactions.</summary>
     public const string Sentry = "sentry";
 
+    /// <summary>A ChurnZero account's customers, contacts and events, through its REST API (OData).</summary>
+    public const string ChurnZero = "churnzero";
+
     /// <summary>A GitHub repository's releases or deployments: marks on charts.</summary>
     public const string GitHub = "github";
 

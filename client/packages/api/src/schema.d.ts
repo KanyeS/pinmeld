@@ -741,6 +741,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/kanbans/{kanbanId}/org-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The task fields of the organisation a kanban belongs to (anyone who can open the kanban) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kanbanId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaskFieldsResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metric-snapshots/{id}": {
         parameters: {
             query?: never;
@@ -7904,6 +7942,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{orgId}/task-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's task fields (members) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaskFieldsResponse"];
+                    };
+                };
+            };
+        };
+        /** Replace the organisation's task fields (Admin and above). Values on tasks of a removed field are kept but no longer shown */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTaskFieldsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaskFieldsResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{orgId}/data-sources/kinds": {
         parameters: {
             query?: never;
@@ -10635,6 +10737,7 @@ export interface components {
             cookies: components["schemas"]["CrawlerCookie"][];
             /** @default false */
             screenshots?: boolean;
+            hide?: null | string[];
         };
         CrawlerLogin: {
             /** @enum {string} */
@@ -12250,6 +12353,7 @@ export interface components {
         };
         SetSiteMapScreenshotsRequest: {
             takeScreenshots: boolean;
+            hide?: null | string[];
         };
         SetSiteMapServerRequest: {
             schedule: components["schemas"]["SiteMapScheduleSettings"];
@@ -12480,6 +12584,7 @@ export interface components {
             routeRules: components["schemas"]["SiteMapRouteRule"][];
             /** @default false */
             takeScreenshots?: boolean;
+            screenshotHide?: null | string[];
         };
         SiteMapRouteRule: {
             parent: string;
@@ -12783,6 +12888,16 @@ export interface components {
             limitBytes: number;
             /** Format: int32 */
             percent: number;
+        };
+        TaskField: {
+            id: string;
+            name: string;
+            type: string;
+            options: string[];
+        };
+        TaskFieldsResponse: {
+            fields: components["schemas"]["TaskField"][];
+            canManage: boolean;
         };
         TaskMentionResponse: {
             /** Format: uuid */
@@ -13114,6 +13229,9 @@ export interface components {
              */
             warnPercent?: number;
         };
+        UpdateTaskFieldsRequest: {
+            fields: components["schemas"]["TaskField"][];
+        };
         UpdateTrackerRequest: {
             name?: null | string;
             token?: null | string;
@@ -13434,6 +13552,8 @@ export type StoragePreviewResponse = components['schemas']['StoragePreviewRespon
 export type StorageProductResponse = components['schemas']['StorageProductResponse'];
 export type StorageUsageResponse = components['schemas']['StorageUsageResponse'];
 export type StorageWarningResponse = components['schemas']['StorageWarningResponse'];
+export type TaskField = components['schemas']['TaskField'];
+export type TaskFieldsResponse = components['schemas']['TaskFieldsResponse'];
 export type TaskMentionResponse = components['schemas']['TaskMentionResponse'];
 export type TaskSummaryResponse = components['schemas']['TaskSummaryResponse'];
 export type TeamMemberResponse = components['schemas']['TeamMemberResponse'];
@@ -13477,6 +13597,7 @@ export type UpdateSetupRequest = components['schemas']['UpdateSetupRequest'];
 export type UpdateSiteMapCheckRequest = components['schemas']['UpdateSiteMapCheckRequest'];
 export type UpdatesResponse = components['schemas']['UpdatesResponse'];
 export type UpdateStorageLimitsRequest = components['schemas']['UpdateStorageLimitsRequest'];
+export type UpdateTaskFieldsRequest = components['schemas']['UpdateTaskFieldsRequest'];
 export type UpdateTrackerRequest = components['schemas']['UpdateTrackerRequest'];
 export type UpdateUpdatesRequest = components['schemas']['UpdateUpdatesRequest'];
 export type UsableDataSourceResponse = components['schemas']['UsableDataSourceResponse'];

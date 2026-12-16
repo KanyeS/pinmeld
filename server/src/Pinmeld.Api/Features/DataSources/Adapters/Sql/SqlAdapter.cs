@@ -21,7 +21,8 @@ namespace Pinmeld.Api.Features.DataSources.Adapters.Sql;
 /// </summary>
 internal abstract class SqlAdapter(SqlDialect dialect, IOptions<DataSourceOptions> options, TimeProvider clock) : IDataSourceAdapter, ISchemaSource
 {
-    public const int MaxTables = 2000;
+    /// <summary>The most tables and views a schema map keeps; past it, an Admin picks which schemas to map.</summary>
+    public const int MaxTables = 1000;
     private const int TimeoutSeconds = 15;
     private static readonly TimeSpan SchemaKeptFor = TimeSpan.FromMinutes(10);
     private readonly IpAllowList _allowed = IpAllowList.Parse(options.Value.AllowedPrivateNetworks);

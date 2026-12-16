@@ -67,7 +67,7 @@ public sealed record CrawlerLogin(
 /// </param>
 public sealed record CrawlerJobResponse(
     Guid RunId, Guid DocId, string StartUrl, int MaxPages, string? Scope, IReadOnlyList<SiteMapRouteRule> Rules, string? VerifyToken, CrawlerLogin? Login,
-    IReadOnlyList<CrawlerCookie> Cookies, bool Screenshots = false);
+    IReadOnlyList<CrawlerCookie> Cookies, bool Screenshots = false, IReadOnlyList<string>? Hide = null);
 
 /// <param name="Stop">Someone asked the run to stop: finish it as stopped.</param>
 public sealed record CrawlerPagesResponse(bool Stop);
@@ -526,7 +526,7 @@ internal static partial class SiteMapServerEndpoints
             : [];
         return new CrawlerJobResponse(run.Id, run.DocId, run.StartUrl, run.MaxPages, hosted?.Folder,
             SiteMapEndpoints.Read<SiteMapRouteRule>(map.RouteRules), hosted is null && !devSite ? map.VerifyToken : null, hosted is null ? login : null, cookies,
-            run.Screenshots);
+            run.Screenshots, SiteMapEndpoints.Read<string>(map.ScreenshotHide));
     }
 
     internal static async Task<IResult> CrawlerPagesAsync(Guid runId, SiteMapPagesRequest request, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)

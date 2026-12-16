@@ -673,6 +673,37 @@
         }
       }
     },
+    "/api/kanbans/{kanbanId}/org-fields": {
+      "get": {
+        "tags": [
+          "Kanban"
+        ],
+        "summary": "The task fields of the organisation a kanban belongs to (anyone who can open the kanban)",
+        "parameters": [
+          {
+            "name": "kanbanId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFieldsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/metric-snapshots/{id}": {
       "get": {
         "tags": [
@@ -7609,6 +7640,76 @@
         }
       }
     },
+    "/api/orgs/{orgId}/task-fields": {
+      "get": {
+        "tags": [
+          "Kanban"
+        ],
+        "summary": "The organisation\u0027s task fields (members)",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFieldsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Kanban"
+        ],
+        "summary": "Replace the organisation\u0027s task fields (Admin and above). Values on tasks of a removed field are kept but no longer shown",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTaskFieldsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFieldsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orgs/{orgId}/data-sources/kinds": {
       "get": {
         "tags": [
@@ -12296,6 +12397,15 @@
           "screenshots": {
             "type": "boolean",
             "default": false
+          },
+          "hide": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -18577,6 +18687,15 @@
         "properties": {
           "takeScreenshots": {
             "type": "boolean"
+          },
+          "hide": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -19590,6 +19709,15 @@
           "takeScreenshots": {
             "type": "boolean",
             "default": false
+          },
+          "screenshotHide": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -20723,6 +20851,50 @@
           "percent": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "TaskField": {
+        "required": [
+          "id",
+          "name",
+          "type",
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TaskFieldsResponse": {
+        "required": [
+          "fields",
+          "canManage"
+        ],
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskField"
+            }
+          },
+          "canManage": {
+            "type": "boolean"
           }
         }
       },
@@ -22176,6 +22348,20 @@
           }
         }
       },
+      "UpdateTaskFieldsRequest": {
+        "required": [
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskField"
+            }
+          }
+        }
+      },
       "UpdateTrackerRequest": {
         "type": "object",
         "properties": {
@@ -22305,6 +22491,9 @@
       "name": "Docs"
     },
     {
+      "name": "Kanban"
+    },
+    {
       "name": "Data sources"
     },
     {
@@ -22348,9 +22537,6 @@
     },
     {
       "name": "Boards"
-    },
-    {
-      "name": "Kanban"
     },
     {
       "name": "Crawler"

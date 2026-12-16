@@ -10,6 +10,7 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import { ArrowLeft, ArrowRight, Check, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type KanbanPeer, type KanbanState, useKanbanContext, usePeersByTask } from "./kanbanContext";
+import { useAllFields } from "./kanbanFields";
 import {
   addColumn,
   CATEGORIES,
@@ -69,9 +70,10 @@ export interface KanbanColumnsProps {
 
 /** The columns, side by side, with their cards; in swimlanes when grouped. Cards drag between columns and lanes. */
 export function KanbanColumns({ state, visible, groupBy, selected, peers, compact }: KanbanColumnsProps) {
-  const { doc, canEdit, people, openTask, session } = useKanbanContext();
+  const { doc, canEdit, people, openTask, session, kanbanId } = useKanbanContext();
   const { columns, tasks, relations } = state;
   const peersByTask = usePeersByTask(peers);
+  const fields = useAllFields(kanbanId, state.fields);
 
   const lanes = useMemo<Lane[]>(() => {
     const all = [...tasks.values()].filter(visible);
@@ -376,6 +378,7 @@ export function KanbanColumns({ state, visible, groupBy, selected, peers, compac
                           peers={peersByTask.get(task.id)}
                           selected={selected === task.id}
                           compact={compact}
+                          fields={fields}
                         />
                       </div>
                     </div>

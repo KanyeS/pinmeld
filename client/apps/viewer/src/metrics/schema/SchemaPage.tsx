@@ -15,8 +15,10 @@ import { layoutEr, nearTables } from "./erLayout";
 import { SchemaDetail } from "./SchemaDetail";
 import { keepMap, type SchemaMap, schemaApi, schemaPath, schemaQueries } from "./schemaApi";
 
-/** More tables than this aren't drawn at once: people pick a schema or a table to start from. */
-const MOST_DRAWN = 150;
+/** More tables than this aren't drawn at once: people pick a schema or a table to start from. Same as a map keeps. */
+const MOST_DRAWN = 1000;
+/** Past this many tables, the diagram and boards of it can be slow: people are told before. */
+const SLOW_TABLES = 150;
 
 /**
  * A data source's schema map: its tables, a diagram of how they relate, and a table's columns, keys and relations, with
@@ -96,7 +98,18 @@ function Explorer({
         focused={!!selected && focus > 0}
         making={board.isPending}
         reading={refresh.isPending}
-        onBoard={() => board.mutate(selected && focus > 0 ? selected : null)}
+        onBoard={() => {
+          const table = selected && focus > 0 ? selected : null;
+          const count = table ? drawn.length : map.tables.length;
+          if (
+            count > SLOW_TABLES &&
+            !window.confirm(
+              `A board of ${count} tables may be slow to open and move around, for everyone who opens it. Make it anyway?`,
+            )
+          )
+            return;
+          board.mutate(table);
+        }}
         onRefresh={() => refresh.mutate()}
       />
       {(map.error || board.error || map.truncated) && (
@@ -105,8 +118,8 @@ function Explorer({
           {board.error && <ErrorText error={board.error} />}
           {map.truncated && (
             <p className="text-muted-foreground">
-              The database has more tables than a map keeps: an Admin can choose which schemas to show in the data
-              source's settings.
+              The database has more than 1,000 tables, more than a map keeps: an Admin can choose which schemas to show
+              in the data source's settings.
             </p>
           )}
         </div>
@@ -192,6 +205,12 @@ function Explorer({
               </NativeSelect>
             )}
           </div>
+          {!tooMany && drawn.length > SLOW_TABLES && (
+            <p className="px-4 pt-3 text-xs text-amber-700 dark:text-amber-400">
+              {drawn.length} tables: the diagram may be slow. Choose a schema, or a table and its neighbours, for a
+              smaller one.
+            </p>
+          )}
           {tooMany ? (
             <p className="p-6 text-sm text-muted-foreground">
               {drawn.length} tables are too many to draw at once: choose a schema, or a table and show its neighbours.

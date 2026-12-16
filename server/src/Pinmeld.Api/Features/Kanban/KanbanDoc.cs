@@ -74,13 +74,25 @@ internal static class KanbanDoc
 
         public DateOnly? DueDate => DateOnly.TryParseExact(Due, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
 
+        /// <summary>Values of custom fields (the kanban's own and the organisation's), by field id: kept as <c>f:{id}</c>.</summary>
+        public Dictionary<string, object> Fields { get; } = new(StringComparer.Ordinal);
+
         public IEnumerable<Guid> AssigneeIds => Assignees.Select(a => Guid.TryParse(a, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty);
     }
 
     public sealed record Relation(string Id, string From, string To, string Type);
 
+    /// <summary>A field of the kanban's own (in its <c>fields</c> map): see <see cref="Domain.Settings.TaskField"/>.</summary>
+    public sealed record Field(string Id, string Name, string Type, IReadOnlyList<string> Options, string Rank);
+
+    /// <summary>Task map keys that hold a custom field's value start with this, followed by the field's id.</summary>
+    public const string FieldPrefix = "f:";
+
     public sealed record State(List<Column> Columns, Dictionary<string, Task> Tasks, List<Relation> Relations)
     {
+        /// <summary>The kanban's own fields, in order.</summary>
+        public List<Field> Fields { get; init; } = [];
+
         public Column? ColumnOf(Task task) => Columns.FirstOrDefault(c => c.Id == task.Column) ?? Columns.FirstOrDefault();
 
         /// <summary>Tasks in board order: column by column, then by rank.</summary>
@@ -99,6 +111,7 @@ internal static class KanbanDoc
         var columnsMap = ydoc.Map("columns");
         var tasksMap = ydoc.Map("tasks");
         var relationsMap = ydoc.Map("relations");
+        var fieldsMap = ydoc.Map("fields");
         using var read = ydoc.ReadTransaction();
         foreach (var (id, value) in columnsMap.Iterate(read))
         {
@@ -124,6 +137,15 @@ internal static class KanbanDoc
 
             var map = value.Map;
             var description = map.Get(read, "description");
+            var values = new List<(string Id, object Value)>();
+            foreach (var (key, field) in map.Iterate(read))
+            {
+                if (key.StartsWith(FieldPrefix, StringComparison.Ordinal) && key.Length > FieldPrefix.Length && FieldValue(field) is { } v)
+                {
+                    values.Add((key[FieldPrefix.Length..], v));
+                }
+            }
+
             tasks[id] = new Task
             {
                 Id = id,
@@ -149,7 +171,22 @@ internal static class KanbanDoc
                 CreatedBy = Str(map.Get(read, "createdBy")),
                 UpdatedAt = Str(map.Get(read, "updatedAt")),
             };
+            foreach (var (fieldId, v) in values)
+            {
+                tasks[id].Fields[fieldId] = v;
+            }
         }
+
+        var fields = new List<Field>();
+        foreach (var (id, value) in fieldsMap.Iterate(read))
+        {
+            if (value.Tag == OutputTag.Map && Str(value.Map.Get(read, "name")) is { Length: > 0 } name)
+            {
+                fields.Add(new Field(id, name, Str(value.Map.Get(read, "type")) ?? "text", Strings(value.Map.Get(read, "options")), Str(value.Map.Get(read, "rank")) ?? ""));
+            }
+        }
+
+        fields.Sort((a, b) => string.CompareOrdinal(a.Rank, b.Rank) is var c and not 0 ? c : string.CompareOrdinal(a.Id, b.Id));
 
         foreach (var (id, value) in relationsMap.Iterate(read))
         {
@@ -167,13 +204,22 @@ internal static class KanbanDoc
         }
 
         relations.RemoveAll(r => !tasks.ContainsKey(r.From) || !tasks.ContainsKey(r.To));
-        return new State(columns, tasks, relations);
+        return new State(columns, tasks, relations) { Fields = fields };
     }
 
     private static double? Num(Output? o) => o?.Tag switch
     {
         OutputTag.Double => o.Double,
         OutputTag.Long => o.Long,
+        _ => null,
+    };
+
+    private static object? FieldValue(Output? o) => o?.Tag switch
+    {
+        OutputTag.String => o.String,
+        OutputTag.Double => o.Double,
+        OutputTag.Long => o.Long,
+        OutputTag.Boolean => o.Boolean,
         _ => null,
     };
 

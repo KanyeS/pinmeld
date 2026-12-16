@@ -1,5 +1,6 @@
 import "@xyflow/react/dist/style.css";
 import { Checkbox } from "@pinmeld/ui/components/checkbox";
+import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
 import { cn } from "@pinmeld/ui/lib/utils";
 import {
   Background,
@@ -16,8 +17,8 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { House, ListChecks } from "lucide-react";
-import { memo, useEffect, useMemo, useState } from "react";
+import { House, ListChecks, Search, X } from "lucide-react";
+import { memo, useEffect, useId, useMemo, useState } from "react";
 import type { CheckCount } from "./checklists";
 import { SkeletonView } from "./Skeleton";
 import {
@@ -29,6 +30,8 @@ import {
   pageIssues,
   type Route,
   routeEdges,
+  type SiteMapLayout,
+  searchRoutes,
 } from "./siteMapModel";
 
 type CardData = { route: Route; dimmed: boolean; checks: CheckCount | null };
@@ -75,7 +78,26 @@ function Diagram({
   checks?: Map<string, CheckCount>;
 }) {
   const [allLinks, setAllLinks] = useState(false);
-  const placed = useMemo(() => layoutRoutes(routes), [routes]);
+  const [layout, setLayout] = useState<SiteMapLayout>(() =>
+    localStorage.getItem(LAYOUT_KEY) === "columns" ? "columns" : "paths",
+  );
+  const chooseLayout = (l: SiteMapLayout) => {
+    setLayout(l);
+    localStorage.setItem(LAYOUT_KEY, l);
+  };
+  const [query, setQuery] = useState("");
+  const found = useMemo(() => searchRoutes(routes, query), [routes, query]);
+  const foundSet = useMemo(() => (query.trim() ? new Set(found.map((r) => r.route)) : null), [found, query]);
+  const placed = useMemo(() => layoutRoutes(routes, layout), [routes, layout]);
+  const goTo = (route: string) => {
+    onSelect(route);
+    const at = placed.find((p) => p.route === route);
+    if (at)
+      void flow.setCenter(at.x + CARD_WIDTH / 2, at.y + CARD_HEIGHT / 2, {
+        zoom: Math.max(flow.getZoom(), 0.8),
+        duration: 400,
+      });
+  };
   const links = useMemo(() => routeEdges(routes, placed, allLinks), [routes, placed, allLinks]);
   const flow = useReactFlow();
 
@@ -97,11 +119,11 @@ function Diagram({
         draggable: true,
         data: {
           route: routes.get(p.route)!,
-          dimmed: near !== null && !near.has(p.route),
+          dimmed: foundSet !== null ? !foundSet.has(p.route) : near !== null && !near.has(p.route),
           checks: checks?.get(p.route) ?? null,
         },
       })),
-    [placed, routes, selected, near, checks],
+    [placed, routes, selected, near, checks, foundSet],
   );
 
   const edges: Edge[] = useMemo(
@@ -166,10 +188,23 @@ function Diagram({
           className="sitemap-minimap"
           nodeColor={(n) => HEALTH_COLORS[(n.data as CardData).route.health]}
         />
+        <Panel position="top-left" className="w-64">
+          <PageSearch query={query} onQuery={setQuery} found={found} onPick={goTo} />
+        </Panel>
         <Panel
           position="top-right"
           className="flex items-center gap-2 rounded-md border bg-background/90 px-2 py-1 text-xs"
         >
+          <NativeSelect
+            aria-label="Layout"
+            size="sm"
+            value={layout}
+            onChange={(e) => chooseLayout(e.target.value as SiteMapLayout)}
+            className="w-auto text-xs"
+          >
+            <NativeSelectOption value="paths">Follow paths</NativeSelectOption>
+            <NativeSelectOption value="columns">Columns by clicks</NativeSelectOption>
+          </NativeSelect>
           <label className="flex cursor-pointer items-center gap-1.5">
             <Checkbox checked={allLinks} onCheckedChange={(v) => setAllLinks(v === true)} />
             Every link
@@ -179,6 +214,92 @@ function Diagram({
           </span>
         </Panel>
       </ReactFlow>
+    </div>
+  );
+}
+
+const LAYOUT_KEY = "pinmeld.sitemap.layout";
+/** At most this many matches are listed under the search box; every match stays lit in the diagram. */
+const LISTED = 8;
+
+function PageSearch({
+  query,
+  onQuery,
+  found,
+  onPick,
+}: {
+  query: string;
+  onQuery: (q: string) => void;
+  found: Route[];
+  onPick: (route: string) => void;
+}) {
+  const [active, setActive] = useState(0);
+  const listed = found.slice(0, LISTED);
+  const listId = useId();
+  return (
+    <div className="relative rounded-md border bg-background/95 text-xs shadow-sm">
+      <div className="flex items-center gap-1.5 px-2">
+        <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <input
+          type="search"
+          value={query}
+          placeholder="Find a page…"
+          aria-label="Find a page in the site map"
+          aria-controls={listId}
+          aria-activedescendant={listed[active] ? `${listId}-${active}` : undefined}
+          className="h-7 w-full bg-transparent outline-none"
+          onChange={(e) => {
+            onQuery(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setActive((a) => Math.min(a + 1, listed.length - 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setActive((a) => Math.max(a - 1, 0));
+            } else if (e.key === "Enter" && listed[active]) {
+              e.preventDefault();
+              onPick(listed[active].route);
+            } else if (e.key === "Escape") {
+              onQuery("");
+            }
+          }}
+        />
+        {query && (
+          <button type="button" aria-label="Clear the search" onClick={() => onQuery("")}>
+            <X className="size-3.5 text-muted-foreground hover:text-foreground" />
+          </button>
+        )}
+      </div>
+      {query.trim() && (
+        <div id={listId} role="listbox" className="border-t">
+          {listed.length === 0 ? (
+            <p className="px-2 py-1.5 text-muted-foreground">No page matches.</p>
+          ) : (
+            listed.map((r, i) => (
+              <div
+                key={r.route}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                tabIndex={-1}
+                className={cn("cursor-pointer px-2 py-1", i === active && "bg-accent")}
+                onMouseEnter={() => setActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onPick(r.route)}
+              >
+                <span className="block truncate font-mono">{r.route}</span>
+                {r.shown?.title && <span className="block truncate text-muted-foreground">{r.shown.title}</span>}
+              </div>
+            ))
+          )}
+          {found.length > LISTED && (
+            <p className="border-t px-2 py-1 text-muted-foreground">{found.length - LISTED} more lit in the diagram</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

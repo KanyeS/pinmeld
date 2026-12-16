@@ -9,7 +9,8 @@ namespace Pinmeld.Api.Features.DataSources.Schema;
 /// </summary>
 internal static class SchemaBoard
 {
-    public const int MostTables = 80;
+    /// <summary>The most table cards a board of a schema gets: as many as a schema map keeps. Big ones are slow, and the apps say so first.</summary>
+    public const int MostTables = Adapters.Sql.SqlAdapter.MaxTables;
     private const double Width = 260;
     private const double ColumnGap = 120;
     private const double RowGap = 40;

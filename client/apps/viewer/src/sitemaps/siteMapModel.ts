@@ -319,13 +319,32 @@ export function tally(routes: Map<string, Route>): Record<Health, number> {
   return counts;
 }
 
+/** Routes whose route, an address or the page's title contains every word of the query, best first. */
+export function searchRoutes(routes: Map<string, Route>, query: string): Route[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const scored: { r: Route; score: number }[] = [];
+  for (const r of routes.values()) {
+    const route = r.route.toLowerCase();
+    const title = (r.shown?.title ?? "").toLowerCase();
+    const hay = [route, title, ...r.urls.map((u) => u.toLowerCase())].join("\n");
+    if (!words.every((w) => hay.includes(w))) continue;
+    // Matches in the route itself first, then in the title, then only in an address; shorter routes first.
+    const score = words.every((w) => route.includes(w)) ? 0 : words.every((w) => title.includes(w)) ? 1 : 2;
+    scored.push({ r, score });
+  }
+  return scored
+    .sort((a, b) => a.score - b.score || a.r.route.length - b.r.route.length || a.r.route.localeCompare(b.r.route))
+    .map((s) => s.r);
+}
+
 /* ------------------------------------------------------------------ the diagram's layout */
 
 export const CARD_WIDTH = 220;
 export const CARD_HEIGHT = 290;
 const GAP_X = 110;
 const GAP_Y = 36;
-/** A column of one depth wraps into another after this many cards, so a wide site doesn't make one endless column. */
+/** Up to this many cards stand in one column before they wrap into a block of several. */
 const MAX_ROWS = 4;
 
 export interface Placed {
@@ -336,11 +355,101 @@ export interface Placed {
   parent: string | null;
 }
 
+export type SiteMapLayout = "paths" | "columns";
+
 /**
- * Lays routes out left to right by clicks from the start: one band per depth, cards in it in the order of the cards
- * that lead to them (so arrows cross less), wrapping into more columns when a band is tall.
+ * Each route's parent on a shortest path from the start: of the routes a click shallower that link to it, the one
+ * met first (going band by band, in name order within a band). Null for the start and for routes nothing reaches.
  */
-export function layoutRoutes(routes: Map<string, Route>): Placed[] {
+function shortestPathParents(routes: Map<string, Route>): Map<string, string | null> {
+  const ordered = [...routes.values()].sort(
+    (a, b) => (a.depth ?? Infinity) - (b.depth ?? Infinity) || a.route.localeCompare(b.route),
+  );
+  const order = new Map<string, number>();
+  const parents = new Map<string, string | null>();
+  for (const r of ordered) {
+    let parent: string | null = null;
+    if (!r.isStart && r.depth !== null) {
+      for (const i of r.in) {
+        if (routes.get(i)?.depth !== r.depth - 1 || !order.has(i)) continue;
+        if (parent === null || order.get(i)! < order.get(parent)!) parent = i;
+      }
+    }
+    order.set(r.route, order.size);
+    parents.set(r.route, parent);
+  }
+  return parents;
+}
+
+/**
+ * Lays routes out along the paths people click: each route sits just right of the page it's first reached from, and
+ * its own branches stack below one another, so an arrow runs from a card to the cards beside it. Routes that lead
+ * nowhere else gather in a block next to their parent (a few cards wide rather than one endless column), and routes
+ * nothing reaches go in a block under the tree.
+ */
+export function layoutRoutes(routes: Map<string, Route>, layout: SiteMapLayout = "paths"): Placed[] {
+  if (layout === "columns") return layoutColumns(routes);
+  const parents = shortestPathParents(routes);
+  const children = new Map<string, string[]>();
+  for (const [route, parent] of parents) {
+    if (parent === null) continue;
+    children.set(parent, [...(children.get(parent) ?? []), route]);
+  }
+  const STEP_X = CARD_WIDTH + GAP_X;
+  const STEP_Y = CARD_HEIGHT + GAP_Y;
+  const placed: Placed[] = [];
+
+  /** Places a route's subtree with its card at (x, y); gives the height the subtree takes. */
+  const place = (route: string, x: number, y: number): number => {
+    placed.push({ route, x, y, parent: parents.get(route) ?? null });
+    const kids = (children.get(route) ?? []).sort((a, b) => a.localeCompare(b));
+    const branches = kids.filter((k) => (children.get(k)?.length ?? 0) > 0);
+    const leaves = kids.filter((k) => (children.get(k)?.length ?? 0) === 0);
+    let below = y;
+    for (const b of branches) below += place(b, x + STEP_X, below);
+    if (leaves.length > 0) {
+      // A short run of leaves stays one column; a long one becomes a block about twice as tall as it is wide.
+      const cols = leaves.length <= MAX_ROWS ? 1 : Math.min(8, Math.ceil(Math.sqrt(leaves.length / 2)));
+      const rows = Math.ceil(leaves.length / cols);
+      leaves.forEach((leaf, i) => {
+        placed.push({
+          route: leaf,
+          x: x + STEP_X * (1 + (i % cols)),
+          y: below + Math.floor(i / cols) * STEP_Y,
+          parent: route,
+        });
+      });
+      below += rows * STEP_Y;
+    }
+    return Math.max(STEP_Y, below - y);
+  };
+
+  const roots = [...routes.values()]
+    .filter((r) => parents.get(r.route) === null)
+    .sort((a, b) => Number(b.isStart) - Number(a.isStart) || a.route.localeCompare(b.route));
+  let y = 0;
+  const loose: string[] = [];
+  for (const r of roots) {
+    if (!r.isStart && !children.has(r.route)) loose.push(r.route);
+    else y += place(r.route, 0, y);
+  }
+  if (loose.length > 0) {
+    // Leave a gap a card tall between the tree and what nothing reaches.
+    if (y > 0) y += STEP_Y / 2;
+    const cols = Math.max(MAX_ROWS, Math.ceil(Math.sqrt(loose.length * 2)));
+    loose.forEach((route, i) => {
+      placed.push({ route, x: (i % cols) * STEP_X, y: y + Math.floor(i / cols) * STEP_Y, parent: null });
+    });
+  }
+  return placed;
+}
+
+/**
+ * The older layout: one band per click from the start, cards in it in the order of the cards that lead to them,
+ * wrapping into more columns when a band is tall.
+ */
+function layoutColumns(routes: Map<string, Route>): Placed[] {
+  const parents = shortestPathParents(routes);
   const byDepth = new Map<number, Route[]>();
   const unreached: Route[] = [];
   for (const r of routes.values()) {
@@ -355,28 +464,22 @@ export function layoutRoutes(routes: Map<string, Route>): Placed[] {
   const placed: Placed[] = [];
   let column = 0;
   for (const depth of bands) {
-    const parentOf = (r: Route): string | null => {
-      const candidates = [...r.in].filter((i) => routes.get(i)?.depth === depth - 1 && order.has(i));
-      return candidates.sort((a, b) => order.get(a)! - order.get(b)!)[0] ?? null;
-    };
     const band = byDepth
       .get(depth)!
-      .map((r) => ({ r, parent: r.isStart ? null : parentOf(r) }))
+      .map((r) => ({ r, parent: parents.get(r.route) ?? null }))
       .sort(
         (a, b) =>
-          (a.parent === null ? -1 : order.get(a.parent)!) - (b.parent === null ? -1 : order.get(b.parent)!) ||
-          a.r.route.localeCompare(b.r.route),
+          (a.parent === null ? -1 : (order.get(a.parent) ?? -1)) -
+            (b.parent === null ? -1 : (order.get(b.parent) ?? -1)) || a.r.route.localeCompare(b.r.route),
       );
     const columns = Math.max(1, Math.ceil(band.length / MAX_ROWS));
     const rows = Math.ceil(band.length / columns);
     band.forEach(({ r, parent }, i) => {
       order.set(r.route, order.size);
-      const col = Math.floor(i / rows);
-      const row = i % rows;
       placed.push({
         route: r.route,
-        x: (column + col) * (CARD_WIDTH + GAP_X),
-        y: row * (CARD_HEIGHT + GAP_Y),
+        x: (column + Math.floor(i / rows)) * (CARD_WIDTH + GAP_X),
+        y: (i % rows) * (CARD_HEIGHT + GAP_Y),
         parent,
       });
     });

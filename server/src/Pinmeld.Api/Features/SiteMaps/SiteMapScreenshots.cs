@@ -11,7 +11,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Pinmeld.Api.Features.SiteMaps;
 
 /// <param name="TakeScreenshots">Whether runs take a full-page screenshot of each page.</param>
-public sealed record SetSiteMapScreenshotsRequest(bool TakeScreenshots);
+/// <param name="Hide">
+/// CSS selectors of things to hide from the screenshots, replacing the map's list; left out, the list stays as it is.
+/// Cookie banners, chat bubbles and dialogs are hidden without being listed.
+/// </param>
+public sealed record SetSiteMapScreenshotsRequest(bool TakeScreenshots, IReadOnlyList<string>? Hide = null);
 
 /// <summary>A page's full-page screenshot: its size in pixels. Read it at <c>/api/docs/{docId}/sitemap/runs/{runId}/screenshot?url=</c>.</summary>
 public sealed record SiteMapScreenshotResponse(int Width, int Height);
@@ -56,8 +60,20 @@ internal static class SiteMapScreenshots
 
         var map = await db.SiteMaps.SingleAsync(m => m.DocId == docId, ct);
         map.TakeScreenshots = request.TakeScreenshots;
+        if (request.Hide is { } hide)
+        {
+            var list = hide.Select(s => s.Trim()).Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+            if (list.Count > SiteMap.MaxHideSelectors || list.Any(s => s.Length > SiteMap.MaxHideSelectorLength))
+            {
+                return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+                    title: $"A map hides at most {SiteMap.MaxHideSelectors} selectors, each at most {SiteMap.MaxHideSelectorLength} characters.");
+            }
+
+            map.ScreenshotHide = System.Text.Json.JsonSerializer.Serialize(list);
+        }
+
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(new SetSiteMapScreenshotsRequest(map.TakeScreenshots));
+        return TypedResults.Ok(new SetSiteMapScreenshotsRequest(map.TakeScreenshots, SiteMapEndpoints.Read<string>(map.ScreenshotHide)));
     }
 
     private static async Task<IResult> PutAsync(

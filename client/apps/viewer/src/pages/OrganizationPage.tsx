@@ -28,6 +28,7 @@ import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { ErrorText, Loading, Page, PageTitle, SectionTitle } from "@/components/Layout";
 import { LinkCards } from "@/components/LinkCards";
 import { StorageSection } from "@/components/StorageSection";
+import { TaskFieldsSection } from "@/components/TaskFieldsSection";
 import { api, atLeast, type Member, ORG_ROLES, type Organization, type Role } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { personTitle } from "@/lib/people";
@@ -112,7 +113,12 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
           {isAdmin && <TabsTrigger value="integrations">Integrations</TabsTrigger>}
           {isAdmin && me.features.dataSources && <TabsTrigger value="data-sources">Data sources</TabsTrigger>}
           {isAdmin && <TabsTrigger value="storage">Storage</TabsTrigger>}
-          {isAdmin && <TabsTrigger value="docs-look">Docs look</TabsTrigger>}
+          {isAdmin && (
+            <>
+              <TabsTrigger value="docs-look">Docs look</TabsTrigger>
+              <TabsTrigger value="task-fields">Task fields</TabsTrigger>
+            </>
+          )}
           {isAdmin && <TabsTrigger value="settings">Settings</TabsTrigger>}
         </TabsList>
         <TabsContent value="projects" className="space-y-4">
@@ -164,9 +170,14 @@ export function OrganizationPage({ orgId }: { orgId: string }) {
           </TabsContent>
         )}
         {isAdmin && (
-          <TabsContent value="docs-look">
-            <OrgDocLookSection orgId={orgId} />
-          </TabsContent>
+          <>
+            <TabsContent value="docs-look">
+              <OrgDocLookSection orgId={orgId} />
+            </TabsContent>
+            <TabsContent value="task-fields">
+              <TaskFieldsSection orgId={orgId} />
+            </TabsContent>
+          </>
         )}
         {isAdmin && (
           <TabsContent value="settings">

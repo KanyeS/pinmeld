@@ -298,6 +298,42 @@
     @apply min-w-0;
   }
 
+  .kanban-field-input {
+    @apply h-7 w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 text-sm outline-none hover:border-border focus:border-ring disabled:hover:border-transparent;
+  }
+
+  .kanban-field-chip {
+    @apply inline-flex max-w-32 items-center truncate rounded border px-1 text-[11px] leading-4 text-muted-foreground;
+  }
+
+  .kanban-views {
+    @apply flex flex-wrap items-center gap-1 border-b px-6 py-1.5 text-sm;
+  }
+
+  .kanban-view-tab {
+    @apply rounded-md px-2 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground;
+  }
+
+  .kanban-view-tab[aria-pressed="true"] {
+    @apply bg-muted font-medium text-foreground;
+  }
+
+  .kanban-list {
+    @apply min-w-0 flex-1 overflow-auto px-6 pb-6;
+  }
+
+  .kanban-list table {
+    @apply w-full text-sm;
+  }
+
+  .kanban-list th {
+    @apply sticky top-0 bg-background py-1.5 pr-3 text-left font-medium whitespace-nowrap text-muted-foreground;
+  }
+
+  .kanban-list td {
+    @apply border-t py-1.5 pr-3 align-top;
+  }
+
   .kanban-panel-section h3 {
     @apply mb-1 flex items-center gap-1 text-sm font-semibold;
   }

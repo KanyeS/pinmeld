@@ -42,17 +42,24 @@ internal static class KanbanTools
     [McpServerTool(Name = "read_kanban", ReadOnly = true), Description(
         "A kanban as it is now (including changes people are making right now): its columns in order, and every task with its key, " +
         "title, description, column, type, priority, assignees (user ids and names), due date, tags, parent (for sub-tasks), linked doc, " +
-        "and links to other tasks (blocks, relates, duplicates, clones).")]
+        "and links to other tasks (blocks, relates, duplicates, clones), and the values of its custom fields (the kanban's own and its " +
+        "organisation's, by name).")]
     public static async Task<string> ReadKanban([Description("Kanban id")] Guid kanbanId, AccessService access, PinmeldDbContext db, KanbanEditor kanbans, CancellationToken ct)
     {
         await RequireAsync(kanbanId, Permission.View, access, db, ct);
         var state = await kanbans.ReadAsync(kanbanId, ct) ?? throw new McpException("That isn't a kanban.");
         var userIds = state.Tasks.Values.SelectMany(t => t.AssigneeIds).Distinct().ToList();
         var names = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.PreferredName ?? u.DisplayName, ct);
+        var orgId = await db.Docs.AsNoTracking().Where(d => d.Id == kanbanId).Select(d => d.OrganizationId).SingleAsync(ct);
+        var orgFields = await db.Organizations.AsNoTracking().Where(o => o.Id == orgId).Select(o => o.TaskFields).SingleOrDefaultAsync(ct);
+        var fields = (orgFields?.Fields ?? []).Select(f => (f.Id, f.Name, f.Type, f.Options))
+            .Concat(state.Fields.Select(f => (f.Id, f.Name, f.Type, f.Options))).ToList();
+        var fieldNames = fields.GroupBy(f => f.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Name, StringComparer.Ordinal);
         return ToolResults.ToJson(new
         {
             Columns = state.Columns.Select(c => new { c.Id, c.Name, c.Category }),
-            Tasks = state.Ordered().Select(t => Describe(t, state, names)),
+            Fields = fields.Select(f => new { f.Id, f.Name, f.Type, Options = f.Options.Count > 0 ? f.Options : null }),
+            Tasks = state.Ordered().Select(t => Describe(t, state, names, fieldNames)),
         });
     }
 
@@ -117,7 +124,7 @@ internal static class KanbanTools
         return await kanbans.DeleteAsync(kanbanId, currentUser.Id!.Value, task, ct) ? "Deleted." : throw new McpException($"There's no task {task} on this kanban.");
     }
 
-    private static object Describe(KanbanDoc.Task t, KanbanDoc.State state, Dictionary<Guid, string> names) => new
+    private static object Describe(KanbanDoc.Task t, KanbanDoc.State state, Dictionary<Guid, string> names, Dictionary<string, string> fieldNames) => new
     {
         t.Id, t.Key, t.Title, t.Description, Column = state.ColumnOf(t)?.Name, t.Type, t.Priority,
         Assignees = t.AssigneeIds.Select(id => new { Id = id, Name = names.GetValueOrDefault(id, "someone") }),
@@ -125,7 +132,23 @@ internal static class KanbanTools
         Links = state.Relations.Where(r => r.From == t.Id).Select(r => $"{r.Type} {state.Tasks[r.To].Key}")
             .Concat(state.Relations.Where(r => r.To == t.Id).Select(r => $"{Reverse(r.Type)} {state.Tasks[r.From].Key}")),
         Tracker = t.ExtKey is null ? null : new { Key = t.ExtKey, Url = t.ExtUrl },
+        Fields = FieldValues(t, fieldNames),
     };
+
+    /// <summary>A task's custom field values by field name (the first of two fields with one name wins); null when it has none.</summary>
+    private static Dictionary<string, object>? FieldValues(KanbanDoc.Task t, Dictionary<string, string> fieldNames)
+    {
+        var values = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach (var (id, value) in t.Fields)
+        {
+            if (fieldNames.TryGetValue(id, out var name))
+            {
+                values.TryAdd(name, value);
+            }
+        }
+
+        return values.Count == 0 ? null : values;
+    }
 
     private static string Reverse(string type) => type switch
     {

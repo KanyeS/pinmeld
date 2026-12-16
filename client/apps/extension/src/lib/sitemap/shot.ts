@@ -1,9 +1,10 @@
-import type { PageShot } from "@pinmeld/sitemap";
+import { hidePopups, type PageShot } from "@pinmeld/sitemap";
 
 /**
  * A full-page screenshot of the crawl's tab, for site maps that take them. Browsers only capture what's on screen, so the
  * page is scrolled a screen at a time and the pieces drawn one below the other, as comments' full-page captures are.
- * Things fixed to the screen (a header, a cookie bar) would show in every piece: after the first, they're hidden.
+ * Pop-ups (cookie banners, chat bubbles, sign-up boxes, and the map's own list) are hidden first (see hidePopups).
+ * Other things fixed to the screen (a header) would show in every piece: after the first, they're hidden.
  * Pinmeld's own things on the page (its button, comment pins, outlines) are hidden from the start.
  * Capturing needs access to all sites ("<all_urls>"), which browsers require for screenshots.
  */
@@ -69,9 +70,11 @@ async function run<A extends unknown[], R>(tabId: number, func: (...args: A) => 
 }
 
 /** The tab's whole page as WebP (JPEG where WebP can't be made); null when it can't be taken. */
-export async function fullPageShot(tabId: number, windowId: number): Promise<PageShot | null> {
+export async function fullPageShot(tabId: number, windowId: number, hide: string[] = []): Promise<PageShot | null> {
   let hidden = false;
   try {
+    // The page has been read already: what's hidden here only leaves the screenshot (and isn't shown again).
+    await run(tabId, hidePopups, hide).catch(() => 0);
     // Shown again (and scrolled back to the top) in finally, whatever happens.
     const size = await run(tabId, prepare, null);
     if (!size?.width || !size.view) return null;

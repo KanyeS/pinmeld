@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { type CollectedPage, CRAWLER_NAME, collectPage, type PageShot, runAxe } from "@pinmeld/sitemap";
+import { type CollectedPage, CRAWLER_NAME, collectPage, hidePopups, type PageShot, runAxe } from "@pinmeld/sitemap";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 
 /** How long a page gets to load before it counts as not loading. */
@@ -70,6 +70,8 @@ export class CrawlSession {
   private axeSource: string | null = null;
   /** Whether pages are screenshotted after they're read (the map takes screenshots). */
   screenshots = false;
+  /** The map's own selectors to hide from screenshots, besides the pop-ups found by {@link hidePopups}. */
+  hide: string[] = [];
 
   private constructor(
     readonly context: BrowserContext,
@@ -181,6 +183,8 @@ export class CrawlSession {
   /** The whole page as a JPEG (Playwright makes no WebP), from the top, at most {@link MAX_SHOT_HEIGHT} tall; null when it can't. */
   private async shot(): Promise<PageShot | null> {
     try {
+      // The page has been read already: what's hidden now only leaves the screenshot.
+      await this.page.evaluate(`(${hidePopups.toString()})(${JSON.stringify(this.hide)})`).catch(() => undefined);
       const full = (await this.page.evaluate(
         "Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)",
       )) as number;

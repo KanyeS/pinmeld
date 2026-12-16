@@ -17,6 +17,7 @@ const task = (f: Partial<Task> & Pick<Task, "id" | "key" | "title" | "column">):
   priority: "medium",
   assignees: [],
   tags: [],
+  fields: {},
   ...f,
 });
 const exported: KanbanExportData = {

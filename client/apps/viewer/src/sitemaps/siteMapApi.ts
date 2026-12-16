@@ -42,8 +42,8 @@ export const siteMapApi = {
       body: { done, runId },
     }),
   /** Full-page screenshots of the map's pages, for its next runs. */
-  setScreenshots: (docId: string, takeScreenshots: boolean) =>
-    api.put("/api/docs/{docId}/sitemap/screenshots", { ...map(docId), body: { takeScreenshots } }),
+  setScreenshots: (docId: string, takeScreenshots: boolean, hide?: string[]) =>
+    api.put("/api/docs/{docId}/sitemap/screenshots", { ...map(docId), body: { takeScreenshots, hide: hide ?? null } }),
   setCheckSettings: (docId: string, resetEachRun: boolean) =>
     api.put("/api/docs/{docId}/sitemap/check-settings", { ...map(docId), body: { resetEachRun } }),
 };

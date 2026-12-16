@@ -3,7 +3,9 @@ import { publicOrigin } from "@pinmeld/docs/host";
 import type * as Y from "yjs";
 import { exportContext, save } from "@/docs/doc-view/docExports";
 import { type DocTree, docPath } from "@/docs/docsApi";
+import { api } from "@/lib/api";
 import boardCss from "./kanbanExport.css?raw";
+import { FIELD_TYPES, type FieldDef, type FieldType, readFields, showFieldValue } from "./kanbanFields";
 import {
   type Column,
   RELATION_LABELS,
@@ -41,6 +43,8 @@ export interface KanbanExportData {
   taskUrl(key: string): string;
   /** A task's description, as portable Markdown. */
   description(task: Task): string;
+  /** Custom fields (the organisation's, then the kanban's own): a column each in CSV, by name in JSON. */
+  fields?: FieldDef[];
 }
 
 /* ------------------------------------------------------------------ shared */
@@ -113,6 +117,7 @@ export function kanbanCsv(data: KanbanExportData): string {
     "Created",
     "Updated",
     "Description",
+    ...(data.fields ?? []).map((f) => f.name),
   ];
   const rows = data.tasks.map((task) => {
     const f = facts(task, data);
@@ -136,6 +141,9 @@ export function kanbanCsv(data: KanbanExportData): string {
       task.createdAt,
       task.updatedAt,
       data.description(task).trim(),
+      ...(data.fields ?? []).map((f) =>
+        f.type === "number" ? (task.fields[f.id] as number | undefined) : showFieldValue(f, task.fields[f.id]),
+      ),
     ];
   });
   return `﻿${[header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
@@ -209,6 +217,13 @@ export function kanbanJson(data: KanbanExportData): string {
           jira: task.extKey || task.extUrl ? { key: task.extKey ?? null, url: task.extUrl ?? null } : null,
           createdAt: task.createdAt ?? null,
           updatedAt: task.updatedAt ?? null,
+          ...(data.fields?.length
+            ? {
+                fields: Object.fromEntries(
+                  data.fields.filter((f) => task.fields[f.id] !== undefined).map((f) => [f.name, task.fields[f.id]]),
+                ),
+              }
+            : {}),
           description: data.description(task),
           url: data.taskUrl(task.key),
         };
@@ -304,7 +319,25 @@ async function exportData(
     },
     taskUrl: (key) => `${origin}${docPath(orgId, kanbanId)}?task=${encodeURIComponent(key)}`,
     description: (task) => portableMarkdown(descriptions.get(task.id) ?? "", context),
+    fields: [...(await orgFields(kanbanId)), ...readFields(doc)],
   };
+}
+
+/** The organisation's task fields for the export; none if they can't be read. */
+async function orgFields(kanbanId: string): Promise<FieldDef[]> {
+  try {
+    const answer = await api.get("/api/kanbans/{kanbanId}/org-fields", { params: { path: { kanbanId } } });
+    return answer.fields.map((f) => ({
+      id: f.id,
+      name: f.name,
+      type: (FIELD_TYPES.includes(f.type as FieldType) ? f.type : "text") as FieldType,
+      options: [...f.options],
+      rank: "",
+      scope: "org" as const,
+    }));
+  } catch {
+    return [];
+  }
 }
 
 /** Exports the kanban as it is now (including changes being made live): a download, or the print dialog for PDF. */

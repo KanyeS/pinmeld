@@ -3,6 +3,14 @@ import type * as Y from "yjs";
 import type { DocSession } from "@/docs/collab";
 import type { DocTree } from "@/docs/docsApi";
 import type { KanbanPerson } from "./kanbanApi";
+import {
+  type FieldDef,
+  type KanbanDocSettings,
+  readFields,
+  readSettings,
+  readViews,
+  type SavedView,
+} from "./kanbanFields";
 import { type Column, type Relation, readColumns, readRelations, readTasks, type Task } from "./kanbanModel";
 
 /** What a kanban's parts share: the live document, who can edit, the people tasks can be given to. */
@@ -41,11 +49,22 @@ export interface KanbanState {
   columns: Column[];
   tasks: Map<string, Task>;
   relations: Relation[];
+  /** The kanban's own task fields (the organisation's come from the server: see useAllFields). */
+  fields: FieldDef[];
+  views: SavedView[];
+  settings: KanbanDocSettings;
 }
 
 function read(doc: Y.Doc): KanbanState {
   const tasks = readTasks(doc);
-  return { columns: readColumns(doc), tasks, relations: readRelations(doc, tasks) };
+  return {
+    columns: readColumns(doc),
+    tasks,
+    relations: readRelations(doc, tasks),
+    fields: readFields(doc),
+    views: readViews(doc),
+    settings: readSettings(doc),
+  };
 }
 
 /** The kanban as plain data, read again (at most once a frame) whenever anyone changes it. */

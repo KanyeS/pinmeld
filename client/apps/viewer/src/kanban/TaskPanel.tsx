@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@pinmeld/ui/components/
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Copy, ExternalLink, FileText, Link2, ListTree, Pin, Plus, Tag, Trash2, Unlink, X } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
 import { DocSession, editDoc } from "@/docs/collab";
 import { taskHooks } from "@/docs/doc-view/taskLinks";
@@ -15,9 +15,11 @@ import { type DocSummary, docPath, docsApi } from "@/docs/docsApi";
 import { linkTarget, linkTitles, pathOf, spaceOf } from "@/docs/links";
 import { lookupPeople } from "@/lib/api";
 import { navigate } from "@/lib/router";
+import { FieldValueInput } from "./FieldInputs";
 import { CATEGORY_LABELS } from "./KanbanColumns";
 import { kanbanQueries } from "./kanbanApi";
 import { type KanbanState, useKanbanContext } from "./kanbanContext";
+import { setFieldValue, useAllFields } from "./kanbanFields";
 import {
   addRelation,
   columnOf,
@@ -45,6 +47,7 @@ import { PRIORITY_LABELS, PriorityIcon, TYPE_LABELS, TypeIcon } from "./TaskCard
 export function TaskPanel({ task, state, onClose }: { task: Task; state: KanbanState; onClose: () => void }) {
   const { doc, canEdit, people, meId, orgId, kanbanId, tree, openTask, createTask, pinTask } = useKanbanContext();
   const { columns, tasks, relations } = state;
+  const fields = useAllFields(kanbanId, state.fields);
   const column = columnOf(task, columns);
   const done = column?.category === "done";
   const knownTags = useMemo(() => (tree.tags ?? []).map((t) => t.tag), [tree.tags]);
@@ -253,11 +256,27 @@ export function TaskPanel({ task, state, onClose }: { task: Task; state: KanbanS
             )}
           </dd>
 
+          {fields.map((f) => (
+            <Fragment key={f.id}>
+              <dt title={f.scope === "org" ? "A field of the whole organisation" : undefined}>{f.name}</dt>
+              <dd>
+                <FieldValueInput
+                  field={f}
+                  value={task.fields[f.id]}
+                  disabled={!canEdit}
+                  onChange={(v) => setFieldValue(doc, task.id, f.id, v)}
+                />
+              </dd>
+            </Fragment>
+          ))}
+
           <dt>Reporter</dt>
           <dd className="text-sm">{task.reporter ? (people.get(task.reporter)?.displayName ?? "Someone") : "—"}</dd>
         </dl>
 
-        <LinkedDoc task={task} tree={tree.docs} canEdit={canEdit} onError={setError} />
+        {(state.settings.docLinks || task.docId) && (
+          <LinkedDoc task={task} tree={tree.docs} canEdit={canEdit} onError={setError} />
+        )}
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <section className="kanban-panel-section">

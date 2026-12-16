@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { KanbanPerson } from "./kanbanApi";
 import type { KanbanPeer } from "./kanbanContext";
+import { type FieldDef, showFieldValue } from "./kanbanFields";
 import { type Column, columnOf, dueState, type Priority, type Task, type TaskType } from "./kanbanModel";
 import { Avatars } from "./pickers";
 
@@ -81,6 +82,8 @@ export interface TaskCardProps {
   peers?: KanbanPeer[];
   selected?: boolean;
   compact?: boolean;
+  /** Custom fields: up to three with a value show on the card. */
+  fields?: FieldDef[];
 }
 
 /** A task as a card in its column: key, title, and what matters at a glance. */
@@ -94,7 +97,11 @@ export function TaskCard({
   peers,
   selected,
   compact,
+  fields,
 }: TaskCardProps) {
+  const shownFields = (fields ?? [])
+    .filter((f) => f.type !== "text" && f.type !== "url" && showFieldValue(f, task.fields[f.id]))
+    .slice(0, 3);
   const done = columnOf(task, columns)?.category === "done";
   const ring = peers?.[0]?.color;
   return (
@@ -130,6 +137,15 @@ export function TaskCard({
             </span>
           ))}
           {task.tags.length > 4 && <span className="kanban-tag">+{task.tags.length - 4}</span>}
+        </div>
+      )}
+      {!compact && shownFields.length > 0 && (
+        <div className="kanban-card-tags">
+          {shownFields.map((f) => (
+            <span key={f.id} className="kanban-field-chip" title={`${f.name}: ${showFieldValue(f, task.fields[f.id])}`}>
+              {f.type === "checkbox" ? f.name : showFieldValue(f, task.fields[f.id])}
+            </span>
+          ))}
         </div>
       )}
       <div className="kanban-card-foot">

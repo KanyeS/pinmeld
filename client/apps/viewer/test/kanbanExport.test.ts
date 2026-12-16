@@ -13,6 +13,7 @@ const task = (fields: Partial<Task> & Pick<Task, "id" | "key" | "title" | "colum
   priority: "medium",
   assignees: [],
   tags: [],
+  fields: {},
   ...fields,
 });
 const tasks = [

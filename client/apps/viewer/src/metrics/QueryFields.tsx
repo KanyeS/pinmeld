@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type JSX, type KeyboardEvent, useEffect, useState } from "react";
 import { ErrorText } from "@/components/Layout";
 import type { ChartKind } from "./chartModel";
-import { HttpJsonFields, PlausibleFields, PostHogFields, UmamiFields } from "./fields/AnalyticsFields";
+import { ChurnZeroFields, HttpJsonFields, PlausibleFields, PostHogFields, UmamiFields } from "./fields/AnalyticsFields";
 import type { KindFieldProps } from "./fields/common";
 import { PowerBiFields } from "./fields/PowerBiFields";
 import { CruxFields, SentryFields } from "./fields/QualityFields";
@@ -106,6 +106,7 @@ const KIND_FIELDS: Record<string, (props: KindFieldProps) => JSX.Element> = {
   sqlserver: SqlFields,
   crux: CruxFields,
   sentry: SentryFields,
+  churnzero: ChurnZeroFields,
 };
 
 /** The query's fields for the source's kind. */

@@ -98,6 +98,18 @@ public sealed class SqlSourceTests(PinmeldApiFactory factory)
     }
 
     [Fact]
+    public void A_schema_map_keeps_at_most_a_thousand_tables()
+    {
+        var tables = Enumerable.Range(0, 1500).Select(i => new object?[] { "public", $"t{i:D4}", "table", null, 0L }).ToList();
+        var schema = SqlAdapter.Assemble(tables, [], [], [], new HashSet<string>());
+
+        Assert.Equal(1000, SqlAdapter.MaxTables);
+        Assert.Equal(1000, schema.Tables.Count);
+        Assert.True(schema.Truncated);
+        Assert.False(SqlAdapter.Assemble([.. tables.Take(1000)], [], [], [], new HashSet<string>()).Truncated);
+    }
+
+    [Fact]
     public void A_schema_is_assembled_from_the_catalog_rows()
     {
         var schema = SqlAdapter.Assemble(

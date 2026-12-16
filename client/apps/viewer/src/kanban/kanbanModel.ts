@@ -7,7 +7,8 @@
  * - `tasks`: id → Y.Map of `key` (WEB-12), `title`, `description` (a Y.Text of markdown, so two people can write in it at
  *   once), `column`, `rank`, `type`, `priority`, `assignees` and `tags` (plain lists), and optional `reporter`, `due` and
  *   `start` (yyyy-mm-dd), `estimate`, `parent` (a sub-task's parent task), `docId` (the doc it links to, or became), `extId`,
- *   `extKey`, `extUrl` (the Jira issue it's synced with), `createdAt`, `createdBy`, `updatedAt`.
+ *   `extKey`, `extUrl` (the Jira issue it's synced with), `createdAt`, `createdBy`, `updatedAt`, and `f:{fieldId}` for each
+ *   custom field it has a value for (see kanbanFields.ts, with the kanban's `fields`, `views` and `settings`).
  * - `relations`: id → Y.Map of `from`, `to` and `type`: blocks, relates, duplicates or clones. The other direction
  *   ("is blocked by") is worked out when shown.
  *
@@ -60,6 +61,8 @@ export interface Task {
   createdAt?: string;
   createdBy?: string;
   updatedAt?: string;
+  /** Custom fields' values, by field id. */
+  fields: Record<string, string | number | boolean>;
 }
 
 export interface Relation {
@@ -106,7 +109,13 @@ export function readColumns(doc: Y.Doc): Column[] {
 export function readTask(id: string, map: Y.Map<unknown>): Task {
   const description = map.get("description");
   const estimate = map.get("estimate");
+  const fields: Record<string, string | number | boolean> = {};
+  for (const [key, value] of map) {
+    if (key.startsWith("f:") && (typeof value === "string" || typeof value === "number" || typeof value === "boolean"))
+      fields[key.slice(2)] = value;
+  }
   return {
+    fields,
     id,
     key: str(map.get("key")) ?? "",
     title: str(map.get("title")) ?? "",
@@ -513,13 +522,14 @@ export function replaceKanban(doc: Y.Doc, source: Y.Doc): void {
     return out;
   };
   doc.transact(() => {
-    for (const [target, from] of [
-      [columnsOf(doc), columnsOf(source)],
-      [tasksOf(doc), tasksOf(source)],
-      [relationsOf(doc), relationsOf(source)],
-    ] as const) {
+    for (const name of ["columns", "tasks", "relations", "fields", "views"]) {
+      const target = doc.getMap<Y.Map<unknown>>(name);
+      const from = source.getMap<Y.Map<unknown>>(name);
       for (const id of [...target.keys()]) target.delete(id);
       for (const [id, map] of from) if (map instanceof Y.Map) target.set(id, copy(map));
     }
+    const settings = doc.getMap<unknown>("settings");
+    for (const key of [...settings.keys()]) settings.delete(key);
+    for (const [key, value] of source.getMap<unknown>("settings")) settings.set(key, value);
   }, LOCAL);
 }

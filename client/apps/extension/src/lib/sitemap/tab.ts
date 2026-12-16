@@ -28,6 +28,8 @@ const WINDOW = { width: 1280, height: 900 };
 export class CrawlTab {
   /** Whether pages are screenshotted after they're read (the map takes screenshots, and the browser allows them). */
   screenshots = false;
+  /** The map's own selectors to hide from screenshots, besides the pop-ups found by hidePopups. */
+  hide: string[] = [];
 
   private constructor(
     private readonly tabId: number,
@@ -78,7 +80,7 @@ export class CrawlTab {
         }
         page.axe = await this.audit();
         if (this.screenshots && this.windowId !== undefined)
-          return { ...page, shot: await fullPageShot(this.tabId, this.windowId) };
+          return { ...page, shot: await fullPageShot(this.tabId, this.windowId, this.hide) };
         return page;
       } catch (error) {
         if (!(error instanceof MovedError)) return this.failure(error);

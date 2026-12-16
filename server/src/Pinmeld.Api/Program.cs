@@ -124,6 +124,7 @@ try
     app.MapFeedEndpoints();
     app.MapKanbanEndpoints();
     app.MapKanbanTrackerEndpoints();
+    app.MapTaskFieldEndpoints();
     app.MapDataSourceEndpoints();
     app.MapMetricEndpoints();
     app.MapMetricCommentEndpoints();

@@ -1,16 +1,24 @@
 import type { SiteMapPageResponse, SiteMapRunDetailResponse, SiteMapRunResponse } from "@pinmeld/api";
 import { Badge } from "@pinmeld/ui/components/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@pinmeld/ui/components/dropdown-menu";
 import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
 import { Spinner } from "@pinmeld/ui/components/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pinmeld/ui/components/tabs";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Network, RefreshCw, Trash2 } from "lucide-react";
+import { Download, ExternalLink, Network, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
 import { usePageTour } from "@/components/tour/usePageTour";
 import { TitleRow } from "@/docs/doc-view/DocHeader";
+import { save } from "@/docs/doc-view/docExports";
 import { docsApi } from "@/docs/docsApi";
 import { dateTime } from "@/lib/format";
 import { queries } from "@/lib/queries";
@@ -25,7 +33,8 @@ import { ServerRunsButton, StopServerRunButton } from "./ServerRuns";
 import { SiteMapDiagram } from "./SiteMapDiagram";
 import { RunCompare, SiteMapReport } from "./SiteMapReport";
 import { siteMapQueries } from "./siteMapApi";
-import { buildRoutes, countIssues, HEALTH_COLORS, HEALTH_LABELS, type Health, tally } from "./siteMapModel";
+import { SITE_MAP_EXPORTS, siteMapFile } from "./siteMapExport";
+import { buildRoutes, countIssues, HEALTH_COLORS, HEALTH_LABELS, type Health, type Route, tally } from "./siteMapModel";
 
 const STATUS_LABELS: Record<SiteMapRunResponse["status"], string> = {
   queued: "waiting for the server",
@@ -116,7 +125,9 @@ export function SiteMapView({ orgId, docId }: { orgId: string; docId: string }) 
             <ServerRunsButton docId={docId} />
           </span>
         )}
-        {map.data.canRun && <ScreenshotSwitch docId={docId} on={map.data.takeScreenshots ?? false} />}
+        {map.data.canRun && (
+          <ScreenshotSwitch docId={docId} on={map.data.takeScreenshots ?? false} hide={map.data.screenshotHide} />
+        )}
         {info.data.canManage && (
           <ConfirmButton
             title={`Delete "${info.data.title}"?`}
@@ -259,15 +270,18 @@ function RunDetail({
 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="mt-4">
-      <TabsList variant="line" className="mb-3">
-        <TabsTrigger value="diagram">
-          <Network data-icon="inline-start" />
-          Diagram
-        </TabsTrigger>
-        <TabsTrigger value="report">Report {detail.findings.length > 0 && `(${problems})`}</TabsTrigger>
-        <TabsTrigger value="changes">Changes</TabsTrigger>
-        <TabsTrigger value="pages">Pages ({detail.pages.length})</TabsTrigger>
-      </TabsList>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <TabsList variant="line">
+          <TabsTrigger value="diagram">
+            <Network data-icon="inline-start" />
+            Diagram
+          </TabsTrigger>
+          <TabsTrigger value="report">Report {detail.findings.length > 0 && `(${problems})`}</TabsTrigger>
+          <TabsTrigger value="changes">Changes</TabsTrigger>
+          <TabsTrigger value="pages">Pages ({detail.pages.length})</TabsTrigger>
+        </TabsList>
+        <ExportMenu detail={detail} routes={routes} title={context.mapTitle} />
+      </div>
 
       <TabsContent value="diagram">
         <Legend counts={counts} total={routes.size} />
@@ -308,6 +322,46 @@ function RunDetail({
         <PagesList detail={detail} onShow={show} />
       </TabsContent>
     </Tabs>
+  );
+}
+
+/** Downloads the run: a sitemap.xml for search engines, its pages or problems as CSV, a Mermaid diagram, or all of it. */
+function ExportMenu({
+  detail,
+  routes,
+  title,
+}: {
+  detail: SiteMapRunDetailResponse;
+  routes: Map<string, Route>;
+  title: string;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="ml-auto inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm hover:bg-muted"
+        aria-label="Export this run"
+      >
+        <Download className="size-3.5" aria-hidden />
+        Export
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuLabel>Export this run</DropdownMenuLabel>
+        {SITE_MAP_EXPORTS.map((e) => (
+          <DropdownMenuItem
+            key={e.format}
+            onClick={() => {
+              const file = siteMapFile(e.format, detail, routes, title);
+              save(new Blob([file.text], { type: `${file.type};charset=utf-8` }), file.name);
+            }}
+          >
+            <span className="flex flex-col">
+              <span>{e.label}</span>
+              <span className="text-xs text-muted-foreground">{e.hint}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

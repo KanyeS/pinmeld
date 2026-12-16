@@ -26,6 +26,7 @@ import { DRAG_DOC } from "@/docs/sidebar/folders";
 import { kanbanQueries, type TaskSummary } from "@/kanban/kanbanApi";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
+import { BoardSearch } from "./BoardSearch";
 import { BoardToolbar } from "./BoardToolbar";
 import { boardQueries } from "./boardApi";
 import { BoardContext, type BoardContextValue } from "./boardContext";
@@ -256,6 +257,10 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
   const pinnedTasks = useMemo(
     () => new Map(pinned.flatMap((q) => q.data ?? []).map((t) => [`${t.kanbanId}/${t.taskId}`, t])),
     [pinned],
+  );
+  const searchNames = useMemo(
+    () => ({ doc: (id: string) => docsById.get(id), task: (k: string, t: string) => pinnedTasks.get(`${k}/${t}`) }),
+    [docsById, pinnedTasks],
   );
 
   /* ------------------------------------------------------------------ nodes and edges */
@@ -712,6 +717,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
           <Background gap={GRID} />
           <Controls showInteractive={false} />
           <MiniMap pannable zoomable className="board-minimap" />
+          <BoardSearch cards={cards} names={searchNames} onPick={(id) => select([id])} />
           <BoardToolbar
             orgId={orgId}
             tree={tree}

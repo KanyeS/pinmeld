@@ -77,11 +77,13 @@ async function runCrawl(
   scope: string | null,
   rules: SiteMapRouteRule[],
   screenshots: boolean,
+  hide: string[],
   signal: AbortSignal,
   onProgress: (progress: CrawlProgress) => void,
 ): Promise<{ finish: Finish; visited: number }> {
   const tab = await CrawlTab.open();
   tab.screenshots = screenshots;
+  tab.hide = hide;
   let last: CrawlProgress | null = null;
   const finish: Finish = { status: "done", capped: false, note: null, sitemapUrls: [], groups: [] };
   try {
@@ -263,6 +265,7 @@ function SiteMapper() {
     let runId: string;
     let rules: SiteMapRouteRule[];
     let shots = false;
+    let hide: string[] = [];
     try {
       map = await mapFor(chosen, title.trim() || new URL(origin).host);
       const saved = chosen.kind === "map" && (chosen.map.takeScreenshots ?? false);
@@ -276,6 +279,7 @@ function SiteMapper() {
       runId = started.run.id;
       rules = started.rules;
       shots = started.run.screenshots ?? false;
+      hide = started.hide;
     } catch (e) {
       setError(errorText(e));
       return;
@@ -293,6 +297,7 @@ function SiteMapper() {
       scope,
       rules,
       allowed,
+      hide,
       controller.signal,
       (progress) => setPhase({ name: "running", progress }),
     );

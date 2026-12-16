@@ -41,9 +41,12 @@ import { useDocVisit } from "../docs/DocActivity";
 import { type GroupBy, KanbanColumns } from "./KanbanColumns";
 import { KanbanHistory } from "./KanbanHistory";
 import { KanbanSettingsDialog } from "./KanbanSettings";
+import { FieldFilterValue, Summary, TaskList, ViewsBar } from "./KanbanViews";
 import { kanbanApi, kanbanQueries } from "./kanbanApi";
 import { KanbanContext, type KanbanContextValue, useKanbanPeers, useKanbanState } from "./kanbanContext";
 import { exportKanban, type KanbanExportFormat } from "./kanbanExport";
+import { type KanbanLayout, removeView, type SavedView, saveView, useAllFields } from "./kanbanFields";
+import { type Filters, filtersOf, NO_FILTERS, taskMatches } from "./kanbanFilters";
 import { addTask, PRIORITIES, summaryMarkdown, TASK_TYPES, type Task } from "./kanbanModel";
 import { Avatar } from "./pickers";
 import { PRIORITY_LABELS, TYPE_LABELS } from "./TaskCard";
@@ -51,26 +54,6 @@ import { TaskPanel } from "./TaskPanel";
 
 /** Links and backlinks are worked out by the server from saved summaries: refresh the details this often. */
 const INFO_REFRESH_MS = 15_000;
-
-interface Filters {
-  text: string;
-  assignees: string[];
-  mine: boolean;
-  tag: string;
-  type: string;
-  priority: string;
-  hideSubtasks: boolean;
-}
-
-const NO_FILTERS: Filters = {
-  text: "",
-  assignees: [],
-  mine: false,
-  tag: "",
-  type: "",
-  priority: "",
-  hideSubtasks: false,
-};
 
 /** The ?task=KEY in the address: the task that's open. */
 function taskInUrl(): string | null {
@@ -249,7 +232,14 @@ export function KanbanView({ orgId, docId, tree }: { orgId: string; docId: strin
           <Loading />
         </div>
       )}
-      <KanbanSettingsDialog kanbanId={docId} doc={session.doc} open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <KanbanSettingsDialog
+        kanbanId={docId}
+        orgId={orgId}
+        canEdit={canEdit}
+        doc={session.doc}
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+      />
     </main>
   );
 }
@@ -280,6 +270,18 @@ function KanbanBody({
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [groupBy, setGroupBy] = useState<GroupBy>("none");
+  const [layout, setLayout] = useState<KanbanLayout>("board");
+  const [viewId, setViewId] = useState<string | null>(null);
+  const fields = useAllFields(kanbanId, state.fields);
+  const filterField = fields.find((f) => f.id === filters.field);
+  const applyView = (view: SavedView | null) => {
+    setViewId(view?.id ?? null);
+    setFilters(view ? filtersOf(view.filters) : NO_FILTERS);
+    setGroupBy(
+      view ? ((["none", "assignee", "epic"].includes(view.groupBy) ? view.groupBy : "none") as GroupBy) : "none",
+    );
+    setLayout(view?.layout ?? "board");
+  };
   const search = useRef<HTMLInputElement>(null);
 
   // The open task, kept in the address as ?task=KEY so it can be linked to.
@@ -360,25 +362,8 @@ function KanbanBody({
   ]);
 
   const visible = useCallback(
-    (task: Task) => {
-      const f = filters;
-      if (f.hideSubtasks && task.parent) return false;
-      if (f.mine && !task.assignees.includes(meId)) return false;
-      if (
-        f.assignees.length &&
-        !f.assignees.some((a) => (a === "" ? task.assignees.length === 0 : task.assignees.includes(a)))
-      )
-        return false;
-      if (f.tag && !task.tags.includes(f.tag)) return false;
-      if (f.type && task.type !== f.type) return false;
-      if (f.priority && task.priority !== f.priority) return false;
-      if (f.text) {
-        const q = f.text.toLowerCase();
-        if (!`${task.key} ${task.title} ${task.description?.toString() ?? ""}`.toLowerCase().includes(q)) return false;
-      }
-      return true;
-    },
-    [filters, meId],
+    (task: Task) => taskMatches(task, filters, meId, state.columns),
+    [filters, meId, state.columns],
   );
 
   const assigneesInUse = useMemo(() => {
@@ -398,6 +383,19 @@ function KanbanBody({
 
   return (
     <KanbanContext.Provider value={context}>
+      <ViewsBar
+        views={state.views}
+        active={viewId}
+        current={{ filters, groupBy, layout }}
+        canEdit={canEdit}
+        onPick={applyView}
+        onSave={(name, id) => setViewId(saveView(session.doc, { id, name, filters: { ...filters }, groupBy, layout }))}
+        onRemove={(id) => {
+          removeView(session.doc, id);
+          applyView(null);
+        }}
+        summary={<Summary state={state} visible={visible} />}
+      />
       <div className="kanban-toolbar">
         <label className="kanban-search">
           <Search className="size-4 text-muted-foreground" />
@@ -469,6 +467,50 @@ function KanbanBody({
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        <NativeSelect
+          size="sm"
+          aria-label="Due"
+          value={filters.due}
+          onChange={(e) => setFilters((f) => ({ ...f, due: e.target.value }))}
+        >
+          <NativeSelectOption value="">Any due date</NativeSelectOption>
+          <NativeSelectOption value="overdue">Overdue</NativeSelectOption>
+          <NativeSelectOption value="week">Due in 7 days</NativeSelectOption>
+          <NativeSelectOption value="none">No due date</NativeSelectOption>
+        </NativeSelect>
+        <NativeSelect
+          size="sm"
+          aria-label="Status"
+          value={filters.status}
+          onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
+        >
+          <NativeSelectOption value="">Open and done</NativeSelectOption>
+          <NativeSelectOption value="open">Open</NativeSelectOption>
+          <NativeSelectOption value="done">Done</NativeSelectOption>
+        </NativeSelect>
+        {fields.length > 0 && (
+          <NativeSelect
+            size="sm"
+            aria-label="Field"
+            value={filters.field}
+            onChange={(e) => setFilters((f) => ({ ...f, field: e.target.value, fieldValue: "" }))}
+          >
+            <NativeSelectOption value="">Any field</NativeSelectOption>
+            {fields.map((f) => (
+              <NativeSelectOption key={f.id} value={f.id}>
+                {f.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        )}
+        {filterField && (
+          <FieldFilterValue
+            field={filterField}
+            value={filters.fieldValue}
+            used={[...state.tasks.values()].map((t) => t.fields[filterField.id])}
+            onChange={(fieldValue) => setFilters((f) => ({ ...f, fieldValue }))}
+          />
+        )}
         <label className="flex items-center gap-1.5 text-sm">
           <input
             type="checkbox"
@@ -483,6 +525,15 @@ function KanbanBody({
           </Button>
         )}
         <span className="flex-1" />
+        <NativeSelect
+          size="sm"
+          aria-label="Layout"
+          value={layout}
+          onChange={(e) => setLayout(e.target.value === "list" ? "list" : "board")}
+        >
+          <NativeSelectOption value="board">Board</NativeSelectOption>
+          <NativeSelectOption value="list">List</NativeSelectOption>
+        </NativeSelect>
         <label htmlFor="kanban-group-by" className="flex items-center gap-1.5 text-sm text-muted-foreground">
           Group by
           <NativeSelect
@@ -498,13 +549,17 @@ function KanbanBody({
         </label>
       </div>
       <div className={cn("kanban-main", selected && "kanban-main-with-panel")}>
-        <KanbanColumns
-          state={state}
-          visible={visible}
-          groupBy={groupBy}
-          selected={selected?.id ?? null}
-          peers={peers}
-        />
+        {layout === "list" ? (
+          <TaskList state={state} visible={visible} fields={fields} people={peopleById} onOpen={openTask} />
+        ) : (
+          <KanbanColumns
+            state={state}
+            visible={visible}
+            groupBy={groupBy}
+            selected={selected?.id ?? null}
+            peers={peers}
+          />
+        )}
         {selected && <TaskPanel key={selected.id} task={selected} state={state} onClose={() => openTask(null)} />}
       </div>
       <KanbanHistory open={historyOpen} onOpenChange={onHistoryOpenChange} />

@@ -308,15 +308,16 @@ internal sealed partial class PowerBiAdapter(TimeProvider clock) : IDataSourceAd
     {
         var model = await ModelAsync(context, ct);
         var measures = model.Measures.ToLookup(m => m.Table, StringComparer.Ordinal);
-        var tables = model.Tables.Select(t => new SchemaTable(
+        var tables = model.Tables.Take(Sql.SqlAdapter.MaxTables).Select(t => new SchemaTable(
             "", t, "table", null, null,
             [.. model.Columns.Where(c => c.Table == t).Select(c => new SchemaColumn(c.Name, c.Type, true, false, null, null))],
             [],
             [.. measures[t].Select(m => m.Name)])).ToList();
-        var relations = model.Relationships.Select(r => new SchemaRelation(
+        var kept = tables.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+        var relations = model.Relationships.Where(r => kept.Contains(r.FromTable) && kept.Contains(r.ToTable)).Select(r => new SchemaRelation(
             "", r.FromTable, [r.FromColumn], "", r.ToTable, [r.ToColumn], SchemaRelation.Declared,
             r.Cardinality + (r.Active ? "" : ", inactive") + (r.BothWays ? ", both ways" : ""))).ToList();
-        return new SchemaModel(tables, relations);
+        return new SchemaModel(tables, relations) { Truncated = model.Tables.Count > tables.Count };
     }
 
     private static string Side(string cardinality) => cardinality switch

@@ -19,6 +19,9 @@ public sealed class Organization
     /// <summary>How the organisation's docs look by default (picker colours, and icons and colours per kind); null to use the instance's.</summary>
     public Settings.DocTheme? DocTheme { get; set; }
 
+    /// <summary>Fields added to every task on the organisation's kanbans, besides each kanban's own; null for none.</summary>
+    public Settings.TaskFields? TaskFields { get; set; }
+
     /// <summary>
     /// For a personal vault, the one person it belongs to; null for an ordinary organisation. A vault is an organisation
     /// with exactly one member, its owner, as Owner: nobody else can join it, be invited or be given access, instance

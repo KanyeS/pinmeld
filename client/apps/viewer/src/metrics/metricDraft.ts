@@ -55,6 +55,11 @@ export const OTHER_KINDS: Record<string, (q: Record<string, unknown>) => boolean
   sqlserver: (q) => sqlReady(q),
   crux: (q) => metricsReady(q),
   sentry: (q) => metricsReady(q),
+  churnzero: (q) =>
+    typeof q.entity === "string" &&
+    !!q.entity &&
+    (q.measure === undefined || q.measure === "count" || (typeof q.field === "string" && !!q.field)) &&
+    (q.over !== "time" || (typeof q.dateField === "string" && !!q.dateField)),
 };
 
 /** Hand-written SQL, or a table with something to measure (and a date column, over time). */

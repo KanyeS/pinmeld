@@ -246,6 +246,22 @@ Errors and transactions from a Sentry organization (sentry.io, its EU region at 
   environment, transaction, level, browser, operating system or page. **Search** takes Sentry's own search, such as
   `level:error browser.name:Chrome`.
 
+### ChurnZero
+
+Customer accounts, contacts, events and tasks from ChurnZero, through its REST API (an OData service that ChurnZero
+turns on as an add-on: ask your ChurnZero Customer Success Manager).
+
+- **ChurnZero address**: the address you sign in at, like `https://yourcompany.us1app.churnzero.net`.
+- **Username** and **REST API key**: the key is made in ChurnZero under Admin → API Keys, for that user. Pinmeld sends
+  them as HTTP Basic.
+- Chart an entity (**Account**, **Contact**, **Event**, **Task**, or another the API offers): the **count** of its rows,
+  or the **sum**, **average**, smallest or largest of a number field (such as `TotalContractAmount`), as totals
+  grouped by a field (such as an owner), or over time by a date field (such as `StartDate` or `NextRenewalDate`).
+- **Filter** takes OData, such as `IsActive eq true`; ChurnZero's Generate Query tool (Admin → API Keys) writes these.
+  Pinmeld reads at most 10,000 rows a chart and caches answers for 10 minutes.
+- Not yet tried against a real ChurnZero account: the field names above are examples, and the chart editor offers the
+  fields of an Account as ChurnZero returns them.
+
 ### GitHub releases and deploys
 
 GitHub releases or deployments, drawn as marks on other charts so a dip can be matched to a release.
@@ -267,7 +283,7 @@ tables relate. It's structure only, never the data. Open it with **Schema** on t
 
 - **Reading it.** Pinmeld reads the database's catalog (never its rows; row counts are the database's own estimates)
   when the map is first opened, again every day, and whenever an Admin clicks **Read again**. Changing the source's
-  settings reads it again next time it's opened. A map keeps up to 2,000 tables; choose **Schemas** in the source's
+  settings reads it again next time it's opened. A map keeps up to 1,000 tables; choose **Schemas** in the source's
   settings for bigger databases.
 - **What changed.** Each read is compared with the one before: tables and columns added or removed, columns whose type
   changed or that can now be empty, and foreign keys added or removed. The last 200 changes are listed under
@@ -284,8 +300,9 @@ tables relate. It's structure only, never the data. Open it with **Schema** on t
 - **Who sees it.** People in the spaces a source is shared with; organisation Admins see every source's map. Guests and
   people reading a shared doc from another organisation see what an embed is, not the table.
 
-**On boards.** **Board of the schema** makes a board with a card for each table (up to 80) and an arrow for each
-relation; with a table chosen, **Board** makes one of that table and its neighbours. Table cards show the columns as
+**On boards.** **Board of the schema** makes a board with a card for each table (up to 1,000) and an arrow for each
+relation; with a table chosen, **Board** makes one of that table and its neighbours. Past 150 tables the app warns
+first: a board that big (and the schema page's diagram) can be slow to open and move around. Table cards show the columns as
 the map last read them, so they keep up as the database changes. Add notes, docs and charts next to them.
 
 **In docs.** `![[table:Shop DB/public.orders]]` shows a table's columns, with their descriptions;
