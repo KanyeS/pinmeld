@@ -4,6 +4,8 @@ import {
   type CrawlDeps,
   crawl,
   hostedScope,
+  LEFT_SITE,
+  looksLikeSignIn,
   openUrl,
   type PageReport,
   pageUrl,
@@ -419,5 +421,165 @@ describe("a site hosted by Pinmeld", () => {
     expect(hostedScope(`${server}/orgs/1/docs`, server)).toBeNull();
     expect(hostedScope("https://elsewhere.example.org/sites/proto/", server)).toBeNull();
     expect(hostedScope(`${server}/sites/proto/`, null)).toBeNull();
+  });
+});
+
+describe("signed out partway", () => {
+  /** A signed-in area: /, /a … /e need the sign-in, which runs out after `lasts` pages; /login is the sign-in page. */
+  function signedInSite(lasts: number) {
+    let signedIn = true;
+    let opens = 0;
+    const site = fakeSite({ "/": ["/a", "/b", "/c", "/d", "/e"], "/a": [], "/b": [], "/c": [], "/d": [], "/e": [] });
+    const open = site.deps.open;
+    site.deps.open = async (url) => {
+      opens++;
+      if (opens > lasts) signedIn = false;
+      if (!signedIn) {
+        site.opened.push(url);
+        return {
+          url: `${SITE}/login?next=${encodeURIComponent(new URL(url).pathname)}`,
+          title: "Sign in",
+          status: 200,
+          links: [],
+          clickables: [],
+          passwordField: true,
+        } satisfies CollectedPage;
+      }
+      return open(url);
+    };
+    return {
+      site,
+      signIn: () => {
+        signedIn = true;
+        opens = 0;
+      },
+    };
+  }
+
+  it("notices, signs in again and opens the page again, without keeping the sign-in page", async () => {
+    const { site, signIn } = signedInSite(3);
+    let signIns = 0;
+    site.deps.signIn = async () => {
+      signIns++;
+      signIn();
+      return true;
+    };
+    const result = await crawl(
+      { startUrl: `${SITE}/`, maxPages: 50, delayMs: 0, session: {} },
+      site.deps,
+      () => {},
+      new AbortController().signal,
+    );
+    expect(signIns).toBe(1);
+    expect(result.signIns).toBe(1);
+    expect(result.signedOut).toBeNull();
+    expect(site.sent.map((p) => p.url).sort()).toEqual([
+      `${SITE}/`,
+      ...["a", "b", "c", "d", "e"].map((p) => `${SITE}/${p}`),
+    ]);
+    expect(site.sent.every((p) => p.finalUrl === null)).toBe(true);
+  });
+
+  it("goes straight to signing in when it lands on the map's own sign-in page", async () => {
+    const { site, signIn } = signedInSite(2);
+    site.deps.signIn = async () => {
+      signIn();
+      return true;
+    };
+    await crawl(
+      { startUrl: `${SITE}/`, maxPages: 50, delayMs: 0, session: { signInUrl: `${SITE}/login` } },
+      site.deps,
+      () => {},
+      new AbortController().signal,
+    );
+    // /b landed on sign-in and was opened again, with no other page opened to check first.
+    expect(site.opened.filter((u) => u === `${SITE}/b`)).toHaveLength(2);
+    expect(site.opened.filter((u) => u === `${SITE}/a`)).toHaveLength(1);
+  });
+
+  it("gives up after a few sign-ins that don't last, and without a way to sign in", async () => {
+    const { site, signIn } = signedInSite(1);
+    site.deps.signIn = async () => {
+      signIn();
+      return true;
+    };
+    const result = await crawl(
+      { startUrl: `${SITE}/`, maxPages: 50, delayMs: 0, session: { maxSignIns: 2 } },
+      site.deps,
+      () => {},
+      new AbortController().signal,
+    );
+    expect(result.signIns).toBe(2);
+    expect(result.signedOut).toMatch(/3 times/);
+    expect(result.capped).toBe(false);
+
+    const unaided = signedInSite(2).site;
+    const ended = await crawl(
+      { startUrl: `${SITE}/`, maxPages: 50, delayMs: 0, session: {} },
+      unaided.deps,
+      () => {},
+      new AbortController().signal,
+    );
+    expect(ended.signedOut).toMatch(/can't sign in again/);
+    expect(unaided.sent.map((p) => p.url)).toEqual([`${SITE}/`, `${SITE}/a`]);
+  });
+
+  it("keeps a public site's sign-in pages as pages when the page before still reads fine", async () => {
+    const site = fakeSite({ "/": ["/account", "/about"], "/about": [] });
+    const open = site.deps.open;
+    site.deps.open = async (url) => {
+      if (new URL(url).pathname !== "/account") return open(url);
+      site.opened.push(url);
+      return { url: `${SITE}/login`, title: "Sign in", status: 200, links: [], clickables: [], passwordField: true };
+    };
+    let asked = false;
+    site.deps.signIn = async () => {
+      asked = true;
+      return true;
+    };
+    const result = await crawl(
+      { startUrl: `${SITE}/`, maxPages: 50, delayMs: 0, session: {} },
+      site.deps,
+      () => {},
+      new AbortController().signal,
+    );
+    expect(asked).toBe(false);
+    expect(result.signedOut).toBeNull();
+    expect(site.sent.find((p) => p.url.endsWith("/account"))?.finalUrl).toBe(`${SITE}/login`);
+  });
+
+  it("ends as stopped when the person stops while it waits for them to sign in", async () => {
+    const { site } = signedInSite(2);
+    const controller = new AbortController();
+    site.deps.signIn = async () => {
+      controller.abort();
+      return false;
+    };
+    const result = await crawl(
+      { startUrl: `${SITE}/`, maxPages: 50, delayMs: 0, session: {} },
+      site.deps,
+      () => {},
+      controller.signal,
+    );
+    expect(result.stopped).toBe(true);
+    expect(result.signedOut).toBeNull();
+  });
+
+  it("tells sign-in pages by a password field, a sign-in address after a redirect, or leaving for another site", () => {
+    const page = (url: string, passwordField = false): CollectedPage => ({
+      url,
+      title: "",
+      status: 200,
+      links: [],
+      clickables: [],
+      passwordField,
+    });
+    expect(looksLikeSignIn(page(`${SITE}/a`, true), `${SITE}/a`)).toBe(true);
+    expect(looksLikeSignIn(page(`${SITE}/users/sign_in`), `${SITE}/a`)).toBe(true);
+    expect(looksLikeSignIn(page("https://idp.example.net/oauth2/authorize?x=1"), `${SITE}/a`)).toBe(true);
+    expect(looksLikeSignIn(page(`${SITE}/blog/login-tips`), `${SITE}/blog/login-tips`)).toBe(false);
+    expect(looksLikeSignIn(page(`${SITE}/home`), `${SITE}/`)).toBe(false);
+    expect(looksLikeSignIn(LEFT_SITE, `${SITE}/a`)).toBe(true);
+    expect(looksLikeSignIn("The page didn't load.", `${SITE}/a`)).toBe(false);
   });
 });

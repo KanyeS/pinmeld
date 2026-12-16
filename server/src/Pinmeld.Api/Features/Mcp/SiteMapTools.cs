@@ -74,7 +74,7 @@ internal static class SiteMapTools
         var routes = Routes(detail.Pages);
         var findings = detail.Findings.Take(MaxFindings).Select(f => new
         {
-            f.Kind, f.Severity, f.Title, f.Detail, f.Url, f.Rule,
+            f.Kind, f.Severity, f.Title, f.Detail, f.Url, f.Rule, f.SiteWide,
             Pages = f.Pages.Take(MaxFindingPages), MorePages = Math.Max(0, f.Pages.Count - MaxFindingPages),
         });
         return ToolResults.ToJson(new
@@ -375,7 +375,7 @@ internal static class SiteMapTools
     private static bool IsBroken(SiteMapPageResponse p) => p.Error is not null || p.Status >= 400;
 
     private static string Key(SiteMapFindingResponse f) =>
-        SiteWide.Contains(f.Kind) ? $"{f.Kind}|{f.Rule ?? f.Title}" : $"{f.Kind}|{f.Rule ?? f.Title}|{f.Url}";
+        SiteWide.Contains(f.Kind) ? $"{f.Kind}|{f.Rule ?? f.Title}{(f.SiteWide ? "|site-wide" : "")}" : $"{f.Kind}|{f.Rule ?? f.Title}|{f.Url}";
 
     /// <summary>What changed from an earlier run to a later one (as the map's Changes tab shows it).</summary>
     private static object Compare(SiteMapRunResponse earlierRun, SiteMapRunDetailResponse earlier, SiteMapRunDetailResponse later)
@@ -387,7 +387,7 @@ internal static class SiteMapTools
         var keysBefore = earlier.Findings.Select(Key).ToHashSet(StringComparer.Ordinal);
         var keysAfter = later.Findings.Select(Key).ToHashSet(StringComparer.Ordinal);
         static object Brief(SiteMapPageResponse p) => new { p.Url, p.Status, p.Error };
-        static object Finding(SiteMapFindingResponse f) => new { f.Kind, f.Severity, f.Title, f.Url, f.Rule };
+        static object Finding(SiteMapFindingResponse f) => new { f.Kind, f.Severity, f.Title, f.Url, f.Rule, f.SiteWide };
         return new
         {
             Since = earlierRun.StartedAt,

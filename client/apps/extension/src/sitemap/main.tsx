@@ -25,7 +25,7 @@ type Target = { kind: "map"; map: SiteMapSummaryResponse } | { kind: "new"; spac
 
 type Phase =
   | { name: "setup" }
-  | { name: "running"; progress: CrawlProgress }
+  | { name: "running"; progress: CrawlProgress; signIn?: boolean }
   | { name: "finished"; summary: string; mapUrl: string };
 
 /** The start address the popup passed, if it's a web page. */
@@ -78,17 +78,22 @@ async function runCrawl(
   rules: SiteMapRouteRule[],
   screenshots: boolean,
   hide: string[],
+  dismiss: string[],
   signal: AbortSignal,
   onProgress: (progress: CrawlProgress) => void,
+  /** The site signed the crawl out: the person signs in again in the crawl's window; true to go on, false to stop. */
+  onSignedOut: () => Promise<boolean>,
 ): Promise<{ finish: Finish; visited: number }> {
   const tab = await CrawlTab.open();
   tab.screenshots = screenshots;
   tab.hide = hide;
+  tab.dismiss = dismiss;
   let last: CrawlProgress | null = null;
   const finish: Finish = { status: "done", capped: false, note: null, sitemapUrls: [], groups: [] };
   try {
     const result = await crawl(
-      { startUrl, maxPages, rules, ...(scope ? { scope } : {}) },
+      // Signed in as the person: a long crawl can outlast their sign-in to the site, and they're asked to sign in again.
+      { startUrl, maxPages, rules, ...(scope ? { scope } : {}), session: { maxSignIns: 10 } },
       {
         open: (url) => tab.visit(url),
         fetchText: async (url) => {
@@ -105,6 +110,10 @@ async function runCrawl(
         },
         wait: (ms) => new Promise((r) => setTimeout(r, ms)),
         now: () => Date.now(),
+        signIn: async () => {
+          await tab.bringForward();
+          return onSignedOut();
+        },
       },
       (progress) => {
         last = progress;
@@ -116,6 +125,13 @@ async function runCrawl(
     finish.sitemapUrls = result.sitemapUrls;
     finish.groups = result.groups;
     if (result.stopped) finish.status = "stopped";
+    if (result.signedOut) {
+      // The pages so far are fine: it ends as stopped, saying why.
+      finish.status = "stopped";
+      finish.note = result.signedOut;
+    } else if (result.signIns > 0) {
+      finish.note = `The site signed you out partway; you signed in again ${result.signIns === 1 ? "once" : `${result.signIns} times`}.`;
+    }
   } catch (e) {
     finish.status = e instanceof TabClosedError ? "stopped" : "failed";
     finish.note = errorText(e);
@@ -165,6 +181,8 @@ function SiteMapper() {
   const [phase, setPhase] = useState<Phase>({ name: "setup" });
   const [error, setError] = useState("");
   const abort = useRef<AbortController | null>(null);
+  /** Waiting for the person to sign in to the site again: called with true to go on, false to stop. */
+  const signedInAgain = useRef<((goOn: boolean) => void) | null>(null);
   const origin = originOf(startUrl);
   // Pinmeld's link says which folder the hosted site is in; it can only narrow the crawl, never widen it.
   const scope =
@@ -266,6 +284,7 @@ function SiteMapper() {
     let rules: SiteMapRouteRule[];
     let shots = false;
     let hide: string[] = [];
+    let dismiss: string[] = [];
     try {
       map = await mapFor(chosen, title.trim() || new URL(origin).host);
       const saved = chosen.kind === "map" && (chosen.map.takeScreenshots ?? false);
@@ -280,6 +299,7 @@ function SiteMapper() {
       rules = started.rules;
       shots = started.run.screenshots ?? false;
       hide = started.hide;
+      dismiss = started.dismiss ?? [];
     } catch (e) {
       setError(errorText(e));
       return;
@@ -287,6 +307,8 @@ function SiteMapper() {
 
     const controller = new AbortController();
     abort.current = controller;
+    // Stopping while it waits for a sign-in ends the wait.
+    controller.signal.addEventListener("abort", () => signedInAgain.current?.(false), { once: true });
     setPhase({ name: "running", progress: { visited: 0, queued: 0, current: null, problems: 0, skippedByRobots: 0 } });
     const allowed = shots && (await canTakeScreenshots());
     const outcome = await runCrawl(
@@ -298,8 +320,18 @@ function SiteMapper() {
       rules,
       allowed,
       hide,
+      dismiss,
       controller.signal,
       (progress) => setPhase({ name: "running", progress }),
+      () =>
+        new Promise<boolean>((resolve) => {
+          setPhase((p) => (p.name === "running" ? { ...p, signIn: true } : p));
+          signedInAgain.current = (goOn) => {
+            signedInAgain.current = null;
+            setPhase((p) => (p.name === "running" ? { ...p, signIn: false } : p));
+            resolve(goOn);
+          };
+        }),
     );
     if (shots && !allowed && !outcome.finish.note) {
       outcome.finish.note =
@@ -429,9 +461,10 @@ function SiteMapper() {
 
           <Hint>
             Pages open one at a time in a window of their own, about one a second, signed in as you. Pinmeld only
-            follows links: it never clicks buttons or sends forms, skips links like "Sign out" and "Delete", and keeps
-            to what the site's robots.txt allows. Keep this tab and that window open until it's done, and don't minimise
-            the window: pages that aren't on screen often don't draw their content.
+            follows links: it never sends forms or clicks buttons (but the pop-up buttons the map names), skips links
+            like "Sign out" and "Delete", and keeps to what the site's robots.txt allows. If the site signs you out
+            partway, it pauses for you to sign in again. Keep this tab and that window open until it's done, and don't
+            minimise the window: pages that aren't on screen often don't draw their content.
           </Hint>
           {/* Not until it's chosen where the map goes: before the existing maps are found, it would make a new one. */}
           <Button size="lg" disabled={!origin || spaces === null || !choice} onClick={() => void start()}>
@@ -440,7 +473,26 @@ function SiteMapper() {
         </>
       )}
 
-      {phase.name === "running" && (
+      {phase.name === "running" && phase.signIn && (
+        <>
+          <p className="font-medium">The site signed you out</p>
+          <p>
+            Pages started sending the crawl to a sign-in page, so it has paused. Sign in to the site again in the
+            crawl's window (it's been brought forward), then go on: the page it was on is opened again, and nothing is
+            kept as a sign-in page.
+          </p>
+          <div className="flex gap-2">
+            <Button size="lg" onClick={() => signedInAgain.current?.(true)}>
+              I've signed in, go on
+            </Button>
+            <Button variant="outline" onClick={() => abort.current?.abort()}>
+              Stop
+            </Button>
+          </div>
+        </>
+      )}
+
+      {phase.name === "running" && !phase.signIn && (
         <>
           <p className="flex items-center gap-2 font-medium">
             <Spinner /> Mapping… {phase.progress.visited}{" "}

@@ -10044,6 +10044,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/docs/{docId}/sitemap/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the pop-up buttons the map's runs click before reading each page (Commenter and above) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetSiteMapDismissRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetSiteMapDismissRequest"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crawler/claim": {
         parameters: {
             query?: never;
@@ -10738,6 +10780,7 @@ export interface components {
             /** @default false */
             screenshots?: boolean;
             hide?: null | string[];
+            dismiss?: null | string[];
         };
         CrawlerLogin: {
             /** @enum {string} */
@@ -12338,6 +12381,9 @@ export interface components {
         SetSiteMapCheckSettingsRequest: {
             resetEachRun: boolean;
         };
+        SetSiteMapDismissRequest: {
+            selectors: string[];
+        };
         SetSiteMapLoginRequest: {
             /** @enum {string} */
             kind: "none" | "form" | "header";
@@ -12521,6 +12567,8 @@ export interface components {
             pages: string[];
             link?: null | string;
             rule?: null | string;
+            /** @default false */
+            siteWide?: boolean;
         };
         SiteMapLink: {
             url: string;
@@ -12585,6 +12633,7 @@ export interface components {
             /** @default false */
             takeScreenshots?: boolean;
             screenshotHide?: null | string[];
+            dismissSelectors?: null | string[];
         };
         SiteMapRouteRule: {
             parent: string;
@@ -13494,6 +13543,7 @@ export type SetGrantRequest = components['schemas']['SetGrantRequest'];
 export type SetRoleRequest = components['schemas']['SetRoleRequest'];
 export type SetSiteMapCheckDoneRequest = components['schemas']['SetSiteMapCheckDoneRequest'];
 export type SetSiteMapCheckSettingsRequest = components['schemas']['SetSiteMapCheckSettingsRequest'];
+export type SetSiteMapDismissRequest = components['schemas']['SetSiteMapDismissRequest'];
 export type SetSiteMapLoginRequest = components['schemas']['SetSiteMapLoginRequest'];
 export type SetSiteMapRouteRulesRequest = components['schemas']['SetSiteMapRouteRulesRequest'];
 export type SetSiteMapScreenshotsRequest = components['schemas']['SetSiteMapScreenshotsRequest'];

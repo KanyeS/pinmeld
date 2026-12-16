@@ -52,6 +52,18 @@ public sealed class SiteMap
     /// </summary>
     public string ScreenshotHide { get; set; } = "[]";
 
+    /// <summary>The most selectors <see cref="DismissSelectors"/> keeps, and the longest one.</summary>
+    public const int MaxDismissSelectors = 10;
+
+    public const int MaxDismissSelectorLength = 300;
+
+    /// <summary>
+    /// CSS selectors of buttons that close a site's own pop-up (a consent box's Accept, a newsletter box's close), as a JSON
+    /// list of strings. Before each page is read, the crawl clicks the first visible one of each it finds there. Most sites
+    /// then remember the choice in a cookie, so the pop-up stays away for the rest of the crawl and isn't counted on every page.
+    /// </summary>
+    public string DismissSelectors { get; set; } = "[]";
+
     /* Runs on Pinmeld's server: the crawler service crawls in headless Chromium, by hand or on a schedule. */
 
     public const int MaxLoginFieldLength = 500;

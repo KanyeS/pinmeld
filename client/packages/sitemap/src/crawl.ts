@@ -1,5 +1,6 @@
 import type { AxeViolation, CollectedPage, Skeleton, Timing } from "./collect";
 import { parseRobots, parseSitemap, type Robots } from "./robots";
+import { atSignInPage, looksLikeSignIn } from "./session";
 import { openUrl, pageUrl, RouteLearner, type RouteRule, sameKey } from "./urls";
 
 /**
@@ -58,6 +59,12 @@ export interface CrawlDeps {
   sendShot?(url: string, shot: PageShot): Promise<void>;
   wait(ms: number): Promise<void>;
   now(): number;
+  /**
+   * The crawl found it's been signed out partway (see {@link CrawlOptions.session}): sign in again, by the map's test
+   * account (the server's crawler) or by the person (the extension pauses and asks). True to go on, opening the page
+   * again; false to end the crawl. Without it, being signed out ends the crawl.
+   */
+  signIn?(): Promise<boolean>;
 }
 
 export interface CrawlOptions {
@@ -76,7 +83,20 @@ export interface CrawlOptions {
    * at `/sites/{slug}/`). The host's robots.txt and sitemap.xml aren't the folder's, so they're not read.
    */
   scope?: string;
+  /**
+   * Watch for the sign-in ending partway through (see session.ts). Leave it out for a crawl that isn't signed in: a
+   * public site's sign-in pages are then just pages.
+   */
+  session?: {
+    /** The site's sign-in page, when known: landing there is taken as signed out without checking first. */
+    signInUrl?: string | null;
+    /** The most times the crawl signs in again before it gives up (3 when left out). */
+    maxSignIns?: number;
+  };
 }
+
+/** Pages opened after a check finds the sign-in still good before another hint of sign-in is checked. */
+const SIGN_IN_CHECK_EVERY = 20;
 
 export interface CrawlProgress {
   visited: number;
@@ -97,6 +117,10 @@ export interface CrawlResult {
   sitemapUrls: string[];
   /** The routes whose next part was learned to be a slug: `/c` for `/c/:slug`. */
   groups: string[];
+  /** The crawl ended because it was signed out and couldn't sign in again: why, in a sentence. */
+  signedOut: string | null;
+  /** How many times it signed in again partway. */
+  signIns: number;
 }
 
 const MAX_SITEMAP_URLS = 2000;
@@ -148,6 +172,35 @@ export async function crawl(
   let pendingShots: { url: string; shot: PageShot }[] = [];
   let lastOpen = Number.NEGATIVE_INFINITY;
   let stopped = false;
+  let signedOut: string | null = null;
+  let signIns = 0;
+  /** The last page read as itself (not something like sign-in): opened again to check whether the sign-in ended. */
+  let lastGood: string | null = null;
+  /** No sign-in check before this many pages have been visited (one found the sign-in still good). */
+  let checkAfter = 0;
+  const session = options.session ?? null;
+  const maxSignIns = session?.maxSignIns ?? 3;
+
+  /** Opens `url` no sooner than `delayMs` after the last page. */
+  const openPolitely = async (url: string) => {
+    const since = deps.now() - lastOpen;
+    if (since < delayMs) await deps.wait(delayMs - since);
+    lastOpen = deps.now();
+    return deps.open(url);
+  };
+
+  /**
+   * Whether a page that looks like sign-in means the crawl was signed out: it landed on the map's own sign-in page, or
+   * the last page that read fine now lands on sign-in too.
+   */
+  const isSignedOut = async (result: Awaited<ReturnType<CrawlDeps["open"]>>, open: string) => {
+    if (atSignInPage(result, open, session?.signInUrl)) return true;
+    if (!lastGood || progress.visited < checkAfter) return false;
+    const again = await openPolitely(lastGood);
+    if (looksLikeSignIn(again, lastGood, session?.signInUrl)) return true;
+    checkAfter = progress.visited + SIGN_IN_CHECK_EVERY;
+    return false;
+  };
 
   const flush = async () => {
     if (pending.length === 0) return;
@@ -217,14 +270,34 @@ export async function crawl(
     opened.push(item.url);
     counts.set(item.route, before + 1);
 
-    const since = deps.now() - lastOpen;
-    if (since < delayMs) await deps.wait(delayMs - since);
-    lastOpen = deps.now();
     progress.current = item.open;
     progress.queued = waiting();
     onProgress({ ...progress });
 
-    const result = await deps.open(item.open);
+    let result = await openPolitely(item.open);
+    if (session && looksLikeSignIn(result, item.open, session.signInUrl) && (await isSignedOut(result, item.open))) {
+      // Signed out: nothing more is read as itself until signed in again. The page isn't kept as the sign-in page.
+      if (signIns >= maxSignIns || !deps.signIn) {
+        signedOut = !deps.signIn
+          ? "The site signed the crawl out partway, and it can't sign in again by itself."
+          : `The site signed the crawl out ${signIns + 1} times, so it stopped: signing in again didn't last.`;
+        break;
+      }
+      signIns++;
+      await flush();
+      if (!(await deps.signIn())) {
+        if (signal.aborted) stopped = true;
+        else signedOut = "The site signed the crawl out partway, and signing in again didn't work.";
+        break;
+      }
+      if (signal.aborted) {
+        stopped = true;
+        break;
+      }
+      // Whatever it is this time is kept: a page only signed-in people of another role can see is still a page.
+      result = await openPolitely(item.open);
+    }
+    if (!looksLikeSignIn(result, item.open, session?.signInUrl)) lastGood = item.open;
     progress.visited++;
     const { report, opens } = reportFor(item, result, origin, learner, scope);
     if (typeof result !== "string" && result.shot) pendingShots.push({ url: report.url, shot: result.shot });
@@ -236,11 +309,11 @@ export async function crawl(
 
   await flush();
   // Capped only if something was left that would have been opened.
-  const capped = !stopped && progress.visited >= options.maxPages && next() !== null;
+  const capped = !stopped && !signedOut && progress.visited >= options.maxPages && next() !== null;
   progress.current = null;
   progress.queued = 0;
   onProgress({ ...progress });
-  return { capped, stopped, visited: progress.visited, sitemapUrls, groups: learner.groups };
+  return { capped, stopped, visited: progress.visited, sitemapUrls, groups: learner.groups, signedOut, signIns };
 }
 
 /**

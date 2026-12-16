@@ -29,10 +29,14 @@ public sealed record SiteMapClickable(string Text, string Element);
 /// <param name="Link">More about the problem and how to fix it.</param>
 /// <param name="Url">The page it's about, when it's about one.</param>
 /// <param name="Pages">The pages involved: those linking to a broken page, or those a keyboard problem is on.</param>
+/// <param name="SiteWide">
+/// An accessibility problem with the same elements on most pages (a shared header, footer or pop-up): reported once, apart
+/// from the rule's problems on single pages.
+/// </param>
 public sealed record SiteMapFindingResponse(
     [property: AllowedValues("broken", "leaves", "deep", "keyboard", "sitemap", "feature", "accessibility", "structure", "slow")] string Kind,
     [property: AllowedValues("error", "warning", "info")] string Severity,
-    string Title, string? Detail, string? Url, IReadOnlyList<string> Pages, string? Link = null, string? Rule = null);
+    string Title, string? Detail, string? Url, IReadOnlyList<string> Pages, string? Link = null, string? Rule = null, bool SiteWide = false);
 
 /// <summary>A visited page as the findings need it.</summary>
 internal sealed record CrawledPage(
@@ -142,22 +146,70 @@ internal static class SiteMapFindings
         return [.. findings.OrderBy(f => f.Severity switch { "error" => 0, "warning" => 1, _ => 2 })];
     }
 
-    /// <summary>One finding per axe-core rule, listing the pages that break it, most serious first.</summary>
+    /// <summary>
+    /// Elements are site-wide when they break the same rule on at least this share of the pages axe-core checked (and on at
+    /// least <see cref="SiteWideMinPages"/>): a shared header, footer or pop-up, reported once rather than on every page.
+    /// </summary>
+    internal const double SiteWideShare = 0.5;
+
+    internal const int SiteWideMinPages = 3;
+
+    /// <summary>
+    /// One finding per axe-core rule, listing the pages that break it, most serious first. A rule's site-wide elements (see
+    /// <see cref="SiteWideShare"/>) get a finding of their own, and the rule's other finding counts only what's left on each page.
+    /// </summary>
     private static void Accessibility(IReadOnlyList<CrawledPage> pages, List<SiteMapFindingResponse> findings)
     {
-        foreach (var rule in pages.Where(p => p.Axe is not null).SelectMany(p => p.Axe!.Select(v => (Violation: v, p.Url)))
-            .GroupBy(x => x.Violation.Id, StringComparer.Ordinal)
-            .Select(g => (Id: g.Key, First: g.First().Violation, Pages: g.Select(x => x.Url).Distinct(StringComparer.Ordinal).ToList(),
-                Elements: g.Sum(x => x.Violation.Count)))
-            .OrderBy(r => ImpactRank(r.First.Impact)).ThenByDescending(r => r.Pages.Count))
+        var checkedPages = pages.Where(p => p.Axe is not null).ToList();
+        var wide = SiteWideElements(checkedPages);
+        var rows = checkedPages.SelectMany(p => p.Axe!.Select(v => (Violation: v, p.Url,
+            Shared: Math.Min(v.Count, v.Nodes.Select(n => n.S).Distinct(StringComparer.Ordinal).Count(s => wide.Contains((v.Id, s))))))).ToList();
+        var found = new List<(SiteMapFindingResponse Finding, int Rank, int Pages)>();
+
+        foreach (var rule in rows.Where(r => r.Shared > 0).GroupBy(x => x.Violation.Id, StringComparer.Ordinal))
         {
-            var severity = rule.First.Impact is "critical" or "serious" ? "error" : rule.First.Impact == "moderate" ? "warning" : "info";
-            findings.Add(new("accessibility", severity, rule.First.Help,
-                $"{Capitalise(rule.First.Impact)}: {rule.Elements} {(rule.Elements == 1 ? "element" : "elements")}"
-                + (rule.Pages.Count > 1 ? $" on {rule.Pages.Count} pages." : "."),
-                rule.Pages[0], [.. rule.Pages.Take(MaxPagesPerFinding)], rule.First.Url.Length > 0 ? rule.First.Url : null, rule.Id));
+            var first = rule.First().Violation;
+            var on = rule.Select(x => x.Url).Distinct(StringComparer.Ordinal).ToList();
+            var elements = wide.Count(w => w.Rule == rule.Key);
+            found.Add((new("accessibility", SeverityOf(first.Impact), first.Help,
+                $"{Capitalise(first.Impact)}: the same {elements} {(elements == 1 ? "element" : "elements")} on {on.Count} of {checkedPages.Count} pages, "
+                + "so likely a shared header, footer or pop-up. Fixing it once fixes every page.",
+                on[0], [.. on.Take(MaxPagesPerFinding)], first.Url.Length > 0 ? first.Url : null, rule.Key, SiteWide: true),
+                ImpactRank(first.Impact), on.Count));
         }
+
+        foreach (var rule in rows.Where(r => r.Violation.Count > r.Shared).GroupBy(x => x.Violation.Id, StringComparer.Ordinal))
+        {
+            var first = rule.First().Violation;
+            var on = rule.Select(x => x.Url).Distinct(StringComparer.Ordinal).ToList();
+            var elements = rule.Sum(x => x.Violation.Count - x.Shared);
+            found.Add((new("accessibility", SeverityOf(first.Impact), first.Help,
+                $"{Capitalise(first.Impact)}: {elements} {(elements == 1 ? "element" : "elements")}"
+                + (on.Count > 1 ? $" on {on.Count} pages." : "."),
+                on[0], [.. on.Take(MaxPagesPerFinding)], first.Url.Length > 0 ? first.Url : null, rule.Key), ImpactRank(first.Impact), on.Count));
+        }
+
+        findings.AddRange(found.OrderBy(f => f.Rank).ThenByDescending(f => f.Pages).Select(f => f.Finding));
     }
+
+    /// <summary>The (rule, element selector) pairs found on most of the checked pages: see <see cref="SiteWideShare"/>.</summary>
+    internal static HashSet<(string Rule, string Selector)> SiteWideElements(IReadOnlyList<CrawledPage> checkedPages)
+    {
+        var need = Math.Max(SiteWideMinPages, (int)Math.Ceiling(checkedPages.Count * SiteWideShare));
+        if (checkedPages.Count < need)
+        {
+            return [];
+        }
+
+        return checkedPages
+            .SelectMany(p => p.Axe!.SelectMany(v => v.Nodes.Where(n => n.S.Length > 0).Select(n => (Rule: v.Id, Selector: n.S))).Distinct())
+            .GroupBy(x => x)
+            .Where(g => g.Count() >= need)
+            .Select(g => g.Key)
+            .ToHashSet();
+    }
+
+    private static string SeverityOf(string impact) => impact is "critical" or "serious" ? "error" : impact == "moderate" ? "warning" : "info";
 
     private static readonly Dictionary<string, (string Severity, string Title, string Detail)> StructureIssues = new(StringComparer.Ordinal)
     {

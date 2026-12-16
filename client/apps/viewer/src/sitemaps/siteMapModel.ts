@@ -557,7 +557,7 @@ export function buildReport(detail: SiteMapRunDetailResponse, routes: Map<string
 /** Findings about many pages are the same finding however its first page changes; others are about their page. */
 function findingKey(f: SiteMapFindingResponse): string {
   return ["accessibility", "structure", "keyboard", "feature"].includes(f.kind)
-    ? `${f.kind}|${f.rule ?? f.title}`
+    ? `${f.kind}|${f.rule ?? f.title}${f.siteWide ? "|site-wide" : ""}`
     : `${f.kind}|${f.rule ?? f.title}|${f.url ?? ""}`;
 }
 

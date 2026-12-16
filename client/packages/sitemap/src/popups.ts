@@ -122,3 +122,48 @@ export function hidePopups(extra: string[]): number {
   }
   return hidden;
 }
+
+/**
+ * In the page, before it's read: clicks the button that closes each of a site's own pop-ups, as the map names them (CSS
+ * selectors: a consent box's Accept, a newsletter box's close). For each selector, the first match that's showing is
+ * clicked; one that isn't on the page is skipped. Most sites remember the choice in a cookie, so the pop-up stays away
+ * for the rest of the crawl. Then waits a moment (at most `waitMs`) for what was clicked to go. Like any injected
+ * function it can't use anything outside its body. Gives how many it clicked.
+ */
+export async function dismissPopups(selectors: string[], waitMs = 1500): Promise<number> {
+  const showing = (el: Element) => {
+    if (!(el instanceof HTMLElement)) return false;
+    if (el.getClientRects().length === 0) return false;
+    const style = getComputedStyle(el);
+    return style.visibility !== "hidden" && style.display !== "none" && !el.closest("[inert]");
+  };
+  const find = (selector: string) => {
+    try {
+      return [...document.querySelectorAll(selector)].find(showing) as HTMLElement | undefined;
+    } catch {
+      return undefined; // not a selector this browser reads
+    }
+  };
+  // Pop-ups often come up a moment after the page loads: look again for a while before giving up on them.
+  const wanted = selectors.map((s) => s.trim()).filter(Boolean);
+  if (wanted.length === 0) return 0;
+  const clicked: HTMLElement[] = [];
+  const left = new Set(wanted);
+  const until = Date.now() + waitMs;
+  for (;;) {
+    for (const selector of [...left]) {
+      const el = find(selector);
+      if (!el) continue;
+      left.delete(selector);
+      clicked.push(el);
+      el.click();
+    }
+    if (left.size === 0 || Date.now() >= until) break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  // Give what was clicked a moment to close (and any closing animation to finish).
+  const closedBy = Date.now() + Math.min(waitMs, 1000);
+  while (clicked.some((el) => el.isConnected && showing(el)) && Date.now() < closedBy)
+    await new Promise((r) => setTimeout(r, 100));
+  return clicked.length;
+}

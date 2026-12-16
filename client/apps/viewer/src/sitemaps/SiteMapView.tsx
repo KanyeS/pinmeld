@@ -28,6 +28,7 @@ import { ChecklistReport } from "./ChecklistReport";
 import { countByRoute } from "./checklists";
 import { OpenMapperButton } from "./OpenMapper";
 import { PagePanel, type PanelContext } from "./PagePanel";
+import { PopupButtons } from "./Popups";
 import { ScreenshotSwitch } from "./Screenshots";
 import { ServerRunsButton, StopServerRunButton } from "./ServerRuns";
 import { SiteMapDiagram } from "./SiteMapDiagram";
@@ -128,6 +129,7 @@ export function SiteMapView({ orgId, docId }: { orgId: string; docId: string }) 
         {map.data.canRun && (
           <ScreenshotSwitch docId={docId} on={map.data.takeScreenshots ?? false} hide={map.data.screenshotHide} />
         )}
+        {map.data.canRun && <PopupButtons docId={docId} selectors={map.data.dismissSelectors ?? []} />}
         {info.data.canManage && (
           <ConfirmButton
             title={`Delete "${info.data.title}"?`}

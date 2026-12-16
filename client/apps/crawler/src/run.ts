@@ -69,6 +69,7 @@ export async function runJob(job: CrawlerJob, api: PinmeldApi, options: RunOptio
     const tab = session;
     tab.screenshots = job.screenshots ?? false;
     tab.hide = job.hide ?? [];
+    tab.dismiss = job.dismiss ?? [];
 
     if (job.verifyToken && !publishes(await tab.fetchText(origin + VERIFY_PATH), job.verifyToken)) {
       result = finish(
@@ -76,13 +77,17 @@ export async function runJob(job: CrawlerJob, api: PinmeldApi, options: RunOptio
         `The site doesn't publish this map's line at ${origin}${VERIFY_PATH}, so the server didn't crawl it. Add the line from the map's server settings.`,
       );
     } else {
-      if (job.login?.kind === "form" && job.login.url && job.login.username && job.login.password) {
-        await signIn(tab.tab, {
-          url: job.login.url,
-          username: job.login.username,
-          password: job.login.password,
-          totp: job.login.totp ?? null,
-        });
+      const form =
+        job.login?.kind === "form" && job.login.url && job.login.username && job.login.password
+          ? {
+              url: job.login.url,
+              username: job.login.username,
+              password: job.login.password,
+              totp: job.login.totp ?? null,
+            }
+          : null;
+      if (form) {
+        await signIn(tab.tab, form);
         log(`signed in to ${origin}`);
       }
 
@@ -97,6 +102,8 @@ export async function runJob(job: CrawlerJob, api: PinmeldApi, options: RunOptio
           // Small batches: each is also how the crawler hears that someone pressed Stop.
           batch: 5,
           ...(job.scope ? { scope: job.scope } : {}),
+          // A signed-in crawl watches for the site signing it out partway; a form login signs in again (with a fresh code).
+          ...(form ? { session: { signInUrl: form.url } } : job.login ? { session: {} } : {}),
         },
         {
           open: (url) => tab.visit(url),
@@ -107,12 +114,33 @@ export async function runJob(job: CrawlerJob, api: PinmeldApi, options: RunOptio
           sendShot: (url, shot) => api.screenshot(job.runId, url, shot),
           wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
           now: () => Date.now(),
+          ...(form
+            ? {
+                signIn: async () => {
+                  try {
+                    await signIn(tab.tab, form);
+                    log(`signed in to ${origin} again`);
+                    return true;
+                  } catch (error) {
+                    log(`signing in again failed: ${error instanceof Error ? error.message : String(error)}`);
+                    return false;
+                  }
+                },
+              }
+            : {}),
         },
         () => {},
         stop.signal,
       );
-      const note = options.signal?.aborted ? "The server's crawler was restarted before the run finished." : undefined;
-      result = finish(crawled.stopped ? "stopped" : "done", note, {
+      const note = options.signal?.aborted
+        ? "The server's crawler was restarted before the run finished."
+        : (crawled.signedOut ??
+          (crawled.signIns > 0
+            ? `The site signed the crawl out partway; it signed in again ${crawled.signIns === 1 ? "once" : `${crawled.signIns} times`}.`
+            : undefined));
+      // Signed out for good: the pages so far are fine, so it ends as stopped (with why) rather than failed.
+      const status = crawled.signedOut || crawled.stopped ? "stopped" : "done";
+      result = finish(status, note, {
         capped: crawled.capped,
         sitemapUrls: crawled.sitemapUrls,
         groups: crawled.groups,

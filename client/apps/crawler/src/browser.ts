@@ -1,5 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { type CollectedPage, CRAWLER_NAME, collectPage, hidePopups, type PageShot, runAxe } from "@pinmeld/sitemap";
+import {
+  type CollectedPage,
+  CRAWLER_NAME,
+  collectPage,
+  dismissPopups,
+  hidePopups,
+  type PageShot,
+  runAxe,
+} from "@pinmeld/sitemap";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 
 /** How long a page gets to load before it counts as not loading. */
@@ -72,6 +80,11 @@ export class CrawlSession {
   screenshots = false;
   /** The map's own selectors to hide from screenshots, besides the pop-ups found by {@link hidePopups}. */
   hide: string[] = [];
+  /** The map's pop-up buttons, clicked before each page is read (see {@link dismissPopups}). */
+  dismiss: string[] = [];
+  /** Pages visited, and whether a pop-up button has been clicked yet: after a few, pop-ups aren't waited for long. */
+  private visits = 0;
+  private dismissedOnce = false;
 
   private constructor(
     readonly context: BrowserContext,
@@ -159,6 +172,7 @@ export class CrawlSession {
     } catch (error) {
       return this.failed(error);
     }
+    await this.dismissPopups();
     for (let hop = 0; ; hop++) {
       try {
         const page = (await within(
@@ -178,6 +192,25 @@ export class CrawlSession {
         }
       }
     }
+  }
+
+  /**
+   * Clicks the map's pop-up buttons, so the pop-up isn't read as part of every page. Waits a while for a pop-up that comes
+   * up late on the first pages; once one has been clicked (the site remembers), or after a few pages, hardly at all. A
+   * click that sends the browser on is caught when the page is read.
+   */
+  private async dismissPopups(): Promise<void> {
+    this.visits++;
+    if (this.dismiss.length === 0) return;
+    const waitMs = this.dismissedOnce || this.visits > 3 ? 300 : 1500;
+    const clicked = await within(
+      this.page.evaluate(
+        `(${dismissPopups.toString()})(${JSON.stringify(this.dismiss)}, ${waitMs})`,
+      ) as Promise<number>,
+      waitMs + 5_000,
+      "",
+    ).catch(() => 0);
+    if (clicked > 0) this.dismissedOnce = true;
   }
 
   /** The whole page as a JPEG (Playwright makes no WebP), from the top, at most {@link MAX_SHOT_HEIGHT} tall; null when it can't. */

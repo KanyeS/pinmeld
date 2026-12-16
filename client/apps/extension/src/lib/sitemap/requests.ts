@@ -31,7 +31,7 @@ export async function handleSiteMap(request: SiteMapRequest): Promise<ResponseMa
         body: { startUrl: request.startUrl, maxPages: request.maxPages },
       });
       const map = await api.get("/api/docs/{docId}/sitemap", { params: { path: { docId: request.docId } } });
-      return { run, rules: map.routeRules, hide: map.screenshotHide ?? [] };
+      return { run, rules: map.routeRules, hide: map.screenshotHide ?? [], dismiss: map.dismissSelectors ?? [] };
     }
     case "siteMap.pages":
       return api.post("/api/docs/{docId}/sitemap/runs/{runId}/pages", {

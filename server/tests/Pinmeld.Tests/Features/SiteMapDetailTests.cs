@@ -38,7 +38,7 @@ public sealed class SiteMapDetailTests(PinmeldApiFactory factory)
     private static object Axe(string id, string impact, int count) => new
     {
         id, impact, help = $"Rule {id}", url = $"https://dequeuniversity.com/rules/axe/4.10/{id}", count,
-        nodes = Enumerable.Range(0, 8).Select(i => new { s = $"#n{i}", html = "<img src=x>", r = new[] { 10, 20 * i, 100, 20 } }).ToArray(),
+        nodes = Enumerable.Range(0, 8).Select(i => new { s = $"#{id}-{count}-n{i}", html = "<img src=x>", r = new[] { 10, 20 * i, 100, 20 } }).ToArray(),
     };
 
     private static object Page(string path, string route, int depth, object? skeleton, object[]? axe, int load = 900) => new

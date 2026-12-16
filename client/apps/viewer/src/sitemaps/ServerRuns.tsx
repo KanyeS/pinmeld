@@ -235,8 +235,9 @@ function ServerForm({ docId, server, onDone }: { docId: string; server: SiteMapS
               {loginKind === "form" && (
                 <>
                   <FieldDescription>
-                    Use an account made for testing, never a real person's: the server signs in with it every run.
-                    Sign-in forms with a CAPTCHA, a passkey or single sign-on can't be filled in this way.
+                    Use an account made for testing, never a real person's: the server signs in with it every run, and
+                    again if the site signs it out partway through (up to 3 times a run). Sign-in forms with a CAPTCHA,
+                    a passkey or single sign-on can't be filled in this way.
                   </FieldDescription>
                   <Field>
                     <FieldLabel htmlFor="sm-login-url">Sign-in page</FieldLabel>

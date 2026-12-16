@@ -7,4 +7,5 @@ export * from "./collect";
 export * from "./crawl";
 export * from "./popups";
 export * from "./robots";
+export * from "./session";
 export * from "./urls";

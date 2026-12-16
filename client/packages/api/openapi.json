@@ -10004,6 +10004,47 @@
         }
       }
     },
+    "/api/docs/{docId}/sitemap/dismiss": {
+      "put": {
+        "tags": [
+          "Site maps"
+        ],
+        "summary": "Set the pop-up buttons the map\u0027s runs click before reading each page (Commenter and above)",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSiteMapDismissRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetSiteMapDismissRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/crawler/claim": {
       "post": {
         "tags": [
@@ -12399,6 +12440,15 @@
             "default": false
           },
           "hide": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dismiss": {
             "type": [
               "null",
               "array"
@@ -18613,6 +18663,20 @@
           }
         }
       },
+      "SetSiteMapDismissRequest": {
+        "required": [
+          "selectors"
+        ],
+        "type": "object",
+        "properties": {
+          "selectors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SetSiteMapLoginRequest": {
         "required": [
           "kind"
@@ -19373,6 +19437,10 @@
               "null",
               "string"
             ]
+          },
+          "siteWide": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -19711,6 +19779,15 @@
             "default": false
           },
           "screenshotHide": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dismissSelectors": {
             "type": [
               "null",
               "array"

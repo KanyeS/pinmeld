@@ -84,7 +84,7 @@ export interface ResponseMap {
   /** The new site map's doc id. */
   "siteMap.create": string;
   /** The run, and the map's rules for which parts of the site's addresses are slugs. */
-  "siteMap.start": { run: SiteMapRunResponse; rules: SiteMapRouteRule[]; hide: string[] };
+  "siteMap.start": { run: SiteMapRunResponse; rules: SiteMapRouteRule[]; hide: string[]; dismiss: string[] };
   "siteMap.pages": SiteMapRunResponse;
   "siteMap.finish": SiteMapRunResponse;
 }

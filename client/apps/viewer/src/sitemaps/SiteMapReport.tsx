@@ -69,7 +69,7 @@ export function SiteMapReport({
             </thead>
             <tbody>
               {report.rules.map((f) => (
-                <tr key={f.rule ?? f.title} className="border-t align-top">
+                <tr key={`${f.rule ?? f.title}${f.siteWide ? "|site-wide" : ""}`} className="border-t align-top">
                   <td className="py-1.5 pr-3">
                     {f.link ? (
                       <a href={f.link} target="_blank" rel="noopener noreferrer" className="hover:underline">
@@ -78,7 +78,17 @@ export function SiteMapReport({
                     ) : (
                       f.title
                     )}
-                    <span className="block font-mono text-xs text-muted-foreground">{f.rule}</span>
+                    <span className="block font-mono text-xs text-muted-foreground">
+                      {f.rule}
+                      {f.siteWide && (
+                        <span
+                          className="ml-1.5 font-sans"
+                          title="The same elements on most pages: a shared header, footer or pop-up. Fixing it once fixes every page."
+                        >
+                          · site-wide
+                        </span>
+                      )}
+                    </span>
                   </td>
                   <td className="py-1.5 pr-3">
                     <span className="inline-flex items-center gap-1">
@@ -177,7 +187,17 @@ export function Findings({ findings, onShow }: { findings: SiteMapFindingRespons
         <li key={i} className="flex gap-2 rounded border p-3 text-sm">
           {SEVERITY_ICONS[f.severity]}
           <div className="min-w-0 flex-1">
-            <p className="font-medium">{f.title}</p>
+            <p className="font-medium">
+              {f.siteWide && (
+                <span
+                  className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground"
+                  title="The same elements on most pages: a shared header, footer or pop-up. Fixing it once fixes every page."
+                >
+                  Site-wide
+                </span>
+              )}
+              {f.title}
+            </p>
             {f.url && (
               <span className="flex items-center gap-1">
                 {onShow && f.kind !== "sitemap" ? (

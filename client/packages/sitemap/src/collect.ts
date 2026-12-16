@@ -77,6 +77,8 @@ export interface CollectedPage {
   timing?: Timing;
   /** What axe-core found, or why it couldn't run. */
   axe?: AxeViolation[] | string;
+  /** The page shows a password field: with a redirect, a sign of a sign-in page (see looksLikeSignIn). */
+  passwordField?: boolean;
 }
 
 /**
@@ -521,8 +523,12 @@ export async function collectPage(settleMs: number, maxWaitMs: number): Promise<
   const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
   const ms = (v: number | undefined) => (v && v > 0 ? Math.round(v) : null);
   const bytes = (nav?.transferSize ?? 0) + resources.reduce((sum, r) => sum + (r.transferSize ?? 0), 0);
+  const passwordField = [...document.querySelectorAll("input[type=password]")].some(
+    (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden",
+  );
   return {
     url: location.href,
+    passwordField,
     title: short(document.title, 300),
     status: nav?.responseStatus ? nav.responseStatus : null,
     links,

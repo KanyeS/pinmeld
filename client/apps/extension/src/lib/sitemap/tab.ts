@@ -1,4 +1,4 @@
-import { type CollectedPage, collectPage, type PageShot, runAxe } from "@pinmeld/sitemap";
+import { type CollectedPage, collectPage, dismissPopups, LEFT_SITE, type PageShot, runAxe } from "@pinmeld/sitemap";
 import { fullPageShot } from "./shot";
 
 /** axe-core's script, copied into the build by vite.config.ts. */
@@ -30,6 +30,11 @@ export class CrawlTab {
   screenshots = false;
   /** The map's own selectors to hide from screenshots, besides the pop-ups found by hidePopups. */
   hide: string[] = [];
+  /** The map's pop-up buttons, clicked before each page is read (see dismissPopups). */
+  dismiss: string[] = [];
+  /** Pages visited, and whether a pop-up button has been clicked yet: after a few, pop-ups aren't waited for long. */
+  private visits = 0;
+  private dismissedOnce = false;
 
   private constructor(
     private readonly tabId: number,
@@ -56,6 +61,7 @@ export class CrawlTab {
     } catch (error) {
       return this.failure(error);
     }
+    await this.dismissPopups();
     for (let hop = 0; ; hop++) {
       const moved = this.whenLoading();
       try {
@@ -102,8 +108,7 @@ export class CrawlTab {
     const message = error instanceof Error ? error.message : String(error);
     if (/No tab with id/i.test(message)) throw new TabClosedError();
     if (/error page/i.test(message)) return "The page didn't load (the browser showed an error page).";
-    if (/Cannot access|permission|must request permission/i.test(message))
-      return "The page sent the browser to another site (often a sign-in page), so Pinmeld didn't read it.";
+    if (/Cannot access|permission|must request permission/i.test(message)) return LEFT_SITE;
     return message;
   }
 
@@ -141,6 +146,34 @@ export class CrawlTab {
       if (error instanceof MovedError) return "The page went to another address while axe-core checked it.";
       return error instanceof Error ? error.message : String(error);
     }
+  }
+
+  /**
+   * Clicks the map's pop-up buttons, so the pop-up isn't read as part of every page. Waits a while for a pop-up that comes
+   * up late on the first pages; once one has been clicked (the site remembers), or after a few pages, hardly at all. A
+   * page it can't run in (another site's) is left alone; a click that sends the tab on is caught when the page is read.
+   */
+  private async dismissPopups(): Promise<void> {
+    this.visits++;
+    if (this.dismiss.length === 0) return;
+    const waitMs = this.dismissedOnce || this.visits > 3 ? 300 : 1500;
+    try {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: this.tabId },
+        func: dismissPopups,
+        args: [this.dismiss, waitMs],
+      });
+      if (typeof result?.result === "number" && result.result > 0) this.dismissedOnce = true;
+    } catch {
+      // not a page Pinmeld can run in, or it moved on: it's read (or not) as usual
+    }
+  }
+
+  /** Brings the crawl's window forward, for the person to sign in to the site in it. */
+  async bringForward(): Promise<void> {
+    if (this.windowId !== undefined)
+      await chrome.windows.update(this.windowId, { focused: true }).catch(() => undefined);
+    else await chrome.tabs.update(this.tabId, { active: true }).catch(() => undefined);
   }
 
   async close(): Promise<void> {

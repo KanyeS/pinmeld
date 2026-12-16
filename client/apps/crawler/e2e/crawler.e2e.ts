@@ -17,6 +17,9 @@ function listen(handler: http.RequestListener): Promise<{ server: http.Server; p
 const page = (title: string, body: string) =>
   `<!doctype html><html lang="en"><head><title>${title}</title></head><body><main><h1>${title}</h1>${body}</main></body></html>`;
 
+/** The pages of the test site's signed-in area. */
+const APP_PAGES = ["billing", "dashboard", "projects", "reports", "settings", "team"];
+
 describe("the crawler service, in headless Chromium", () => {
   let site: http.Server;
   let sitePort = 0;
@@ -25,6 +28,10 @@ describe("the crawler service, in headless Chromium", () => {
   const internalHits: string[] = [];
   /** Requests for /pixel from the site's other name (localhost), and whether they carried the sign-in header. */
   const pixelHeaders: (string | undefined)[] = [];
+  /** /app's sign-ins: each lasts a few pages. Pages served with the consent pop-up still showing, and sign-ins made. */
+  const appSessions = new Map<string, number>();
+  let appSignIns = 0;
+  let popupsServed = 0;
 
   beforeAll(async () => {
     ({ server: internal, port: internalPort } = await listen((request, response) => {
@@ -38,6 +45,26 @@ describe("the crawler service, in headless Chromium", () => {
         response.writeHead(status, { "content-type": "text/html", ...headers });
         response.end(body);
       };
+      if (url.pathname.startsWith("/app/") && url.pathname !== "/app/login") {
+        // Signed in for a few pages only, as if the site's session ran out partway through a long crawl.
+        const id = /app=(s\d+)/.exec(request.headers.cookie ?? "")?.[1];
+        const left = id ? (appSessions.get(id) ?? 0) : 0;
+        if (left <= 0) {
+          response.writeHead(302, { location: "/app/login" });
+          response.end();
+          return;
+        }
+        appSessions.set(id!, left - 1);
+        const consented = /consent=yes/.test(request.headers.cookie ?? "");
+        if (!consented) popupsServed++;
+        const popup = consented
+          ? ""
+          : `<div id="consent" role="dialog" aria-modal="true" style="position:fixed;inset:0;background:#0008">
+                 <p>We use cookies</p><span id="accept" style="background:#eee;color:#ddd" onclick="document.cookie='consent=yes; path=/';this.parentNode.remove()">Accept</span>
+               </div>`;
+        const links = APP_PAGES.map((n) => `<a href="/app/${n}">${n}</a>`).join(" ");
+        return html(page(`App ${url.pathname}`, `${links}${popup}`));
+      }
       switch (url.pathname) {
         case "/.well-known/pinmeld.txt":
           response.end(`# Pinmeld\npinmeld-site-map: ${TOKEN}\n`);
@@ -99,6 +126,24 @@ describe("the crawler service, in headless Chromium", () => {
             return;
           }
           return html(page("Your account", `<a href="/">Home</a> <a href="/logout">Sign out</a>`));
+        case "/app/login": {
+          if (request.method === "POST") {
+            request.resume();
+            request.on("end", () => {
+              const id = `s${++appSignIns}`;
+              appSessions.set(id, 4);
+              response.writeHead(302, { location: "/app/", "set-cookie": `app=${id}; Path=/app; HttpOnly` });
+              response.end();
+            });
+            return;
+          }
+          return html(
+            page(
+              "Sign in",
+              `<form method="post"><input type="email" name="email"><input type="password" name="password"><button>Sign in</button></form>`,
+            ),
+          );
+        }
         case "/header-only":
           if (request.headers["x-test-login"] !== "let-me-in") return html(page("Denied", ""), 403);
           // An image from the site's other name: a different origin, which mustn't get the header.
@@ -108,9 +153,8 @@ describe("the crawler service, in headless Chromium", () => {
           response.writeHead(200, { "content-type": "image/gif" });
           response.end();
           return;
-        default:
-          return html(page("Not found", ""), 404);
       }
+      return html(page("Not found", ""), 404);
     }));
   });
 
@@ -180,6 +224,40 @@ describe("the crawler service, in headless Chromium", () => {
     expect(byPath.get("/header-only")?.status).toBe(403);
     // Images, frames, fetches, WebSockets and the metadata address: nothing got through.
     expect(internalHits).toEqual([]);
+  });
+
+  it("clicks a pop-up away and signs in again when the site signs it out partway", async () => {
+    const pinmeld = fakeApi();
+    const result = await runJob(
+      job({
+        startUrl: `http://127.0.0.1:${sitePort}/app/`,
+        dismiss: ["#accept"],
+        login: {
+          kind: "form",
+          url: `http://127.0.0.1:${sitePort}/app/login`,
+          username: "qa@example.test",
+          password: "correct horse",
+          totp: null,
+          headerName: null,
+          headerValue: null,
+        },
+      }),
+      pinmeld.api,
+      options(),
+    );
+    expect(result.status, result.note ?? "").toBe("done");
+    expect(result.note).toMatch(/signed in again/);
+    expect(appSignIns).toBeGreaterThan(1);
+    const titles = pinmeld.sent.map((p) => p.title);
+    // Every page read as itself: none kept as the sign-in page it was sent to.
+    expect(titles).not.toContain("Sign in");
+    expect(pinmeld.sent.map((p) => new URL(p.url).pathname).sort()).toEqual([
+      "/app/",
+      ...APP_PAGES.map((n) => `/app/${n}`).sort(),
+    ]);
+    // Shown where signing in lands and on the first page read, where it was clicked away; the site remembered, so the
+    // other pages (and the sign-ins after) came without it.
+    expect(popupsServed).toBe(2);
   });
 
   it("refuses a site that doesn't publish the map's line", async () => {

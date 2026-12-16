@@ -1627,6 +1627,10 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                     b.Property<bool>("ChecksResetEachRun")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DismissSelectors")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("LoginHeaderName")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");

@@ -26,9 +26,10 @@ public sealed record SiteMapRunResponse(
 /// <param name="Runs">Newest first.</param>
 /// <param name="RouteRules">People's rules for which parts of the site's addresses are slugs.</param>
 /// <param name="TakeScreenshots">Whether runs take a full-page screenshot of each page (only the latest finished run's are kept).</param>
+/// <param name="DismissSelectors">CSS selectors of the site's pop-up buttons the crawl clicks before reading each page.</param>
 public sealed record SiteMapResponse(
     string StartUrl, bool CanRun, IReadOnlyList<SiteMapRunResponse> Runs, IReadOnlyList<SiteMapRouteRule> RouteRules, bool TakeScreenshots = false,
-    IReadOnlyList<string>? ScreenshotHide = null);
+    IReadOnlyList<string>? ScreenshotHide = null, IReadOnlyList<string>? DismissSelectors = null);
 
 /// <param name="Rules">At most 100; each parent once.</param>
 public sealed record SetSiteMapRouteRulesRequest(IReadOnlyList<SiteMapRouteRule> Rules);
@@ -177,7 +178,7 @@ internal static class SiteMapEndpoints
         var runs = await db.SiteMapRuns.AsNoTracking().Where(r => r.DocId == docId).OrderByDescending(r => r.StartedAt).ToListAsync(ct);
         var responses = await RunResponsesAsync(runs, db, clock, ct);
         return TypedResults.Ok(new SiteMapResponse(map!.StartUrl, canRun, responses, Read<SiteMapRouteRule>(map.RouteRules), map.TakeScreenshots,
-            Read<string>(map.ScreenshotHide)));
+            Read<string>(map.ScreenshotHide), Read<string>(map.DismissSelectors)));
     }
 
     internal static async Task<IResult> GetRunAsync(Guid docId, Guid runId, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)

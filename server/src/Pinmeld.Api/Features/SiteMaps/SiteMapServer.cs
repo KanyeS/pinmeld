@@ -61,13 +61,15 @@ public sealed record CrawlerLogin(
 
 /// <summary>A run for the crawler.</summary>
 /// <param name="Scope">Only addresses that start with this are followed (a hosted site's folder).</param>
+/// <param name="Dismiss">CSS selectors of the site's pop-up buttons to click before reading each page.</param>
 /// <param name="VerifyToken">
 /// The crawler must find <c>pinmeld-site-map: {token}</c> in the site's <c>/.well-known/pinmeld.txt</c> before it crawls;
 /// null for hosted sites.
 /// </param>
 public sealed record CrawlerJobResponse(
     Guid RunId, Guid DocId, string StartUrl, int MaxPages, string? Scope, IReadOnlyList<SiteMapRouteRule> Rules, string? VerifyToken, CrawlerLogin? Login,
-    IReadOnlyList<CrawlerCookie> Cookies, bool Screenshots = false, IReadOnlyList<string>? Hide = null);
+    IReadOnlyList<CrawlerCookie> Cookies, bool Screenshots = false, IReadOnlyList<string>? Hide = null,
+    IReadOnlyList<string>? Dismiss = null);
 
 /// <param name="Stop">Someone asked the run to stop: finish it as stopped.</param>
 public sealed record CrawlerPagesResponse(bool Stop);
@@ -162,6 +164,7 @@ internal static partial class SiteMapServerEndpoints
         crawler.MapPost("/runs/{runId:guid}/finish", CrawlerFinishAsync).Produces(StatusCodes.Status204NoContent)
             .WithSummary("The crawler finishes the run");
         SiteMapScreenshots.Map(maps, crawler);
+        SiteMapPopups.Map(maps);
         return app;
     }
 
@@ -526,7 +529,7 @@ internal static partial class SiteMapServerEndpoints
             : [];
         return new CrawlerJobResponse(run.Id, run.DocId, run.StartUrl, run.MaxPages, hosted?.Folder,
             SiteMapEndpoints.Read<SiteMapRouteRule>(map.RouteRules), hosted is null && !devSite ? map.VerifyToken : null, hosted is null ? login : null, cookies,
-            run.Screenshots, SiteMapEndpoints.Read<string>(map.ScreenshotHide));
+            run.Screenshots, SiteMapEndpoints.Read<string>(map.ScreenshotHide), SiteMapEndpoints.Read<string>(map.DismissSelectors));
     }
 
     internal static async Task<IResult> CrawlerPagesAsync(Guid runId, SiteMapPagesRequest request, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
