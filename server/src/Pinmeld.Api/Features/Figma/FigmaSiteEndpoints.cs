@@ -107,10 +107,12 @@ internal static class FigmaSiteEndpoints
             source.SiteOrigin = origin;
             source.SyncError = null;
 
-            // Figma calls back only to an address it can reach; without one, comments are checked every minute instead.
-            var endpoint = (configuration["Pinmeld:PublicUrl"] is { Length: > 0 } configured ? configured.TrimEnd('/') : origin) + WebhookPath;
-            if (endpoint.StartsWith("https://", StringComparison.Ordinal))
+            // Figma calls back only to the server's configured https address (never one taken from the request, whose Host a
+            // caller chooses, so the webhook's passcode can't be sent elsewhere); without one, comments are checked every
+            // minute instead.
+            if (Uri.TryCreate(configuration["Pinmeld:PublicUrl"], UriKind.Absolute, out var publicUrl) && publicUrl.Scheme == Uri.UriSchemeHttps)
             {
+                var endpoint = publicUrl.GetLeftPart(UriPartial.Authority) + publicUrl.AbsolutePath.TrimEnd('/') + WebhookPath;
                 try
                 {
                     var auth = await figma.RenderAuthAsync(site!.OrganizationId, null, ct);

@@ -23,7 +23,7 @@
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -40,7 +40,13 @@ const IMPROVE_TIMEOUT_MS = Number(process.env.PINMELD_CLAUDE_TIMEOUT_MS) || 100_
 /** A chat answer may need longer thinking than a rewrite; the extension waits a little longer than this. */
 const CHAT_TIMEOUT_MS = Number(process.env.PINMELD_CLAUDE_TIMEOUT_MS) || 170_000;
 /** Claude Code keeps sessions per working folder, so every chat turn runs in the same (empty) one. */
-const CHAT_DIR = process.env.PINMELD_CLAUDE_CHAT_DIR || join(tmpdir(), "pinmeld-claude-chat");
+/**
+ * The chat's folder: in the person's own home, not the shared temporary folder, where another account on the computer
+ * could make it first (and read or change the prompt). Only its owner can open it.
+ */
+const CHAT_DIR = process.env.PINMELD_CLAUDE_CHAT_DIR || join(homedir(), ".pinmeld", "claude-chat");
+const PRIVATE_DIR = { recursive: true, mode: 0o700 };
+const PRIVATE_FILE = { mode: 0o600 };
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Sonnet: suggestions from the page's content need more than a quick rewrite. PINMELD_CLAUDE_MODEL picks another. */
 const MODEL = process.env.PINMELD_CLAUDE_MODEL || "sonnet";
@@ -123,8 +129,8 @@ function run(args, input, timeoutMs, files = {}, keepDir = null, onLine = null) 
     // An empty folder of its own: no project instructions (CLAUDE.md) or settings are picked up. A chat keeps one
     // folder for all its turns (keepDir), as Claude Code finds saved sessions by folder.
     const cwd = keepDir ?? mkdtempSync(join(tmpdir(), "pinmeld-claude-"));
-    if (keepDir) mkdirSync(keepDir, { recursive: true });
-    for (const [name, content] of Object.entries(files)) writeFileSync(join(cwd, name), content);
+    if (keepDir) mkdirSync(keepDir, PRIVATE_DIR);
+    for (const [name, content] of Object.entries(files)) writeFileSync(join(cwd, name), content, PRIVATE_FILE);
     const child = spawnClaude(
       args.map((a) => (a in files ? join(cwd, a) : a)),
       cwd,
@@ -705,8 +711,8 @@ async function handleOpen(request, provider, send) {
 
 /** The chat's system prompt, as a file in the chat folder (see run: no prompt on the command line, for Windows). */
 function writeChatPrompt() {
-  mkdirSync(CHAT_DIR, { recursive: true });
-  writeFileSync(join(CHAT_DIR, "chat-system-prompt.txt"), CHAT_SYSTEM_PROMPT);
+  mkdirSync(CHAT_DIR, PRIVATE_DIR);
+  writeFileSync(join(CHAT_DIR, "chat-system-prompt.txt"), CHAT_SYSTEM_PROMPT, PRIVATE_FILE);
 }
 
 async function main() {

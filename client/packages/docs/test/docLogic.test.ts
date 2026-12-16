@@ -237,3 +237,27 @@ describe("{{ }} in [[links]]", () => {
     expect(render("![[countdown:{{ nope }}]]")).not.toContain("doc-countdown");
   });
 });
+
+describe("long or broken input", () => {
+  /** Ran in quadratic time before: each would take seconds at this length. */
+  const fast = (run: () => unknown) => {
+    const started = performance.now();
+    run();
+    expect(performance.now() - started).toBeLessThan(500);
+  };
+
+  it("reads lines of unclosed tags, spaces and header keys in one pass", () => {
+    fast(() => applyLogic(`${"{{{{a".repeat(20_000)}\n${"{%a".repeat(20_000)}`));
+    fast(() => applyLogic(`{% for x in a${" ".repeat(50_000)}!%}\n{% endfor %}`));
+    fast(() => applyLogic(`{% for x in list${" ".repeat(50_000)}limit:%}\n{% endfor %}`));
+    fast(() => parseHeader(`---\nA:${"\t".repeat(50_000)}x\n---`));
+  });
+
+  it("still reads loops' options and header keys", () => {
+    expect(parseHeader("---\nname :   Ana  \n---")?.vars).toEqual({ name: "Ana" });
+    const spaced = "{% for n in   [1,2,3,4,5]   offset: 1    limit: 2   reversed   %}\n{{ n }}\n{% endfor %}";
+    const tight = "{% for n in [1,2,3,4,5] offset: 1 limit: 2 reversed %}\n{{ n }}\n{% endfor %}";
+    expect(shown(spaced)).toEqual(["3", "2"]);
+    expect(shown(tight)).toEqual(["3", "2"]);
+  });
+});
