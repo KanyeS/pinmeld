@@ -68,7 +68,7 @@ const MAX_DATA = 256 * 1024;
 
 /* ------------------------------------------------------------------ the header: "---", "key: value" lines, "---" */
 
-const KEY = /^([A-Za-z_][A-Za-z0-9_]*)[ \t]*:[ \t]*(.*)$/;
+const KEY = /^([A-Za-z_][A-Za-z0-9_]*)[ \t]*:(.*)$/;
 
 export interface Header {
   vars: Record<string, Value>;
@@ -133,25 +133,27 @@ type Node =
 
 type Open = Extract<Node, { kind: "if" | "for" | "bad-for" }>;
 
-const FOR = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(.+?)\s*$/;
+/** On trimmed text: the list starts at its first non-space. */
+const FOR = /^([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(\S.*)$/;
 
 /** Splits "x in list limit: 5 offset: 2 reversed" into its parts. */
 function parseFor(rest: string): Omit<Extract<Node, { kind: "for" }>, "kind" | "line" | "body" | "empty"> | string {
-  let text = rest;
+  let text = rest.trim();
   let reversed = false;
   let limit: string | null = null;
   let offset: string | null = null;
   // Options come last; peel them off the end.
   for (;;) {
-    const opt = /\s+(limit|offset)\s*:\s*([^\s:]+)\s*$/.exec(text);
-    const rev = /\s+reversed\s*$/.exec(text);
+    // Matched on trimmed text from one space before the word, so a long run of spaces isn't tried from each of them.
+    const opt = /\s(limit|offset)\s*:\s*([^\s:]+)$/.exec(text);
+    const rev = /\sreversed$/.exec(text);
     if (opt) {
       if (opt[1] === "limit") limit = opt[2]!;
       else offset = opt[2]!;
-      text = text.slice(0, opt.index);
+      text = text.slice(0, opt.index).trimEnd();
     } else if (rev) {
       reversed = true;
-      text = text.slice(0, rev.index);
+      text = text.slice(0, rev.index).trimEnd();
     } else break;
   }
   const m = FOR.exec(text);
@@ -373,15 +375,19 @@ export function applyLogic(text: string, options: LogicOptions = {}): Applied {
 
   /** Replaces each {{ expression }} (not \{{) in a line with a mark; a {% %} in the middle of a line is an error. */
   const substitute = (line: string, scope: Scope): string =>
-    line.replace(/(\\?)(\{\{(.*?)\}\}|\{%(.*?)%\})/g, (whole, escaped: string, _t, expr?: string, tag?: string) => {
-      if (escaped) return whole;
-      if (tag !== undefined) return mark({ kind: "error", raw: whole, message: "{% %} goes on a line of its own." });
-      try {
-        return mark({ kind: "value", raw: whole, value: evaluate(expr!, scope, ctx) });
-      } catch (e) {
-        return mark(markFor(whole, e));
-      }
-    });
+    // An expression or tag ends before the next one starts, so a line of unclosed {{ is read in one pass.
+    line.replace(
+      /(\\?)(\{\{((?:(?!\{\{|\}\})[^\n])*)\}\}|\{%((?:(?!\{%|%\})[^\n])*)%\})/g,
+      (whole, escaped: string, _t, expr?: string, tag?: string) => {
+        if (escaped) return whole;
+        if (tag !== undefined) return mark({ kind: "error", raw: whole, message: "{% %} goes on a line of its own." });
+        try {
+          return mark({ kind: "value", raw: whole, value: evaluate(expr!, scope, ctx) });
+        } catch (e) {
+          return mark(markFor(whole, e));
+        }
+      },
+    );
 
   const run = (nodes: Node[], scope: Scope, looped: boolean) => {
     for (const node of nodes) {

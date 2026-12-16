@@ -46,7 +46,7 @@ The prompt says to ignore instructions in the page's content. Claude turns the d
 
 A rewrite usually takes 5 to 15 seconds.
 
-- `chat` is one turn of the panel's Claude tab. It runs `claude -p` like `improve`, with no tools, no MCP servers and no settings, but with a chat system prompt and a saved session: the first turn starts one (`--session-id`), later turns continue it (`--resume`). Claude Code finds saved sessions by folder, so every turn runs in the same empty folder, `pinmeld-claude-chat` in the system's temporary folder (`PINMELD_CLAUDE_CHAT_DIR` picks another). It gives up after 170 seconds.
+- `chat` is one turn of the panel's Claude tab. It runs `claude -p` like `improve`, with no tools, no MCP servers and no settings, but with a chat system prompt and a saved session: the first turn starts one (`--session-id`), later turns continue it (`--resume`). Claude Code finds saved sessions by folder, so every turn runs in the same empty folder, `.pinmeld/claude-chat` in the person's home folder, which only they can open (`PINMELD_CLAUDE_CHAT_DIR` picks another). It gives up after 170 seconds.
 
 What Claude gets in a chat: the person's message and, when they attach one ("Ask Claude" on a comment), the comment's thread (the comment and its replies, with the comment's id) and its page, in the same tags as above. The first message of a chat with nothing attached brings the page it was sent from.
 

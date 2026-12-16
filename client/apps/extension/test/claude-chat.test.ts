@@ -36,6 +36,15 @@ describe("parseAnswer", () => {
     ]);
   });
 
+  it("reads an answer full of unclosed action tags quickly, leaving them as text", () => {
+    const answer = '<pinmeld-action kind="reply" comment="">a'.repeat(20_000);
+    const started = performance.now();
+    const { text, actions } = parseAnswer(answer, [""]);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(actions).toEqual([]);
+    expect(text).toBe(answer);
+  });
+
   it("drops empty replies and keeps at most three", () => {
     const many = Array.from(
       { length: 5 },

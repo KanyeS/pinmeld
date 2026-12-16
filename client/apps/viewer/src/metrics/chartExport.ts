@@ -3,7 +3,8 @@ import { formatTime, formatValue, type QueryResult, toPlot } from "./chartModel"
 /** The most rows an exported chart's table has: enough to see the shape, few enough to read. */
 export const EXPORT_ROWS = 12;
 
-const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
+/** Text for a Markdown table's cell: backslashes and pipes escaped (backslashes first), on one line. */
+const cell = (text: string) => text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 /**
  * A chart as Markdown for exports, which every format and tool reads: its name and what it covers, then a short table

@@ -143,7 +143,9 @@ export function attachedThreads(chat: ClaudeChat): ChatAttachment[] {
   return all.filter((a, i) => all.findIndex((b) => b.commentId === a.commentId) === i);
 }
 
-const ACTION = /<pinmeld-action\s+kind="(reply|resolve)"\s+comment="([^"]*)"\s*>([\s\S]*?)<\/pinmeld-action>/g;
+// The body stops at the next tag (opening or closing), so an answer full of unclosed tags is still read in one pass.
+const ACTION =
+  /<pinmeld-action\s+kind="(reply|resolve)"\s+comment="([^"]*)"\s*>((?:(?!<\/?pinmeld-action)[\s\S])*)<\/pinmeld-action>/g;
 
 /**
  * Claude's answer as shown: its text without the proposed actions, and the actions, kept only for threads attached
