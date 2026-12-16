@@ -1,3 +1,4 @@
+import { dataUrlPicture } from "@pinmeld/docs/pictures";
 import type { ReactFlowInstance } from "@xyflow/react";
 import { type RefObject, useEffect, useRef } from "react";
 import type * as Y from "yjs";
@@ -98,12 +99,11 @@ export function useBoardShortcuts(options: ShortcutOptions): RefObject<Pt | null
       const left = Math.min(...cards.map((c) => Number(c.fields.x) || 0), ...images.map((i) => i.x));
       const top = Math.min(...cards.map((c) => Number(c.fields.y) || 0), ...images.map((i) => i.y));
       for (const image of images) {
-        // Only pictures carried in the clipboard itself: a drawing pasted from anywhere mustn't make this page fetch
-        // an address it names (Pinmeld's own API among them).
-        if (!/^data:image\/[\w.+-]+;base64,/.test(image.dataURL)) continue;
-        void fetch(image.dataURL)
-          .then((r) => r.blob())
-          .then((blob) => uploadImage(latest.current.boardId, blob))
+        // Only pictures carried in the clipboard itself, decoded here: a drawing pasted from anywhere mustn't make this
+        // page fetch an address it names (Pinmeld's own API among them).
+        const blob = dataUrlPicture(image.dataURL);
+        if (!blob) continue;
+        void uploadImage(latest.current.boardId, blob)
           .then((mediaId) =>
             addCard(
               doc,
