@@ -1,15 +1,19 @@
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
+import { homedir, tmpdir } from "node:os";
+import { dirname, extname, isAbsolute, join } from "node:path";
+import { type Browser, type BrowserContext, chromium, type Disposable, type Page } from "playwright-core";
+import { type Caption, captionHtml, webVtt } from "./captions";
+import { knownOrigins, type OriginState, type StorageState, snapshot } from "./logins";
 import { CLICKS_FLAG } from "./page/clicks";
+import { type SignInStatus, SignInWindow } from "./signin";
 
 /**
  * The browser Claude reviews pages in: Playwright's Chromium, one tab. Keeps the page's recent console errors and
- * failed requests for comments' details, and records the tab on request (a new browser context with video on, carrying
- * the cookies and storage over, so the page stays signed in; clicks show as rings in the video).
+ * failed requests for comments' details, and records the tab on request (Playwright's screencast of the open page, so
+ * nothing reloads; clicks show as rings in the video, and captions and chapters can be drawn into it).
  * Sign-ins to the sites being reviewed (cookies and local storage) are kept in a file only the person can read, so
  * they sign in once, in a window of its own (signInToSite), and later sessions start signed in.
  */
@@ -52,6 +56,8 @@ export interface Recording {
   poster: Buffer | null;
   width: number;
   height: number;
+  /** Captions and chapters added while recording. */
+  captions: Caption[];
 }
 
 export interface BrowserOptions {
@@ -60,14 +66,27 @@ export interface BrowserOptions {
   headless: boolean;
   /** Where sign-ins to the reviewed sites are kept (Playwright storage state); none kept if null. */
   siteLogins: string | null;
+  /** Starts Chromium; tests start the sign-in window headless. */
+  launch?: (headless: boolean) => Promise<Browser>;
 }
 
-type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+export interface SignInRequest {
+  url: string;
+  /** A page that needs a login, to tell when the person is signed in. */
+  checkUrl?: string;
+  /** Cancelling stops the wait; the window stays open for the person, and keeps saving their sign-in. */
+  signal?: AbortSignal;
+  /** Told what it's waiting for, every few seconds. */
+  progress?: (message: string) => void;
+}
 
-/** Recordings stop by themselves after this long, like the extension's: the server takes about a minute of video. */
+/** Recordings stop by themselves after this long unless asked for longer, like the extension's. */
 export const MAX_RECORDING_MS = 60_000;
+/** The longest recording that can be asked for. */
+export const LONGEST_RECORDING_MS = 10 * 60_000;
 /** How long the sign-in window waits for the person. */
-const SIGN_IN_WINDOW_MS = 10 * 60_000;
+export const SIGN_IN_WINDOW_MS = 10 * 60_000;
+const PROGRESS_MS = 5000;
 /** How to install the Chromium that this playwright-core needs. */
 export const INSTALL_BROWSER = `npx -y playwright-core@${createRequire(import.meta.url)("playwright-core/package.json").version} install chromium`;
 
@@ -75,6 +94,20 @@ const DEFAULT_VIEWPORT = { width: 1280, height: 800 };
 /** Most console and network entries kept (the server keeps 20). */
 const MAX_ENTRIES = 20;
 const MAX_MESSAGE = 500;
+
+interface Recorder {
+  page: Page;
+  started: number;
+  dir: string;
+  path: string;
+  limitMs: number;
+  poster: Buffer | null;
+  timer: NodeJS.Timeout;
+  clicks: Disposable | null;
+  captions: Caption[];
+  /** The caption on screen now, if it stays until the next one. */
+  overlay: Disposable | null;
+}
 
 export class ReviewBrowser {
   readonly #options: BrowserOptions;
@@ -84,12 +117,18 @@ export class ReviewBrowser {
   #viewport = DEFAULT_VIEWPORT;
   #console: LogEntry[] = [];
   #network: NetworkEntry[] = [];
-  #recording: { started: number; dir: string; poster: Buffer | null; timer: NodeJS.Timeout } | null = null;
+  /** Local storage of the sites the review tab has been to, by origin. */
+  #known = new Map<string, OriginState>();
+  #recording: Recorder | null = null;
   #stopping: Promise<Recording> | null = null;
-  /** Set when a recording stopped at the time limit, until someone asks for it. */
-  #autoStopped = false;
-  /** The last recording, until a comment takes it or a new one starts. */
+  /** The time limit a recording stopped at by itself (ms), until someone asks for it; 0 if it didn't. */
+  #autoStopped = 0;
+  /** The last recording, until a comment takes it, it's saved or a new one starts. */
   #finished: Recording | null = null;
+  /** The sign-in window, while it's open. */
+  #signIn: SignInWindow | null = null;
+  /** Whether the review tab has the sign-in window's sign-ins (signed in, or the wait was cancelled). */
+  #handedOver = false;
 
   constructor(options: BrowserOptions) {
     this.#options = options;
@@ -133,80 +172,180 @@ export class ReviewBrowser {
   }
 
   /**
-   * Opens a visible window at `url` for the person to sign in to the site, and waits until they close it. The sign-in
-   * is kept for this and later sessions. Returns the address the window ended on.
+   * Opens a visible window at the address for the person to sign in to the site, and returns as soon as they're
+   * signed in (or close the window, or after 10 minutes). Their sign-in is saved as it changes, kept for later
+   * sessions, and the review tab starts using it at once. Asked again while the window is open, it waits on the same
+   * window. Cancelled, it saves what there is and leaves the window open: the sign-in still reaches the review tab.
    */
-  async signInToSite(url: string): Promise<string> {
-    const address = webAddress(url);
-    if (this.#recording) throw new Error("Stop recording first.");
-    const browser = await launch(false);
-    try {
-      const context = await browser.newContext({
-        viewport: null,
-        ...(await this.#currentState().then((state) => (state ? { storageState: state } : {}))),
-      });
-      const page = await context.newPage();
-      await page.goto(address, { waitUntil: "load" });
-      let last = page.url();
-      page.on("framenavigated", (frame) => {
-        if (frame === page.mainFrame()) last = frame.url();
-      });
-      let state = await context.storageState();
-      const save = async () => {
-        state = await context.storageState().catch(() => state);
-      };
-      const timer = setInterval(() => void save(), 2000);
-      await Promise.race([
-        page.waitForEvent("close", { timeout: 0 }),
-        new Promise((resolve) => browser.once("disconnected", resolve)),
-        new Promise((resolve) => setTimeout(resolve, SIGN_IN_WINDOW_MS)),
-      ]);
-      clearInterval(timer);
-      await save();
-      await this.#switchLogins(state, last);
-      return last;
-    } finally {
-      await browser.close().catch(() => undefined);
+  async signInToSite(request: SignInRequest): Promise<{ status: SignInStatus; url: string }> {
+    const address = webAddress(request.url);
+    const checkUrl = request.checkUrl ? webAddress(request.checkUrl) : undefined;
+    if (this.recording) throw new Error("Stop recording first.");
+    let window = this.#signIn;
+    if (window && !window.isFor(checkUrl ?? address)) {
+      await window.close(true);
+      window = null;
     }
+    if (window) await window.show();
+    else window = await this.#openSignInWindow(address, checkUrl);
+
+    const started = Date.now();
+    const minutes = SIGN_IN_WINDOW_MS / 60_000;
+    const tell = () =>
+      request.progress?.(
+        `Waiting for you to sign in in the browser window that opened (${clock(Date.now() - started)} so far; it gives up after ${minutes} minutes). Claude carries on as soon as you're signed in.`,
+      );
+    tell();
+    const ticker = setInterval(tell, PROGRESS_MS);
+    try {
+      const outcome = await Promise.race([window.firstOutcome, cancelled(request.signal)]);
+      if (outcome === "cancelled") {
+        // The person may still be signing in: the window stays, and whatever it has is the review tab's now.
+        this.#handedOver = true;
+        await window.saveNow().catch(() => undefined);
+        throw new Error("Cancelled. The sign-in window stays open; once the person signs in there, it's kept.");
+      }
+      // A window asked again may have moved on since it saw the sign-in: read it afresh while it's open.
+      const state = outcome.status === "signed-in" ? await window.saveNow().catch(() => outcome.state) : outcome.state;
+      this.#handedOver = true;
+      await this.#switchLogins(state, outcome.url);
+      return { status: outcome.status, url: outcome.url };
+    } finally {
+      clearInterval(ticker);
+    }
+  }
+
+  async #openSignInWindow(url: string, checkUrl: string | undefined): Promise<SignInWindow> {
+    const browser = await (this.#options.launch ?? launch)(false);
+    this.#handedOver = false;
+    let window: SignInWindow | null = null;
+    const opened = await SignInWindow.open(browser, {
+      url,
+      checkUrl,
+      state: await this.#currentState(),
+      timeoutMs: SIGN_IN_WINDOW_MS,
+      save: async (state) => {
+        // Before the review tab has it, the window's sign-in is the newest there is; after, it's added to the tab's.
+        if (window && this.#signIn === window && this.#handedOver) await this.#adopt(state);
+        else await this.#saveLogins(state);
+      },
+    }).catch(async (error) => {
+      await browser.close().catch(() => undefined);
+      throw error;
+    });
+    window = opened;
+    this.#signIn = opened;
+    void opened.finished.finally(() => {
+      if (this.#signIn === opened) this.#signIn = null;
+    });
+    return opened;
+  }
+
+  /** Adds sign-ins to the review tab without reloading it, and keeps the result. */
+  async #adopt(state: StorageState): Promise<void> {
+    for (const origin of state.origins) this.#known.set(origin.origin, origin);
+    if (!this.#context) {
+      await this.#saveLogins(state);
+      return;
+    }
+    await this.#context.addCookies(state.cookies).catch(() => undefined);
+    await this.#saveLogins();
   }
 
   /** Forgets every sign-in to reviewed sites, here and on disk. */
   async forgetLogins(): Promise<void> {
+    if (this.recording) throw new Error("Stop recording first.");
+    await this.#signIn?.close(false);
+    this.#signIn = null;
+    this.#known = new Map();
     if (this.#options.siteLogins) await rm(this.#options.siteLogins, { force: true });
     await this.#switchLogins(null, this.#page?.url() ?? null);
   }
 
-  /** Starts recording the tab, from the page that's open now (reloaded in a recording context). */
-  async startRecording(): Promise<void> {
-    if (this.#recording) throw new Error("Already recording: use stop_recording first.");
+  /**
+   * Starts recording the open page as it is (no reload: what's open, typed or scrolled stays). It stops by itself
+   * after `maxSeconds` (60 by default, 600 at most).
+   */
+  async startRecording(options: { maxSeconds?: number } = {}): Promise<void> {
+    if (this.recording) throw new Error("Already recording: use stop_recording first.");
     const page = this.page();
-    const url = page.url();
-    const state = await this.#context?.storageState();
+    const limitMs = recordingLimit(options.maxSeconds);
     await this.discardRecording();
     const dir = await mkdtemp(join(tmpdir(), "pinmeld-review-"));
-    await this.#context?.close();
-    const recorded = await this.#newContext({ dir, state });
+    const path = join(dir, "page.webm");
+    try {
+      await page.screencast.start({ path, size: this.#viewport });
+    } catch (error) {
+      await rm(dir, { recursive: true, force: true });
+      throw error;
+    }
     const timer = setTimeout(() => {
-      this.#autoStopped = true;
+      this.#autoStopped = limitMs;
       void this.stopRecording().catch(() => undefined);
-    }, MAX_RECORDING_MS);
+    }, limitMs);
     timer.unref();
-    this.#recording = { started: Date.now(), dir, poster: null, timer };
-    this.#autoStopped = false;
-    await recorded.goto(url, { waitUntil: "load" });
-    this.#recording.poster = await recorded.screenshot({ type: "jpeg", quality: 70 }).catch(() => null);
+    const recorder: Recorder = {
+      page,
+      started: Date.now(),
+      dir,
+      path,
+      limitMs,
+      poster: null,
+      timer,
+      clicks: null,
+      captions: [],
+      overlay: null,
+    };
+    this.#recording = recorder;
+    this.#autoStopped = 0;
+    // Clicks show as rings: in pages loaded from now on, and in the one open now.
+    recorder.clicks = await page.context().addInitScript(`globalThis[${JSON.stringify(CLICKS_FLAG)}] = true;`);
+    await setFlag(page, CLICKS_FLAG, true);
+    recorder.poster = await page.screenshot({ type: "jpeg", quality: 70 }).catch(() => null);
   }
 
-  /** Whether the last recording stopped by itself at the time limit (asked once). */
-  takeAutoStopped(): boolean {
+  /**
+   * Draws a caption into the recording (a bar along the bottom, until the next caption, or for `seconds`), or a
+   * chapter title (centred, for `seconds`, 2 by default). Both are kept with their times, for a captions file.
+   */
+  async caption(text: string, options: { chapter?: boolean; seconds?: number } = {}): Promise<number> {
+    const recorder = this.#recording;
+    if (!recorder || this.#stopping)
+      throw new Error("Not recording: captions go in a recording (start_recording first).");
+    const words = text.trim();
+    if (!words) throw new Error("Write the caption's text.");
+    const at = (Date.now() - recorder.started) / 1000;
+    const seconds = options.seconds && options.seconds > 0 ? Math.min(options.seconds, 60) : undefined;
+    const screencast = recorder.page.screencast;
+    if (options.chapter) {
+      const shown = seconds ?? 2;
+      await screencast.showChapter(words, { duration: shown * 1000 });
+      recorder.captions.push({ at, text: words, chapter: true, until: at + shown });
+      return at;
+    }
+    // A new caption replaces the one on screen.
+    await recorder.overlay?.dispose().catch(() => undefined);
+    recorder.overlay = null;
+    for (const c of recorder.captions) if (!c.chapter && (c.until === undefined || c.until > at)) c.until = at;
+    const overlay = await screencast.showOverlay(
+      captionHtml(words),
+      seconds ? { duration: seconds * 1000 } : undefined,
+    );
+    if (!seconds) recorder.overlay = overlay;
+    recorder.captions.push({ at, text: words, chapter: false, ...(seconds ? { until: at + seconds } : {}) });
+    return at;
+  }
+
+  /** The time limit (ms) the last recording stopped by itself at, or 0 if it didn't (asked once). */
+  takeAutoStopped(): number {
     const stopped = this.#autoStopped;
-    this.#autoStopped = false;
+    this.#autoStopped = 0;
     return stopped;
   }
 
   /**
-   * Stops recording; the video waits for the next comment. The page carries on, no longer recorded. Closing the
-   * recording takes a moment (the video is written then): a second call meanwhile waits for the same one.
+   * Stops recording; the video waits for the next comment, or to be saved. The page carries on as it is. Writing the
+   * video takes a moment: a second call meanwhile waits for the same one.
    */
   stopRecording(): Promise<Recording> {
     if (this.#stopping) return this.#stopping;
@@ -218,26 +357,30 @@ export class ReviewBrowser {
   }
 
   async #stop(): Promise<Recording> {
-    const recording = this.#recording;
-    if (!recording || !this.#page || !this.#context) throw new Error("Not recording: use start_recording first.");
-    clearTimeout(recording.timer);
-    const seconds = Math.round((Date.now() - recording.started) / 1000);
-    const page = this.#page;
-    const url = page.url();
-    const state = await this.#context.storageState();
-    const video = page.video();
-    await this.#context.close();
-    this.#recording = null;
-    if (!video) throw new Error("The browser didn't record a video.");
+    const recorder = this.#recording;
+    if (!recorder) throw new Error("Not recording: use start_recording first.");
+    clearTimeout(recorder.timer);
+    const seconds = Math.round((Date.now() - recorder.started) / 1000);
+    try {
+      await recorder.overlay?.dispose().catch(() => undefined);
+      await recorder.clicks?.dispose().catch(() => undefined);
+      await setFlag(recorder.page, CLICKS_FLAG, false);
+      await recorder.page.screencast.stop();
+    } finally {
+      this.#recording = null;
+    }
+    if ((await fileSize(recorder.path).catch(() => 0)) === 0) {
+      await rm(recorder.dir, { recursive: true, force: true });
+      throw new Error("The browser didn't record a video.");
+    }
+    for (const c of recorder.captions) if (c.until === undefined || c.until > seconds) c.until = seconds;
     this.#finished = {
-      path: await compressRecording(await video.path()),
+      path: await compressRecording(recorder.path),
       seconds,
-      poster: recording.poster,
+      poster: recorder.poster,
       ...this.#viewport,
+      captions: recorder.captions,
     };
-    await this.#saveLogins(state);
-    const next = await this.#newContext({ state });
-    await next.goto(url, { waitUntil: "load" }).catch(() => undefined);
     return this.#finished;
   }
 
@@ -256,35 +399,46 @@ export class ReviewBrowser {
   async close(): Promise<void> {
     if (this.#recording) await this.stopRecording().catch(() => undefined);
     await this.discardRecording();
-    await this.#saveLogins().catch(() => undefined);
+    // The sign-in window's state is saved as it closes; the review tab's after, unless the window's is newer.
+    const window = this.#signIn;
+    await window?.close(true);
+    if (!window || this.#handedOver) await this.#saveLogins().catch(() => undefined);
+    this.#signIn = null;
     await this.#browser?.close();
     this.#browser = null;
     this.#context = null;
     this.#page = null;
   }
 
-  async #newContext(o: { dir?: string; state?: StorageState | null }): Promise<Page> {
-    this.#browser ??= await launch(this.#options.headless);
+  async #newContext(o: { state?: StorageState | null }): Promise<Page> {
+    this.#browser ??= await (this.#options.launch ?? launch)(this.#options.headless);
     this.#context = await this.#browser.newContext({
       viewport: this.#viewport,
       ...(o.state ? { storageState: o.state } : {}),
-      ...(o.dir ? { recordVideo: { dir: o.dir, size: this.#viewport } } : {}),
     });
-    // In recordings, clicks show as rings, so people watching see what was pressed.
-    if (o.dir) await this.#context.addInitScript(`globalThis[${JSON.stringify(CLICKS_FLAG)}] = true;`);
+    this.#known = knownOrigins(o.state ?? null);
     await this.#context.addInitScript({ path: this.#options.pageScript });
     this.#page = await this.#context.newPage();
     this.#watch(this.#page);
     return this.#page;
   }
 
-  /** The open page's cookies and storage, else the saved sign-ins. */
+  /** The review tab's cookies and storage, else the saved sign-ins. */
   async #currentState(): Promise<StorageState | null> {
-    return (await this.#context?.storageState().catch(() => null)) ?? (await this.#savedLogins());
+    const context = this.#context;
+    if (context) {
+      const state = await snapshot(context, this.#known).catch(() => null);
+      if (state) return state;
+    }
+    return this.#savedLogins();
   }
 
-  /** Starts the main tab afresh with these sign-ins (null for none), back at `url`. */
+  /** Starts the review tab afresh with these sign-ins (null for none), back at `url`. Kept as they are while recording. */
   async #switchLogins(state: StorageState | null, url: string | null): Promise<void> {
+    if (this.recording && state) {
+      await this.#adopt(state);
+      return;
+    }
     await this.#saveLogins(state);
     if (!this.#page) return;
     await this.#context?.close();
@@ -301,12 +455,20 @@ export class ReviewBrowser {
     }
   }
 
-  /** Keeps the sign-ins: `state`, or the open page's if not given; null forgets them. Only the person can read the file. */
+  /**
+   * Keeps the sign-ins: `state`, or the review tab's if not given; null forgets them. Only the person can read the
+   * file. While a sign-in window hasn't handed its sign-in over yet, the review tab's (older) one isn't written over it.
+   */
   async #saveLogins(state?: StorageState | null): Promise<void> {
     const file = this.#options.siteLogins;
     if (!file) return;
-    const current = state === undefined ? await this.#context?.storageState().catch(() => undefined) : state;
-    if (current === undefined) return;
+    let current = state;
+    if (current === undefined) {
+      if (this.#signIn && !this.#handedOver) return;
+      if (!this.#context) return;
+      current = await snapshot(this.#context, this.#known).catch(() => undefined);
+      if (current === undefined) return;
+    }
     if (current === null) {
       await rm(file, { force: true });
       return;
@@ -357,14 +519,58 @@ export class ReviewBrowser {
   }
 }
 
+/** The time limit asked for, in ms: 60 seconds by default, between 5 seconds and 10 minutes. */
+export function recordingLimit(maxSeconds?: number): number {
+  if (!maxSeconds || !Number.isFinite(maxSeconds)) return MAX_RECORDING_MS;
+  return Math.round(Math.min(LONGEST_RECORDING_MS, Math.max(5_000, maxSeconds * 1000)));
+}
+
+/**
+ * Where to save a recording on this computer: an absolute path (or ~/…), ending .webm (added if it has no extension).
+ * Refuses to write over a file that's there.
+ */
+export async function savePath(to: string): Promise<string> {
+  const given = to.trim();
+  const expanded = given === "~" || given.startsWith("~/") ? join(homedir(), given.slice(1)) : given;
+  if (!isAbsolute(expanded))
+    throw new Error(`Give save_to as a full path, such as ${join(homedir(), "Videos", "walkthrough.webm")}.`);
+  const ext = extname(expanded).toLowerCase();
+  if (ext && ext !== ".webm") throw new Error("The video is WebM: give save_to a name ending .webm.");
+  const path = ext ? expanded : `${expanded}.webm`;
+  if (
+    await fileSize(path).then(
+      () => true,
+      () => false,
+    )
+  )
+    throw new Error(`${path} is already there: pick another name.`);
+  return path;
+}
+
+/** Copies the recording to `to` (see savePath), with its captions beside it as WebVTT (.vtt), if it has any. */
+export async function saveRecording(
+  recording: Recording,
+  to: string,
+): Promise<{ video: string; captions: string | null }> {
+  const video = await savePath(to);
+  await mkdir(dirname(video), { recursive: true });
+  await copyFile(recording.path, video, constants.COPYFILE_EXCL);
+  if (recording.captions.length === 0) return { video, captions: null };
+  const captions = video.replace(/\.webm$/i, ".vtt");
+  await writeFile(captions, webVtt(recording.captions), { flag: "wx" }).catch(async () => {
+    throw new Error(`Saved the video to ${video}, but not its captions: ${captions} is already there.`);
+  });
+  return { video, captions };
+}
+
 export async function deleteRecording(recording: Recording): Promise<void> {
   await rm(join(recording.path, ".."), { recursive: true, force: true }).catch(() => undefined);
 }
 
 /**
- * Playwright writes its video at about 3 Mbps and 25 frames a second, and can't be told otherwise. If ffmpeg is installed
- * (on PATH, or PINMELD_FFMPEG), the video is re-encoded as the extension records: VP9 at 15 frames a second, at most 1080
- * pixels tall, constant quality. A page that mostly sits still comes out about a tenth of the size, text still sharp. The
+ * Playwright writes its video at a high bitrate and can't be told otherwise. If ffmpeg is installed (on PATH, or
+ * PINMELD_FFMPEG), the video is re-encoded as the extension records: VP9 at 15 frames a second, at most 1080 pixels
+ * tall, constant quality. A page that mostly sits still comes out about a tenth of the size, text still sharp. The
  * smaller file is kept; without ffmpeg, or if it fails, the original is. Returns the path of the video to use.
  */
 export async function compressRecording(
@@ -390,7 +596,7 @@ export async function compressRecording(
   );
   try {
     await new Promise<void>((resolve, reject) =>
-      execFile(ffmpeg, args, { timeout: 120_000 }, (error) => (error ? reject(error) : resolve())),
+      execFile(ffmpeg, args, { timeout: 300_000 }, (error) => (error ? reject(error) : resolve())),
     );
     if ((await fileSize(out)) >= (await fileSize(path))) throw new Error("not smaller");
     await rename(out, path);
@@ -402,6 +608,34 @@ export async function compressRecording(
 
 export async function fileSize(path: string): Promise<number> {
   return (await stat(path)).size;
+}
+
+/** Sets a flag the page script reads, in each frame of the page as it is now. */
+async function setFlag(page: Page, flag: string, value: boolean): Promise<void> {
+  for (const frame of page.frames())
+    await frame
+      .evaluate(
+        ({ name, on }) => {
+          (globalThis as Record<string, unknown>)[name] = on;
+        },
+        { name: flag, on: value },
+      )
+      .catch(() => undefined);
+}
+
+/** Resolves "cancelled" when the signal fires; never otherwise. */
+function cancelled(signal?: AbortSignal): Promise<"cancelled"> {
+  return new Promise((resolve) => {
+    if (!signal) return;
+    if (signal.aborted) resolve("cancelled");
+    else signal.addEventListener("abort", () => resolve("cancelled"), { once: true });
+  });
+}
+
+/** 75000 → "1:15". */
+export function clock(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
 /** Starts Playwright's Chromium, or says how to install it. */

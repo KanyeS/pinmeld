@@ -16,6 +16,7 @@ const browser = {
   },
 } as unknown as ReviewBrowser;
 const tools = reviewTools(api, browser);
+const context = { signal: new AbortController().signal, progress: () => undefined };
 const tool = (name: string) => {
   const found = tools.find((t) => t.name === name);
   if (!found) throw new Error(`no ${name}`);
@@ -36,6 +37,7 @@ describe("review tools", () => {
       "sign_in_to_site",
       "forget_site_logins",
       "start_recording",
+      "caption",
       "stop_recording",
       "comment",
       "close_browser",
@@ -45,12 +47,12 @@ describe("review tools", () => {
   });
 
   it("lists projects with whether the person can comment", async () => {
-    expect(await tool("list_projects").run({})).toEqual([
+    expect(await tool("list_projects").run({}, context)).toEqual([
       { type: "text", text: "Web app (Acme), Commenter: p1\nDocs (Acme), Viewer, can't comment: p2" },
     ]);
   });
 
   it("asks for a page first", async () => {
-    await expect(tool("click").run({ selector: "text=Save" })).rejects.toThrow("use open_page first");
+    await expect(tool("click").run({ selector: "text=Save" }, context)).rejects.toThrow("use open_page first");
   });
 });

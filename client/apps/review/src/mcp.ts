@@ -9,6 +9,14 @@ import { createInterface } from "node:readline";
 
 export type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
+/** What a tool is given besides its arguments. */
+export interface ToolContext {
+  /** Fires when the client cancels the call (the person interrupted it): stop, keeping what matters. */
+  signal: AbortSignal;
+  /** Tells the client how a long call is going (MCP progress notifications, when the client asked for them). */
+  progress(message: string): void;
+}
+
 export interface Tool {
   name: string;
   description: string;
@@ -16,7 +24,7 @@ export interface Tool {
   inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
   /** Read-only tools only look; the others change something (in the browser or on the Pinmeld server). */
   readOnly?: boolean;
-  run(args: Record<string, unknown>): Promise<Content[]>;
+  run(args: Record<string, unknown>, context: ToolContext): Promise<Content[]>;
 }
 
 interface Message {
@@ -37,6 +45,8 @@ export class McpServer {
   readonly #tools: Map<string, Tool>;
   readonly #info: { name: string; version: string };
   readonly #instructions: string;
+  /** Calls under way, by request id, to cancel them. */
+  readonly #running = new Map<string | number, AbortController>();
 
   constructor(info: { name: string; version: string }, instructions: string, tools: Tool[]) {
     this.#info = info;
@@ -44,9 +54,20 @@ export class McpServer {
     this.#tools = new Map(tools.map((t) => [t.name, t]));
   }
 
-  /** Answers one message; null for notifications, which get no answer. */
-  async handle(message: Message): Promise<object | null> {
-    if (message.id === undefined || message.id === null) return null;
+  /**
+   * Answers one message; null for notifications, which get no answer, and for calls the client cancelled. `notify`
+   * sends notifications to the client while a call runs (progress).
+   */
+  async handle(message: Message, notify: (notification: object) => void = () => undefined): Promise<object | null> {
+    if (message.id === undefined || message.id === null) {
+      if (message.method === "notifications/cancelled") {
+        const id = message.params?.requestId;
+        if (typeof id === "string" || typeof id === "number")
+          this.#running.get(id)?.abort(new Error(String(message.params?.reason ?? "Cancelled.")));
+      }
+      return null;
+    }
+    const id = message.id;
     const ok = (result: object) => ({ jsonrpc: "2.0", id: message.id, result });
     const fail = (code: number, text: string) => ({ jsonrpc: "2.0", id: message.id, error: { code, message: text } });
     switch (message.method) {
@@ -74,11 +95,29 @@ export class McpServer {
         const tool = this.#tools.get(String(message.params?.name ?? ""));
         if (!tool) return fail(INVALID_PARAMS, `Unknown tool: ${String(message.params?.name)}`);
         const args = (message.params?.arguments ?? {}) as Record<string, unknown>;
+        const token = (message.params?._meta as { progressToken?: unknown } | undefined)?.progressToken;
+        let step = 0;
+        const progress = (text: string) => {
+          if (typeof token !== "string" && typeof token !== "number") return;
+          step++;
+          notify({
+            jsonrpc: "2.0",
+            method: "notifications/progress",
+            params: { progressToken: token, progress: step, message: text },
+          });
+        };
+        const controller = new AbortController();
+        this.#running.set(id, controller);
         try {
-          return ok({ content: await tool.run(args) });
+          const content = await tool.run(args, { signal: controller.signal, progress });
+          return controller.signal.aborted ? null : ok({ content });
         } catch (error) {
+          // The client has given up on a cancelled call: it gets no answer.
+          if (controller.signal.aborted) return null;
           // A tool that fails tells the model why, so it can try something else.
           return ok({ content: [{ type: "text", text: errorText(error) }], isError: true });
+        } finally {
+          this.#running.delete(id);
         }
       }
       default:
@@ -101,7 +140,7 @@ export class McpServer {
         return;
       }
       // Tools can take a while (a page loading, sign-in): keep answering other messages meanwhile.
-      const work = this.handle(message).then((reply) => {
+      const work = this.handle(message, write).then((reply) => {
         if (reply) write(reply);
       });
       pending.add(work);

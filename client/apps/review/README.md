@@ -27,11 +27,13 @@ Recordings come out about ten times smaller when [ffmpeg](https://ffmpeg.org/) i
 
 The review browser keeps sign-ins to the sites it reviews in `~/.config/pinmeld/review-sites.json`, which only you can read. When a page needs a login, Claude uses `sign_in_to_site`:
 
-1. A browser window opens at the site.
-2. You sign in yourself, then close the window.
-3. Claude carries on signed in, in this session and later ones.
+1. A browser window opens at the site, with a bar along the bottom saying what it's for.
+2. You sign in yourself. As soon as you're signed in, Claude carries on, and the bar says you can close the window.
+3. Claude stays signed in, in this session and later ones.
 
 Claude never sees your password.
+
+The window tells you're signed in when a tab has settled back on the site, off any login page, and either the page Claude asked for (`check_url`) now loads in the window's session, or the site has set new cookies. It checks by fetching, without opening tabs. Your sign-in is saved as it changes, so it isn't lost if you interrupt Claude while the window is open: the window stays, and whatever you do there still reaches Claude. If Claude asks again while it's open, it waits on the same window.
 
 - **To forget the sign-ins:** ask Claude to forget them (`forget_site_logins`), or delete the file.
 - **To keep none at all:** set `PINMELD_REVIEW_LOGINS=none` in the environment Claude Code starts in.
@@ -51,17 +53,18 @@ The server knows this app as the built-in client `pinmeld-review`. It signs in t
 
 ## Tools
 
-| Tool                                    | What it does                                                                                                                                                                    |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_projects`                         | Projects you can see, and whether you can comment in them.                                                                                                                      |
-| `open_page`                             | Opens a page (1280×800 by default) and returns a screenshot.                                                                                                                    |
-| `page_outline`                          | The page's accessibility tree as text, for finding elements.                                                                                                                    |
-| `screenshot`                            | The window, or the whole page.                                                                                                                                                  |
-| `click`, `fill`, `press`, `scroll`      | Interact with the page. Selectors are Playwright's: CSS, `text=Save`, `role=button[name="Save"]`.                                                                               |
-| `sign_in_to_site`, `forget_site_logins` | Sign in to the site under review in a window of its own, or forget the kept sign-ins.                                                                                           |
-| `start_recording`, `stop_recording`     | Record the tab. Starting reloads the page and keeps you signed in. Clicks show as rings in the video, and it stops by itself after 60 seconds. The next comment gets the video. |
-| `comment`                               | Comments on an element, with a screenshot, the page's details and the last recording. Use `mark: "pin"` for a pin instead of an outline.                                        |
-| `close_browser`                         | Closes the browser.                                                                                                                                                             |
+| Tool                                    | What it does                                                                                                                                                                                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_projects`                         | Projects you can see, and whether you can comment in them.                                                                                                                                                                                                         |
+| `open_page`                             | Opens a page (1280×800 by default) and returns a screenshot.                                                                                                                                                                                                       |
+| `page_outline`                          | The page's accessibility tree as text, for finding elements.                                                                                                                                                                                                       |
+| `screenshot`                            | The window, or the whole page.                                                                                                                                                                                                                                     |
+| `click`, `fill`, `press`, `scroll`      | Interact with the page. Selectors are Playwright's: CSS, `text=Save`, `role=button[name="Save"]`.                                                                                                                                                                  |
+| `sign_in_to_site`, `forget_site_logins` | Sign in to the site under review in a window of its own, or forget the kept sign-ins. `open_page` says when it lands on a login page.                                                                                                                              |
+| `start_recording`, `stop_recording`     | Record the tab as it is, without reloading it. Clicks show as rings in the video. It stops by itself after 60 seconds, or `max_seconds` (up to 10 minutes). The next comment gets the video, or `stop_recording` saves it to a file (`save_to`) without a comment. |
+| `caption`                               | While recording, draw a caption or a chapter title into the video. A saved video gets them as a `.vtt` file beside it.                                                                                                                                             |
+| `comment`                               | Comments on an element, with a screenshot, the page's details and the last recording. Use `mark: "pin"` for a pin instead of an outline.                                                                                                                           |
+| `close_browser`                         | Closes the browser.                                                                                                                                                                                                                                                |
 
 To reply to, resolve or read comments, use Pinmeld's own MCP server (`/api/mcp`).
 
@@ -70,7 +73,9 @@ To reply to, resolve or read comments, use Pinmeld's own MCP server (`/api/mcp`)
 - [src/main.ts](src/main.ts): the entry point.
 - [src/mcp.ts](src/mcp.ts): the MCP protocol over stdio, kept small instead of using the SDK.
 - [src/auth.ts](src/auth.ts): signing in with OAuth and PKCE through a loopback redirect.
-- [src/browser.ts](src/browser.ts): the Playwright session.
+- [src/browser.ts](src/browser.ts): the Playwright session and recordings.
+- [src/signin.ts](src/signin.ts) and [src/logins.ts](src/logins.ts): the sign-in window, telling login pages apart, and keeping sign-ins without `storageState()` (which opens a tab for each origin no tab is on).
+- [src/captions.ts](src/captions.ts): captions and chapters, and their WebVTT.
 - [src/comment.ts](src/comment.ts): what's sent to the API.
 - [src/page/](src/page/): the script put into every page. It uses `@pinmeld/overlay` to describe elements as the extension does.
 

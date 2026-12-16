@@ -1,14 +1,23 @@
 import type { Api, LiveProject } from "./api";
-import { MAX_RECORDING_MS, type ReviewBrowser } from "./browser";
+import {
+  clock,
+  LONGEST_RECORDING_MS,
+  MAX_RECORDING_MS,
+  type ReviewBrowser,
+  recordingLimit,
+  saveRecording,
+} from "./browser";
+import { chapterList } from "./captions";
 import { postComment } from "./comment";
+import { pageLoginReason } from "./logins";
 import { type Content, image, type Tool, text } from "./mcp";
 
 /** The tools Claude Code sees. Unit-tested: test/tools.test.ts. */
 
 export const INSTRUCTIONS = `Review a web page or feature in a real browser and leave Pinmeld comments on it, as the signed-in person.
 Open the page with open_page, find elements with page_outline, try things with click, fill, press and scroll, and look with screenshot.
-If the site needs a login, sign_in_to_site opens a window for the person to sign in; it's kept for later sessions.
-To show a problem in motion, start_recording before the steps and stop_recording after: the next comment gets the video.
+If the site needs a login (open_page says when it landed on a login page), sign_in_to_site opens a window for the person to sign in themselves; it returns once they're signed in, and the sign-in is kept for later sessions.
+To show a problem in motion, start_recording before the steps and stop_recording after: the next comment gets the video, or stop_recording saves it to a file on this computer (save_to) without any comment. caption adds captions and chapter titles to a recording.
 Leave each finding with comment, on the element it's about: say what's wrong, the steps, expected and actual.
 The first time, Pinmeld asks the person to sign in and allow the helper in their browser.
 For replies, resolving and reading existing comments, use the Pinmeld MCP server's tools.
@@ -51,7 +60,8 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
     },
     {
       name: "open_page",
-      description: "Open a page in the review browser (one tab, its own profile). Returns a screenshot.",
+      description:
+        "Open a page in the review browser (one tab, its own profile). Returns a screenshot, and says if the page it ended on looks like a login page.",
       inputSchema: {
         type: "object",
         properties: {
@@ -64,8 +74,16 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
       run: async (a) => {
         const width = Number(a.width) || 0;
         const height = Number(a.height) || 0;
-        const page = await browser.open(String(a.url), width && height ? { width, height } : undefined);
-        return [text(`${await page.title()}: ${page.url()}`), await shot()];
+        const asked = String(a.url);
+        const page = await browser.open(asked, width && height ? { width, height } : undefined);
+        const lines = [`${await page.title()}: ${page.url()}`];
+        const login = await pageLoginReason(page);
+        if (login) {
+          lines.push(
+            `This looks like a login page (${login}), so the site probably needs a login for ${asked}. To sign in, tell the person a window will open for them to sign in themselves, then use sign_in_to_site with url ${JSON.stringify(asked)} (it goes through the login and back) and check_url ${JSON.stringify(asked)}.`,
+          );
+        }
+        return [text(lines.join("\n")), await shot()];
       },
     },
     {
@@ -135,11 +153,32 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
     {
       name: "sign_in_to_site",
       description:
-        "For sites that need a login: opens a visible browser window at the address for the person to sign in themselves, and waits until they close it (up to 10 minutes). The sign-in is kept for this and later sessions. Tell the person first that a window will open.",
-      inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
-      run: async (a) => {
-        const ended = await browser.signInToSite(String(a.url));
-        return [text(`The window closed on ${ended}. Its sign-in is kept; the review browser uses it now.`)];
+        "For sites that need a login: opens a visible browser window at the address for the person to sign in themselves (you never type credentials). Returns as soon as they're signed in (or close the window, or after 10 minutes); the window then says they can close it. The sign-in is saved as it happens, kept for later sessions, and the review browser uses it at once. Tell the person first that a window will open. Pass the page you want as url (a protected page redirects to the login and back) and as check_url.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "Where the window opens: the page you want, or the site's login page" },
+          check_url: {
+            type: "string",
+            description:
+              "A page that needs a login, such as the one open_page couldn't open: fetched in the window's session (no tabs) to tell when the person is signed in. Not a login or SSO address.",
+          },
+        },
+        required: ["url"],
+      },
+      run: async (a, context) => {
+        const result = await browser.signInToSite({
+          url: String(a.url),
+          checkUrl: a.check_url ? String(a.check_url) : undefined,
+          signal: context.signal,
+          progress: context.progress,
+        });
+        const said = {
+          "signed-in": `Signed in: the window is on ${result.url}. The review browser uses the sign-in now, and it's kept for later sessions.`,
+          closed: `The window was closed on ${result.url}. Its sign-in, if any, is kept and the review browser uses it; open the page to check.`,
+          "timed-out": `The person didn't finish signing in within 10 minutes (the window was on ${result.url}). Anything they did is kept; ask them before trying again.`,
+        }[result.status];
+        return [text(said)];
       },
     },
     {
@@ -153,22 +192,80 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
     },
     {
       name: "start_recording",
-      description: `Start recording the tab (the page reloads, staying signed in; clicks show as rings). Do the steps, then stop_recording; the next comment gets the video. It stops by itself after ${MAX_RECORDING_MS / 1000} seconds.`,
-      inputSchema: { type: "object", properties: {} },
-      run: async () => {
-        await browser.startRecording();
-        return [text(`Recording, for up to ${MAX_RECORDING_MS / 1000} seconds. Do the steps, then stop_recording.`)];
+      description: `Start recording the tab as it is now (nothing reloads: open dialogs, typed text and scroll stay; clicks show as rings). Do the steps, then stop_recording. It stops by itself after max_seconds (${MAX_RECORDING_MS / 1000} by default, up to ${LONGEST_RECORDING_MS / 1000}). Comments take videos up to 40 MB, about a minute or two of a busy page: save longer ones with stop_recording's save_to.`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          max_seconds: {
+            type: "number",
+            description: `Stop by itself after this long (default ${MAX_RECORDING_MS / 1000}, at most ${LONGEST_RECORDING_MS / 1000})`,
+          },
+        },
+      },
+      run: async (a) => {
+        const limit = recordingLimit(Number(a.max_seconds) || undefined);
+        await browser.startRecording({ maxSeconds: limit / 1000 });
+        return [text(`Recording, for up to ${clock(limit)}. Do the steps, then stop_recording.`)];
+      },
+    },
+    {
+      name: "caption",
+      description:
+        "While recording: draw a caption along the bottom of the video (it stays until the next caption, or for seconds), or a chapter title in the middle (chapter: true, for seconds, 2 by default). They're also kept with their times: a video saved with save_to gets them as a .vtt captions file beside it.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          text: { type: "string" },
+          chapter: { type: "boolean", description: "A chapter title rather than a caption" },
+          seconds: { type: "number", description: "How long it shows (at most 60)" },
+        },
+        required: ["text"],
+      },
+      run: async (a) => {
+        const at = await browser.caption(String(a.text ?? ""), {
+          chapter: a.chapter === true,
+          seconds: Number(a.seconds) || undefined,
+        });
+        return [text(`${a.chapter === true ? "Chapter" : "Caption"} at ${clock(at * 1000)}.`)];
       },
     },
     {
       name: "stop_recording",
-      description: "Stop recording. The video is attached to the next comment.",
-      inputSchema: { type: "object", properties: {} },
-      run: async () => {
+      description:
+        "Stop recording. With save_to, the video is saved to that file on this computer (a .webm, with a .vtt of its captions beside it) and isn't attached to any comment, unless keep_for_comment. Without, the next comment gets it.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          save_to: {
+            type: "string",
+            description:
+              "A full path for the video, ending .webm (~/ for the home folder). An existing file is never replaced.",
+          },
+          keep_for_comment: {
+            type: "boolean",
+            description: "Also attach it to the next comment (default: true without save_to, false with it)",
+          },
+        },
+      },
+      run: async (a) => {
         const finished = browser.recording ? await browser.stopRecording() : browser.finishedRecording;
         if (!finished) throw new Error("Not recording: use start_recording first.");
-        const limit = browser.takeAutoStopped() ? `, stopping by itself at the ${MAX_RECORDING_MS / 1000}s limit` : "";
-        return [text(`Recorded ${finished.seconds}s${limit}. The next comment gets it.`)];
+        const limitMs = browser.takeAutoStopped();
+        const limit = limitMs ? `, stopping by itself at the ${clock(limitMs)} limit` : "";
+        const lines = [`Recorded ${clock(finished.seconds * 1000)}${limit}.`];
+        const chapters = chapterList(finished.captions);
+        if (chapters.length > 0) lines.push(`Chapters:\n${chapters.join("\n")}`);
+        const saveTo = typeof a.save_to === "string" && a.save_to.trim() ? a.save_to : null;
+        const keep = typeof a.keep_for_comment === "boolean" ? a.keep_for_comment : !saveTo;
+        if (saveTo) {
+          const saved = await saveRecording(finished, saveTo);
+          lines.push(
+            `Saved the video to ${saved.video}${saved.captions ? `, and its captions to ${saved.captions}` : ""}.`,
+          );
+        }
+        if (keep) lines.push("The next comment gets it.");
+        else await browser.discardRecording();
+        return [text(lines.join("\n"))];
       },
     },
     {

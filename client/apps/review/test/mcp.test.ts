@@ -18,7 +18,19 @@ const broken: Tool = {
     throw new Error("No page is open.");
   },
 };
-const server = new McpServer({ name: "test", version: "1" }, "How to use it.", [echo, broken]);
+let release: () => void = () => undefined;
+const slow: Tool = {
+  name: "slow",
+  description: "Waits, saying so, until cancelled or released",
+  inputSchema: { type: "object", properties: {} },
+  run: (_, { signal, progress }) =>
+    new Promise((resolve, reject) => {
+      progress("Waiting for you to sign in.");
+      release = () => resolve([text("done")]);
+      signal.addEventListener("abort", () => reject(signal.reason));
+    }),
+};
+const server = new McpServer({ name: "test", version: "1" }, "How to use it.", [echo, broken, slow]);
 
 describe("MCP server", () => {
   it("introduces itself in the client's protocol version, with its instructions", async () => {
@@ -56,6 +68,7 @@ describe("MCP server", () => {
     expect(reply.result.tools.map((t) => [t.name, t.annotations.readOnlyHint])).toEqual([
       ["echo", true],
       ["broken", false],
+      ["slow", false],
     ]);
   });
 
@@ -85,6 +98,46 @@ describe("MCP server", () => {
       error: { code: -32601 },
     });
     expect(await server.handle({ jsonrpc: "2.0", method: "notifications/initialized" })).toBeNull();
+  });
+
+  it("sends progress to clients that ask for it", async () => {
+    const sent: object[] = [];
+    const call = server.handle(
+      { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "slow", _meta: { progressToken: "p7" } } },
+      (n) => sent.push(n),
+    );
+    await Promise.resolve();
+    release();
+    expect(await call).toEqual({ jsonrpc: "2.0", id: 7, result: { content: [{ type: "text", text: "done" }] } });
+    expect(sent).toEqual([
+      {
+        jsonrpc: "2.0",
+        method: "notifications/progress",
+        params: { progressToken: "p7", progress: 1, message: "Waiting for you to sign in." },
+      },
+    ]);
+    // Without a token, no progress.
+    const quiet: object[] = [];
+    const again = server.handle({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "slow" } }, (n) =>
+      quiet.push(n),
+    );
+    await Promise.resolve();
+    release();
+    await again;
+    expect(quiet).toEqual([]);
+  });
+
+  it("stops a call the client cancels, and doesn't answer it", async () => {
+    const call = server.handle({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "slow" } });
+    await Promise.resolve();
+    expect(
+      await server.handle({
+        jsonrpc: "2.0",
+        method: "notifications/cancelled",
+        params: { requestId: 9, reason: "User interrupted" },
+      }),
+    ).toBeNull();
+    expect(await call).toBeNull();
   });
 
   it("speaks newline-delimited JSON over a stream", async () => {

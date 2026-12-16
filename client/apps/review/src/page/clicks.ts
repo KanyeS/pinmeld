@@ -1,7 +1,8 @@
 /**
  * In recordings, each click shows as a ring that grows and fades where it happened, so people watching the video see
- * what was pressed (Playwright's video has no pointer). The helper turns it on for recording contexts by setting
- * CLICKS_FLAG before the page loads. Unit-tested: test/clicks.test.ts.
+ * what was pressed (Playwright's video has no pointer). The listener is in every page; it draws only while CLICKS_FLAG
+ * is set, which the helper does while recording (in the open page, and before pages that load meanwhile), so a
+ * recording can start without reloading the page. Unit-tested: test/clicks.test.ts.
  */
 
 export const CLICKS_FLAG = "__pinmeldReviewClicks";
@@ -9,8 +10,17 @@ export const CLICKS_FLAG = "__pinmeldReviewClicks";
 const RING_MS = 700;
 const SIZE = 28;
 
-export function showClicks(doc: Document = document): void {
-  doc.addEventListener("pointerdown", (e) => ring(doc, e.clientX, e.clientY), { capture: true, passive: true });
+export function showClicks(
+  doc: Document = document,
+  on: () => boolean = () => (globalThis as Record<string, unknown>)[CLICKS_FLAG] === true,
+): void {
+  doc.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (on()) ring(doc, e.clientX, e.clientY);
+    },
+    { capture: true, passive: true },
+  );
 }
 
 /** Draws one ring at a point in the window, and removes it once it has faded. */

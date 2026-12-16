@@ -130,7 +130,14 @@ describe("leaving a comment", () => {
     const dir = mkdtempSync(join(tmpdir(), "pinmeld-comment-test-"));
     const path = join(dir, "video.webm");
     writeFileSync(path, "webm");
-    const recording: Recording = { path, seconds: 12, poster: Buffer.from("poster"), width: 1280, height: 800 };
+    const recording: Recording = {
+      path,
+      seconds: 12,
+      poster: Buffer.from("poster"),
+      width: 1280,
+      height: 800,
+      captions: [],
+    };
     const created = await postComment(
       api,
       { page, console: [], network: [], takeRecording: () => recording },
