@@ -355,7 +355,10 @@ export interface Placed {
   parent: string | null;
 }
 
-export type SiteMapLayout = "paths" | "columns";
+export type SiteMapLayout = "paths" | "columns" | "graph";
+
+/** Maps with more routes than this open as a graph (until someone picks a layout): rows of cards get hard to read. */
+export const GRAPH_FROM_ROUTES = 150;
 
 /**
  * Each route's parent on a shortest path from the start: of the routes a click shallower that link to it, the one
@@ -389,6 +392,7 @@ function shortestPathParents(routes: Map<string, Route>): Map<string, string | n
  */
 export function layoutRoutes(routes: Map<string, Route>, layout: SiteMapLayout = "paths"): Placed[] {
   if (layout === "columns") return layoutColumns(routes);
+  if (layout === "graph") return []; // laid out by forces as it's drawn (see SiteMapGraph)
   const parents = shortestPathParents(routes);
   const children = new Map<string, string[]>();
   for (const [route, parent] of parents) {

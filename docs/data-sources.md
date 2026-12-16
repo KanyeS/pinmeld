@@ -301,7 +301,11 @@ tables relate. It's structure only, never the data. Open it with **Schema** on t
   people reading a shared doc from another organisation see what an embed is, not the table.
 
 **On boards.** **Board of the schema** makes a board with a card for each table (up to 1,000) and an arrow for each
-relation; with a table chosen, **Board** makes one of that table and its neighbours. Past 150 tables the app warns
+relation; with a table chosen, **Board** makes one of that table and its neighbours. Up to 40 tables go in columns by
+how many relations apart they are; bigger boards are laid out like the docs graph, with related tables in clusters, since
+one column of hundreds of tables can't be read. On any board, **Graph view** shows the cards as dots with their arrows
+(titles appear as you zoom in), and **Spread out like the graph** moves the cards themselves into clusters, as one step
+to undo. Past 150 tables the app warns
 first: a board that big (and the schema page's diagram) can be slow to open and move around. Table cards show the columns as
 the map last read them, so they keep up as the database changes. Add notes, docs and charts next to them.
 

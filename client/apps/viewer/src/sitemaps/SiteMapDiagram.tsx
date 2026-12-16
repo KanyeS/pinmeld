@@ -19,11 +19,13 @@ import {
 } from "@xyflow/react";
 import { House, ListChecks, Search, X } from "lucide-react";
 import { memo, useEffect, useId, useMemo, useState } from "react";
+import { GraphPane } from "@/components/GraphPane";
 import type { CheckCount } from "./checklists";
 import { SkeletonView } from "./Skeleton";
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
+  GRAPH_FROM_ROUTES,
   HEALTH_COLORS,
   HEALTH_LABELS,
   layoutRoutes,
@@ -78,9 +80,11 @@ function Diagram({
   checks?: Map<string, CheckCount>;
 }) {
   const [allLinks, setAllLinks] = useState(false);
-  const [layout, setLayout] = useState<SiteMapLayout>(() =>
-    localStorage.getItem(LAYOUT_KEY) === "columns" ? "columns" : "paths",
-  );
+  const [layout, setLayout] = useState<SiteMapLayout>(() => {
+    const stored = localStorage.getItem(LAYOUT_KEY);
+    if (stored === "columns" || stored === "paths" || stored === "graph") return stored;
+    return routes.size > GRAPH_FROM_ROUTES ? "graph" : "paths";
+  });
   const chooseLayout = (l: SiteMapLayout) => {
     setLayout(l);
     localStorage.setItem(LAYOUT_KEY, l);
@@ -89,8 +93,14 @@ function Diagram({
   const found = useMemo(() => searchRoutes(routes, query), [routes, query]);
   const foundSet = useMemo(() => (query.trim() ? new Set(found.map((r) => r.route)) : null), [found, query]);
   const placed = useMemo(() => layoutRoutes(routes, layout), [routes, layout]);
+  // On the graph: the route to glide to, asked for again each time (seq).
+  const [graphFocus, setGraphFocus] = useState<{ id: string; seq: number } | null>(null);
   const goTo = (route: string) => {
     onSelect(route);
+    if (layout === "graph") {
+      setGraphFocus((f) => ({ id: route, seq: (f?.seq ?? 0) + 1 }));
+      return;
+    }
     const at = placed.find((p) => p.route === route);
     if (at)
       void flow.setCenter(at.x + CARD_WIDTH / 2, at.y + CARD_HEIGHT / 2, {
@@ -155,6 +165,10 @@ function Diagram({
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when asked to, not whenever the layout changes
   useEffect(() => {
     if (!selected || focusSeq === 0) return;
+    if (layout === "graph") {
+      setGraphFocus((f) => ({ id: selected, seq: (f?.seq ?? 0) + 1 }));
+      return;
+    }
     const at = placed.find((p) => p.route === selected);
     if (at)
       void flow.setCenter(at.x + CARD_WIDTH / 2, at.y + CARD_HEIGHT / 2, {
@@ -162,6 +176,36 @@ function Diagram({
         duration: 400,
       });
   }, [focusSeq]);
+
+  const layoutPicker = (
+    <NativeSelect
+      aria-label="Layout"
+      size="sm"
+      value={layout}
+      onChange={(e) => chooseLayout(e.target.value as SiteMapLayout)}
+      className="w-auto text-xs"
+    >
+      <NativeSelectOption value="paths">Follow paths</NativeSelectOption>
+      <NativeSelectOption value="columns">Columns by clicks</NativeSelectOption>
+      <NativeSelectOption value="graph">Graph</NativeSelectOption>
+    </NativeSelect>
+  );
+  const search = <PageSearch query={query} onQuery={setQuery} found={found} onPick={goTo} />;
+
+  if (layout === "graph") {
+    return (
+      <div className="sitemap-canvas">
+        <SiteMapGraph
+          routes={routes}
+          highlight={foundSet ?? near}
+          focus={graphFocus}
+          onSelect={onSelect}
+          controls={<div className="rounded-md border bg-background/90 px-2 py-1">{layoutPicker}</div>}
+        />
+        <div className="absolute top-3 left-3 w-64">{search}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="sitemap-canvas">
@@ -189,22 +233,13 @@ function Diagram({
           nodeColor={(n) => HEALTH_COLORS[(n.data as CardData).route.health]}
         />
         <Panel position="top-left" className="w-64">
-          <PageSearch query={query} onQuery={setQuery} found={found} onPick={goTo} />
+          {search}
         </Panel>
         <Panel
           position="top-right"
           className="flex items-center gap-2 rounded-md border bg-background/90 px-2 py-1 text-xs"
         >
-          <NativeSelect
-            aria-label="Layout"
-            size="sm"
-            value={layout}
-            onChange={(e) => chooseLayout(e.target.value as SiteMapLayout)}
-            className="w-auto text-xs"
-          >
-            <NativeSelectOption value="paths">Follow paths</NativeSelectOption>
-            <NativeSelectOption value="columns">Columns by clicks</NativeSelectOption>
-          </NativeSelect>
+          {layoutPicker}
           <label className="flex cursor-pointer items-center gap-1.5">
             <Checkbox checked={allLinks} onCheckedChange={(v) => setAllLinks(v === true)} />
             Every link
@@ -219,6 +254,63 @@ function Diagram({
 }
 
 const LAYOUT_KEY = "pinmeld.sitemap.layout";
+
+/**
+ * The site as a graph, for big sites: a dot per route coloured by how it's doing, sized by how many routes it links with,
+ * laid out by forces so sections cluster, and titled as you zoom in. A click opens the route's page panel.
+ */
+function SiteMapGraph({
+  routes,
+  highlight,
+  focus,
+  onSelect,
+  controls,
+}: {
+  routes: Map<string, Route>;
+  highlight: ReadonlySet<string> | null;
+  focus: { id: string; seq: number } | null;
+  onSelect: (route: string) => void;
+  controls: React.ReactNode;
+}) {
+  const items = useMemo(
+    () =>
+      [...routes.values()].map((r) => ({
+        id: r.route,
+        label: r.route,
+        color: HEALTH_COLORS[r.health],
+        icon: r.isStart ? "house" : "file",
+      })),
+    [routes],
+  );
+  const links = useMemo(
+    () => [...routes.values()].flatMap((r) => [...r.out].map((to) => ({ from: r.route, to }))),
+    [routes],
+  );
+  const shown = useMemo(() => new Set([...routes.values()].map((r) => r.health)), [routes]);
+  return (
+    <GraphPane
+      items={items}
+      links={links}
+      onOpen={(id) => onSelect(id)}
+      ariaLabel="Graph of the site's pages and the links between them"
+      highlight={highlight}
+      focus={focus}
+      controls={controls}
+      legend={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {(Object.keys(HEALTH_COLORS) as Route["health"][])
+            .filter((h) => shown.has(h))
+            .map((h) => (
+              <span key={h} className="inline-flex items-center gap-1">
+                <span className="size-2.5 rounded-full" style={{ background: HEALTH_COLORS[h] }} aria-hidden />
+                {HEALTH_LABELS[h]}
+              </span>
+            ))}
+        </span>
+      }
+    />
+  );
+}
 /** At most this many matches are listed under the search box; every match stays lit in the diagram. */
 const LISTED = 8;
 

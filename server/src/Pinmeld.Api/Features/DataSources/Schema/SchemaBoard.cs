@@ -4,8 +4,9 @@ namespace Pinmeld.Api.Features.DataSources.Schema;
 
 /// <summary>
 /// A schema map as a board: a <c>table</c> card per table and an arrow per relation, from the table that refers to the one
-/// it refers to. Related tables go in columns by how many relations away from the busiest table they are; tables on their
-/// own go in a grid below.
+/// it refers to. A few tables go in columns by how many relations away from the busiest table they are, with tables on
+/// their own in a grid below; more than <see cref="GraphFrom"/> are laid out like the docs graph (see <see cref="ForceLayout"/>),
+/// in clusters, as one column of hundreds of tables can't be read.
 /// </summary>
 internal static class SchemaBoard
 {
@@ -15,6 +16,9 @@ internal static class SchemaBoard
     private const double ColumnGap = 120;
     private const double RowGap = 40;
     private const int ShownColumns = 14;
+
+    /// <summary>Boards of more tables than this are laid out like the graph rather than in columns.</summary>
+    public const int GraphFrom = 40;
 
     /// <summary>The tables to show: all of them, or <paramref name="focus"/> and those up to <paramref name="hops"/> relations away.</summary>
     public static List<SchemaTable> Pick(SchemaModel model, string? focus, int hops)
@@ -41,6 +45,26 @@ internal static class SchemaBoard
         var relations = model.Relations.Where(r => keys.Contains(r.FromKey) && keys.Contains(r.ToKey) && r.FromKey != r.ToKey).ToList();
         var near = Neighbours(new SchemaModel(tables, relations));
         var byKey = tables.ToDictionary(t => t.Key, StringComparer.Ordinal);
+        var place = tables.Count > GraphFrom ? GraphPlaces(tables, relations) : ColumnPlaces(tables, near, byKey);
+        var cards = tables.Select(t => new NewBoardCard("table", place[t.Key].X, place[t.Key].Y, Width, Height(t),
+            new Dictionary<string, string> { ["dataSourceId"] = sourceId.ToString(), ["table"] = t.Key })).ToList();
+        var index = tables.Select((t, i) => (t.Key, i)).ToDictionary(p => p.Key, p => p.i, StringComparer.Ordinal);
+        var arrows = relations.Select(r => new NewBoardArrow(index[r.FromKey], index[r.ToKey], string.Join(", ", r.FromColumns))).ToList();
+        return (cards, arrows);
+    }
+
+    /// <summary>Clusters of related tables, laid out by forces like the docs graph.</summary>
+    private static Dictionary<string, (double X, double Y)> GraphPlaces(IReadOnlyList<SchemaTable> tables, List<SchemaRelation> relations)
+    {
+        var index = tables.Select((t, i) => (t.Key, i)).ToDictionary(p => p.Key, p => p.i, StringComparer.Ordinal);
+        var places = ForceLayout.Place([.. tables.Select(t => (Width, Height(t)))], relations.Select(r => (index[r.FromKey], index[r.ToKey])));
+        return tables.Select((t, i) => (t.Key, places[i])).ToDictionary(p => p.Key, p => p.Item2, StringComparer.Ordinal);
+    }
+
+    /// <summary>Columns by relations from each group's busiest table; tables on their own in a grid below.</summary>
+    private static Dictionary<string, (double X, double Y)> ColumnPlaces(
+        IReadOnlyList<SchemaTable> tables, Dictionary<string, List<string>> near, Dictionary<string, SchemaTable> byKey)
+    {
         var place = new Dictionary<string, (double X, double Y)>(StringComparer.Ordinal);
         var top = 40d;
 
@@ -94,11 +118,7 @@ internal static class SchemaBoard
             top += inRow.Max(Height) + RowGap;
         }
 
-        var cards = tables.Select(t => new NewBoardCard("table", place[t.Key].X, place[t.Key].Y, Width, Height(t),
-            new Dictionary<string, string> { ["dataSourceId"] = sourceId.ToString(), ["table"] = t.Key })).ToList();
-        var index = tables.Select((t, i) => (t.Key, i)).ToDictionary(p => p.Key, p => p.i, StringComparer.Ordinal);
-        var arrows = relations.Select(r => new NewBoardArrow(index[r.FromKey], index[r.ToKey], string.Join(", ", r.FromColumns))).ToList();
-        return (cards, arrows);
+        return place;
     }
 
     /// <summary>How tall a table card is: a line per column, up to a point.</summary>

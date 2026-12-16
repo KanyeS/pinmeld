@@ -21,6 +21,7 @@ import {
   Minus,
   MousePointer2,
   Network,
+  Orbit,
   Pencil,
   Redo2,
   Square,
@@ -28,6 +29,7 @@ import {
   Type,
   Undo2,
   Wand,
+  Waypoints,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
@@ -64,6 +66,8 @@ export interface BoardToolbarProps {
   /** Whether the board has charts (then it shows the time they cover). */
   hasCharts: boolean;
   tools: Tools;
+  /** Show the board as a graph, a dot per card (see BoardGraph); spread the cards out the way it lays them out. */
+  graph: { show: () => void; spreadOut: () => void };
   /** Shown under the toolbar: the style panel. */
   children?: ReactNode;
 }
@@ -221,6 +225,18 @@ export function BoardToolbar(props: BoardToolbarProps) {
             <MessageSquare />
           </Tool>
         </span>
+        <span className="board-toolbar-gap" />
+        <Tool title="Graph view: a dot per card, easier to read on a big board" onClick={props.graph.show}>
+          <Waypoints />
+        </Tool>
+        {canEdit && (
+          <Tool
+            title="Spread out like the graph: cards tied by arrows cluster together (one step to undo)"
+            onClick={props.graph.spreadOut}
+          >
+            <Orbit />
+          </Tool>
+        )}
         {canEdit && (
           <>
             <span className="board-toolbar-gap" />

@@ -56,6 +56,11 @@ function firstLine(text: string): string {
   return line.length > 80 ? `${line.slice(0, 77).trimEnd()}…` : line.trim();
 }
 
+/** What a card is called: its first line of words, or what kind of card it is. */
+export function cardLabel(card: Card, names: BoardNames): string {
+  return firstLine(cardWords(card, names)[0] ?? "") || KINDS[card.type];
+}
+
 /** The cards whose words hold every word of the query, case ignored, in board order. */
 export function searchBoard(cards: Card[], query: string, names: BoardNames): BoardHit[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);

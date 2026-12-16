@@ -44,14 +44,21 @@ export interface GraphCanvasProps {
   focus: GraphFocus | null;
   /** A click on empty space: let go of the chosen node. */
   onClearFocus: () => void;
-  /** How big nodes are drawn, as a multiple of their usual radius. */
-  nodeSize: number;
-  /** How far apart nodes settle, as a multiple of the usual. */
-  spacing: number;
+  /** How big nodes are drawn, as a multiple of their usual radius (1 when left out). */
+  nodeSize?: number;
+  /** How far apart nodes settle, as a multiple of the usual (1 when left out). */
+  spacing?: number;
   /** Titles at every zoom, not only when zoomed in. */
-  allTitles: boolean;
+  allTitles?: boolean;
   /** Docs' activity this week on the graph: a count on each, and a glow on the hottest. */
-  showActivity: boolean;
+  showActivity?: boolean;
+  /**
+   * A click on a node. Without it, a node with an address opens it (in a new tab with Ctrl or Cmd); with it, this is
+   * called instead, for graphs of things that aren't pages of the app (a site map's pages, a board's cards).
+   */
+  onOpen?: (node: Node, newTab: boolean) => void;
+  /** What the graph shows, for screen readers. */
+  ariaLabel?: string;
 }
 
 interface Drag {
@@ -68,7 +75,10 @@ interface Drag {
  * chosen from the search is glided to and lit.
  */
 export function GraphCanvas(props: GraphCanvasProps) {
-  const { data, highlight, focus, onClearFocus, nodeSize, spacing, allTitles, showActivity } = props;
+  const { data, highlight, focus, onClearFocus, nodeSize = 1, spacing = 1, allTitles = false } = props;
+  const showActivity = props.showActivity ?? false;
+  const onOpenRef = useRef(props.onOpen);
+  onOpenRef.current = props.onOpen;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const highlightRef = useRef(highlight);
   highlightRef.current = highlight;
@@ -218,7 +228,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
       const node = hit(e);
       if (node === scene.hover) return;
       scene.hover = node;
-      canvas.style.cursor = node?.href ? "pointer" : "grab";
+      canvas.style.cursor = node && (node.href || onOpenRef.current) ? "pointer" : "grab";
       schedule();
     };
     /** Moves the dragged node, or pans the view when the drag started on empty space. */
@@ -242,6 +252,10 @@ export function GraphCanvas(props: GraphCanvasProps) {
         current.node.fy = null;
       }
       if (current && !current.moved && !current.node) onClearFocusRef.current();
+      if (onOpenRef.current) {
+        if (current && !current.moved && current.node) onOpenRef.current(current.node, e.metaKey || e.ctrlKey);
+        return;
+      }
       const href = current && !current.moved ? current.node?.href : null;
       if (!href) return;
       if (e.metaKey || e.ctrlKey) window.open(href, "_blank", "noopener");
@@ -321,8 +335,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
     <canvas
       ref={canvasRef}
       className="block size-full cursor-grab touch-none"
-      aria-label="Graph of docs and links"
-      data-tour="graph-canvas"
+      aria-label={props.ariaLabel ?? "Graph of docs and links"}
+      data-tour={props.ariaLabel ? undefined : "graph-canvas"}
     />
   );
 }

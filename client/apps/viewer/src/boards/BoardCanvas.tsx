@@ -26,6 +26,7 @@ import { DRAG_DOC } from "@/docs/sidebar/folders";
 import { kanbanQueries, type TaskSummary } from "@/kanban/kanbanApi";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
+import { useGraphView } from "./BoardGraph";
 import { BoardSearch } from "./BoardSearch";
 import { BoardToolbar } from "./BoardToolbar";
 import { boardQueries } from "./boardApi";
@@ -634,6 +635,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
     };
   }, [followRef, pointers, flow]);
 
+  const graphView = useGraphView({ doc, cards, arrows, names: searchNames, select });
   /* ------------------------------------------------------------------ */
 
   // Stable, so cards that hold on to it (the live editor) aren't remade when the board redraws.
@@ -733,6 +735,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
             hasCharts={cards.some((c) => c.type === "chart")}
             folder={tree.docs.find((d) => d.id === boardId)?.folder ?? ""}
             tools={tools}
+            graph={graphView}
           >
             <StylePanel
               doc={doc}
@@ -789,6 +792,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
             </ViewportPortal>
           )}
         </ReactFlow>
+        {graphView.overlay}
       </div>
     </BoardContext.Provider>
   );
