@@ -37,7 +37,7 @@
   </ItemGroup>
   <ItemGroup Label="Data sources: database drivers">
     <!-- PostgreSQL licence (permissive) -->
-    <PackageVersion Include="Npgsql" Version="10.0.3" />
+    <PackageVersion Include="Npgsql" Version="11.0.0" />
     <!-- MIT -->
     <PackageVersion Include="MySqlConnector" Version="3.0.0" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
