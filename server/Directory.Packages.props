@@ -25,7 +25,7 @@
     <PackageVersion Include="YDotNet" Version="0.7.0" />
     <PackageVersion Include="YDotNet.Native.Linux" Version="0.7.0" />
     <!-- Email notifications over SMTP (MIT) -->
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.0" />
     <!-- Media (full-page screenshots, videos) in S3. -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
     <!-- Reads the offline IP-to-network database (DB-IP Lite, in MaxMind's format). -->
