@@ -45,6 +45,7 @@ public sealed partial class UpdateService(
     private readonly SemaphoreSlim _saving = new(1, 1);
     private readonly Lock _updaterLock = new();
     private UpdaterSeen? _updater;
+    private InstallProgress? _installing;
 
     public static string Current => AppVersion.Current;
 
@@ -115,6 +116,30 @@ public sealed partial class UpdateService(
         }
     }
 
+    /// <summary>
+    /// The install under way and how far it's got, going by what the updater has asked for (so any version of its script
+    /// shows progress). Null before it starts, after it reports, and once it's been quiet so long that it must have stopped.
+    /// Kept in memory: the restart that ends an install clears it.
+    /// </summary>
+    public InstallProgress? Installing
+    {
+        get
+        {
+            lock (_updaterLock)
+            {
+                return _installing is { } now && clock.GetUtcNow() - now.At < UpdaterGone ? now : null;
+            }
+        }
+    }
+
+    private void SetInstalling(InstallProgress? progress)
+    {
+        lock (_updaterLock)
+        {
+            _installing = progress;
+        }
+    }
+
     public Task<SavedUpdates> SetAutoAsync(bool auto, Guid userId, CancellationToken ct) =>
         ChangeAsync(s => s with { Auto = auto }, userId, ct);
 
@@ -177,7 +202,10 @@ public sealed partial class UpdateService(
     {
         lock (_updaterLock)
         {
-            _updater = new UpdaterSeen(clock.GetUtcNow(), Trim(image, 300), Trim(problem, 300));
+            var now = clock.GetUtcNow();
+            // Asking again means it isn't installing: whatever it was doing has ended.
+            _installing = null;
+            _updater = new UpdaterSeen(now, Trim(image, 300), Trim(problem, 300), _updater is { } before ? now - before.At : null);
         }
 
         if (!string.IsNullOrWhiteSpace(problem))
@@ -186,7 +214,13 @@ public sealed partial class UpdateService(
         }
 
         var saved = await LoadAsync(ct);
-        return Install(saved, clock.GetLocalNow().Hour, options.Value.InstallHour);
+        var version = Install(saved, clock.GetLocalNow().Hour, options.Value.InstallHour);
+        if (version is not null)
+        {
+            SetInstalling(new InstallProgress(version, InstallStep.Backup, clock.GetUtcNow()));
+        }
+
+        return version;
     }
 
     /// <summary>Whether to install now, and what. Unit-tested.</summary>
@@ -228,6 +262,11 @@ public sealed partial class UpdateService(
         }
 
         Log.BackedUp(logger, path);
+        if (Installing is { } now)
+        {
+            SetInstalling(now with { Step = InstallStep.Download, At = clock.GetUtcNow() });
+        }
+
         return path;
     }
 
@@ -236,6 +275,7 @@ public sealed partial class UpdateService(
     {
         var result = new SavedInstall(Trim(from, 50) ?? "", Trim(to, 50) ?? "", ok, Trim(message, 1000) ?? "", clock.GetUtcNow());
         await ChangeAsync(s => s with { LastInstall = result, InstallRequested = null }, null, ct);
+        SetInstalling(null);
         if (ok)
         {
             await NotifyAdminsAsync($"Pinmeld updated to {result.To}", $"""
@@ -331,5 +371,18 @@ public sealed record SavedRelease(string Version, string Url, DateTimeOffset? Pu
 
 public sealed record SavedInstall(string From, string To, bool Ok, string Message, DateTimeOffset At);
 
-/// <summary>The updater's last visit: the image it found the server running, and what stops it installing.</summary>
-public sealed record UpdaterSeen(DateTimeOffset At, string? Image, string? Problem);
+/// <summary>
+/// The updater's last visit: the image it found the server running, what stops it installing, and how long it had been since
+/// the visit before (null for the first since the server started).
+/// </summary>
+public sealed record UpdaterSeen(DateTimeOffset At, string? Image, string? Problem, TimeSpan? Every);
+
+/// <summary>An install under way: the version, the step it's on (<see cref="InstallStep"/>) and since when.</summary>
+public sealed record InstallProgress(string Version, string Step, DateTimeOffset At);
+
+/// <summary>The steps of an install the server can see. The restart after them it can't: it's the one restarting.</summary>
+public static class InstallStep
+{
+    public const string Backup = "backup";
+    public const string Download = "download";
+}

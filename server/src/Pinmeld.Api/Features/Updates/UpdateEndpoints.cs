@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
@@ -178,8 +179,9 @@ public static class UpdateEndpoints
             saved.CheckedAt,
             saved.Auto,
             options.InstallHour,
-            new UpdaterStatus(seen is not null, seen?.At, seen?.Image, seen?.Problem),
+            new UpdaterStatus(seen is not null, seen?.At, seen?.At + seen?.Every, seen?.Image, seen?.Problem),
             available is not null && saved.InstallRequested == available.Version ? saved.InstallRequested : null,
+            updates.Installing is { } now ? new UpdateProgress(now.Version, now.Step, now.At) : null,
             saved.LastInstall is { } last ? new UpdateInstall(last.From, last.To, last.Ok, last.Message, last.At) : null);
     }
 }
@@ -192,6 +194,7 @@ public sealed record UpdaterResultRequest(string? From, string? To, bool Ok, str
 
 /// <param name="ChecksOff">Why the server doesn't check for new versions; null when it does.</param>
 /// <param name="InstallRequested">The release an administrator asked to install, until the updater reports.</param>
+/// <param name="Installing">The install under way, while the server is up to say so.</param>
 public sealed record UpdatesResponse(
     string Current,
     string? ChecksOff,
@@ -202,12 +205,21 @@ public sealed record UpdatesResponse(
     int InstallHour,
     UpdaterStatus Updater,
     string? InstallRequested,
+    UpdateProgress? Installing,
     UpdateInstall? LastInstall);
 
 public sealed record UpdateRelease(string Version, string Url, DateTimeOffset? PublishedAt);
 
 /// <param name="Connected">It asked within the last half hour.</param>
+/// <param name="NextAt">About when it asks next, going by its last two visits; null until there have been two.</param>
 /// <param name="Problem">What stops it installing (an image built on the server, or one pinned to a build).</param>
-public sealed record UpdaterStatus(bool Connected, DateTimeOffset? SeenAt, string? Image, string? Problem);
+public sealed record UpdaterStatus(bool Connected, DateTimeOffset? SeenAt, DateTimeOffset? NextAt, string? Image, string? Problem);
+
+/// <param name="Step">Backing up the database, or downloading the new version (the last thing before the restart).</param>
+/// <param name="Since">When the step started.</param>
+public sealed record UpdateProgress(
+    string Version,
+    [property: AllowedValues(InstallStep.Backup, InstallStep.Download)] string Step,
+    DateTimeOffset Since);
 
 public sealed record UpdateInstall(string From, string To, bool Ok, string Message, DateTimeOffset At);

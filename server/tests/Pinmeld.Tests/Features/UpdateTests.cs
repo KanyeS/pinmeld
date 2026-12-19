@@ -15,11 +15,14 @@ public sealed record UpdatesDto(
     int InstallHour,
     UpdaterStatusDto Updater,
     string? InstallRequested,
+    UpdateProgressDto? Installing,
     UpdateInstallDto? LastInstall);
 
 public sealed record UpdateReleaseDto(string Version, string Url);
 
-public sealed record UpdaterStatusDto(bool Connected, string? Image, string? Problem);
+public sealed record UpdaterStatusDto(bool Connected, DateTimeOffset? NextAt, string? Image, string? Problem);
+
+public sealed record UpdateProgressDto(string Version, string Step);
 
 public sealed record UpdateInstallDto(string From, string To, bool Ok, string Message);
 
@@ -112,19 +115,26 @@ public sealed class UpdateTests(PinmeldApiFactory factory)
         await updater.PostJsonAsync("/api/updater/plan", new { image = "ghcr.io/kanyes/pinmeld-server:0.5.0" }).ExpectAsync(HttpStatusCode.OK);
         var requested = await (await admin.PostAsync("/api/admin/updates/install", null)).ReadAsync<UpdatesDto>();
         Assert.Equal("999.0.0", requested.InstallRequested);
+        Assert.Null(requested.Installing);
+        Assert.NotNull(requested.Updater.NextAt);
         var plan = await updater.PostJsonAsync("/api/updater/plan", new { image = "ghcr.io/kanyes/pinmeld-server:0.5.0" });
         Assert.Equal("install=999.0.0", (await plan.Content.ReadAsStringAsync()).Trim());
+
+        async Task<UpdateProgressDto?> Progress() => (await (await admin.GetAsync("/api/admin/updates")).ReadAsync<UpdatesDto>()).Installing;
+        Assert.Equal(new UpdateProgressDto("999.0.0", "backup"), await Progress());
 
         // It backs up the database first.
         var backup = (await (await updater.PostAsync("/api/updater/backup", null)).Content.ReadAsStringAsync()).Trim();
         Assert.StartsWith("ok=", backup, StringComparison.Ordinal);
         Assert.True(new FileInfo(backup[3..]).Length > 0);
+        Assert.Equal(new UpdateProgressDto("999.0.0", "download"), await Progress());
 
         // The new version didn't come up: the updater went back, and the admins hear of it.
         await updater.PostJsonAsync("/api/updater/result", new { from = "0.5.0", to = "999.0.0", ok = false, message = "999.0.0 didn't become healthy." })
             .ExpectAsync(HttpStatusCode.OK);
         var after = await (await admin.GetAsync("/api/admin/updates")).ReadAsync<UpdatesDto>();
         Assert.Null(after.InstallRequested);
+        Assert.Null(after.Installing);
         Assert.False(after.LastInstall!.Ok);
         Assert.Equal("999.0.0", after.LastInstall.To);
         Assert.Contains(factory.Emails.Sent, e => e.Subject == "Pinmeld couldn't update to 999.0.0" && e.Text.Contains("didn't become healthy", StringComparison.Ordinal));

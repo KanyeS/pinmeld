@@ -13376,6 +13376,13 @@ export interface components {
             /** Format: int64 */
             limitBytes?: null | number;
         };
+        UpdateProgress: {
+            version: string;
+            /** @enum {string} */
+            step: "backup" | "download";
+            /** Format: date-time */
+            since: string;
+        };
         UpdateProjectRequest: {
             name?: null | string;
             isArchived?: null | boolean;
@@ -13395,6 +13402,8 @@ export interface components {
             connected: boolean;
             /** Format: date-time */
             seenAt: null | string;
+            /** Format: date-time */
+            nextAt: null | string;
             image: null | string;
             problem: null | string;
         };
@@ -13418,6 +13427,7 @@ export interface components {
             installHour: number;
             updater: components["schemas"]["UpdaterStatus"];
             installRequested: null | string;
+            installing: null | components["schemas"]["UpdateProgress"];
             lastInstall: null | components["schemas"]["UpdateInstall"];
         };
         UpdateStorageLimitsRequest: {
@@ -13793,6 +13803,7 @@ export type UpdateMetricRequest = components['schemas']['UpdateMetricRequest'];
 export type UpdateNetworkAccessRequest = components['schemas']['UpdateNetworkAccessRequest'];
 export type UpdateOrganizationRequest = components['schemas']['UpdateOrganizationRequest'];
 export type UpdateOrganizationStorageLimitRequest = components['schemas']['UpdateOrganizationStorageLimitRequest'];
+export type UpdateProgress = components['schemas']['UpdateProgress'];
 export type UpdateProjectRequest = components['schemas']['UpdateProjectRequest'];
 export type UpdateRelease = components['schemas']['UpdateRelease'];
 export type UpdateReplyRequest = components['schemas']['UpdateReplyRequest'];

@@ -1,19 +1,19 @@
 import { Button } from "@pinmeld/ui/components/button";
-import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, X } from "lucide-react";
 import { useState } from "react";
-import { queries } from "@/lib/queries";
 import { Link } from "@/lib/router";
+import { progressText } from "@/lib/updateProgress";
+import { useUpdateProgress } from "@/lib/useUpdateProgress";
 
 const DISMISSED = "pinmeld.updateBannerDismissed";
 const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * For instance administrators: a new release of Pinmeld is out, or one was just installed (or failed to). Each is shown
+ * For instance administrators: a new release of Pinmeld is out, one is installing (and how far it's got), or one was just installed (or failed to). Each is shown
  * until dismissed; the next release or install shows again.
  */
 export function UpdateBanner({ enabled }: { enabled: boolean }) {
-  const updates = useQuery({ ...queries.admin.updates(), enabled, refetchInterval: 60 * 60 * 1000 });
+  const { updates, progress, updating } = useUpdateProgress({ enabled, idleMs: 60 * 60 * 1000 });
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED) ?? "");
   const u = updates.data;
   if (!u) return null;
@@ -22,7 +22,12 @@ export function UpdateBanner({ enabled }: { enabled: boolean }) {
   const recent = last && Date.now() - new Date(last.at).getTime() < RECENT_MS ? last : null;
   let key: string;
   let text: string;
-  if (recent) {
+  if (progress && (updating || progress.step === "done")) {
+    key = `progress:${progress.version}:${updating ? "updating" : "done"}`;
+    text = updating
+      ? `Updating to Pinmeld ${progress.version}. ${progressText(progress, Date.now())}`
+      : progressText(progress, Date.now());
+  } else if (recent) {
     key = `install:${recent.to}:${recent.ok}:${recent.at}`;
     text = recent.ok
       ? `Pinmeld was updated to ${recent.to}.`
@@ -44,7 +49,9 @@ export function UpdateBanner({ enabled }: { enabled: boolean }) {
   return (
     <div role="status" className="border-b border-primary/30 bg-primary/5 text-sm">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-2">
-        <RefreshCw className="size-4 shrink-0 text-primary" />
+        <RefreshCw
+          className={`size-4 shrink-0 text-primary${updating ? " animate-spin motion-reduce:animate-none" : ""}`}
+        />
         <p className="flex-1">
           {text}{" "}
           <Link to="/admin/updates" className="font-medium underline underline-offset-2">

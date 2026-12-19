@@ -22332,6 +22332,30 @@
           }
         }
       },
+      "UpdateProgress": {
+        "required": [
+          "version",
+          "step",
+          "since"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "backup",
+              "download"
+            ],
+            "type": "string"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "UpdateProjectRequest": {
         "type": "object",
         "properties": {
@@ -22400,6 +22424,7 @@
         "required": [
           "connected",
           "seenAt",
+          "nextAt",
           "image",
           "problem"
         ],
@@ -22409,6 +22434,13 @@
             "type": "boolean"
           },
           "seenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "nextAt": {
             "type": [
               "null",
               "string"
@@ -22473,6 +22505,7 @@
           "installHour",
           "updater",
           "installRequested",
+          "installing",
           "lastInstall"
         ],
         "type": "object",
@@ -22520,6 +22553,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "installing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UpdateProgress"
+              }
             ]
           },
           "lastInstall": {

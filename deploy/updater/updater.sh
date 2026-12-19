@@ -2,7 +2,7 @@
 # Pinmeld's updater: installs new releases of Pinmeld when the server says to (Admin → Updates). Runs in its own
 # container (docker:cli) with the Docker socket, started only with `docker compose --profile updates up -d`.
 #
-# Every few minutes it asks the server what to do (POST /api/updater/plan, with the key the server keeps in the volume
+# Every minute it asks the server what to do (POST /api/updater/plan, with the key the server keeps in the volume
 # they share). When the answer is "install=<version>", it:
 #   1. has the server back up its database (POST /api/updater/backup),
 #   2. pulls ghcr.io/.../pinmeld-server:<version> (the same image name the server runs, with the new version),
@@ -15,7 +15,7 @@ set -u
 
 SERVER="${PINMELD_URL:-http://server:8080}"
 KEY_FILE="${PINMELD_UPDATER_KEY_FILE:-/updater-key/key}"
-EVERY="${PINMELD_UPDATER_EVERY:-600}"
+EVERY="${PINMELD_UPDATER_EVERY:-60}"
 HEALTHY_WITHIN="${PINMELD_UPDATER_HEALTHY_WITHIN:-300}"
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) updater: $*"; }
