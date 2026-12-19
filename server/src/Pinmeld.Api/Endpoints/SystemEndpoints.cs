@@ -10,7 +10,8 @@ internal static class SystemEndpoints
 
         group.MapGet("/version", () => TypedResults.Ok(new VersionResponse(AppVersion.Current)))
             .WithName("GetVersion")
-            .WithSummary("Server version");
+            .WithSummary("Server version")
+            .AllowAnonymous();
 
         return app;
     }

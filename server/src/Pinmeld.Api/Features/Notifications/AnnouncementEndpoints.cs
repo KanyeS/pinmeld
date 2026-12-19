@@ -250,6 +250,12 @@ internal static class AnnouncementEndpoints
             return org.Denied;
         }
 
+        // First whether they're in the organisation at all: which products it has is nobody else's business.
+        if (await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct) is { Denied: { } outsider })
+        {
+            return outsider;
+        }
+
         if (!await db.Projects.AnyAsync(x => x.Id == p && x.OrganizationId == orgId, ct))
         {
             return Invalid("projectId", "That product isn't in this organisation.");

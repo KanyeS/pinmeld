@@ -18,7 +18,7 @@ internal static class AuthEndpoints
 {
     public static IEndpointRouteBuilder MapPinmeldAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        var auth = app.MapGroup("/auth").WithTags("Auth").RequireRateLimiting(AuthenticationSetup.AuthRateLimitPolicy);
+        var auth = app.MapGroup("/auth").WithTags("Auth").AllowAnonymous().RequireRateLimiting(AuthenticationSetup.AuthRateLimitPolicy);
 
         // Browser navigation: starts sign-in with the chosen provider, then returns to returnUrl (local paths only).
         // Without a provider, the only configured one is used, or a page lets the user choose.
@@ -57,7 +57,7 @@ internal static class AuthEndpoints
         auth.MapGet("/denied", (string? reason) => Results.Content(DeniedPage(reason), "text/html; charset=utf-8"))
             .ExcludeFromDescription();
 
-        var connect = app.MapGroup("/connect").ExcludeFromDescription().RequireRateLimiting(AuthenticationSetup.AuthRateLimitPolicy);
+        var connect = app.MapGroup("/connect").AllowAnonymous().ExcludeFromDescription().RequireRateLimiting(AuthenticationSetup.AuthRateLimitPolicy);
         connect.MapMethods("/authorize", [HttpMethods.Get, HttpMethods.Post], AuthorizeAsync);
         connect.MapPost("/token", TokenAsync);
         app.MapClientRegistrationEndpoints();

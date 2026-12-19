@@ -156,7 +156,7 @@ internal static partial class SiteMapServerEndpoints
             .WithSummary("Stop a server run (Commenter and above): a queued one at once, a running one after the page it's on");
 
         // The crawler service's own: no person, a key shared with it (Pinmeld:SiteMaps:CrawlerKey).
-        var crawler = app.MapGroup("/api/crawler").WithTags("Crawler").AddEndpointFilter(CrawlerKeyFilter);
+        var crawler = app.MapGroup("/api/crawler").WithTags("Crawler").AllowAnonymous().AddEndpointFilter(CrawlerKeyFilter);
         crawler.MapPost("/claim", ClaimAsync).Produces<CrawlerJobResponse>().Produces(StatusCodes.Status204NoContent)
             .WithSummary("The crawler takes the next queued run, if any");
         crawler.MapPost("/runs/{runId:guid}/pages", CrawlerPagesAsync).Produces<CrawlerPagesResponse>()

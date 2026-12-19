@@ -136,7 +136,7 @@ public static class UpdateEndpoints
     /// <summary>The updater's API (deploy/updater/updater.sh): plain text, and only with the updater's key.</summary>
     public static IEndpointRouteBuilder MapUpdaterEndpoints(this IEndpointRouteBuilder app)
     {
-        var updater = app.MapGroup("/api/updater").AddEndpointFilter(UpdaterKeyFilter).ExcludeFromDescription();
+        var updater = app.MapGroup("/api/updater").AllowAnonymous().AddEndpointFilter(UpdaterKeyFilter).ExcludeFromDescription();
 
         updater.MapPost("/plan", async (UpdaterPlanRequest request, UpdateService updates, CancellationToken ct) =>
             await updates.PlanAsync(request.Image, request.Problem, ct) is { } version
