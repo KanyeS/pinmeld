@@ -16,6 +16,9 @@ export interface Caption {
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
+/** Text for a WebVTT cue, where &, < and > mean something: escaped, "-->" can't be taken for a cue's times. */
+const escapeCue = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 /** A caption bar along the bottom of the page, as the video shows it. */
 export function captionHtml(text: string): string {
   return `<div style="position:fixed;left:50%;bottom:32px;transform:translateX(-50%);max-width:80%;padding:10px 18px;border-radius:8px;background:rgba(17,24,39,.85);color:#fff;font:600 22px/1.35 system-ui,sans-serif;text-align:center;white-space:pre-wrap;pointer-events:none">${escapeHtml(text)}</div>`;
@@ -37,8 +40,8 @@ export function webVtt(captions: Caption[]): string {
     .sort((a, b) => a.at - b.at)
     .map((c) => {
       const until = Math.max(c.until ?? c.at + 2, c.at + 0.5);
-      // "-->" can't appear in a cue's text, and a blank line would end it.
-      const text = (c.chapter ? `Chapter: ${c.text}` : c.text).replace(/-->/g, "->").replace(/\n\s*\n/g, "\n");
+      // A blank line would end the cue.
+      const text = escapeCue(c.chapter ? `Chapter: ${c.text}` : c.text).replace(/\n\s*\n/g, "\n");
       return `${vttTime(c.at)} --> ${vttTime(until)}\n${text}`;
     });
   return `WEBVTT\n\n${cues.join("\n\n")}\n`;

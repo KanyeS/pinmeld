@@ -30,13 +30,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: main # never the commit the event names; the next step checks that it's the one CI tested
           fetch-depth: 0
 
       - id: next
         name: Work out the version
         run: |
-          if [[ "$(git rev-parse origin/main)" != "$TESTED" ]]; then
+          if [[ "$(git rev-parse HEAD)" != "$TESTED" ]]; then
             echo "main has moved on since $TESTED: its own CI run decides." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi

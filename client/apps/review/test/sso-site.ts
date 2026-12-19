@@ -77,8 +77,10 @@ type Answer = (body: string, headers?: Record<string, string | string[]>) => voi
 
 /** The sign-in provider's pages. */
 function provider(req: IncomingMessage, url: URL, site: SsoSite, personMs: number, html: Answer, go: Answer): void {
-  const back = url.searchParams.get("return") ?? `${site.app}/callback`;
-  if (req.method === "POST") go(`${back}?code=ok`, { "set-cookie": "idp=1; Path=/; HttpOnly" });
+  // Like a real provider, it returns only to the address it knows the app by.
+  const back = `${site.app}/callback`;
+  if ((url.searchParams.get("return") ?? back) !== back) html("Unknown return address");
+  else if (req.method === "POST") go(`${back}?code=ok`, { "set-cookie": "idp=1; Path=/; HttpOnly" });
   else if (url.pathname !== "/authorize") html("provider");
   else if (cookie(req, "idp") === "1") go(`${back}?code=ok`);
   else
