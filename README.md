@@ -350,7 +350,7 @@ To set it up, install Pinmeld's Claude Code plugin (the same one as for **Improv
 
 ```sh
 claude plugin marketplace add KanyeS/pinmeld && claude plugin install pinmeld@pinmeld --config server_url=https://<your server>
-npx -y playwright-core@1.65.1 install chromium   # once: the browser the helper drives
+npx -y playwright-core@1.66.0 install chromium   # once: the browser the helper drives
 ```
 
 The viewer's **Settings → Browser reviews** page has these filled in for your server.

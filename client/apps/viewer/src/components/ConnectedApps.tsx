@@ -149,7 +149,7 @@ function Step({ text, children }: { text: string; children: ReactNode }) {
  */
 export function BrowserReviews() {
   const install = `claude plugin marketplace add KanyeS/pinmeld && claude plugin install pinmeld@pinmeld --config server_url=${publicOrigin()}`;
-  const browser = "npx -y playwright-core@1.65.1 install chromium";
+  const browser = "npx -y playwright-core@1.66.0 install chromium";
   return (
     <section>
       <SectionTitle>Browser reviews</SectionTitle>
