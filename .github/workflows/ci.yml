@@ -88,6 +88,33 @@ jobs:
           name: pinmeld-extension
           path: client/apps/extension/dist
 
+  coverage:
+    name: Test coverage — a report, not a target
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: server/global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: client/.nvmrc
+      - run: npm install -g "pnpm@$(node -p 'require("./client/package.json").engines.pnpm')"
+      - run: pnpm install --frozen-lockfile
+        working-directory: client
+      # The server and client jobs decide whether the tests pass. Measuring slows the tests with a time limit, and adds
+      # a reference that the architecture tests refuse, so a failure here means nothing.
+      - run: dotnet test -c Release --filter "FullyQualifiedName!~Architecture" --collect "XPlat Code Coverage"
+        working-directory: server
+        continue-on-error: true
+      - run: pnpm test:coverage
+        working-directory: client
+        continue-on-error: true
+      - run: |
+          (cd server && node ../.github/scripts/coverage-summary.mjs server tests/Pinmeld.Tests/TestResults) >> "$GITHUB_STEP_SUMMARY"
+          (cd client && node ../.github/scripts/coverage-summary.mjs client coverage) >> "$GITHUB_STEP_SUMMARY"
+
   desktop:
     name: Desktop app — clippy, test
     runs-on: ubuntu-latest
