@@ -19,6 +19,18 @@ public sealed class PermissionPolicyTests
     {
         Assert.Equal(expected, role.Grants(permission));
     }
+
+    [Theory]
+    [InlineData(Role.Viewer, true)]
+    [InlineData(Role.Commenter, true)]
+    [InlineData(Role.Editor, true)]
+    [InlineData(Role.Manager, true)]
+    [InlineData(Role.Admin, false)]
+    [InlineData(Role.Owner, false)]
+    public void Only_roles_below_Admin_can_be_given_on_an_item(Role role, bool expected)
+    {
+        Assert.Equal(expected, PermissionPolicy.IsGrantable(role));
+    }
 }
 
 public sealed class AccessPolicyTests
