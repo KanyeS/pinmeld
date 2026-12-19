@@ -76,6 +76,8 @@ jobs:
       - name: API types match openapi.json (the server tests keep openapi.json in step with the server)
         run: pnpm run api:generate && git diff --exit-code packages/api/src/schema.d.ts
       - run: pnpm run typecheck
+      # The review helper's tests in a real browser skip themselves without it.
+      - run: pnpm --filter @pinmeld/review exec playwright-core install --with-deps chromium
       - run: pnpm test
       - run: pnpm run build
       - run: pnpm run build:site
