@@ -169,6 +169,37 @@ jobs:
       # Sites the test serves itself, on localhost: checks the filter keeps pages away from everything else.
       - run: pnpm --filter @pinmeld/crawler e2e
 
+  viewer-e2e:
+    name: Viewer — end-to-end in headless Chromium, on the real server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: server/global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: client/.nvmrc
+      - run: npm install -g "pnpm@$(node -p 'require("./package.json").engines.pnpm')"
+      - run: pnpm install --frozen-lockfile
+      - run: dotnet build src/Pinmeld.Api -c Release
+        working-directory: server
+      - run: pnpm --filter @pinmeld/viewer build:e2e
+      - run: pnpm --filter @pinmeld/viewer exec playwright-core install --with-deps chromium-headless-shell
+      # Signs in through a provider the test runs itself: no internet needed.
+      - run: pnpm --filter @pinmeld/viewer e2e
+      - name: Keep failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: viewer-e2e-screens
+          path: client/apps/viewer/e2e-work/screens
+          if-no-files-found: ignore
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest
