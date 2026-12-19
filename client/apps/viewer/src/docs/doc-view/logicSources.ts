@@ -1,4 +1,4 @@
-import { isoDate, LogicError, type LogicSources, Pending, type Value, withRef } from "@pinmeld/docs/docLogic";
+import { isoDate, LogicError, type LogicSources, Pending, type Value, withRef } from "@pinmeld/docs/docExpressions";
 import { parseLink } from "@pinmeld/docs/docMarkdown";
 import * as Y from "yjs";
 import { boardApi } from "@/boards/boardApi";
@@ -165,6 +165,12 @@ async function boardCards(boardId: string, all: Pick<DocSummary, "id" | "title" 
         case "image":
           out.push({ ...base, text: card.alt ?? null });
           break;
+        case "chart":
+        case "table":
+        case "shape":
+          break; // only the cards people write or link
+        default:
+          card satisfies never;
       }
     }
     return out;

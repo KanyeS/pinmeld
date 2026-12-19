@@ -1,4 +1,5 @@
 import { figmaFrameOf } from "@pinmeld/docs/docMarkdown";
+import { asObject, asString, problemText, readJson } from "@pinmeld/json";
 import type * as Y from "yjs";
 import { addCard } from "./boardModel";
 
@@ -24,10 +25,11 @@ export async function uploadImage(boardId: string, file: Blob): Promise<string> 
     body: file,
   });
   if (!response.ok) {
-    const problem = (await response.json().catch(() => null)) as { title?: string; detail?: string } | null;
-    throw new Error(problem?.detail ?? problem?.title ?? `Upload failed (${response.status}).`);
+    throw new Error((await problemText(response)) ?? `Upload failed (${response.status}).`);
   }
-  return ((await response.json()) as { id: string }).id;
+  const id = asString(asObject(await readJson(response)).id);
+  if (!id) throw new Error("The server's answer didn't say where the picture is.");
+  return id;
 }
 
 /** The page's title, description and picture, as the server read them (falls back to just the address). */
@@ -36,7 +38,15 @@ export async function previewLink(boardId: string, url: string): Promise<LinkPre
     const response = await fetch(`/api/boards/${boardId}/link-preview?url=${encodeURIComponent(url)}`, {
       credentials: "same-origin",
     });
-    if (response.ok) return (await response.json()) as LinkPreview;
+    if (response.ok) {
+      const preview = asObject(await readJson(response));
+      return {
+        url: asString(preview.url) ?? url,
+        title: asString(preview.title) ?? null,
+        description: asString(preview.description) ?? null,
+        image: asString(preview.image) ?? null,
+      };
+    }
   } catch {
     // the address alone will do
   }

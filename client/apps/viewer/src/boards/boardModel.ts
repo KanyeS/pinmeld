@@ -293,8 +293,14 @@ export function readCards(doc: Y.Doc): Card[] {
     const card = readCard(id, map);
     if (card) cards.push(card);
   }
-  // Columns under everything, so cards dragged over them stay visible.
-  return cards.sort((a, b) => (a.type === "column" ? 0 : 1) - (b.type === "column" ? 0 : 1) || a.z - b.z);
+  // Columns under everything, so cards dragged over them stay visible. Two cards added at the same moment get the same z:
+  // those go by id, so everyone sees the same one on top.
+  return cards.sort(
+    (a, b) =>
+      (a.type === "column" ? 0 : 1) - (b.type === "column" ? 0 : 1) ||
+      a.z - b.z ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
 }
 
 export function readArrows(doc: Y.Doc): Arrow[] {
@@ -405,6 +411,8 @@ function setFields(map: Y.Map<unknown>, card: NewCard): void {
       map.set("dataSourceId", card.dataSourceId);
       map.set("table", card.table);
       break;
+    default:
+      card satisfies never;
   }
 }
 
@@ -665,6 +673,11 @@ function summarize(card: Card, docs: Map<string, DocRef>, links: string[], text:
       if (words) text.push(words);
       break;
     }
+    case "chart":
+    case "table":
+      break; // what they show comes from their data source, not the board
+    default:
+      card satisfies never;
   }
 }
 

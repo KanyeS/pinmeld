@@ -15,6 +15,7 @@
     "@microsoft/signalr": "10.0.11",
     "@pinmeld/api": "workspace:*",
     "@pinmeld/claude": "workspace:*",
+    "@pinmeld/json": "workspace:*",
     "@pinmeld/overlay": "workspace:*",
     "@pinmeld/sitemap": "workspace:*",
     "@pinmeld/ui": "workspace:*",

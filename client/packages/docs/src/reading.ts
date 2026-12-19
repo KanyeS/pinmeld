@@ -3,17 +3,8 @@ import MarkdownIt, { type StateBlock, type StateCore, type StateInline } from "m
 import { full as emoji } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
 import mark from "markdown-it-mark";
-import {
-  type Applied,
-  applyLogic,
-  format,
-  hasLogic,
-  type LogicSources,
-  MARK_PATTERN,
-  type Mark,
-  refOf,
-  type Value,
-} from "./docLogic";
+import { format, type LogicSources, refOf, type Value } from "./docExpressions";
+import { type Applied, applyLogic, hasLogic, MARK_PATTERN, type Mark } from "./docLogic";
 import { type CountdownRef, type FeedRef, type FigmaRef, figmaUrl, parseLink, type WikiLink } from "./docMarkdown";
 import { PICTURE_URL } from "./pictures";
 import { type VideoRef, videoName } from "./videoLinks";

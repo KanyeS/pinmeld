@@ -20,6 +20,7 @@
     "@pinmeld/api": "workspace:*",
     "@pinmeld/claude": "workspace:*",
     "@pinmeld/docs": "workspace:*",
+    "@pinmeld/json": "workspace:*",
     "@pinmeld/overlay": "workspace:*",
     "@pinmeld/ui": "workspace:*",
     "@tanstack/react-query": "5.108.1",

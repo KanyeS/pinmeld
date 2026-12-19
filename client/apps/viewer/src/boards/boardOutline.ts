@@ -60,7 +60,8 @@ function outlineLine(item: BoardItem): string[] {
       const kind = item.shape?.kind === "text" ? "Text" : SHAPE_NAMES[item.shape?.kind ?? "rectangle"];
       return [`- ${kind}: ${mdText(first)}`, ...rest.map((l) => (l.trim() ? `  ${mdText(l)}` : ""))];
     }
-    default: {
+    case "note":
+    case "column": {
       const [first = "", ...rest] = body.split("\n");
       return [`- Note: ${mdText(first)}`, ...rest.map((l) => (l.trim() ? `  ${mdText(l)}` : ""))];
     }

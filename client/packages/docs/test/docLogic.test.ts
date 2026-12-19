@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  applyLogic,
-  evaluate,
-  type LogicSources,
-  MAX_ITERATIONS,
-  Pending,
-  parseHeader,
-  type Value,
-  withRef,
-} from "../src/docLogic";
+import { evaluate, type LogicSources, MAX_WORK, Pending, type Value, withRef } from "../src/docExpressions";
+import { applyLogic, MAX_ITERATIONS, parseHeader } from "../src/docLogic";
 import { renderMarkdown } from "../src/reading";
 
 const NOW = new Date(2026, 11, 13);
@@ -79,7 +71,9 @@ describe("expressions", () => {
       "1+3",
     );
     expect(ev('sort_by(xs, "n")', { xs: [{ n: 3 }, { n: 1 }] })).toEqual([{ n: 1 }, { n: 3 }]);
-    expect(evaluate('days_until("2026-12-25")', () => undefined, { noSources: "", now: NOW })).toBe(12);
+    expect(
+      evaluate('days_until("2026-12-25")', () => undefined, { noSources: "", now: NOW, work: { left: MAX_WORK } }),
+    ).toBe(12);
   });
 
   it("says what's wrong, in the doc", () => {
@@ -259,5 +253,42 @@ describe("long or broken input", () => {
     const tight = "{% for n in [1,2,3,4,5] offset: 1 limit: 2 reversed %}\n{{ n }}\n{% endfor %}";
     expect(shown(spaced)).toEqual(["3", "2"]);
     expect(shown(tight)).toEqual(["3", "2"]);
+  });
+});
+
+describe("docs that ask for too much", () => {
+  const block = (json: string) => `\`\`\`json data=d\n${json}\n\`\`\`\n`;
+  const errors = (text: string) => applyLogic(text).marks.flatMap((m) => (m.kind === "error" ? [m.message] : []));
+  const numbers = (n: number) => JSON.stringify(Array.from({ length: n }, (_, i) => i));
+
+  it("stops at blocks nested too deep, rather than failing to show the doc", () => {
+    const nested = (open: string, close: string) => `${`${open}\n`.repeat(20_000)}x\n${`${close}\n`.repeat(20_000)}`;
+    expect(errors(nested("{% if true %}", "{% endif %}"))).toEqual(["Too deep: at most 100 blocks inside each other."]);
+    expect(errors(nested("{% for a in [1] %}", "{% endfor %}"))).toEqual([
+      "Too deep: at most 100 blocks inside each other.",
+    ]);
+  });
+
+  it("refuses data nested too deep", () => {
+    const { dataErrors } = applyLogic(`${block("[".repeat(50_000) + "]".repeat(50_000))}{{ d }}`);
+    expect(dataErrors.d).toBe("Too deep: at most 100 lists or objects inside each other.");
+  });
+
+  it("works out the size and limits of a big list", () => {
+    expect(applyLogic(`${block(numbers(40_000))}{{ min(d) }} {{ max(d) }} {{ len(unique(d)) }}`).marks).toMatchObject([
+      { value: 0 },
+      { value: 39_999 },
+      { value: 40_000 },
+    ]);
+  });
+
+  it("gives up on going over a big list again and again", () => {
+    const text = `${block(numbers(20_000))}{% for i in d limit: 900 %}\n{{ sum(d) }}\n{% endfor %}`;
+    expect(errors(text)).toContain("This doc stops here: there's too much in it to work out.");
+  });
+
+  it("has only its own functions, not the ones every JavaScript object comes with", () => {
+    for (const name of ["constructor", "valueOf", "toString", "hasOwnProperty"])
+      expect(errors(`{{ ${name}() }}`)).toEqual([`There's no function called ${name}.`]);
   });
 });

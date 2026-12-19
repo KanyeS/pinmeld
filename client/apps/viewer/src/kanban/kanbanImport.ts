@@ -1,3 +1,4 @@
+import { asList, asObject, isObject } from "@pinmeld/json";
 import { DocSession } from "@/docs/collab";
 import { type DocTree, docsApi } from "@/docs/docsApi";
 import { summaryDocs } from "@/docs/links";
@@ -93,8 +94,11 @@ export function parseCsv(text: string): string[][] {
     row.push(cell);
     rows.push(row);
   }
-  return rows.filter((r) => r.some((c) => c.trim()));
+  return rows.map((r) => r.map(unguarded)).filter((r) => r.some((c) => c.trim()));
 }
+
+/** The cell without the apostrophe an export puts before text a spreadsheet would run as a formula (see csvCell). */
+const unguarded = (cell: string) => (/^'+[=+\-@\t\r]/.test(cell) ? cell.slice(1) : cell);
 
 /** What each field is called in the CSVs we know: ours, Jira's, Linear's, Trello's and common spreadsheet names. */
 const HEADERS: Record<string, string[]> = {
@@ -257,9 +261,9 @@ const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 /** A kanban from our JSON export: columns in their order, every task, and the links between them. */
 export function kanbanFromJson(value: unknown): ImportedKanban {
   if (!isKanbanJson(value)) throw new Error("this JSON isn't a kanban export");
-  const v = value as { columns: unknown[]; tasks: unknown[]; links?: unknown[] };
+  const v = value as { columns: unknown[]; tasks: unknown[]; links?: unknown };
   const columns: ImportedKanban["columns"] = v.columns.flatMap((c) => {
-    const col = c as { name?: unknown; category?: unknown; wipLimit?: unknown };
+    const col = asObject(c);
     const name = str(col.name);
     if (!name) return [];
     const category = CATEGORIES.includes(col.category as Category) ? (col.category as Category) : categoryOf(name);
@@ -267,8 +271,7 @@ export function kanbanFromJson(value: unknown): ImportedKanban {
     return [{ name, category, wip }];
   });
   const links = new Map<string, { type: RelationType; to: string }[]>();
-  for (const l of v.links ?? []) {
-    const link = l as { from?: unknown; to?: unknown; type?: unknown };
+  for (const link of asList(v.links, isObject)) {
     const from = str(link.from);
     const to = str(link.to);
     const type = link.type as RelationType;
@@ -276,7 +279,7 @@ export function kanbanFromJson(value: unknown): ImportedKanban {
     links.set(from, [...(links.get(from) ?? []), { type, to }]);
   }
   const tasks = v.tasks.flatMap((t): ImportedTask[] => {
-    const task = t as Record<string, unknown>;
+    const task = asObject(t);
     const title = str(task.title);
     if (!title) return [];
     const key = str(task.key);
@@ -297,7 +300,7 @@ export function kanbanFromJson(value: unknown): ImportedKanban {
         parent: str(task.parent),
         description: str(task.description) ?? "",
         links: key ? (links.get(key) ?? []) : [],
-        docUrl: str((task.doc as { url?: unknown } | null)?.url),
+        docUrl: str(asObject(task.doc).url),
       },
     ];
   });

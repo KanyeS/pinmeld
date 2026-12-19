@@ -93,5 +93,7 @@ export async function exportDoc(
       return save(await exporter.docZip(title, text, context), exporter.exportFileName(title, "zip"));
     case "pdf":
       return exporter.printDoc(title, text, context);
+    default:
+      format satisfies never;
   }
 }

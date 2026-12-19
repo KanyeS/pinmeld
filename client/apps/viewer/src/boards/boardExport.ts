@@ -554,7 +554,7 @@ function toItem(
       } = card;
       return { ...base, title: "", body: text?.toString() ?? "", shape };
     }
-    default:
+    case "column":
       return { ...base, color: card.color, title: card.title, body: "" };
   }
 }
@@ -752,5 +752,7 @@ export async function exportBoard(
       );
     case "pdf":
       return printHtml(options.title, await boardHtml(data, svg, width, height));
+    default:
+      format satisfies never;
   }
 }
