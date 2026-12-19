@@ -14,7 +14,7 @@ Install Pinmeld's Claude Code plugin ([claude-plugin](../../../claude-plugin/REA
 
 ```sh
 claude plugin marketplace add KanyeS/pinmeld && claude plugin install pinmeld@pinmeld --config server_url=https://<your server>
-npx -y playwright-core@1.65.1 install chromium   # once: the browser it drives
+npx -y playwright-core@1.66.0 install chromium   # once: the browser it drives
 ```
 
 To change the server later, use `/plugin configure pinmeld@pinmeld` in Claude Code.

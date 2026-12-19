@@ -13,7 +13,7 @@ You need Claude Code (signed in) and Node.js.
 ```sh
 claude plugin marketplace add KanyeS/pinmeld
 claude plugin install pinmeld@pinmeld --config server_url=https://<your server>
-npx -y playwright-core@1.65.1 install chromium   # once: the browser the review helper drives
+npx -y playwright-core@1.66.0 install chromium   # once: the browser the review helper drives
 ```
 
 Then restart Claude Code. The extension's popup (Settings → Improve comments with Claude) and the viewer's Connected apps section show the command with your server filled in.
