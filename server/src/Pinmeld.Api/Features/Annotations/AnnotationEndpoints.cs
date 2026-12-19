@@ -112,7 +112,7 @@ internal static partial class AnnotationEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckCommentAsync(annotation.ProjectId, annotation.FeatureId, Permission.Comment, ct);
+        var check = await access.CheckCommentAsync(annotation.ProjectId.AsProduct(), annotation.FeatureId.AsFeature(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -208,7 +208,7 @@ internal static partial class AnnotationEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckCommentAsync(annotation.ProjectId, annotation.FeatureId, Permission.Comment, ct);
+        var check = await access.CheckCommentAsync(annotation.ProjectId.AsProduct(), annotation.FeatureId.AsFeature(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -245,7 +245,7 @@ internal static partial class AnnotationEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckCommentAsync(annotation.ProjectId, annotation.FeatureId, Permission.View, ct);
+        var check = await access.CheckCommentAsync(annotation.ProjectId.AsProduct(), annotation.FeatureId.AsFeature(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -286,7 +286,7 @@ internal static partial class AnnotationEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckCommentAsync(annotation.ProjectId, annotation.FeatureId, Permission.Comment, ct);
+        var check = await access.CheckCommentAsync(annotation.ProjectId.AsProduct(), annotation.FeatureId.AsFeature(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -390,7 +390,7 @@ internal static partial class AnnotationEndpoints
             return (null, null, default, TypedResults.NotFound());
         }
 
-        var check = await access.CheckCommentAsync(annotation.ProjectId, annotation.FeatureId, Permission.View, ct);
+        var check = await access.CheckCommentAsync(annotation.ProjectId.AsProduct(), annotation.FeatureId.AsFeature(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return (null, null, default, check.Denied);
@@ -505,7 +505,7 @@ internal static partial class AnnotationEndpoints
         }
 
         var projectId = owner.ProjectId;
-        var check = await access.CheckCommentAsync(owner.ProjectId, owner.FeatureId, Permission.View, ct);
+        var check = await access.CheckCommentAsync(owner.ProjectId.AsProduct(), owner.FeatureId.AsFeature(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

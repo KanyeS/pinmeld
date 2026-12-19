@@ -35,13 +35,13 @@ internal static class TaskFieldEndpoints
 
     private static async Task<IResult> OrgFieldsAsync(Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
         }
 
-        var manage = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var manage = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         return TypedResults.Ok(await ReadAsync(db, orgId, manage.IsAllowed, ct));
     }
 
@@ -53,14 +53,14 @@ internal static class TaskFieldEndpoints
         }
 
         var orgId = await db.Docs.AsNoTracking().Where(d => d.Id == kanbanId).Select(d => d.OrganizationId).SingleAsync(ct);
-        var manage = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var manage = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         return TypedResults.Ok(await ReadAsync(db, orgId, manage.IsAllowed, ct));
     }
 
     private static async Task<IResult> UpdateAsync(
         Guid orgId, UpdateTaskFieldsRequest request, AccessService access, PinmeldDbContext db, AuditLog audit, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

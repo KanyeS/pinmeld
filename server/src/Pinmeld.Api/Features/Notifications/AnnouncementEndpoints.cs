@@ -75,7 +75,7 @@ internal static class AnnouncementEndpoints
         var visible = new HashSet<Guid>();
         foreach (var orgId in live.Where(a => a.ProjectId is not null).Select(a => a.OrganizationId).Distinct())
         {
-            visible.UnionWith((await access.GetProjectRolesAsync(orgId, ct)).Keys);
+            visible.UnionWith((await access.GetProjectRolesAsync(orgId.AsOrganization(), ct)).Keys);
         }
 
         live = [.. live.Where(a => a.ProjectId is not { } p || visible.Contains(p)).OrderByDescending(a => a.StartsAt)];
@@ -110,7 +110,7 @@ internal static class AnnouncementEndpoints
 
     private static async Task<IResult> ListAsync(Guid orgId, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
     {
-        var role = await access.GetOrganizationRoleAsync(orgId, ct);
+        var role = await access.GetOrganizationRoleAsync(orgId.AsOrganization(), ct);
         if (role is null)
         {
             return TypedResults.NotFound();
@@ -246,7 +246,7 @@ internal static class AnnouncementEndpoints
     {
         if (projectId is not { } p)
         {
-            var org = await access.CheckOrganizationAsync(orgId, Permission.Announce, ct);
+            var org = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.Announce, ct);
             return org.Denied;
         }
 
@@ -255,11 +255,11 @@ internal static class AnnouncementEndpoints
             return Invalid("projectId", "That product isn't in this organisation.");
         }
 
-        return (await access.CheckProjectAsync(p, Permission.Announce, ct)).Denied;
+        return (await access.CheckProjectAsync(p.AsProduct(), Permission.Announce, ct)).Denied;
     }
 
     private static async Task<List<Guid>> ManagedProjectsAsync(Guid orgId, AccessService access, CancellationToken ct) =>
-        [.. (await access.GetProjectRolesAsync(orgId, ct)).Where(r => r.Value.Grants(Permission.Announce)).Select(r => r.Key)];
+        [.. (await access.GetProjectRolesAsync(orgId.AsOrganization(), ct)).Where(r => r.Value.Grants(Permission.Announce)).Select(r => r.Key)];
 
     private static async Task<List<AnnouncementResponse>> ToResponsesAsync(
         PinmeldDbContext db, IReadOnlyList<Announcement> rows, HashSet<Guid> read, DateTime now, CancellationToken ct)

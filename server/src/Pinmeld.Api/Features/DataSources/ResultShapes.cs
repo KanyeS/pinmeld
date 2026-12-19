@@ -213,7 +213,7 @@ internal static class ResultShapes
     {
         ColumnType.Number => Number(value),
         ColumnType.Time => value is long l ? l : Time(value),
-        _ => value switch
+        ColumnType.Text => value switch
         {
             string s => s.Length > 1000 ? s[..1000] : s,
             bool b => b ? "true" : "false",

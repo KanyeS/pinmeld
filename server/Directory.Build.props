@@ -6,6 +6,9 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- A switch over an enum without a discard (_) has to name every value (CS8509, an error here), so adding one shows
+         everywhere that has to know about it. CS8524 asks for a discard as well, for numbers that aren't a named value. -->
+    <NoWarn>$(NoWarn);CS8524</NoWarn>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- Off: SQL Server's driver needs culture data. Program.cs keeps the server's culture invariant. -->
     <InvariantGlobalization>false</InvariantGlobalization>

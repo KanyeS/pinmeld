@@ -193,7 +193,7 @@ internal static class MetricCommentEndpoints
             return denied!;
         }
 
-        if (comment.CreatedByUserId != currentUser.Id && !(await access.CheckOrganizationAsync(metric.OrganizationId, Permission.ManageProjects, ct)).IsAllowed)
+        if (comment.CreatedByUserId != currentUser.Id && !(await access.CheckOrganizationAsync(metric.OrganizationId.AsOrganization(), Permission.ManageProjects, ct)).IsAllowed)
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Only who wrote a comment, or an organisation Admin, can delete it.");
         }
@@ -211,7 +211,7 @@ internal static class MetricCommentEndpoints
             return (null, TypedResults.NotFound());
         }
 
-        var check = await access.CheckSpaceAsync(metric.OrganizationId, metric.ProjectId, permission, ct);
+        var check = await access.CheckSpaceAsync(metric.OrganizationId.AsOrganization(), metric.ProjectId.AsProduct(), permission, ct);
         return check.IsAllowed ? (metric, null) : (null, check.Denied);
     }
 
@@ -223,8 +223,8 @@ internal static class MetricCommentEndpoints
             .ToDictionaryAsync(u => u.Id, u => new DocActor(u.Id, u.PreferredName ?? u.DisplayName, u.DisplayName), ct);
         var me = currentUser.Id;
         var admin = comments.Any(c => c.CreatedByUserId != me)
-            && (await access.CheckOrganizationAsync(metric.OrganizationId, Permission.ManageProjects, ct)).IsAllowed;
-        var canComment = (await access.CheckSpaceAsync(metric.OrganizationId, metric.ProjectId, Permission.Comment, ct)).IsAllowed;
+            && (await access.CheckOrganizationAsync(metric.OrganizationId.AsOrganization(), Permission.ManageProjects, ct)).IsAllowed;
+        var canComment = (await access.CheckSpaceAsync(metric.OrganizationId.AsOrganization(), metric.ProjectId.AsProduct(), Permission.Comment, ct)).IsAllowed;
         return [.. comments.Select(c => new MetricCommentResponse(
             c.Id, DateTime.SpecifyKind(c.Time, DateTimeKind.Utc), c.Series, c.ParentId, c.Text,
             people.GetValueOrDefault(c.CreatedByUserId) ?? new DocActor(c.CreatedByUserId, "Someone"),

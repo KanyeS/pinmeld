@@ -70,7 +70,7 @@ internal static class KanbanTrackerEndpoints
         var choices = new List<KanbanTrackerChoiceResponse>();
         foreach (var c in connections.OrderBy(c => c.ProjectName, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Connection.Name, StringComparer.OrdinalIgnoreCase))
         {
-            if ((await access.CheckProjectAsync(c.Connection.ProjectId, Permission.Comment, ct)).IsAllowed)
+            if ((await access.CheckProjectAsync(c.Connection.ProjectId.AsProduct(), Permission.Comment, ct)).IsAllowed)
             {
                 var settings = IssueService.SettingsOf(c.Connection);
                 choices.Add(new KanbanTrackerChoiceResponse(c.Connection.Id, c.Connection.ProjectId, c.ProjectName, c.Connection.Kind, c.Connection.Name, settings.Site, settings.ProjectKey));
@@ -85,7 +85,7 @@ internal static class KanbanTrackerEndpoints
     {
         var orgId = await db.Docs.AsNoTracking().Where(d => d.Id == kanbanId).Select(d => d.OrganizationId).SingleAsync(ct);
         var connection = await db.IssueTrackerConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == connectionId && c.OrganizationId == orgId && c.PersonalForUserId == null, ct);
-        return connection is not null && (await access.CheckProjectAsync(connection.ProjectId, Permission.Comment, ct)).IsAllowed ? connection : null;
+        return connection is not null && (await access.CheckProjectAsync(connection.ProjectId.AsProduct(), Permission.Comment, ct)).IsAllowed ? connection : null;
     }
 
     private static async Task<IResult> StatusesAsync(

@@ -37,7 +37,7 @@ internal static class DocCopyEndpoints
         Guid docId, CopyDocRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, DocEditBuffer edits,
         IMediaStore store, Storage.StorageMeter meter, FeatureSwitches features, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckDocAsync(docId, Permission.View, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -57,7 +57,7 @@ internal static class DocCopyEndpoints
         }
 
         // Into the doc's own organisation, in a space there the caller can add docs to.
-        var target = await access.CheckSpaceAsync(source.OrganizationId, request.ProjectId, Permission.Comment, ct);
+        var target = await access.CheckSpaceAsync(source.OrganizationId.AsOrganization(), request.ProjectId.AsProduct(), Permission.Comment, ct);
         if (!target.IsAllowed)
         {
             return target.Denied!;
@@ -179,7 +179,7 @@ internal static class DocCopyEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocHomeAsync(doc.Id, Permission.Comment, ct);
+        var check = await access.CheckDocHomeAsync(doc.Id.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

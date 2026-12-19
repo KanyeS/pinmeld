@@ -224,7 +224,7 @@ internal static class SchemaEndpoints
         Guid orgId, Guid id, SchemaBoardRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, SchemaMaps maps,
         MetricQueryService queries, DocIndexer indexer, FeatureSwitches features, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, request.ProjectId, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), request.ProjectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -309,19 +309,19 @@ internal static class SchemaEndpoints
     private static async Task<(DataSource? Source, bool Manage, IResult? Denied)> SourceAsync(
         Guid orgId, Guid id, Guid? projectId, Permission permission, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        if ((await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct)).IsAllowed)
+        if ((await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct)).IsAllowed)
         {
             return (await db.DataSources.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id && s.OrganizationId == orgId, ct), true, null);
         }
 
-        var check = await access.CheckSpaceAsync(orgId, projectId, permission, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), projectId.AsProduct(), permission, ct);
         return !check.IsAllowed ? (null, false, check.Denied) : (await DataSourceEndpoints.UsableSourceAsync(db, orgId, projectId, id, ct), false, null);
     }
 
     private static async Task<(DataSource? Source, IResult? Denied)> AdminSourceAsync(
         Guid orgId, Guid id, AccessService access, PinmeldDbContext db, SchemaMaps maps, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return (null, check.Denied);

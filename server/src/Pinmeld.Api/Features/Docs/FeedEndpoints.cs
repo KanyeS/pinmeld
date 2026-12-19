@@ -17,7 +17,7 @@ internal static class FeedEndpoints
 
     private static async Task<IResult> FeedAsync(Guid orgId, string? url, AccessService access, FeedReader reader, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

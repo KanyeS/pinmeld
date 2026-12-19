@@ -62,7 +62,7 @@ internal static class DataSourceEndpoints
     private static async Task<IResult> KindsAsync(
         Guid orgId, AccessService access, CurrentUser currentUser, MetricQueryService queries, IOptions<DataSourceOptions> options, DemoPolicy demo, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -79,7 +79,7 @@ internal static class DataSourceEndpoints
 
     private static async Task<IResult> ListAsync(Guid orgId, AccessService access, PinmeldDbContext db, DataSourceSecrets secrets, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -95,7 +95,7 @@ internal static class DataSourceEndpoints
         Guid orgId, CreateDataSourceRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, MetricQueryService queries,
         DataSourceSecrets secrets, IOptions<DataSourceOptions> options, DemoPolicy demo, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -160,7 +160,7 @@ internal static class DataSourceEndpoints
         Guid orgId, Guid id, UpdateDataSourceRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, MetricQueryService queries,
         DataSourceSecrets secrets, IOptions<DataSourceOptions> options, DemoPolicy demo, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -226,7 +226,7 @@ internal static class DataSourceEndpoints
 
     private static async Task<IResult> DeleteAsync(Guid orgId, Guid id, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -238,7 +238,7 @@ internal static class DataSourceEndpoints
 
     private static async Task<IResult> TestAsync(Guid orgId, Guid id, AccessService access, PinmeldDbContext db, MetricQueryService queries, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -257,7 +257,7 @@ internal static class DataSourceEndpoints
     private static async Task<IResult> SetSpacesAsync(
         Guid orgId, Guid id, DataSourceSpaces request, AccessService access, PinmeldDbContext db, DataSourceSecrets secrets, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -283,7 +283,7 @@ internal static class DataSourceEndpoints
 
     internal static async Task<IResult> UsableAsync(Guid orgId, Guid? projectId, AccessService access, PinmeldDbContext db, MetricQueryService queries, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, projectId, Permission.View, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), projectId.AsProduct(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -302,7 +302,7 @@ internal static class DataSourceEndpoints
     private static async Task<IResult> CatalogAsync(
         Guid orgId, Guid id, Guid? projectId, string? search, AccessService access, PinmeldDbContext db, MetricQueryService queries, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, projectId, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), projectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

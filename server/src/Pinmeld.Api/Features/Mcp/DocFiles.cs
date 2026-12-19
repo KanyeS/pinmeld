@@ -80,13 +80,13 @@ internal sealed partial class DocFiles(AccessService access, CurrentUser current
     /// <summary>Every doc in the organisation the person can see, General's first, then each product's, by path.</summary>
     public async Task<List<DocEntry>> ListAsync(Guid orgId, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             throw new McpException("Not found, or you don't have access to it.");
         }
 
-        var scope = await access.GetDocScopeAsync(orgId, ct);
+        var scope = await access.GetDocScopeAsync(orgId.AsOrganization(), ct);
         var products = scope.ProjectRoles.Keys.ToList();
         var names = await db.Projects.AsNoTracking().Where(p => products.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         var rows = await scope.Filter(db.Docs.AsNoTracking()).Where(d => d.DeletedAt == null)
@@ -204,7 +204,7 @@ internal sealed partial class DocFiles(AccessService access, CurrentUser current
         if (wanted.Count > 0)
         {
             var orgId = docs[0].OrganizationId;
-            var scope = await access.GetDocScopeAsync(orgId, ct);
+            var scope = await access.GetDocScopeAsync(orgId.AsOrganization(), ct);
             await foreach (var row in scope.Filter(db.Docs.AsNoTracking()).Where(d => d.DeletedAt == null)
                 .Select(d => new { d.Id, d.Content, d.Kind, Behind = d.LastSeq > d.SnapshotSeq }).AsAsyncEnumerable().WithCancellation(ct))
             {
@@ -254,7 +254,7 @@ internal sealed partial class DocFiles(AccessService access, CurrentUser current
         var found = new List<(string Heading, string Text)>();
         foreach (var (orgId, orgName) in orgs)
         {
-            var scope = await access.GetDocScopeAsync(orgId, ct);
+            var scope = await access.GetDocScopeAsync(orgId.AsOrganization(), ct);
             var products = scope.ProjectRoles.Keys.ToList();
             var names = await db.Projects.AsNoTracking().Where(p => products.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
             var docs = await scope.Filter(db.Docs.AsNoTracking())

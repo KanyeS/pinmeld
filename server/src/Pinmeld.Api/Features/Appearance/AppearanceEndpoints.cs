@@ -41,7 +41,7 @@ internal static class AppearanceEndpoints
         var org = app.MapGroup("/api/orgs/{orgId:guid}/doc-theme").WithTags("Appearance").RequireAuthorization();
         org.MapGet("", async (Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct) =>
         {
-            var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+            var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
             if (!check.IsAllowed)
             {
                 return check.Denied!;
@@ -53,7 +53,7 @@ internal static class AppearanceEndpoints
 
         org.MapPut("", async (Guid orgId, UpdateDocThemeRequest request, AccessService access, PinmeldDbContext db, AuditLog audit, CancellationToken ct) =>
         {
-            var check = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+            var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
             if (!check.IsAllowed)
             {
                 return check.Denied!;

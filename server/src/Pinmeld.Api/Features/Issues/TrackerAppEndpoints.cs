@@ -174,7 +174,7 @@ internal static class TrackerAppEndpoints
                 TrackerAppSource.Admin => new TrackerAppResponse(kind, TrackerKinds.Name(kind), source, callback, count,
                     added!.ClientId, added.ProtectedClientSecret is not null, url is null ? null : added.Url ?? url, tenant is null ? null : added.TenantId ?? tenant, apps.NeedsSecret(kind)),
                 TrackerAppSource.Config => new TrackerAppResponse(kind, TrackerKinds.Name(kind), source, callback, count, Url: url, TenantId: tenant),
-                _ => new TrackerAppResponse(kind, TrackerKinds.Name(kind), source, callback, count),
+                TrackerAppSource.None => new TrackerAppResponse(kind, TrackerKinds.Name(kind), source, callback, count),
             };
         })];
     }

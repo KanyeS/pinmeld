@@ -40,7 +40,6 @@ public static class PermissionPolicy
         Permission.ManageMembers => Role.Admin,
         Permission.ManageOwners => Role.Owner,
         Permission.ManageStorage => Role.Admin,
-        _ => throw new ArgumentOutOfRangeException(nameof(permission), permission, null),
     };
 
     public static bool Grants(this Role role, Permission permission) => role >= MinimumRole(permission);

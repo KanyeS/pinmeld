@@ -33,7 +33,7 @@ internal static class DocOrgShareEndpoints
         Guid docId, Guid orgId, ShareDocWithOrganizationRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, AuditLog audit,
         TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckDocHomeAsync(docId, Permission.Comment, ct);
+        var check = await access.CheckDocHomeAsync(docId.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -50,7 +50,7 @@ internal static class DocOrgShareEndpoints
         }
 
         // Only into an organisation where they could create docs themselves; others aren't revealed.
-        var target = await access.CheckOrganizationAsync(orgId, Permission.Comment, ct);
+        var target = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.Comment, ct);
         if (target.Denied is not null)
         {
             return target.Role == default ? target.Denied : TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden,
@@ -84,7 +84,7 @@ internal static class DocOrgShareEndpoints
 
     internal static async Task<IResult> UnshareAsync(Guid docId, Guid orgId, AccessService access, PinmeldDbContext db, AuditLog audit, CancellationToken ct)
     {
-        var check = await access.CheckDocAsync(docId, Permission.View, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.View, ct);
         if (check.Access is null)
         {
             return check.Denied!;
@@ -97,7 +97,7 @@ internal static class DocOrgShareEndpoints
         }
 
         var home = check.Access.HomeRole is { } homeRole && homeRole.Grants(Permission.Comment);
-        var theirAdmin = await access.GetOrganizationRoleAsync(orgId, ct) is { } role && role.Grants(Permission.ManageMembers);
+        var theirAdmin = await access.GetOrganizationRoleAsync(orgId.AsOrganization(), ct) is { } role && role.Grants(Permission.ManageMembers);
         if (!home && !theirAdmin)
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden,

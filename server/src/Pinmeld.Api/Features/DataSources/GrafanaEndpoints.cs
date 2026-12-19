@@ -43,7 +43,7 @@ internal static class GrafanaEndpoints
     private static async Task<IResult> ListAsync(
         Guid orgId, Guid id, Guid? projectId, string? search, AccessService access, PinmeldDbContext db, MetricQueryService queries, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, projectId, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), projectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -74,7 +74,7 @@ internal static class GrafanaEndpoints
         Guid orgId, Guid id, string uid, ImportGrafanaRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
         MetricQueryService queries, DocIndexer indexer, FeatureSwitches features, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, request.ProjectId, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), request.ProjectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -132,7 +132,7 @@ internal static class GrafanaEndpoints
 
         // Panels whose queries go to SQL (or another source that isn't read-only) need an organisation Admin, as their metrics would.
         var skipped = imported.Skipped.ToList();
-        var isAdmin = (await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct)).IsAllowed;
+        var isAdmin = (await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct)).IsAllowed;
         var panels = new List<ImportedPanel>();
         foreach (var panel in imported.Panels)
         {

@@ -79,7 +79,7 @@ internal static class KanbanEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocAsync(kanbanId, permission, ct);
+        var check = await access.CheckDocAsync(kanbanId.AsDoc(), permission, ct);
         return check.IsAllowed ? null : check.Denied!;
     }
 
@@ -267,7 +267,7 @@ internal static class KanbanEndpoints
         Guid orgId, string? assignee, string? status, string? tag, string? due, string? q, int? limit, bool? reach,
         AccessService access, CurrentUser currentUser, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -275,7 +275,7 @@ internal static class KanbanEndpoints
 
         var userId = currentUser.Id!.Value;
         var take = Math.Clamp(limit ?? 100, 1, 500);
-        var tasks = await DescribeAsync(db, Filter(VisibleTasks(db, await access.GetDocScopeAsync(orgId, ct))), take, ct);
+        var tasks = await DescribeAsync(db, Filter(VisibleTasks(db, await access.GetDocScopeAsync(orgId.AsOrganization(), ct))), take, ct);
         if (reach == true)
         {
             foreach (var org in await VaultReach.OrganizationsAsync(db, orgId, ct))
@@ -341,14 +341,14 @@ internal static class KanbanEndpoints
 
     private static async Task<IResult> TaskByKeyAsync(Guid orgId, string key, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
         }
 
         var wanted = key.Trim().ToUpperInvariant();
-        var found = await DescribeAsync(db, VisibleTasks(db, await access.GetDocScopeAsync(orgId, ct)).Where(t => t.Key == wanted), 10, ct);
+        var found = await DescribeAsync(db, VisibleTasks(db, await access.GetDocScopeAsync(orgId.AsOrganization(), ct)).Where(t => t.Key == wanted), 10, ct);
         var visible = await DocAccess.VisibleAsync(db, currentUser.Id!.Value, [.. found.Select(t => t.KanbanId).Distinct()], ct);
         // The organisation's own kanban first: keys are unique within an organisation.
         var task = found.Where(t => visible.Contains(t.KanbanId)).OrderBy(t => t.OrganizationId == orgId ? 0 : 1).FirstOrDefault();

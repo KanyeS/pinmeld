@@ -38,7 +38,7 @@ internal static class ProjectEndpoints
 
     internal static async Task<IResult> ListAsync(Guid orgId, bool? includeArchived, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -46,8 +46,8 @@ internal static class ProjectEndpoints
 
         // Every member sees every product's name, so they know what exists and can ask for access. What's inside a product
         // stays closed until they have a role in it.
-        var roles = await access.GetProjectRolesAsync(orgId, ct);
-        var requested = await access.GetPendingRequestsAsync(orgId, ct);
+        var roles = await access.GetProjectRolesAsync(orgId.AsOrganization(), ct);
+        var requested = await access.GetPendingRequestsAsync(orgId.AsOrganization(), ct);
         var projects = await db.Projects.AsNoTracking()
             .Where(p => p.OrganizationId == orgId && (includeArchived == true || !p.IsArchived))
             .OrderBy(p => p.Name)
@@ -60,7 +60,7 @@ internal static class ProjectEndpoints
 
     private static async Task<IResult> CreateAsync(Guid orgId, CreateProjectRequest request, AccessService access, PinmeldDbContext db, AuditLog audit, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -77,7 +77,7 @@ internal static class ProjectEndpoints
     private static async Task<IResult> GetAsync(Guid projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == projectId, ct);
-        var caller = project is null ? null : await access.GetCallerAsync(project.OrganizationId, ct);
+        var caller = project is null ? null : await access.GetCallerAsync(project.OrganizationId.AsOrganization(), ct);
         if (project is null || caller?.OrganizationRole is null)
         {
             return TypedResults.NotFound();
@@ -85,12 +85,12 @@ internal static class ProjectEndpoints
 
         return caller.ProjectRole(projectId) is { } role
             ? TypedResults.Ok(ToResponse(project, role))
-            : TypedResults.Ok(ToResponse(project, null, (await access.GetPendingRequestsAsync(project.OrganizationId, ct)).Contains(projectId)));
+            : TypedResults.Ok(ToResponse(project, null, (await access.GetPendingRequestsAsync(project.OrganizationId.AsOrganization(), ct)).Contains(projectId)));
     }
 
     private static async Task<IResult> UpdateAsync(Guid projectId, UpdateProjectRequest request, AccessService access, PinmeldDbContext db, AuditLog audit, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

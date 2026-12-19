@@ -165,7 +165,7 @@ internal static class SiteMapTools
         IOptions<SiteMapOptions> options, TimeProvider clock, CancellationToken ct,
         [Description("The most pages to visit (1 to 1000); omit for 200")] int? maxPages = null)
     {
-        var seen = await access.CheckDocAsync(mapId, Permission.View, ct);
+        var seen = await access.CheckDocAsync(mapId.AsDoc(), Permission.View, ct);
         if (!seen.IsAllowed)
         {
             ToolResults.Value<object>(seen.Denied!);
@@ -174,7 +174,7 @@ internal static class SiteMapTools
         // An assistant runs maps only for the map's organisation's Admins and Owners (not people it's shared with from elsewhere).
         var orgId = await db.SiteMaps.AsNoTracking().Where(m => m.DocId == mapId).Select(m => (Guid?)m.OrganizationId).SingleOrDefaultAsync(ct)
             ?? throw new McpException("That isn't a site map.");
-        if (await access.GetOrganizationRoleAsync(orgId, ct) is not >= Role.Admin)
+        if (await access.GetOrganizationRoleAsync(orgId.AsOrganization(), ct) is not >= Role.Admin)
         {
             throw new McpException("Only the organisation's Admins and Owners can run site maps from an assistant. Others can run it in Pinmeld.");
         }

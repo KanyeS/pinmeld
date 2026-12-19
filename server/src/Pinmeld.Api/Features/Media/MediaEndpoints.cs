@@ -176,7 +176,7 @@ internal static class MediaEndpoints
         }
 
         var projectId = owner.ProjectId;
-        var check = await access.CheckCommentAsync(owner.ProjectId, owner.FeatureId, Permission.View, ct);
+        var check = await access.CheckCommentAsync(owner.ProjectId.AsProduct(), owner.FeatureId.AsFeature(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

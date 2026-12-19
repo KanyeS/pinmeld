@@ -108,7 +108,7 @@ internal static class FigmaEndpoints
     private static async Task<IResult> GetConnectionAsync(
         Guid orgId, AccessService access, PinmeldDbContext db, FigmaService figma, TrackerOAuth oauth, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         return check.IsAllowed ? TypedResults.Ok(await ConnectionResponseAsync(orgId, db, figma, oauth, clock, ct)) : check.Denied!;
     }
 
@@ -116,7 +116,7 @@ internal static class FigmaEndpoints
         Guid orgId, SaveFigmaConnectionRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, FigmaService figma,
         FigmaClient client, IntegrationSecrets secrets, TrackerOAuth oauth, AuditLog audit, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -186,7 +186,7 @@ internal static class FigmaEndpoints
     private static async Task<IResult> RemoveConnectionAsync(
         Guid orgId, AccessService access, PinmeldDbContext db, FigmaService figma, AuditLog audit, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -218,7 +218,7 @@ internal static class FigmaEndpoints
 
     internal static async Task<IResult> ListFilesAsync(Guid projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.View, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -241,7 +241,7 @@ internal static class FigmaEndpoints
         Guid projectId, LinkFigmaFileRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, FigmaService figma,
         AuditLog audit, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -395,7 +395,7 @@ internal static class FigmaEndpoints
     private static async Task<IResult> CheckFileAsync(
         Guid projectId, Guid fileId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, FigmaService figma, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.Comment, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -417,7 +417,7 @@ internal static class FigmaEndpoints
     /// <param name="url">The page's address.</param>
     internal static async Task<IResult> DesignsAsync(Guid projectId, string? url, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.View, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -462,7 +462,7 @@ internal static class FigmaEndpoints
     private static async Task<IResult> FrameAsync(
         Guid orgId, string? file, string? node, Guid? projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -609,13 +609,13 @@ internal static class FigmaEndpoints
 
     /// <summary>Whether the caller can see a linked file: they can see its project, and its feature if it's in a restricted one.</summary>
     internal static async Task<bool> CanSeeAsync(AccessService access, FigmaFileLink link, CancellationToken ct) =>
-        (await access.CheckCommentAsync(link.ProjectId, link.FeatureId, Permission.View, ct)).IsAllowed;
+        (await access.CheckCommentAsync(link.ProjectId.AsProduct(), link.FeatureId.AsFeature(), Permission.View, ct)).IsAllowed;
 
     /// <summary>A linked file, for a project Admin to change.</summary>
     private static async Task<(IResult? Denied, FigmaFileLink? Link)> ManagedLinkAsync(
         Guid projectId, Guid fileId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return (check.Denied!, null);
