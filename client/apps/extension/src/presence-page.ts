@@ -165,6 +165,8 @@ export class PresenceClient {
       case "idle":
         layer.setIdle(message.id);
         break;
+      default:
+        message satisfies never;
     }
   }
 

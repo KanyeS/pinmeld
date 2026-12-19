@@ -1,4 +1,4 @@
-import type { Api, LiveProject } from "./api";
+import { type Api, visibleProjects } from "./api";
 import {
   clock,
   LONGEST_RECORDING_MS,
@@ -64,7 +64,7 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
       inputSchema: { type: "object", properties: {} },
       readOnly: true,
       run: async () => {
-        const projects = await api.json<LiveProject[]>("GET", "/api/live/projects");
+        const projects = await visibleProjects(api);
         return [
           text(
             projects

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
+import { asObject, asString } from "@pinmeld/json";
 import type { Api } from "./api";
 import { fileSize } from "./browser";
 import { homePath } from "./review";
@@ -16,11 +17,9 @@ export async function addVideoToDoc(api: Api, docId: string, file: string, title
   const type = TYPES[extname(path).toLowerCase()];
   if (!type) throw new Error("Docs take .webm and .mp4 videos. Convert others first, for example with ffmpeg.");
   if ((await fileSize(path)) > MAX_BYTES) throw new Error("It's over 100 MB: record a shorter one, or compress it.");
-  const { url } = await api.post<{ url: string }>(
-    `/api/docs/${encodeURIComponent(docId)}/videos`,
-    await readFile(path),
-    type,
-  );
+  const answer = await api.post(`/api/docs/${encodeURIComponent(docId)}/videos`, await readFile(path), type);
+  const url = asString(asObject(answer).url);
+  if (!url) throw new Error("Pinmeld's answer didn't say where the video is.");
   const name = title?.replace(/[[\]|\n]/g, " ").trim();
   return `![[video:${url}${name ? `|${name}` : ""}]]`;
 }

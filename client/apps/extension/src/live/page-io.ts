@@ -1,3 +1,4 @@
+import { asList, asNumber, asObject, isString, parseJson } from "@pinmeld/json";
 import { followColorScheme, keepTyping, stopPropagation } from "@pinmeld/overlay";
 import type { PageContext } from "../lib/live";
 import { call } from "./call";
@@ -53,6 +54,18 @@ export function paint(canvas: HTMLCanvasElement, bitmap: ImageBitmap): void {
 
 type PageLogs = Pick<PageContext, "console" | "network">;
 
+function isConsoleEntry(value: unknown): value is PageLogs["console"][number] {
+  const { level, message, at } = asObject(value);
+  return isString(level) && isString(message) && isString(at);
+}
+
+function isNetworkEntry(value: unknown): value is PageLogs["network"][number] {
+  const { method, url, status, ms, at } = asObject(value);
+  return (
+    isString(method) && isString(url) && isString(at) && asNumber(status) !== undefined && asNumber(ms) !== undefined
+  );
+}
+
 /** How long to wait for capture.js to answer before going without logs. */
 const PAGE_LOGS_TIMEOUT_MS = 300;
 
@@ -69,12 +82,10 @@ export function pageLogs(): Promise<PageLogs> {
       resolve(value);
     };
     const onResponse = (e: Event) => {
-      try {
-        const data = JSON.parse(String((e as CustomEvent<unknown>).detail)) as { nonce: string } & PageLogs;
-        if (data.nonce === nonce) done({ console: data.console ?? [], network: data.network ?? [] });
-      } catch {
-        // Not ours.
-      }
+      // Any script on the page can send this event, so nothing in it is taken on trust.
+      const data = asObject(parseJson(String((e as CustomEvent<unknown>).detail)));
+      if (data.nonce === nonce)
+        done({ console: asList(data.console, isConsoleEntry), network: asList(data.network, isNetworkEntry) });
     };
     const timer = window.setTimeout(() => done({ console: [], network: [] }), PAGE_LOGS_TIMEOUT_MS);
     document.addEventListener("pinmeld:context-response", onResponse);

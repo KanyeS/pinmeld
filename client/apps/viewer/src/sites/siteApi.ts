@@ -5,6 +5,7 @@ import type {
   SiteUploadResponse,
   SiteVersionResponse,
 } from "@pinmeld/api";
+import { asNumber, asObject, asString, isString, readJson } from "@pinmeld/json";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -43,6 +44,16 @@ export class SiteRefusedError extends Error {
   }
 }
 
+/** Whether an answer is an upload's outcome, rather than a problem or a proxy's error page. */
+function isUpload(value: unknown): value is SiteUploadResponse {
+  const { version, findings } = asObject(value);
+  return (
+    (version === null || asNumber(asObject(version).number) !== undefined) &&
+    Array.isArray(findings) &&
+    findings.every((f) => isString(asObject(f).title) && isString(asObject(f).severity))
+  );
+}
+
 /**
  * Uploads a new version: the zip as the body. Resolves with the version and what the checks found (it may have been
  * blocked from going live); throws SiteRefusedError when nothing was stored.
@@ -55,12 +66,12 @@ export async function uploadSite(docId: string, zip: File): Promise<SiteUploadRe
     headers: { "Content-Type": "application/zip", "X-Pinmeld-Csrf": "1" },
     body: zip,
   });
-  const body = (await response.json().catch(() => null)) as
-    | (SiteUploadResponse & { title?: string; detail?: string })
-    | null;
-  if (response.status === 422 && body?.findings) throw new SiteRefusedError(body.findings);
-  if (!response.ok || !body?.version) {
-    throw new Error(body?.detail ?? body?.title ?? `Upload failed (${response.status}).`);
+  const body = await readJson(response);
+  const upload = isUpload(body) ? body : null;
+  if (response.status === 422 && upload) throw new SiteRefusedError(upload.findings);
+  if (!response.ok || !upload?.version) {
+    const problem = asObject(body);
+    throw new Error(asString(problem.detail) ?? asString(problem.title) ?? `Upload failed (${response.status}).`);
   }
-  return body;
+  return upload;
 }

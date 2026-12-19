@@ -1,4 +1,5 @@
 import type { CrawlerJobResponse, FinishSiteMapRunRequest } from "@pinmeld/api";
+import { asNumber, asObject, isString, readJson } from "@pinmeld/json";
 import type { PageReport, PageShot } from "@pinmeld/sitemap";
 
 export type CrawlerJob = CrawlerJobResponse;
@@ -14,6 +15,19 @@ export class PinmeldError extends Error {
   }
 }
 
+/** Whether an answer has what a crawl can't do without (the rest is as the API types say). */
+function isJob(value: unknown): value is CrawlerJob {
+  const job = asObject(value);
+  return (
+    isString(job.runId) &&
+    isString(job.docId) &&
+    isString(job.startUrl) &&
+    asNumber(job.maxPages) !== undefined &&
+    Array.isArray(job.rules) &&
+    Array.isArray(job.cookies)
+  );
+}
+
 /** The Pinmeld server's crawler API: take a run, send its pages, finish it. Authenticated by the crawler key alone. */
 export class PinmeldApi {
   constructor(
@@ -25,13 +39,15 @@ export class PinmeldApi {
   async claim(): Promise<CrawlerJob | null> {
     const response = await this.post("/api/crawler/claim", {});
     if (response.status === 204) return null;
-    return (await response.json()) as CrawlerJob;
+    const job = await readJson(response);
+    if (!isJob(job)) throw new PinmeldError("Pinmeld's answer isn't a run to crawl", response.status);
+    return job;
   }
 
   /** Sends a batch of pages; whether to stop (someone asked, or the run was ended elsewhere). */
   async pages(runId: string, pages: PageReport[], groups: string[]): Promise<boolean> {
     const response = await this.post(`/api/crawler/runs/${runId}/pages`, { pages, groups });
-    return ((await response.json()) as { stop: boolean }).stop;
+    return asObject(await readJson(response)).stop === true;
   }
 
   /** Sends a page's full-page screenshot, after the page. */

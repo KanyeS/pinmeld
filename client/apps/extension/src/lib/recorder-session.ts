@@ -246,6 +246,8 @@ export async function handleRecorder(
     case "recorder.failed":
       await failed(message.tabId);
       return null;
+    default:
+      return message satisfies never;
   }
 }
 

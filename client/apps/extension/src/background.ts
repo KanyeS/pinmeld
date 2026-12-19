@@ -138,6 +138,8 @@ async function handle(request: Request): Promise<unknown> {
     case "setPaused":
       await setPaused(request.on);
       return null;
+    default:
+      return request satisfies never;
   }
 }
 

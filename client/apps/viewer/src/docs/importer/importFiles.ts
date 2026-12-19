@@ -9,6 +9,7 @@ import {
 import { publicOrigin } from "@pinmeld/docs/host";
 import { pictureType, preparePicture } from "@pinmeld/docs/pictures";
 import { unzip } from "@pinmeld/docs/unzip";
+import { asObject, asString } from "@pinmeld/json";
 import {
   type BoardImportResult,
   boardFromExcalidraw,
@@ -83,13 +84,13 @@ export async function previewImport(files: File[], folder: string, tree: DocTree
         const data = kanbanFromCsv(await file.text());
         items.push({ kind: "kanban", title: freeTitle(tree, folder, baseName(name), used), data, source: name });
       } else if (/\.excalidraw$/i.test(name) || (/\.json$/i.test(name) && name.includes("excalidraw"))) {
-        const json = JSON.parse(await file.text()) as unknown;
+        const json: unknown = JSON.parse(await file.text());
         if (!isExcalidrawScene(json)) throw new Error("this isn't an Excalidraw drawing");
         const title = freeTitle(tree, folder, baseName(name), used);
         items.push({ kind: "board", title, data: boardFromExcalidraw(json), source: name });
       } else if (/\.json$/i.test(name)) {
-        const json = JSON.parse(await file.text()) as { title?: unknown };
-        const title = freeTitle(tree, folder, typeof json.title === "string" ? json.title : baseName(name), used);
+        const json: unknown = JSON.parse(await file.text());
+        const title = freeTitle(tree, folder, asString(asObject(json).title) ?? baseName(name), used);
         if (isKanbanJson(json)) items.push({ kind: "kanban", title, data: kanbanFromJson(json), source: name });
         else if (isBoardJson(json)) items.push({ kind: "board", title, data: boardFromJson(json), source: name });
         else problems.push(`${name}: not a kanban or board export from Pinmeld.`);

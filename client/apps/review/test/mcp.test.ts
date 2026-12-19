@@ -157,4 +157,19 @@ describe("MCP server", () => {
     expect(replies).toContainEqual({ jsonrpc: "2.0", id: 1, result: {} });
     expect(replies).toContainEqual({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Not JSON." } });
   });
+
+  it("answers lines that aren't messages, and carries on", async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const lines: string[] = [];
+    output.on("data", (d: Buffer) => lines.push(...d.toString().split("\n").filter(Boolean)));
+    const served = server.serve(input, output);
+    for (const line of ["{", "null", "[]", "7", '{"id":1,"method":"tools/call","params":[]}']) input.write(`${line}\n`);
+    input.write('{"jsonrpc":"2.0","id":2,"method":"ping"}\n');
+    input.end();
+    await served;
+    const replies = lines.map((l) => JSON.parse(l));
+    expect(replies.map((r) => r.error?.code)).toEqual([-32700, -32600, -32600, -32600, -32600, undefined]);
+    expect(replies.at(-1)).toEqual({ jsonrpc: "2.0", id: 2, result: {} });
+  });
 });

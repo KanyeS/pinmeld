@@ -144,7 +144,8 @@ function usesOwnAccounts(kind: TrackerKind, settings: TrackerSettings, instance:
       return !!instance && sameSite(settings.site || DEFAULT_SITE[kind] || "", instance);
     case "azuredevops":
       return /^https:\/\/(dev\.azure\.com|[^/]+\.visualstudio\.com)(\/|$)/i.test(settings.site ?? "");
-    default:
+    case "jira":
+    case "linear":
       return true;
   }
 }

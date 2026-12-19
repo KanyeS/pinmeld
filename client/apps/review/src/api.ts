@@ -1,3 +1,4 @@
+import { asList, asObject, isString, problemText, readJson } from "@pinmeld/json";
 import type { Auth } from "./auth";
 
 /**
@@ -14,6 +15,13 @@ export interface LiveProject {
   canComment: boolean;
 }
 
+function isProject(value: unknown): value is LiveProject {
+  const p = asObject(value);
+  return (
+    [p.id, p.name, p.organizationId, p.organizationName, p.myRole].every(isString) && typeof p.canComment === "boolean"
+  );
+}
+
 export class Api {
   readonly #auth: Auth;
   readonly #fetch: typeof fetch;
@@ -27,13 +35,14 @@ export class Api {
     return this.#auth.serverUrl;
   }
 
-  async json<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** The answer's JSON, for the caller to check (visibleProjects, or asObject and friends); undefined when it has none. */
+  async json(method: string, path: string, body?: unknown): Promise<unknown> {
     const response = await this.#send(path, {
       method,
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    return (response.status === 204 ? null : await response.json()) as T;
+    return readJson(response);
   }
 
   /** Uploads a file's bytes (a screenshot or video). */
@@ -42,11 +51,9 @@ export class Api {
   }
 
   /** Sends a file's bytes and returns the answer (a doc's video). */
-  async post<T>(path: string, bytes: Uint8Array, contentType: string): Promise<T> {
+  async post(path: string, bytes: Uint8Array, contentType: string): Promise<unknown> {
     const body = new Uint8Array(bytes);
-    return (await (
-      await this.#send(path, { method: "POST", headers: { "Content-Type": contentType }, body })
-    ).json()) as T;
+    return readJson(await this.#send(path, { method: "POST", headers: { "Content-Type": contentType }, body }));
   }
 
   /** A file's bytes (a doc's video). */
@@ -67,11 +74,11 @@ export class Api {
 
 /** The server's problem title or message, else the status. */
 async function problem(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as {
-    title?: string;
-    detail?: string;
-    errors?: unknown;
-  } | null;
-  const detail = body?.detail ?? body?.title;
+  const detail = await problemText(response);
   return detail ? `${response.status} ${detail}` : `${response.status} ${response.statusText}`;
+}
+
+/** The projects the person can see. */
+export async function visibleProjects(api: Pick<Api, "json">): Promise<LiveProject[]> {
+  return asList(await api.json("GET", "/api/live/projects"), isProject);
 }

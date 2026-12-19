@@ -1,3 +1,4 @@
+import { asList, isString, parseJson } from "@pinmeld/json";
 import { Dialog, DialogContent, DialogTitle } from "@pinmeld/ui/components/dialog";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -24,12 +25,7 @@ const MAX_RECENT = 6;
 const MAX_SHOWN = 40;
 
 function readRecent(): string[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
+  return asList(parseJson(localStorage.getItem(RECENT_KEY)), isString);
 }
 
 function remember(key: string): void {

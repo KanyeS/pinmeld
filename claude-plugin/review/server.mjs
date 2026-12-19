@@ -9,7 +9,45 @@ import { createServer } from "node:http";
 import { constants } from "node:fs";
 import { chromium } from "playwright-core";
 import { createInterface } from "node:readline";
+// ../../packages/json/src/index.ts
+var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+/** The value as an object to read fields from; empty when it isn't one, so every field reads as undefined. */
+var asObject = (value) => isObject(value) ? value : {};
+var asString = (value) => typeof value === "string" ? value : void 0;
+/** A finite number (JSON has no others, but a parsed "1e999" is Infinity). */
+var asNumber = (value) => typeof value === "number" && Number.isFinite(value) ? value : void 0;
+/** The items of a list that pass `check`; empty when it isn't a list. */
+var asList = (value, check) => Array.isArray(value) ? value.filter(check) : [];
+var isString = (value) => typeof value === "string";
+/** Parses JSON, or undefined when the text isn't JSON (or there's none). */
+function parseJson(text) {
+	if (text === null || text === void 0) return void 0;
+	try {
+		return JSON.parse(text);
+	} catch {
+		return;
+	}
+}
+/** A response's JSON body, or undefined when it has none. */
+async function readJson(response) {
+	return parseJson(await response.text().catch(() => void 0));
+}
+/** The server's message for a refused request (a problem's detail or title), if it gave one. */
+async function problemText(response) {
+	const problem = asObject(await readJson(response));
+	return asString(problem.detail) ?? asString(problem.title);
+}
 // src/api.ts
+function isProject(value) {
+	const p = asObject(value);
+	return [
+		p.id,
+		p.name,
+		p.organizationId,
+		p.organizationName,
+		p.myRole
+	].every(isString) && typeof p.canComment === "boolean";
+}
 var Api = class {
 	#auth;
 	#fetch;
@@ -20,13 +58,13 @@ var Api = class {
 	get serverUrl() {
 		return this.#auth.serverUrl;
 	}
+	/** The answer's JSON, for the caller to check (visibleProjects, or asObject and friends); undefined when it has none. */
 	async json(method, path, body) {
-		const response = await this.#send(path, {
+		return readJson(await this.#send(path, {
 			method,
 			headers: body === void 0 ? {} : { "Content-Type": "application/json" },
 			body: body === void 0 ? void 0 : JSON.stringify(body)
-		});
-		return response.status === 204 ? null : await response.json();
+		}));
 	}
 	/** Uploads a file's bytes (a screenshot or video). */
 	async put(path, bytes, contentType) {
@@ -39,11 +77,11 @@ var Api = class {
 	/** Sends a file's bytes and returns the answer (a doc's video). */
 	async post(path, bytes, contentType) {
 		const body = new Uint8Array(bytes);
-		return await (await this.#send(path, {
+		return readJson(await this.#send(path, {
 			method: "POST",
 			headers: { "Content-Type": contentType },
 			body
-		})).json();
+		}));
 	}
 	/** A file's bytes (a doc's video). */
 	async bytes(path) {
@@ -66,9 +104,12 @@ var Api = class {
 };
 /** The server's problem title or message, else the status. */
 async function problem(response) {
-	const body = await response.json().catch(() => null);
-	const detail = body?.detail ?? body?.title;
+	const detail = await problemText(response);
 	return detail ? `${response.status} ${detail}` : `${response.status} ${response.statusText}`;
+}
+/** The projects the person can see. */
+async function visibleProjects(api) {
+	return asList(await api.json("GET", "/api/live/projects"), isProject);
 }
 // src/auth.ts
 /**
@@ -90,6 +131,10 @@ var SCOPE = "openid profile offline_access";
 var SIGN_IN_TIMEOUT_MS = 3e5;
 /** Refresh a little before the access token runs out. */
 var EARLY_MS = 6e4;
+function isTokens(value) {
+	const t = asObject(value);
+	return isString(t.accessToken) && (t.refreshToken === null || isString(t.refreshToken)) && asNumber(t.expiresAt) !== void 0;
+}
 var Auth = class {
 	serverUrl;
 	#file;
@@ -178,12 +223,16 @@ var Auth = class {
 				client_id: CLIENT_ID
 			})
 		});
-		const body = await response.json().catch(() => ({}));
-		if (!response.ok || !body.access_token) throw new Error(`Pinmeld didn't sign the helper in: ${body.error_description ?? body.error ?? response.status}`);
+		const body = asObject(await readJson(response));
+		const accessToken = asString(body.access_token);
+		if (!response.ok || !accessToken) {
+			const why = asString(body.error_description) ?? asString(body.error) ?? response.status;
+			throw new Error(`Pinmeld didn't sign the helper in: ${why}`);
+		}
 		const tokens = {
-			accessToken: body.access_token,
-			refreshToken: body.refresh_token ?? null,
-			expiresAt: Date.now() + (body.expires_in ?? 3600) * 1e3
+			accessToken,
+			refreshToken: asString(body.refresh_token) ?? null,
+			expiresAt: Date.now() + (asNumber(body.expires_in) ?? 3600) * 1e3
 		};
 		const all = await this.#loadAll();
 		all[this.serverUrl] = tokens;
@@ -194,11 +243,8 @@ var Auth = class {
 		return (await this.#loadAll())[this.serverUrl] ?? null;
 	}
 	async #loadAll() {
-		try {
-			return JSON.parse(await readFile(this.#file, "utf8"));
-		} catch {
-			return {};
-		}
+		const saved = asObject(parseJson(await readFile(this.#file, "utf8").catch(() => null)));
+		return Object.fromEntries(Object.entries(saved).filter((e) => isTokens(e[1])));
 	}
 	async #saveAll(all) {
 		await mkdir(dirname(this.#file), {
@@ -299,6 +345,11 @@ function chapterList(captions) {
 	return captions.filter((c) => c.chapter).map((c) => `${Math.floor(c.at / 60)}:${String(Math.floor(c.at % 60)).padStart(2, "0")} ${c.text}`);
 }
 // src/logins.ts
+/** Whether a saved file holds a storage state. Its cookies and origins are Playwright's own, so only the outline is checked. */
+function isStorageState(value) {
+	const state = asObject(value);
+	return Array.isArray(state.cookies) && state.cookies.every((c) => isString(asObject(c).name) && isString(asObject(c).value)) && Array.isArray(state.origins) && state.origins.every((o) => isString(asObject(o).origin) && Array.isArray(asObject(o).localStorage));
+}
 /**
 * The site a host belongs to, near enough: its last two labels (example.com for app.staging.example.com), or three
 * under a two-letter country code with a short second label (example.co.uk). IP addresses and single labels as they are.
@@ -1012,11 +1063,8 @@ var ReviewBrowser = class {
 	}
 	async #savedLogins() {
 		if (!this.#options.siteLogins) return null;
-		try {
-			return JSON.parse(await readFile(this.#options.siteLogins, "utf8"));
-		} catch {
-			return null;
-		}
+		const saved = parseJson(await readFile(this.#options.siteLogins, "utf8").catch(() => null));
+		return isStorageState(saved) ? saved : null;
 	}
 	/**
 	* Keeps the sign-ins: `state`, or the review tab's if not given; null forgets them. Only the person can read the
@@ -1201,6 +1249,8 @@ async function launch(headless) {
 	}
 }
 // src/mcp.ts
+/** Anything else (null, a batch, parameters in a list) would break the server while it answers. */
+var isMessage = (value) => isObject(value) && (value.params === void 0 || isObject(value.params)) && (value.method === void 0 || typeof value.method === "string") && (value.id === void 0 || value.id === null || typeof value.id === "string" || typeof value.id === "number");
 /** Protocol versions this server speaks, newest first. */
 var VERSIONS = [
 	"2025-11-25",
@@ -1208,6 +1258,7 @@ var VERSIONS = [
 	"2025-03-26",
 	"2024-11-05"
 ];
+var INVALID_REQUEST = -32600;
 var METHOD_NOT_FOUND = -32601;
 var INVALID_PARAMS = -32602;
 var PARSE_ERROR = -32700;
@@ -1268,8 +1319,8 @@ var McpServer = class {
 			case "tools/call": {
 				const tool = this.#tools.get(String(message.params?.name ?? ""));
 				if (!tool) return fail(INVALID_PARAMS, `Unknown tool: ${String(message.params?.name)}`);
-				const args = message.params?.arguments ?? {};
-				const token = (message.params?._meta)?.progressToken;
+				const args = asObject(message.params?.arguments);
+				const token = asObject(message.params?._meta).progressToken;
 				let step = 0;
 				const progress = (text) => {
 					if (typeof token !== "string" && typeof token !== "number") return;
@@ -1318,16 +1369,25 @@ var McpServer = class {
 		const pending = /* @__PURE__ */ new Set();
 		lines.on("line", (line) => {
 			if (!line.trim()) return;
-			let message;
-			try {
-				message = JSON.parse(line);
-			} catch {
+			const message = parseJson(line);
+			if (message === void 0) {
 				write({
 					jsonrpc: "2.0",
 					id: null,
 					error: {
 						code: PARSE_ERROR,
 						message: "Not JSON."
+					}
+				});
+				return;
+			}
+			if (!isMessage(message)) {
+				write({
+					jsonrpc: "2.0",
+					id: null,
+					error: {
+						code: INVALID_REQUEST,
+						message: "Not a JSON-RPC message."
 					}
 				});
 				return;
@@ -1469,12 +1529,13 @@ async function postComment(api, sources, input) {
 	const { page } = sources;
 	const described = await describeElement(page, input.selector);
 	if (!described) throw new Error("The page script isn't loaded: reload the page with open_page.");
-	const project = chooseProject(await api.json("GET", "/api/live/projects"), input.projectId);
+	const project = chooseProject(await visibleProjects(api), input.projectId);
 	const pageUrl = page.url();
-	const created = await api.json("POST", `/api/projects/${encodeURIComponent(project.id)}/live/annotations`, annotationBody(input, described, pageUrl));
-	const id = encodeURIComponent(created.id);
+	const commentId = asString(asObject(await api.json("POST", `/api/projects/${encodeURIComponent(project.id)}/live/annotations`, annotationBody(input, described, pageUrl))).id);
+	if (!commentId) throw new Error("Pinmeld's answer didn't have the new comment's id.");
+	const id = encodeURIComponent(commentId);
 	const result = {
-		id: created.id,
+		id: commentId,
 		project,
 		pageUrl,
 		attached: [],
@@ -1504,7 +1565,9 @@ async function postComment(api, sources, input) {
 			const scale = described.devicePixelRatio;
 			await api.put(`/api/annotations/${id}/screenshot?width=${Math.round(area.width * scale)}&height=${Math.round(area.height * scale)}`, image, "image/jpeg");
 		});
-		await attempt("page details", () => api.json("PUT", `/api/annotations/${id}/context`, pageContext(described, sources)));
+		await attempt("page details", async () => {
+			await api.json("PUT", `/api/annotations/${id}/context`, pageContext(described, sources));
+		});
 	}
 	const recording = input.attachRecording === false ? null : sources.takeRecording();
 	if (recording) {
@@ -1724,7 +1787,8 @@ async function addVideoToDoc(api, docId, file, title) {
 	const type = TYPES[extname(path).toLowerCase()];
 	if (!type) throw new Error("Docs take .webm and .mp4 videos. Convert others first, for example with ffmpeg.");
 	if (await fileSize(path) > MAX_BYTES) throw new Error("It's over 100 MB: record a shorter one, or compress it.");
-	const { url } = await api.post(`/api/docs/${encodeURIComponent(docId)}/videos`, await readFile(path), type);
+	const url = asString(asObject(await api.post(`/api/docs/${encodeURIComponent(docId)}/videos`, await readFile(path), type)).url);
+	if (!url) throw new Error("Pinmeld's answer didn't say where the video is.");
 	const name = title?.replace(/[[\]|\n]/g, " ").trim();
 	return `![[video:${url}${name ? `|${name}` : ""}]]`;
 }
@@ -1941,7 +2005,7 @@ function reviewTools(api, browser) {
 			},
 			readOnly: true,
 			run: async () => {
-				return [text((await api.json("GET", "/api/live/projects")).map((p) => `${p.name} (${p.organizationName}), ${p.myRole}${p.canComment ? "" : ", can't comment"}: ${p.id}`).join("\n") || "No projects.")];
+				return [text((await visibleProjects(api)).map((p) => `${p.name} (${p.organizationName}), ${p.myRole}${p.canComment ? "" : ", can't comment"}: ${p.id}`).join("\n") || "No projects.")];
 			}
 		},
 		{

@@ -1,3 +1,4 @@
+import { asList, isString, parseJson } from "@pinmeld/json";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { Boxes, Building2, Network, PanelLeftClose, Search, Trash2 } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useMemo, useState } from "react";
@@ -61,7 +62,7 @@ const keyOf = (space: string | null) => space ?? "";
 function useOpenFolders(orgId: string, tree: DocTree, activeId: string | undefined) {
   const storageKey = `pinmeld.docs.open.${orgId}`;
   const [open, setOpen] = useState<Set<string>>(
-    () => new Set(JSON.parse(localStorage.getItem(storageKey) ?? "[]") as string[]),
+    () => new Set(asList(parseJson(localStorage.getItem(storageKey)), isString)),
   );
   const keyIn = (space: string | null, path: string) => (space ? `${space}|` : "") + path.toLowerCase();
 

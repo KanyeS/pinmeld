@@ -134,7 +134,9 @@ describe("styles live in CSS files", () => {
   const CSS_RULE_LINE = /^[ \t]*(?!#\w+[ \t]*:)[.#:@][\w-][^{}()=;\n]*\{[ \t]*[a-z-]+[ \t]*:[ \t]*[^;{}\n]+;/m;
 
   it("no TypeScript file embeds a stylesheet in a string", () => {
-    const embedded = files.filter((f) => CSS_RULE_LINE.test(read(f)) || /<style>/.test(read(f)));
+    // Exported pages are one self-contained file: they carry their styles, which come from a .css file.
+    const exporter = "packages/docs/src/docExport.ts";
+    const embedded = files.filter((f) => CSS_RULE_LINE.test(read(f)) || (f !== exporter && /<style>/.test(read(f))));
     expect(embedded).toEqual([]);
   });
 
@@ -192,7 +194,29 @@ describe("styles live in CSS files", () => {
   });
 });
 
+/** `JSON.parse(...) as Thing`, `(await response.json()) as Thing`: the compiler believes it, and nothing checked it. */
+const UNCHECKED_JSON =
+  /(?:JSON\.parse\((?:[^()]|\([^()]*\))*\)|\.json\(\)(?:\.catch\([^\n]*?\))?\)?)\s*as\s+(?!unknown\b)\w+/;
+
 describe("conventions", () => {
+  it("data from outside is checked, not cast (read it with @pinmeld/json)", () => {
+    // Any JSON at all is a Value there: the cast says no more than JSON.parse does.
+    const allowed = ["packages/docs/src/docLogic.ts"];
+    expect(files.filter((f) => !allowed.includes(f) && UNCHECKED_JSON.test(read(f)))).toEqual([]);
+  });
+
+  it("the check above would catch an unchecked cast", () => {
+    for (const bad of [
+      "JSON.parse(text) as Settings",
+      'JSON.parse(localStorage.getItem(KEY) ?? "{}") as Settings',
+      "(await response.json()) as Answer",
+      "(await response.json().catch(() => null)) as Answer",
+    ])
+      expect(UNCHECKED_JSON.test(bad), bad).toBe(true);
+    expect(UNCHECKED_JSON.test("JSON.parse(text) as unknown")).toBe(false);
+    expect(UNCHECKED_JSON.test("asObject(await readJson(response))")).toBe(false);
+  });
+
   it("no ESLint comments are left (the project lints with Biome)", () => {
     expect(files.filter((f) => /eslint-(disable|enable)/.test(read(f)))).toEqual([]);
   });

@@ -4,6 +4,7 @@ import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { asNumber, asObject, asString, isString, parseJson, readJson } from "@pinmeld/json";
 
 /**
  * Signing in to Pinmeld as the person, with OAuth 2.0 authorization code + PKCE: the helper opens the server's sign-in
@@ -40,6 +41,15 @@ export interface AuthOptions {
 }
 
 type Stored = Record<string, Tokens>;
+
+function isTokens(value: unknown): value is Tokens {
+  const t = asObject(value);
+  return (
+    isString(t.accessToken) &&
+    (t.refreshToken === null || isString(t.refreshToken)) &&
+    asNumber(t.expiresAt) !== undefined
+  );
+}
 
 export class Auth {
   readonly serverUrl: string;
@@ -134,20 +144,16 @@ export class Auth {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ ...form, client_id: CLIENT_ID }),
     });
-    const body = (await response.json().catch(() => ({}))) as {
-      access_token?: string;
-      refresh_token?: string;
-      expires_in?: number;
-      error_description?: string;
-      error?: string;
-    };
-    if (!response.ok || !body.access_token) {
-      throw new Error(`Pinmeld didn't sign the helper in: ${body.error_description ?? body.error ?? response.status}`);
+    const body = asObject(await readJson(response));
+    const accessToken = asString(body.access_token);
+    if (!response.ok || !accessToken) {
+      const why = asString(body.error_description) ?? asString(body.error) ?? response.status;
+      throw new Error(`Pinmeld didn't sign the helper in: ${why}`);
     }
     const tokens: Tokens = {
-      accessToken: body.access_token,
-      refreshToken: body.refresh_token ?? null,
-      expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000,
+      accessToken,
+      refreshToken: asString(body.refresh_token) ?? null,
+      expiresAt: Date.now() + (asNumber(body.expires_in) ?? 3600) * 1000,
     };
     const all = await this.#loadAll();
     all[this.serverUrl] = tokens;
@@ -160,11 +166,8 @@ export class Auth {
   }
 
   async #loadAll(): Promise<Stored> {
-    try {
-      return JSON.parse(await readFile(this.#file, "utf8")) as Stored;
-    } catch {
-      return {};
-    }
+    const saved = asObject(parseJson(await readFile(this.#file, "utf8").catch(() => null)));
+    return Object.fromEntries(Object.entries(saved).filter((e): e is [string, Tokens] => isTokens(e[1])));
   }
 
   async #saveAll(all: Stored): Promise<void> {

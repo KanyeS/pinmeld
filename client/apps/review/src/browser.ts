@@ -4,9 +4,10 @@ import { chmod, copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile 
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, extname, isAbsolute, join } from "node:path";
+import { parseJson } from "@pinmeld/json";
 import { type Browser, type BrowserContext, chromium, type Disposable, type Page } from "playwright-core";
 import { type Caption, captionHtml, webVtt } from "./captions";
-import { knownOrigins, type OriginState, type StorageState, snapshot } from "./logins";
+import { isStorageState, knownOrigins, type OriginState, type StorageState, snapshot } from "./logins";
 import { CLICKS_FLAG } from "./page/clicks";
 import type { Step } from "./review";
 import { type SignInStatus, SignInWindow } from "./signin";
@@ -508,11 +509,8 @@ export class ReviewBrowser {
 
   async #savedLogins(): Promise<StorageState | null> {
     if (!this.#options.siteLogins) return null;
-    try {
-      return JSON.parse(await readFile(this.#options.siteLogins, "utf8")) as StorageState;
-    } catch {
-      return null;
-    }
+    const saved = parseJson(await readFile(this.#options.siteLogins, "utf8").catch(() => null));
+    return isStorageState(saved) ? saved : null;
   }
 
   /**
