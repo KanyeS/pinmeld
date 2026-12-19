@@ -16,7 +16,7 @@ export interface DocChartContext {
   /** The doc, so people who read it through a share from another organisation can see its frozen charts. */
   docId?: string;
   /** Set when the person can change the doc: live charts then offer to freeze. */
-  freeze?: (raw: string, snapshotId: string) => void;
+  freeze?: ((raw: string, snapshotId: string) => void) | undefined;
 }
 
 /**
@@ -62,7 +62,7 @@ function LiveDocChart({
   context,
 }: {
   name: string;
-  range?: string;
+  range?: string | undefined;
   raw: string;
   context: DocChartContext;
 }) {
@@ -121,7 +121,7 @@ const snapshotQuery = (id: string, docId?: string) => ({
   retry: false,
 });
 
-function SnapshotDocChart({ id, docId }: { id: string; docId?: string }) {
+function SnapshotDocChart({ id, docId }: { id: string; docId?: string | undefined }) {
   const snapshot = useQuery(snapshotQuery(id, docId));
   if (snapshot.error) return <p className="text-sm text-muted-foreground">This frozen chart can't be shown.</p>;
   if (!snapshot.data) return <p className="text-sm text-muted-foreground">Loading…</p>;

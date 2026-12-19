@@ -10,14 +10,14 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 5;
 
 type SavedSize = {
-  left?: number;
-  top?: number;
-  width?: number;
-  height?: number;
-  state?: `${chrome.windows.WindowState}`;
+  left?: number | undefined;
+  top?: number | undefined;
+  width?: number | undefined;
+  height?: number | undefined;
+  state?: `${chrome.windows.WindowState}` | undefined;
   /** The tab whose zoom was changed, and its zoom before. */
-  zoomTabId?: number;
-  zoom?: number;
+  zoomTabId?: number | undefined;
+  zoom?: number | undefined;
 };
 
 /** Windows resized to a commenter's size, with how they were before. */

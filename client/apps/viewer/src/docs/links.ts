@@ -47,7 +47,7 @@ export interface LinkTarget {
   kind: string;
   title: string;
   /** For a doc in another organisation: that organisation's name. */
-  elsewhere?: string;
+  elsewhere?: string | undefined;
 }
 
 /**

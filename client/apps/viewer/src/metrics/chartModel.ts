@@ -30,9 +30,9 @@ export const CHART_KINDS: { kind: ChartKind; label: string }[] = [
 
 /** How a metric is drawn, as saved with it. */
 export interface MetricView {
-  chart?: ChartKind;
+  chart?: ChartKind | undefined;
   /** Shown after values, e.g. ms or %. Overrides what the source says. */
-  unit?: string;
+  unit?: string | undefined;
 }
 
 export function readView(value: unknown): MetricView {
@@ -50,7 +50,7 @@ export const MAX_SERIES = 8;
 export interface Series {
   name: string;
   values: (number | null)[];
-  unit?: string;
+  unit?: string | undefined;
   /** Its colour slot, 0-7: fixed by its place in the answer, so a series keeps its colour. */
   slot: number;
 }

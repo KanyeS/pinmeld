@@ -38,7 +38,7 @@ export interface ChatMessage {
   /** On the person's messages: the threads that went with it. */
   attached?: ChatAttachment[];
   /** What was attached, as sent: kept so a failed turn can be sent again. */
-  context?: string;
+  context?: string | undefined;
   actions?: ChatAction[];
   usage?: ChatUsage | null;
 }
@@ -604,7 +604,7 @@ export async function serverChat(
 /** Rewrites a comment draft with the server's model (POST /api/assistant/improve). */
 export async function serverImprove(
   post: ServerPost,
-  request: { text: string; url?: string; page?: unknown },
+  request: { text: string; url?: string | undefined; page?: unknown },
 ): Promise<{ text: string; usage: ChatUsage | null }> {
   const response = await post("/api/assistant/improve", request);
   if (!response.ok) throw new Error(await problemOf(response));

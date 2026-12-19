@@ -281,7 +281,7 @@ describe("the chat's instructions", () => {
 /** A stand-in for an OpenAI-compatible model server (Ollama and the like), answering each request with `reply`. */
 interface FakeModel {
   url: string;
-  requests: { path: string; auth?: string; body: Record<string, unknown> | null }[];
+  requests: { path: string; auth?: string | undefined; body: Record<string, unknown> | null }[];
   close: () => Promise<void>;
 }
 

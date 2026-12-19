@@ -79,7 +79,7 @@ export interface DocHeaderProps {
   onHistory: () => void;
   onGuide: () => void;
   /** Scrolls to someone's pointer; left out when live cursors are off. */
-  onFollow?: (peerId: string) => void;
+  onFollow?: ((peerId: string) => void) | undefined;
   /** Whether the links and outline panel beside the doc is open (wide screens), and opens or closes it. */
   infoOpen: boolean;
   setInfoOpen: (open: boolean) => void;
@@ -172,7 +172,7 @@ function LockedBadge({ canLock }: { canLock: boolean }) {
 const MAX_FACES = 5;
 
 /** The faces of others with the doc open; clicking one scrolls to their pointer. */
-export function PeopleHere({ peers, onFollow }: { peers: Peer[]; onFollow?: (peerId: string) => void }) {
+export function PeopleHere({ peers, onFollow }: { peers: Peer[]; onFollow?: ((peerId: string) => void) | undefined }) {
   if (peers.length === 0) return null;
   const shown = peers.slice(0, MAX_FACES);
   const rest = peers.slice(shown.length);

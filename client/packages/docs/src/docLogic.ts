@@ -315,9 +315,9 @@ export interface Applied {
 }
 
 export interface LogicOptions {
-  sources?: LogicSources;
+  sources?: LogicSources | undefined;
   /** Why `sources` is missing, for anyone who uses them. */
-  noSources?: string;
+  noSources?: string | undefined;
   now?: Date;
 }
 

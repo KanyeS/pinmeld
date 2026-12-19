@@ -457,7 +457,10 @@ function scoreColour(score: number | null | undefined): string {
  */
 function Search({ page, context }: { page: SiteMapPageResponse; context: PanelContext }) {
   const { me } = useMe();
-  const search = useQuery({ ...siteMapQueries.search(context.docId, page.url), enabled: me.features.dataSources });
+  const search = useQuery({
+    ...siteMapQueries.search(context.docId, page.url),
+    enabled: me.features.dataSources === true,
+  });
   if (!me.features.dataSources || (search.error instanceof ApiError && search.error.status === 404)) return null;
   const s = search.data;
   const n = (v: number | null | undefined, unit?: string) => (typeof v === "number" ? formatValue(v, unit) : "—");

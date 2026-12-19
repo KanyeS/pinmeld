@@ -210,7 +210,13 @@ export function readViews(doc: Y.Doc): SavedView[] {
 
 export function saveView(
   doc: Y.Doc,
-  view: { id?: string; name: string; filters: Record<string, unknown>; groupBy: string; layout: KanbanLayout },
+  view: {
+    id?: string | undefined;
+    name: string;
+    filters: Record<string, unknown>;
+    groupBy: string;
+    layout: KanbanLayout;
+  },
 ): string {
   const id = view.id ?? newId();
   doc.transact(() => {

@@ -63,7 +63,7 @@ var Api = class {
 		return readJson(await this.#send(path, {
 			method,
 			headers: body === void 0 ? {} : { "Content-Type": "application/json" },
-			body: body === void 0 ? void 0 : JSON.stringify(body)
+			body: body === void 0 ? null : JSON.stringify(body)
 		}));
 	}
 	/** Uploads a file's bytes (a screenshot or video). */

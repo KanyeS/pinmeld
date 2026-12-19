@@ -29,28 +29,28 @@ import {
 
 export interface ImportedTask {
   /** The key it had, to keep sub-tasks and links together. */
-  key?: string;
+  key?: string | undefined;
   title: string;
   status: string;
   type: TaskType;
   priority: Priority;
   /** People's names (or emails), matched to people in the organisation. */
   assignees: string[];
-  reporter?: string;
+  reporter?: string | undefined;
   tags: string[];
-  start?: string;
-  due?: string;
-  estimate?: number;
+  start?: string | undefined;
+  due?: string | undefined;
+  estimate?: number | undefined;
   /** The parent task's old key. */
-  parent?: string;
+  parent?: string | undefined;
   description: string;
   links: { type: RelationType; to: string }[];
   /** A doc it links (our exports' address of it). */
-  docUrl?: string;
+  docUrl?: string | undefined;
 }
 
 export interface ImportedKanban {
-  columns: { name: string; category: Category; wip?: number }[];
+  columns: { name: string; category: Category; wip?: number | undefined }[];
   tasks: ImportedTask[];
 }
 

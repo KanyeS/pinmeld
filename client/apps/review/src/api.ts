@@ -40,7 +40,7 @@ export class Api {
     const response = await this.#send(path, {
       method,
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? null : JSON.stringify(body),
     });
     return readJson(response);
   }

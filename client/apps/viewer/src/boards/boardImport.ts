@@ -39,17 +39,17 @@ export interface ImportedCard {
   y: number;
   w: number;
   h: number;
-  column?: string;
-  color?: string;
+  column?: string | undefined;
+  color?: string | undefined;
   title: string;
   body: string;
-  meta?: string;
-  url?: string;
+  meta?: string | undefined;
+  url?: string | undefined;
   /** A drawing's shape and style. */
-  shape?: ShapeData;
-  groups?: string[];
-  z?: number;
-  locked?: boolean;
+  shape?: ShapeData | undefined;
+  groups?: string[] | undefined;
+  z?: number | undefined;
+  locked?: boolean | undefined;
 }
 
 export interface ImportedBoard {
@@ -57,10 +57,10 @@ export interface ImportedBoard {
   arrows: {
     from: string;
     to: string;
-    label?: string;
-    color?: string;
-    animation?: ArrowAnimation;
-    sketch?: ArrowSketch;
+    label?: string | undefined;
+    color?: string | undefined;
+    animation?: ArrowAnimation | undefined;
+    sketch?: ArrowSketch | undefined;
   }[];
   /** From an Excalidraw file: its drawings as they'll be pasted, and pictures to upload. */
   excalidraw?: Clip & { images: PendingImage[] };

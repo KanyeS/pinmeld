@@ -93,7 +93,8 @@ export class CrawlTab {
           if ((await chrome.tabs.get(this.tabId)).status === "loading") throw new MovedError();
           return "The page couldn't be read.";
         }
-        page.axe = await this.audit();
+        const axe = await this.audit();
+        if (axe !== undefined) page.axe = axe;
         if (this.screenshots && this.windowId !== undefined)
           return { ...page, shot: await fullPageShot(this.tabId, this.windowId, this.hide) };
         return page;

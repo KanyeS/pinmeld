@@ -42,12 +42,12 @@ export interface SidebarProps {
   orgId: string;
   orgName: string;
   tree: DocTree;
-  activeId?: string;
+  activeId?: string | undefined;
   tag: string | null;
   onTag: (tag: string | null) => void;
   onSearch: () => void;
   /** The deleted docs list is open (highlights its link). */
-  showingDeleted?: boolean;
+  showingDeleted?: boolean | undefined;
   /** Its width and whether it's collapsed. */
   layout: SidebarLayout;
 }
@@ -437,7 +437,7 @@ function TaggedDocs({
   orgId: string;
   tree: DocTree;
   tag: string;
-  activeId?: string;
+  activeId?: string | undefined;
   onClear: () => void;
 }) {
   const docs = tree.docs.filter((d) => d.tags.includes(tag));
@@ -455,7 +455,7 @@ function TaggedDocs({
 }
 
 /** Docs other organisations share with this one: the same live docs, listed apart from this organisation's folders. */
-function SharedDocs({ orgId, docs, activeId }: { orgId: string; docs: SharedDoc[]; activeId?: string }) {
+function SharedDocs({ orgId, docs, activeId }: { orgId: string; docs: SharedDoc[]; activeId?: string | undefined }) {
   return (
     <div className="border-t px-2 py-3">
       <h2 className="mb-1 flex items-center gap-1.5 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">

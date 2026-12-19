@@ -46,7 +46,7 @@ export function useTrackerAccountError(): string | null {
 export function TrackerAccounts() {
   const { me } = useMe();
   const on = me.features.issueTrackers || me.features.figma;
-  const accounts = useQuery({ ...queries.trackerAccounts(), enabled: on });
+  const accounts = useQuery({ ...queries.trackerAccounts(), enabled: on === true });
   const action = useAction();
   const failed = useTrackerAccountError();
 

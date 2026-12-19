@@ -26,14 +26,14 @@ export interface KanbanContextValue {
   people: Map<string, KanbanPerson>;
   openTask: (taskId: string | null) => void;
   /** On a canvas board: puts the task on the board as a card of its own. */
-  pinTask?: (task: Task) => void;
+  pinTask?: ((task: Task) => void) | undefined;
   /** Adds a task with a key from the server; resolves to its id. */
   createTask: (fields: {
     title: string;
     column: string;
-    parent?: string;
-    top?: boolean;
-    assignees?: string[];
+    parent?: string | undefined;
+    top?: boolean | undefined;
+    assignees?: string[] | undefined;
   }) => Promise<string>;
 }
 

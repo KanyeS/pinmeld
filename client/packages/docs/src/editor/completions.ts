@@ -40,7 +40,7 @@ export function offerNewDoc(typed: string, docs: { title: string }[]): boolean {
 export function mentionOptions(people: PersonLookup[]): Completion[] {
   return people.map((p) => ({
     label: `@${p.displayName}`,
-    detail: p.fullName !== p.displayName ? p.fullName : undefined,
+    ...(p.fullName !== p.displayName && { detail: p.fullName }),
     apply: `<@${p.id}> `,
   }));
 }
@@ -55,7 +55,7 @@ export function linkCompletion(hooks: EditorHooks) {
     const docs = hooks.titles();
     const options: Completion[] = linkOptions(docs).map(({ target, folder }) => ({
       label: target,
-      detail: folder || undefined,
+      ...(folder && { detail: folder }),
       apply: (view, _completion, from, to) => {
         const closed = view.state.sliceDoc(to, to + 2) === "]]";
         view.dispatch({
@@ -81,7 +81,7 @@ export function taskCompletion(hooks: EditorHooks) {
       filter: false,
       options: tasks.map((t) => ({
         label: `${t.key} ${t.title}`,
-        detail: t.detail,
+        ...(t.detail && { detail: t.detail }),
         apply: (view, _completion, start, to) => {
           const closed = view.state.sliceDoc(to, to + 2) === "]]";
           view.dispatch({
@@ -105,7 +105,7 @@ export function metricCompletion(hooks: EditorHooks) {
       from,
       options: metrics.map((m) => ({
         label: m.name,
-        detail: m.detail,
+        ...(m.detail && { detail: m.detail }),
         apply: (view, _completion, start, to) => {
           const closed = view.state.sliceDoc(to, to + 2) === "]]";
           view.dispatch({

@@ -30,7 +30,9 @@ export interface LinkResolver {
    * show its text, kept up to date (the page fills the placeholder). `elsewhere` names the organisation it's in when that
    * isn't the reader's (a vault's links to your organisations).
    */
-  doc(link: WikiLink): { href: string; board?: string; embed?: string; elsewhere?: string } | null;
+  doc(
+    link: WikiLink,
+  ): { href: string; board?: string | undefined; embed?: string | undefined; elsewhere?: string | undefined } | null;
   /** The name (and real name) of a mentioned person. */
   person?(id: string): { displayName: string; fullName: string } | undefined;
   /** For guests on a share link: links to docs they can't open, comment embeds and #tags are shown as plain text. */
@@ -52,7 +54,7 @@ export interface LinkResolver {
 }
 
 interface Env {
-  sourceLines?: boolean;
+  sourceLines?: boolean | undefined;
   /** The doc's logic, worked out; null or missing when it has none (and lines are the doc's own). */
   logic?: Applied | null;
   [key: string | symbol]: unknown;

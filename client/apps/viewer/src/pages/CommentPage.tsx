@@ -367,7 +367,7 @@ function PageDetails({ context: c }: { context: PageContext }) {
 }
 
 /** Who wrote the comment, and when; "via Claude Code" when an app left it for them. */
-function Byline({ author, via, createdAt }: { author: AuthorSummary; via?: string; createdAt: string }) {
+function Byline({ author, via, createdAt }: { author: AuthorSummary; via?: string | undefined; createdAt: string }) {
   return (
     <p className="mb-3 text-sm text-muted-foreground">
       <span className="font-medium text-foreground" title={personTitle(author)}>

@@ -15,13 +15,13 @@ export interface RecorderState {
    */
   mode: "hidden" | "sidebar" | "window";
   /** The small window, or the browser window whose sidebar records. */
-  windowId?: number;
+  windowId?: number | undefined;
   /** When recording started (ms since the epoch), for the timer on each page. */
-  startedAt?: number;
+  startedAt?: number | undefined;
   /** The finished recording, until the comment it's for is saved or cancelled. */
-  recording?: { id: string; seconds: number };
+  recording?: { id: string; seconds: number } | undefined;
   /** The comment being written when recording started, so it can be picked up on whichever page the tab is on. */
-  draft?: CarriedDraft;
+  draft?: CarriedDraft | undefined;
 }
 
 /** A comment being written, carried from page to page while its recording is made. */

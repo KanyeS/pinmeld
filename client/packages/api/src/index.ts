@@ -21,11 +21,25 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * What a call may be given: an optional field can be left out or be undefined, as the query string and JSON leave out
+ * undefined either way.
+ */
+type Sendable<T> = T extends readonly unknown[] | Blob | FormData
+  ? T
+  : T extends object
+    ? { [K in keyof T]: Record<never, never> extends Pick<T, K> ? Sendable<T[K]> | undefined : Sendable<T[K]> }
+    : T;
+type SendableInit<Init> = { [K in keyof Init]: K extends "params" | "body" ? Sendable<Init[K]> : Init[K] };
+
 type InitParam<Init> =
   RequiredKeysOf<Init> extends never ? [(Init & { [key: string]: unknown })?] : [Init & { [key: string]: unknown }];
 
 /** Calls one HTTP method: resolves with the response body, or throws ApiError. */
-type Method<M extends HttpMethod> = <P extends PathsWithMethod<paths, M>, I extends MaybeOptionalInit<paths[P], M>>(
+type Method<M extends HttpMethod> = <
+  P extends PathsWithMethod<paths, M>,
+  I extends SendableInit<MaybeOptionalInit<paths[P], M>>,
+>(
   url: P,
   ...init: InitParam<I>
 ) => Promise<NonNullable<FetchResponse<NonNullable<paths[P][M]>, I, MediaType>["data"]>>;

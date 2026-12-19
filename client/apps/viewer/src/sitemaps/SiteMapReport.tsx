@@ -162,7 +162,7 @@ export function SiteMapReport({
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "error" | "warning" }) {
+function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "error" | "warning" | undefined }) {
   return (
     <div className="rounded-lg border p-3">
       <div

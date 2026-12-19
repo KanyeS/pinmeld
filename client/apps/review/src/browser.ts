@@ -77,7 +77,7 @@ export interface BrowserOptions {
 export interface SignInRequest {
   url: string;
   /** A page that needs a login, to tell when the person is signed in. */
-  checkUrl?: string;
+  checkUrl?: string | undefined;
   /** Cancelling stops the wait; the window stays open for the person, and keeps saving their sign-in. */
   signal?: AbortSignal;
   /** Told what it's waiting for, every few seconds. */
@@ -319,7 +319,7 @@ export class ReviewBrowser {
    * Draws a caption into the recording (a bar along the bottom, until the next caption or page, or for `seconds`), or a
    * chapter title (centred, for `seconds`, 2 by default). Both are kept with their times, for a captions file.
    */
-  async caption(text: string, options: { chapter?: boolean; seconds?: number } = {}): Promise<number> {
+  async caption(text: string, options: { chapter?: boolean; seconds?: number | undefined } = {}): Promise<number> {
     const recorder = this.#recording;
     if (!recorder || this.#stopping)
       throw new Error("Not recording: captions go in a recording (start_recording first).");

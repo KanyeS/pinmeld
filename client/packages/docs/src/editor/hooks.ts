@@ -26,11 +26,11 @@ export interface EditorHooks {
   taskLabel?(key: string): string | undefined;
   openTask?(key: string, newTab: boolean): void;
   /** Tasks that [[task: suggests, by key or title. */
-  tasks?(query: string): Promise<{ key: string; title: string; detail?: string }[]>;
+  tasks?: ((query: string) => Promise<{ key: string; title: string; detail?: string | undefined }[]>) | undefined;
   /** Charts in the doc's space that [[metric: suggests, by name. */
-  metrics?(query: string): Promise<{ name: string; detail?: string }[]>;
+  metrics?: ((query: string) => Promise<{ name: string; detail?: string | undefined }[]>) | undefined;
   /** Makes a board of a flowchart's boxes and arrows (and opens it). Without it, diagrams have no "Make a board". */
-  diagramToBoard?(source: string): Promise<void> | void;
+  diagramToBoard?: ((source: string) => Promise<void> | void) | undefined;
   /**
    * Keeps a picture pasted or dropped into the text (or pasted as a data: URL) as a file, and returns its address for
    * `![alt](url)`. Without it, pictures aren't taken: files are ignored and data: URLs stay as they were pasted.

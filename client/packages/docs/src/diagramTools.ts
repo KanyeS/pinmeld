@@ -71,7 +71,7 @@ export function mermaidPicture(source: string): Picture {
 /** What the app around a diagram can do with it. */
 export interface DiagramHooks {
   /** Makes a board of a flowchart's boxes and arrows (and opens it). Without it, there's no "Make a board". */
-  toBoard?(source: string): Promise<void> | void;
+  toBoard?: ((source: string) => Promise<void> | void) | undefined;
 }
 
 function iconButton(icon: IconNode, label: string, onClick: (button: HTMLButtonElement) => void): HTMLButtonElement {
@@ -177,7 +177,7 @@ export function addDiagramTools(
   frame: HTMLElement,
   source: string,
   hooks: DiagramHooks = {},
-  { editSource }: { editSource?: (next: string) => boolean } = {},
+  { editSource }: { editSource?: ((next: string) => boolean) | undefined } = {},
 ): void {
   addPictureTools(frame, mermaidPicture(source), (status) => {
     const afterPlay: HTMLElement[] = [];

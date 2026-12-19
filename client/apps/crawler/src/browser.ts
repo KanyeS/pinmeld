@@ -181,7 +181,8 @@ export class CrawlSession {
           READ_TIMEOUT_MS,
           "The page took more than 40 seconds to read after it loaded.",
         )) as CollectedPage;
-        page.axe = await this.audit();
+        const axe = await this.audit();
+        if (axe !== undefined) page.axe = axe;
         return this.screenshots ? { ...page, shot: await this.shot() } : page;
       } catch (error) {
         if (!moved(error)) return this.failed(error);

@@ -15,7 +15,7 @@ export interface CommentInput {
   /** A Playwright selector for the element: CSS, text=…, role=button[name="Save"]… */
   selector: string;
   body: string;
-  projectId?: string;
+  projectId?: string | undefined;
   /** Outline the element (the default), or a pin at a point in it (fractions of its box, centre by default). */
   mark?: "element" | "pin";
   point?: { x: number; y: number };

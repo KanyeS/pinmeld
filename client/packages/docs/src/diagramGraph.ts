@@ -9,12 +9,12 @@ export interface GraphNode {
   id: string;
   label: string;
   /** Mermaid's shape: undefined for a plain box, else "diamond", "round", "stadium", "circle", "cylinder"… */
-  shape?: string;
+  shape?: string | undefined;
 }
 
 export interface GraphEdge {
   /** Mermaid's id for the arrow: the one given (A e1@--> B) or its own (L_A_B_0). Its SVG path has it as data-id. */
-  id?: string;
+  id?: string | undefined;
   from: string;
   to: string;
   label: string;
@@ -169,7 +169,7 @@ interface LinkSpot {
   /** Where an id goes (just before the link). */
   at: number;
   /** The id already there, if any. */
-  id?: string;
+  id?: string | undefined;
 }
 
 const CLOSE: Record<string, string> = { "[": "]", "(": ")", "{": "}" };

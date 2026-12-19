@@ -50,7 +50,7 @@ import { dragRegion, trafficLightRoom, WindowControls } from "./WindowControls";
  * its menu), then Home (its graph of docs), its Docs, and the Comments, Tasks and Sites lists (which show that organisation unless others are
  * picked), then notifications and an account menu with Settings, Admin and Sign out.
  */
-export function AppHeader({ wide }: { wide?: boolean }) {
+export function AppHeader({ wide }: { wide?: boolean | undefined }) {
   const { me } = useMe();
   const path = usePath();
   const org = useCurrentOrg(path);

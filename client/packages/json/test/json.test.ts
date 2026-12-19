@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { asList, asNumber, asObject, asString, isString, parseJson, problemText, readJson } from "../src/index";
+import {
+  asList,
+  asNumber,
+  asObject,
+  asString,
+  defined,
+  isString,
+  parseJson,
+  problemText,
+  readJson,
+} from "../src/index";
 
 describe("reading data from outside", () => {
   it("parses JSON, and answers undefined for anything else", () => {
@@ -37,4 +47,10 @@ describe("reading data from outside", () => {
     expect(await problemText(new Response('{"title":5}'))).toBeUndefined();
     expect(await problemText(new Response("Bad gateway"))).toBeUndefined();
   });
+});
+
+it("defined leaves out the keys that hold undefined, and only those", () => {
+  const given = { a: 1, b: undefined, c: null, d: "", e: false };
+  expect(Object.keys(defined(given))).toEqual(["a", "c", "d", "e"]);
+  expect(Object.keys(given)).toHaveLength(5);
 });

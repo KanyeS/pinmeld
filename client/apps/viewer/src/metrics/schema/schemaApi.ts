@@ -37,7 +37,7 @@ export const schemaApi = {
       params: path(space, id),
       body: { projectId: space.projectId, table, column, text },
     }),
-  board: (space: Space, id: string, body: { folder: string; table?: string | null; hops?: number }) =>
+  board: (space: Space, id: string, body: { folder: string; table?: string | null; hops?: number | undefined }) =>
     api.post("/api/orgs/{orgId}/data-sources/{id}/schema/board", {
       params: path(space, id),
       body: { projectId: space.projectId, folder: body.folder, table: body.table ?? null, hops: body.hops ?? null },

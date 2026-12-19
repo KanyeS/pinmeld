@@ -45,7 +45,7 @@ export interface ListEntryOptions {
   onSelect(): void;
   actions: CommentActions;
   /** "Ask Claude": opens the Claude tab with this thread attached; absent when Claude isn't offered. */
-  askClaude?: () => void;
+  askClaude?: (() => void) | undefined;
 }
 
 function author(a: PageAnnotation): ComponentChild {
@@ -230,7 +230,7 @@ export interface BubbleOptions {
   onShowInList(): void;
   actions: Pick<CommentActions, "setResolved">;
   /** "Ask Claude" on this thread; absent when Claude isn't offered. */
-  askClaude?: () => void;
+  askClaude?: (() => void) | undefined;
 }
 
 /** The content of a comment's bubble next to its mark: the comment, its details and thread, and a reply box. */

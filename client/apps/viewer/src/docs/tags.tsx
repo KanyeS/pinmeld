@@ -40,7 +40,7 @@ export function TagPill({
   tag: DocTagInfo;
   active?: boolean;
   onClick?: () => void;
-  onRemove?: () => void;
+  onRemove?: (() => void) | undefined;
   children?: ReactNode;
   className?: string;
 }) {

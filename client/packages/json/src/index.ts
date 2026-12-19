@@ -44,3 +44,17 @@ export async function problemText(response: Response): Promise<string | undefine
   const problem = asObject(await readJson(response));
   return asString(problem.detail) ?? asString(problem.title);
 }
+
+/** An object's type once the keys holding undefined are gone: each key that could hold it may be missing instead. */
+type Defined<T> = T extends unknown
+  ? { [K in keyof T as undefined extends T[K] ? never : K]: T[K] } & {
+      [K in keyof T as undefined extends T[K] ? K : never]?: Exclude<T[K], undefined>;
+    }
+  : never;
+
+/**
+ * The object without the keys that hold undefined, for code that isn't ours and tells "missing" from "undefined"
+ * (exactOptionalPropertyTypes has the compiler say where).
+ */
+export const defined = <T extends object>(value: T): Defined<T> =>
+  Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Defined<T>;

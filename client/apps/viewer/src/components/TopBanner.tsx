@@ -22,7 +22,7 @@ export function TopBanner({
   icon: LucideIcon;
   children: ReactNode;
   /** Shows a close button. */
-  onDismiss?: () => void;
+  onDismiss?: (() => void) | undefined;
 }) {
   const look = TONES[tone];
   return (

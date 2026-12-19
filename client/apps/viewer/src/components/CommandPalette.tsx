@@ -15,8 +15,8 @@ export interface PaletteItem {
   key: string;
   kind: "command" | "product" | "doc";
   title: string;
-  detail?: string;
-  keys?: string;
+  detail?: string | undefined;
+  keys?: string | undefined;
   run: () => void;
 }
 

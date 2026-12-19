@@ -31,11 +31,11 @@ export interface DocReadingProps {
   openLink: (target: string | null, resolved: LinkTarget | null, newTab: boolean) => Promise<void>;
   person: (id: string) => { displayName: string; fullName: string } | undefined;
   /** Makes a board of a flowchart in the doc; without it, diagrams don't offer to. */
-  diagramToBoard?: (source: string) => Promise<void>;
+  diagramToBoard?: ((source: string) => Promise<void>) | undefined;
   /** Set to the rendered doc, for placing others' pointers and selections over it. */
   rootRef?: RefObject<HTMLDivElement | null>;
   /** Where this person's pointer is in the text, for others to see; null when it leaves. Off without it. */
-  onPointer?: (pointer: { pos: number; dx: number; dy: number } | null) => void;
+  onPointer?: ((pointer: { pos: number; dx: number; dy: number } | null) => void) | undefined;
 }
 
 /**

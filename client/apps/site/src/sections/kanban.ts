@@ -19,7 +19,7 @@ interface Task {
   priority: "high" | "medium" | "low";
   who: Person | null;
   due?: string;
-  subtasks?: [string, boolean][];
+  subtasks?: [string, boolean][] | undefined;
   linked?: string;
   column: Column;
 }
@@ -108,7 +108,7 @@ export function kanban(): void {
         t.subtasks ? h("span", { className: "kb-subs", textContent: `${done}/${t.subtasks.length}` }) : "",
         h("span", { className: `kb-pri ${t.priority}`, title: `${t.priority} priority` }),
         t.who
-          ? h("span", { className: "face", style: { "--c": t.who.color }, textContent: t.who.name[0] })
+          ? h("span", { className: "face", style: { "--c": t.who.color }, textContent: t.who.name[0] ?? "" })
           : h("span", { className: "face none", textContent: "?" }),
       ),
     );

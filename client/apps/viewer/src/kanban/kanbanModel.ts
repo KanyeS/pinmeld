@@ -34,7 +34,7 @@ export interface Column {
   name: string;
   category: Category;
   rank: string;
-  wip?: number;
+  wip?: number | undefined;
 }
 
 export interface Task {
@@ -49,18 +49,18 @@ export interface Task {
   priority: Priority;
   assignees: string[];
   tags: string[];
-  reporter?: string;
-  due?: string;
-  start?: string;
-  estimate?: number;
-  parent?: string;
-  docId?: string;
-  extId?: string;
-  extKey?: string;
-  extUrl?: string;
-  createdAt?: string;
-  createdBy?: string;
-  updatedAt?: string;
+  reporter?: string | undefined;
+  due?: string | undefined;
+  start?: string | undefined;
+  estimate?: number | undefined;
+  parent?: string | undefined;
+  docId?: string | undefined;
+  extId?: string | undefined;
+  extKey?: string | undefined;
+  extUrl?: string | undefined;
+  createdAt?: string | undefined;
+  createdBy?: string | undefined;
+  updatedAt?: string | undefined;
   /** Custom fields' values, by field id. */
   fields: Record<string, string | number | boolean>;
 }
@@ -325,16 +325,16 @@ export interface NewTask {
   title: string;
   column: string;
   /** At the top of the column instead of the bottom. */
-  top?: boolean;
+  top?: boolean | undefined;
   type?: TaskType;
   priority?: Priority;
-  assignees?: string[];
+  assignees?: string[] | undefined;
   tags?: string[];
-  due?: string;
-  parent?: string;
+  due?: string | undefined;
+  parent?: string | undefined;
   description?: string;
-  docId?: string;
-  createdBy?: string;
+  docId?: string | undefined;
+  createdBy?: string | undefined;
 }
 
 /** Adds a task to a column (its key comes from the server: see kanbanApi.reserveKeys). Returns its id. */

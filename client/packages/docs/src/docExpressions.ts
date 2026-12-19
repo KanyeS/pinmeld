@@ -50,9 +50,9 @@ export function isoDate(d: Date): string {
 /* ------------------------------------------------------------------ expressions */
 
 export interface Context {
-  sources?: LogicSources;
+  sources?: LogicSources | undefined;
   noSources: string;
-  now?: Date;
+  now?: Date | undefined;
   /** What's left of MAX_WORK, shared by all of a doc's expressions. */
   work: { left: number };
 }
