@@ -23,6 +23,7 @@ import type { DocEditor, EditorHooks, EditorSession } from "./editor/hooks";
 import { obsidianStyle, theme } from "./editor/theme";
 import { applyFormat } from "./formatting";
 import { DATA_PICTURE, dataUrlPicture, PICTURE_TYPES, pictureName, preparePicture } from "./pictures";
+import { VIDEO_TYPES } from "./videoLinks";
 
 export type { DocEditor, EditorHooks, EditorSession } from "./editor/hooks";
 
@@ -131,7 +132,7 @@ async function jsonDataBlock(file: File): Promise<string> {
 let uploads = 0;
 
 /**
- * Puts `insert` in place of `from`–`to`, its pictures uploading: each `#uploading-N` address in it (N an index into
+ * Puts `insert` in place of `from`–`to`, its pictures (and videos) uploading: each `#uploading-N` address in it (N an index into
  * `pictures`) becomes the picture's own address once it's kept. One that can't be kept becomes a note saying why. The
  * placeholders are found again by their address, so edits made meanwhile (by anyone) don't matter.
  */
@@ -143,8 +144,6 @@ function putPictures(
   insert: string,
   pictures: { blob: Blob; name: string }[],
 ) {
-  const upload = hooks.uploadPicture;
-  if (!upload) return;
   const tags = pictures.map(() => `#uploading-${Date.now().toString(36)}-${++uploads}`);
   const text = insert.replace(/#uploading-(\d+)/g, (_, n: string) => tags[Number(n)] ?? "");
   view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
@@ -155,29 +154,47 @@ function putPictures(
       const found = pattern.exec(doc);
       if (found) view.dispatch({ changes: { from: found.index, to: found.index + found[0].length, insert: by } });
     };
-    void preparePicture(blob)
-      .then(upload)
-      .then(
-        (url) => replace(new RegExp(`${escapeRegExp(tag)}(?![\\w-])`), url),
-        (error: unknown) =>
-          replace(
-            new RegExp(`!\\[[^\\]\\n]*\\]\\(${escapeRegExp(tag)}\\)`),
-            `*(${name} couldn't be added: ${(error as Error).message || "the upload failed"})*`,
+    void keepFile(hooks, blob).then(
+      (url) => replace(new RegExp(`${escapeRegExp(tag)}(?![\\w-])`), url),
+      (error: unknown) =>
+        replace(
+          new RegExp(
+            `!\\[[^\\]\\n]*\\]\\(${escapeRegExp(tag)}\\)|!\\[\\[video:${escapeRegExp(tag)}(?:\\|[^\\]\\n]*)?\\]\\]`,
           ),
-      );
+          `*(${name} couldn't be added: ${(error as Error).message || "the upload failed"})*`,
+        ),
+    );
   });
 }
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Pictures among pasted or dropped files. */
-const pictureFiles = (files: FileList | undefined) => [...(files ?? [])].filter((f) => PICTURE_TYPES.includes(f.type));
+/** Uploads a picture or a video, and returns its address. */
+async function keepFile(hooks: EditorHooks, file: Blob): Promise<string> {
+  const video = VIDEO_TYPES.includes(file.type);
+  const upload = video ? hooks.uploadVideo : hooks.uploadPicture;
+  if (!upload) throw new Error("files can't be added here");
+  return upload(video ? file : await preparePicture(file));
+}
 
-/** Dropped or pasted picture files, each as `![name](…)` on its own line. */
+/** Pictures and videos among pasted or dropped files. */
+const pictureFiles = (files: FileList | undefined, hooks: EditorHooks) =>
+  [...(files ?? [])].filter(
+    (f) =>
+      (hooks.uploadPicture && PICTURE_TYPES.includes(f.type)) || (hooks.uploadVideo && VIDEO_TYPES.includes(f.type)),
+  );
+
+/** Dropped or pasted files, each on its own line: pictures as `![name](…)`, videos as `![[video:…|name]]`. */
 function putPictureFiles(view: EditorView, hooks: EditorHooks, at: number, files: File[]) {
   const line = view.state.doc.lineAt(Math.min(at, view.state.doc.length));
   const before = line.length && at > line.from ? "\n" : "";
-  const markdown = files.map((f, i) => `![${pictureName(f.name)}](#uploading-${i})`).join("\n");
+  const markdown = files
+    .map((f, i) =>
+      VIDEO_TYPES.includes(f.type)
+        ? `![[video:#uploading-${i}|${pictureName(f.name).replaceAll("|", " ")}]]`
+        : `![${pictureName(f.name)}](#uploading-${i})`,
+    )
+    .join("\n");
   putPictures(
     view,
     hooks,
@@ -202,6 +219,7 @@ function editorEvents(hooks: EditorHooks) {
       else if (link.taskKey) hooks.openTask?.(link.taskKey, event.shiftKey);
       else if (link.figma) window.open(figmaUrl(link.figma), "_blank", "noopener,noreferrer");
       else if (link.feed) window.open(link.feed.url, "_blank", "noopener,noreferrer");
+      else if (link.video) window.open(link.video.url, "_blank", "noopener,noreferrer");
       else hooks.openLink(link, event.shiftKey);
       return true;
     },
@@ -225,9 +243,9 @@ function editorEvents(hooks: EditorHooks) {
       return false;
     },
     drop(event, view) {
-      // Pictures are kept as files, and linked where they're dropped.
-      const pictures = pictureFiles(event.dataTransfer?.files);
-      if (pictures.length && hooks.uploadPicture && view.state.facet(EditorView.editable)) {
+      // Pictures and videos are kept as files, and linked where they're dropped.
+      const pictures = pictureFiles(event.dataTransfer?.files, hooks);
+      if (pictures.length && view.state.facet(EditorView.editable)) {
         event.preventDefault();
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head;
         putPictureFiles(view, hooks, pos, pictures);
@@ -253,7 +271,7 @@ function editorEvents(hooks: EditorHooks) {
       if (hooks.uploadPicture && view.state.facet(EditorView.editable)) {
         const { from, to } = view.state.selection.main;
         // A copied picture (a screenshot, an image from a page) is kept as a file.
-        const pictures = pictureFiles(event.clipboardData?.files);
+        const pictures = pictureFiles(event.clipboardData?.files, hooks);
         if (pictures.length) {
           event.preventDefault();
           view.dispatch({ changes: { from, to } });

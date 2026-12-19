@@ -136,6 +136,12 @@ export const MARKDOWN_EXAMPLES: { title: string; examples: MarkdownExample[] }[]
         note: "Stored as [[comment:…]].",
       },
       {
+        label: "Video",
+        snippet: "![[video:https://www.youtube.com/watch?v=aqz-KE-bpKQ|Demo]]",
+        preview: '<span class="muted">Plays the video in the doc.</span>',
+        note: "YouTube, Vimeo, or the https address of an MP4 or WebM file. Or drop a video file into the editor. Without the ! it's a link.",
+      },
+      {
         label: "Countdown",
         snippet: "![[countdown:2027-01-31 17:00|Launch]]",
         note: "Ticks while the doc is open. Without the ! it's in the line. Add UTC or +01:00 so everyone counts to the same moment.",

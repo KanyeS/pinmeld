@@ -1,7 +1,8 @@
 import { textEdit } from "@pinmeld/docs/docMarkdown";
 import { enhance } from "@pinmeld/docs/enhance";
 import { escapeHtml, renderMarkdown } from "@pinmeld/docs/reading";
-import { type ChangeEvent, type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { dropParked, parkVideos, startVideos } from "@pinmeld/docs/videos";
+import { type ChangeEvent, type MouseEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { navigate } from "@/lib/router";
 import type { DocSession } from "../collab";
 import { type DocTree, docPath } from "../docsApi";
@@ -37,34 +38,44 @@ export interface DocReadingProps {
   onPointer?: (pointer: { pos: number; dx: number; dy: number } | null) => void;
 }
 
-/** Re-renders the doc's Markdown as it changes, a moment after typing stops. */
-function useRenderedHtml({ orgId, session, tree, canEdit, person }: DocReadingProps): string {
+/**
+ * Re-renders the doc's Markdown as it changes, a moment after typing stops. Videos being watched in `ref` are moved aside
+ * first, and put back once the new text is in, so someone else's edit doesn't stop them.
+ */
+function useRenderedHtml(
+  { orgId, session, tree, canEdit, person }: DocReadingProps,
+  ref: RefObject<HTMLDivElement | null>,
+): string {
   const [html, setHtml] = useState("");
+  const shown = useRef("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: `person` reads a ref, so it never needs a re-render
   useEffect(() => {
     let timer = 0;
     const sources = logicSources(orgId, tree, session.docId);
-    const render = () =>
-      setHtml(
-        renderMarkdown(session.text.toString(), {
-          sources,
-          doc: (link) => {
-            const doc = linkTarget(tree, orgId, link, spaceOf(tree, session.docId));
-            if (!doc) return null;
-            // Boards are drawn from this organisation's; another's (from a vault) is a link to it.
-            const board = doc.kind === "board" && doc.orgId === orgId ? doc.id : undefined;
-            return {
-              href: docPath(doc.orgId, doc.id),
-              board,
-              embed: doc.kind === "doc" ? doc.id : undefined,
-              elsewhere: doc.elsewhere,
-            };
-          },
-          person,
-          tickable: canEdit,
-          sourceLines: true,
-        }),
-      );
+    const render = () => {
+      const next = renderMarkdown(session.text.toString(), {
+        sources,
+        doc: (link) => {
+          const doc = linkTarget(tree, orgId, link, spaceOf(tree, session.docId));
+          if (!doc) return null;
+          // Boards are drawn from this organisation's; another's (from a vault) is a link to it.
+          const board = doc.kind === "board" && doc.orgId === orgId ? doc.id : undefined;
+          return {
+            href: docPath(doc.orgId, doc.id),
+            board,
+            embed: doc.kind === "doc" ? doc.id : undefined,
+            elsewhere: doc.elsewhere,
+          };
+        },
+        person,
+        tickable: canEdit,
+        sourceLines: true,
+      });
+      if (next === shown.current) return;
+      shown.current = next;
+      if (ref.current) parkVideos(ref.current);
+      setHtml(next);
+    };
     render();
     const update = () => {
       clearTimeout(timer);
@@ -79,6 +90,16 @@ function useRenderedHtml({ orgId, session, tree, canEdit, person }: DocReadingPr
       stopData();
     };
   }, [session, tree, orgId, canEdit]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after each render of the HTML, before it's painted
+  useLayoutEffect(() => {
+    if (ref.current) startVideos(ref.current);
+  }, [html]);
+  useLayoutEffect(() => {
+    const root = ref.current;
+    return () => {
+      if (root) dropParked(root);
+    };
+  }, [ref]);
   return html;
 }
 
@@ -91,9 +112,9 @@ export function diagramInUrl(): number | null {
 /** The reading view: rendered Markdown with links, tags, ticked tasks, comment cards, maths and diagrams. */
 export function DocReading(props: DocReadingProps) {
   const { orgId, session, canEdit, onTag, openLink } = props;
-  const html = useRenderedHtml(props);
   const ownRef = useRef<HTMLDivElement>(null);
   const ref = props.rootRef ?? ownRef;
+  const html = useRenderedHtml(props, ref);
   const pointer = useReadingPointer(session, ref, props.onPointer);
   // Read when diagrams are drawn, so a new callback doesn't need the doc redrawn.
   const diagramToBoard = useRef(props.diagramToBoard);

@@ -21,7 +21,7 @@ public sealed record DocTemplateRequest(bool IsTemplate);
 
 /// <summary>
 /// Duplicating docs and templates. A copy is a new doc with the original's text (as it is now, live edits included), icon and
-/// colour, and its pictures too (a board's, or those in a doc's text, which then point at the copy's own). It starts with its own history, unlocked and not a template.
+/// colour, and its pictures and videos too (a board's, or those in a doc's text, which then point at the copy's own). It starts with its own history, unlocked and not a template.
 /// </summary>
 internal static class DocCopyEndpoints
 {
@@ -80,10 +80,15 @@ internal static class DocCopyEndpoints
 
         title = await FreeTitleAsync(db, source.OrganizationId, request.ProjectId, folder, title, ct);
 
-        var pictureKind = source.Kind switch { DocKinds.Board => StoredObjectKinds.BoardImage, DocKinds.Doc => StoredObjectKinds.DocImage, _ => null };
-        var pictures = pictureKind is null
+        string[] fileKinds = source.Kind switch
+        {
+            DocKinds.Board => [StoredObjectKinds.BoardImage],
+            DocKinds.Doc => [StoredObjectKinds.DocImage, StoredObjectKinds.DocVideo],
+            _ => [],
+        };
+        var pictures = fileKinds.Length == 0
             ? []
-            : await db.StoredObjects.AsNoTracking().Where(o => o.DocId == source.Id && o.Kind == pictureKind).ToListAsync(ct);
+            : await db.StoredObjects.AsNoTracking().Where(o => o.DocId == source.Id && fileKinds.Contains(o.Kind)).ToListAsync(ct);
         if (pictures.Count > 0 && await meter.RefusalAsync(source.OrganizationId, pictures.Sum(p => p.Size), ct) is { } full)
         {
             return Storage.StorageEndpoints.Full(full);
@@ -92,10 +97,14 @@ internal static class DocCopyEndpoints
         var updates = await db.DocUpdates.AsNoTracking().Where(u => u.DocId == source.Id && u.Seq > source.SnapshotSeq).OrderBy(u => u.Seq)
             .Select(u => u.Bytes).ToListAsync(ct);
         var copyId = Guid.CreateVersion7();
-        // A doc's pictures are addressed under it: the copy's text points at the copy's own.
+        // A doc's pictures and videos are addressed under it: the copy's text points at the copy's own.
         var repoint = pictures.Count > 0 && source.Kind == DocKinds.Doc
-            ? (DocPictureEndpoints.UrlPrefix(source.Id), DocPictureEndpoints.UrlPrefix(copyId))
-            : ((string From, string To)?)null;
+            ? new (string From, string To)[]
+            {
+                (DocPictureEndpoints.UrlPrefix(source.Id), DocPictureEndpoints.UrlPrefix(copyId)),
+                (DocVideoEndpoints.UrlPrefix(source.Id), DocVideoEndpoints.UrlPrefix(copyId)),
+            }
+            : [];
         var (state, text) = Merged(source.State, updates, source.Kind == DocKinds.Doc, repoint);
 
         var userId = currentUser.Id!.Value;
@@ -122,17 +131,24 @@ internal static class DocCopyEndpoints
                 continue;
             }
 
-            using var buffer = new MemoryStream();
+            // Through a temporary file: a video can be too big to hold in memory.
+            await using var buffer = DocVideoEndpoints.TempFile();
             await file.Content.CopyToAsync(buffer, ct);
             buffer.Position = 0;
-            var key = picture.Kind == StoredObjectKinds.DocImage ? DocPictureEndpoints.Key(copy.Id, mediaId) : BoardEndpoints.MediaKey(copy.Id, mediaId);
+            var size = buffer.Length;
+            var key = picture.Kind switch
+            {
+                StoredObjectKinds.DocImage => DocPictureEndpoints.Key(copy.Id, mediaId),
+                StoredObjectKinds.DocVideo => DocVideoEndpoints.Key(copy.Id, mediaId),
+                _ => BoardEndpoints.MediaKey(copy.Id, mediaId),
+            };
             await store.PutAsync(key, buffer, picture.ContentType, ct);
             db.StoredObjects.Add(new StoredObject
             {
-                StorageKey = key, Kind = picture.Kind, Size = buffer.Length, ContentType = picture.ContentType,
+                StorageKey = key, Kind = picture.Kind, Size = size, ContentType = picture.ContentType,
                 OrganizationId = copy.OrganizationId, DocId = copy.Id, UploadedByUserId = userId, CreatedAt = now,
             });
-            copied += buffer.Length;
+            copied += size;
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -201,7 +217,7 @@ internal static class DocCopyEndpoints
     }
 
     /// <summary>The doc's snapshot and the updates after it, as one Yjs state for a new doc, and (for a doc) its text.</summary>
-    private static (byte[]? State, string Text) Merged(byte[]? state, IReadOnlyList<byte[]> updates, bool hasText, (string From, string To)? repoint = null)
+    private static (byte[]? State, string Text) Merged(byte[]? state, IReadOnlyList<byte[]> updates, bool hasText, IReadOnlyList<(string From, string To)> repoint)
     {
         if (state is null && updates.Count == 0)
         {
@@ -209,9 +225,12 @@ internal static class DocCopyEndpoints
         }
 
         using var ydoc = DocText.Load(state, updates);
-        if (hasText && repoint is { } r)
+        if (hasText)
         {
-            Repoint(ydoc, r.From, r.To);
+            foreach (var (from, to) in repoint)
+            {
+                Repoint(ydoc, from, to);
+            }
         }
 
         var text = hasText ? DocText.TextOf(ydoc) : "";

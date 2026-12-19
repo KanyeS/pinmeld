@@ -10,7 +10,7 @@ import type { DocSession } from "../collab";
 import { type DocTree, docPath } from "../docsApi";
 import { FormatToolbar } from "../FormatToolbar";
 import { createFromLink, type LinkTarget, linkTarget, linkTitles, spaceOf } from "../links";
-import { uploadDocPicture } from "../pictures";
+import { uploadDocPicture, uploadDocVideo } from "../pictures";
 import { loadComment } from "./comments";
 import type { Mode } from "./DocHeader";
 import { DocReading } from "./DocReading";
@@ -123,6 +123,7 @@ export function DocBody(props: DocBodyProps) {
         : undefined,
       diagramToBoard: boardsOn ? diagramToBoard : undefined,
       uploadPicture: (picture) => uploadDocPicture(session.docId, picture),
+      uploadVideo: (video) => uploadDocVideo(session.docId, video),
     });
     editorRef.current = editor;
     return () => {

@@ -50,8 +50,13 @@ internal static class ViewerApp
         return app;
     }
 
-    /// <summary>The viewer's own CSP: only its bundled scripts, and no frames.</summary>
+    /// <summary>
+    /// The viewer's own CSP: only its bundled scripts, and no frames but YouTube's and Vimeo's players, for videos in docs
+    /// (![[video:…]], see videos.ts; a doc's text can only choose the video, never the frame's address). Videos, like
+    /// pictures, may come from any https address.
+    /// </summary>
     internal const string ViewerPolicy =
-        "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; frame-src 'none'; " +
+        "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; " +
+        "frame-src https://www.youtube-nocookie.com https://player.vimeo.com; " +
         "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 }

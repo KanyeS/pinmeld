@@ -89,7 +89,7 @@ internal static class StorageCategories
 
     public static string[] FileKinds(string category) => category switch
     {
-        Videos => [StoredObjectKinds.CommentVideo],
+        Videos => [StoredObjectKinds.CommentVideo, StoredObjectKinds.DocVideo],
         Captures => [StoredObjectKinds.CommentFullPage, StoredObjectKinds.CommentThumbnail],
         BoardImages => [StoredObjectKinds.BoardImage, StoredObjectKinds.DocImage],
         Unattached => [StoredObjectKinds.Unattached],
@@ -101,7 +101,7 @@ internal static class StorageCategories
 
     public static string Of(string kind) => kind switch
     {
-        StoredObjectKinds.CommentVideo => Videos,
+        StoredObjectKinds.CommentVideo or StoredObjectKinds.DocVideo => Videos,
         StoredObjectKinds.BoardImage or StoredObjectKinds.DocImage => BoardImages,
         StoredObjectKinds.Unattached => Unattached,
         StoredObjectKinds.SiteFile => Sites,
@@ -169,7 +169,7 @@ internal sealed partial class StorageCleanup(
 
         var list = new List<StorageCategoryResponse>
         {
-            new(StorageCategories.Videos, "Recordings", "Videos of the tab recorded with comments.", FileBytes(StorageCategories.Videos), FileCount(StorageCategories.Videos), true),
+            new(StorageCategories.Videos, "Recordings and videos", "Videos of the tab recorded with comments, and videos added to docs.", FileBytes(StorageCategories.Videos), FileCount(StorageCategories.Videos), true),
             new(StorageCategories.Captures, "Full-page captures", "Full-page screenshots and recording previews kept with comments.", FileBytes(StorageCategories.Captures), FileCount(StorageCategories.Captures), true),
             new(StorageCategories.UnusedPictures, "Pictures no longer on a board", "Pictures taken off their board (or never placed). Only the board's history still shows them.",
                 unused.Sum(f => f.Size), unused.Count, true),
@@ -446,6 +446,14 @@ internal sealed partial class StorageCleanup(
             }
         }
 
+        if (byKind.TryGetValue(StoredObjectKinds.DocVideo, out var docVideos))
+        {
+            foreach (var doc in plan.FileItems.Where(i => docVideos.Any(v => $"file:{v.Id}" == i.Id)).GroupBy(i => i.Title))
+            {
+                lines.Add($"{doc.Key} will no longer play where {(doc.Count() == 1 ? "it was" : $"they were ({Count(doc.Count(), "video", "videos")})")}.");
+            }
+        }
+
         if (byKind.TryGetValue(StoredObjectKinds.Unattached, out var unattached))
         {
             lines.Add($"{Count(unattached.Count, "file nothing uses any more is", "files nothing uses any more are")} removed.");
@@ -708,7 +716,7 @@ internal sealed partial class StorageCleanup(
             var size = d.Bytes + (history?.Bytes ?? 0) + updates.GetValueOrDefault(d.Id) + (files?.Bytes ?? 0);
             var what = d.Kind switch { DocKinds.Board => "Board", DocKinds.Kanban => "Kanban", DocKinds.Site => "Hosted site", DocKinds.SiteMap => "Site map", _ => "Doc" };
             var detail = $"{what}{(d.Folder.Length > 0 ? $" in {d.Folder}" : "")}"
-                + (history is { Count: > 0 } ? $" · {history.Count} versions" : "") + (files is { Count: > 0 } ? $" · {files.Count} {(d.Kind == DocKinds.Site ? "files" : "pictures")}" : "");
+                + (history is { Count: > 0 } ? $" · {history.Count} versions" : "") + (files is { Count: > 0 } ? $" · {files.Count} {(d.Kind == DocKinds.Site ? "files" : "pictures or videos")}" : "");
             return new StorageItemResponse($"trash-doc:{d.Id}", StorageCategories.Trash, d.Title, detail, size, d.DeletedAt,
                 d.OrganizationId, orgNames.GetValueOrDefault(d.OrganizationId), people.GetValueOrDefault(d.UpdatedByUserId), null, d.Id, d.Kind, null);
         }).Concat(comments.Select(c =>
@@ -749,10 +757,10 @@ internal sealed partial class StorageCleanup(
             }
             else if (f.DocId is { } d && docs.TryGetValue(d, out var doc))
             {
-                title = $"Picture on “{doc.Title}”";
+                title = $"{(f.Kind == StoredObjectKinds.DocVideo ? "Video" : "Picture")} on “{doc.Title}”";
                 detail = f.Kind == StoredObjectKinds.SiteMapScreenshot
                     ? doc.DeletedAt != null ? "Site map deleted" : "Page screenshot from the latest run"
-                    : f.Kind == StoredObjectKinds.DocImage
+                    : f.Kind is StoredObjectKinds.DocImage or StoredObjectKinds.DocVideo
                     ? doc.DeletedAt != null ? "Doc deleted" : "In the doc"
                     : doc.DeletedAt != null ? "Board deleted" : unusedPictures?.Contains(f.Id) == true ? "No longer on the board" : "On the board";
             }

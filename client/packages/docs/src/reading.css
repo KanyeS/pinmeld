@@ -186,6 +186,96 @@
 .doc-reading .doc-feed-unavailable a {
   text-decoration-style: dashed;
 }
+/* ![[video:…]]: a player (videos.ts), 16:9 for YouTube and Vimeo and the video's own shape for a file. */
+.doc-reading .doc-video {
+  display: block;
+  margin: 0.8em 0;
+}
+/* A player is already on a line of its own. */
+.doc-reading .doc-video + br {
+  display: none;
+}
+.doc-reading .doc-video-screen {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #000;
+}
+.doc-reading .doc-video-youtube,
+.doc-reading .doc-video-vimeo {
+  aspect-ratio: 16 / 9;
+}
+.doc-reading .doc-video-screen > iframe,
+.doc-reading .doc-video-play {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.doc-reading .doc-video-screen > video {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+}
+.doc-reading .doc-video-play {
+  position: relative;
+  padding: 0;
+  background: #18181b;
+  cursor: pointer;
+}
+.doc-reading .doc-video-play:focus-visible {
+  outline: 3px solid var(--ring, var(--primary));
+  outline-offset: -3px;
+}
+.doc-reading .doc-video-play img {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+.doc-reading .doc-video-icon {
+  position: absolute;
+  inset: 0;
+  width: 4em;
+  height: 4em;
+  margin: auto;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.7);
+  transition: background 0.15s;
+}
+.doc-reading .doc-video-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 1.3em;
+  height: 1.5em;
+  margin: auto;
+  translate: 0.15em 0;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.doc-reading .doc-video-play:hover .doc-video-icon {
+  background: #000;
+}
+.doc-reading .doc-video-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1em;
+  margin-top: 0.35em;
+  color: var(--muted-foreground);
+  font-size: 0.85em;
+}
+.doc-reading .doc-video-error {
+  display: block;
+  padding: 0.75em 1em;
+  background: var(--background, #fff);
+  color: var(--muted-foreground);
+  font-size: 0.9em;
+}
 /* [[countdown:…]]: the time left, ticking (countdown.ts); ![[countdown:…]] as a box with days, hours, minutes, seconds. */
 .doc-reading .doc-countdown {
   font-variant-numeric: tabular-nums;

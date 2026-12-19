@@ -61,8 +61,9 @@ function SharedDoc({ token, title, doc }: { token: string; title: string; doc: N
     () =>
       renderMarkdown(doc.markdown, {
         guest: true,
-        // The doc's pictures come through the link (guests can't read the doc's own addresses).
+        // The doc's pictures and videos come through the link (guests can't read the doc's own addresses).
         picture: (_docId, pictureId) => `/api/public/shares/${encodeURIComponent(token)}/pictures/${pictureId}`,
+        video: (_docId, videoId) => `/api/public/shares/${encodeURIComponent(token)}/videos/${videoId}`,
         // Links to other public docs lead to their own share links; anything else is plain text.
         doc: (link) => {
           const key = link.target?.toLowerCase();

@@ -41,6 +41,19 @@ export class Api {
     await this.#send(path, { method: "PUT", headers: { "Content-Type": contentType }, body: new Uint8Array(bytes) });
   }
 
+  /** Sends a file's bytes and returns the answer (a doc's video). */
+  async post<T>(path: string, bytes: Uint8Array, contentType: string): Promise<T> {
+    const body = new Uint8Array(bytes);
+    return (await (
+      await this.#send(path, { method: "POST", headers: { "Content-Type": contentType }, body })
+    ).json()) as T;
+  }
+
+  /** A file's bytes (a doc's video). */
+  async bytes(path: string): Promise<Uint8Array> {
+    return new Uint8Array(await (await this.#send(path, { method: "GET" })).arrayBuffer());
+  }
+
   async #send(path: string, init: RequestInit): Promise<Response> {
     const url = new URL(path, this.#auth.serverUrl);
     const attempt = (token: string) =>

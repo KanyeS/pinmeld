@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Media;
@@ -13,50 +12,14 @@ using Microsoft.Extensions.Options;
 
 namespace Pinmeld.Api.Features.Sites;
 
-/// <summary>A one-off way to upload a version from a terminal (an AI assistant's, through MCP): see <see cref="SiteUploadTokens"/>.</summary>
+/// <summary>A one-off way to upload a version from a terminal (an AI assistant's, through MCP): see <see cref="UploadTokens"/>.</summary>
 /// <param name="UploadUrl">POST the zip here, with the token in the <c>X-Pinmeld-Upload-Token</c> header.</param>
 /// <param name="Command">A curl command that does it, given <c>site.zip</c> in the current folder.</param>
 public sealed record SiteUploadTicket(string UploadUrl, string Token, DateTime ExpiresAt, string Command);
 
-/// <summary>
-/// Upload tokens: they let a terminal upload one site's next version as the person who asked for it, without their sign-in.
-/// An AI assistant gets one through MCP (whose server can't read the person's files) and sends the zip with curl, so the
-/// files never pass through the assistant. Each token is for one site and one person, lasts 15 minutes, and the person's
-/// access is checked again when it's used. It goes in a header, never the address, so it isn't written to logs.
-/// </summary>
+/// <summary>The tokens for uploading one site's next version.</summary>
 internal sealed class SiteUploadTokens(IDataProtectionProvider protection, TimeProvider clock)
-{
-    public const string Header = "X-Pinmeld-Upload-Token";
-    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
-
-    private ITimeLimitedDataProtector Protector => protection.CreateProtector("Pinmeld.Sites.Upload.v1").ToTimeLimitedDataProtector();
-
-    public (string Token, DateTime ExpiresAt) Issue(Guid docId, Guid userId)
-    {
-        var expires = clock.GetUtcNow() + Lifetime;
-        return (Protector.Protect($"{docId:N}:{userId:N}", expires), expires.UtcDateTime);
-    }
-
-    /// <summary>The site and person a token is for, or null when it's not one of ours or has expired.</summary>
-    public (Guid DocId, Guid UserId)? Read(string? token)
-    {
-        if (string.IsNullOrEmpty(token))
-        {
-            return null;
-        }
-
-        try
-        {
-            var parts = Protector.Unprotect(token, out var expires).Split(':');
-            return expires > clock.GetUtcNow() && parts.Length == 2 && Guid.TryParse(parts[0], out var docId) && Guid.TryParse(parts[1], out var userId)
-                ? (docId, userId) : null;
-        }
-        catch (CryptographicException)
-        {
-            return null;
-        }
-    }
-}
+    : UploadTokens(protection, clock, "Pinmeld.Sites.Upload.v1");
 
 internal static partial class SiteEndpoints
 {

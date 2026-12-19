@@ -36,6 +36,19 @@ var Api = class {
 			body: new Uint8Array(bytes)
 		});
 	}
+	/** Sends a file's bytes and returns the answer (a doc's video). */
+	async post(path, bytes, contentType) {
+		const body = new Uint8Array(bytes);
+		return await (await this.#send(path, {
+			method: "POST",
+			headers: { "Content-Type": contentType },
+			body
+		})).json();
+	}
+	/** A file's bytes (a doc's video). */
+	async bytes(path) {
+		return new Uint8Array(await (await this.#send(path, { method: "GET" })).arrayBuffer());
+	}
 	async #send(path, init) {
 		const url = new URL(path, this.#auth.serverUrl);
 		const attempt = (token) => this.#fetch(url, {
@@ -622,6 +635,8 @@ var DEFAULT_VIEWPORT = {
 /** Most console and network entries kept (the server keeps 20). */
 var MAX_ENTRIES = 20;
 var MAX_MESSAGE = 500;
+/** A caption put up just before its page was left stays this long, so it can be read. */
+var CAPTION_MIN_MS = 1500;
 var ReviewBrowser = class {
 	#options;
 	#browser = null;
@@ -797,6 +812,8 @@ var ReviewBrowser = class {
 			timer,
 			clicks: null,
 			captions: [],
+			steps: [],
+			pageUrl: pageOf(page.url()),
 			overlay: null
 		};
 		this.#recording = recorder;
@@ -809,7 +826,7 @@ var ReviewBrowser = class {
 		}).catch(() => null);
 	}
 	/**
-	* Draws a caption into the recording (a bar along the bottom, until the next caption, or for `seconds`), or a
+	* Draws a caption into the recording (a bar along the bottom, until the next caption or page, or for `seconds`), or a
 	* chapter title (centred, for `seconds`, 2 by default). Both are kept with their times, for a captions file.
 	*/
 	async caption(text, options = {}) {
@@ -831,9 +848,7 @@ var ReviewBrowser = class {
 			});
 			return at;
 		}
-		await recorder.overlay?.dispose().catch(() => void 0);
-		recorder.overlay = null;
-		for (const c of recorder.captions) if (!c.chapter && (c.until === void 0 || c.until > at)) c.until = at;
+		await this.#clearCaption(recorder);
 		const overlay = await screencast.showOverlay(captionHtml(words), seconds ? { duration: seconds * 1e3 } : void 0);
 		if (!seconds) recorder.overlay = overlay;
 		recorder.captions.push({
@@ -843,6 +858,51 @@ var ReviewBrowser = class {
 			...seconds ? { until: at + seconds } : {}
 		});
 		return at;
+	}
+	/** Takes the caption off the recording now. */
+	async #clearCaption(recorder) {
+		const at = (Date.now() - recorder.started) / 1e3;
+		for (const c of recorder.captions) if (!c.chapter && (c.until === void 0 || c.until > at)) c.until = at;
+		const overlay = recorder.overlay;
+		recorder.overlay = null;
+		await overlay?.dispose().catch(() => void 0);
+	}
+	/** Notes something done while recording, for its timeline. Never what was typed: it could be private. */
+	note(what) {
+		const recorder = this.#recording;
+		if (recorder && !this.#stopping) recorder.steps.push({
+			at: (Date.now() - recorder.started) / 1e3,
+			what
+		});
+	}
+	/** Does something, and notes it, also when it doesn't work. Listed before a page it opens. */
+	async step(what, work) {
+		this.note(what);
+		const recorder = this.#recording;
+		const noted = recorder?.steps.at(-1);
+		try {
+			await work();
+		} catch (error) {
+			if (noted) noted.what = `${what}: didn't work`;
+			throw error;
+		} finally {
+			if (recorder && noted && recorder.steps.at(-1) === noted) noted.at = (Date.now() - recorder.started) / 1e3;
+		}
+	}
+	/** The recorded tab shows another page: the caption was about the one before. */
+	#pageChanged(url) {
+		const recorder = this.#recording;
+		const now = pageOf(url);
+		if (!recorder || this.#stopping || now === recorder.pageUrl) return;
+		recorder.pageUrl = now;
+		this.note(`now on ${now}`);
+		const overlay = recorder.overlay;
+		const caption = recorder.captions.findLast((c) => !c.chapter);
+		if (!overlay || !caption) return;
+		const left = CAPTION_MIN_MS - (Date.now() - recorder.started - caption.at * 1e3);
+		setTimeout(() => {
+			if (recorder.overlay === overlay) this.#clearCaption(recorder);
+		}, Math.max(0, left)).unref();
 	}
 	/** The time limit (ms) the last recording stopped by itself at, or 0 if it didn't (asked once). */
 	takeAutoStopped() {
@@ -888,7 +948,8 @@ var ReviewBrowser = class {
 			seconds,
 			poster: recorder.poster,
 			...this.#viewport,
-			captions: recorder.captions
+			captions: recorder.captions,
+			steps: recorder.steps
 		};
 		return this.#finished;
 	}
@@ -989,6 +1050,7 @@ var ReviewBrowser = class {
 		};
 		page.on("framenavigated", (frame) => {
 			if (frame !== page.mainFrame()) return;
+			this.#pageChanged(frame.url());
 			this.#console = [];
 			this.#network = [];
 		});
@@ -1119,6 +1181,8 @@ function cancelled(signal) {
 		else signal.addEventListener("abort", () => resolve("cancelled"), { once: true });
 	});
 }
+/** A page's address without its ?query and #hash, which change while it's the same page (and can hold secrets). */
+var pageOf = (url) => url.replace(/[?#].*$/, "");
 /** 75000 → "1:15". */
 function clock(ms) {
 	const total = Math.floor(ms / 1e3);
@@ -1451,12 +1515,393 @@ async function postComment(api, sources, input) {
 	}
 	return result;
 }
+// src/review.ts
+/** Frames looked at, per second, besides those after steps. */
+var RATE = 4;
+/** The most of those in one video: each takes up to 50 ms. */
+var MOST_LOOKS = 400;
+/** A pixel this much lighter or darker has changed; less is compression. */
+var PIXEL_CHANGED = 24;
+/** Fewer changed pixels than this is the same picture. */
+var SAME = 4;
+/** This share of the picture changed is worth a frame by itself, without a step. */
+var BIG_CHANGE = .03;
+/** How long after a step its frame is taken, so the page has reacted. */
+var REACT = .5;
+/** Steps closer together than this share a frame. */
+var TOGETHER = .75;
+/** A frame without a step (the start, a change) isn't worth its place if a step's frame follows this soon. */
+var SOON = 1;
+/** The longest to wait for a change to settle (a video or animation on the page never does). */
+var SETTLE = 2;
+/** The most frames without a step: a page that never stops moving would otherwise fill sheet after sheet. */
+var MOST_CHANGES = 24;
+/** 83.46 → "1:23.5". */
+function stamp(seconds) {
+	const tenths = Math.max(0, Math.round(seconds * 10));
+	const s = Math.floor(tenths / 10);
+	return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}.${tenths % 10}`;
+}
+/** What happened, one line each in order: steps as they are, captions with how long they showed. */
+function timelineText(t) {
+	return [...t.steps.map((s) => ({
+		at: s.at,
+		line: s.what
+	})), ...t.captions.map((c) => ({
+		at: c.at,
+		line: `${c.chapter ? "chapter" : "caption"} "${c.text}"${c.until === void 0 ? "" : ` (until ${stamp(c.until)})`}`
+	}))].sort((a, b) => a.at - b.at).map((l) => `${stamp(l.at)} ${l.line}`).join("\n") || "Nothing was done while recording.";
+}
+/** When to take a frame for the steps: a moment after each, with ones close together sharing the last one's. */
+function moments(t) {
+	const all = [...t.steps.map((s) => ({
+		at: s.at,
+		why: s.what
+	})), ...t.captions.map((c) => ({
+		at: c.at,
+		why: `"${c.text}"`
+	}))].sort((a, b) => a.at - b.at);
+	const result = [];
+	for (const m of all) {
+		const before = result.at(-1);
+		if (before && m.at - before.last < TOGETHER) {
+			before.last = m.at;
+			before.at = m.at + REACT;
+			before.why += `; ${m.why}`;
+		} else result.push({
+			at: m.at + REACT,
+			why: m.why,
+			last: m.at
+		});
+	}
+	return result.map(({ at, why }) => ({
+		at,
+		why
+	}));
+}
+/** How many pixels differ between two small grey pictures. */
+function changed(a, b) {
+	let n = 0;
+	for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > PIXEL_CHANGED) n++;
+	return n;
+}
+/**
+* Picks the frames worth seeing from small grey pictures of it, in order: the first, one after each moment, big
+* changes once they've settled, and the last. One that looks the same as the frame before it is left out; a moment that
+* changed nothing is listed in `same`, since a click that does nothing is worth knowing about.
+*/
+var FramePicker = class {
+	picked = [];
+	same = [];
+	#due;
+	#at = 0;
+	#kept = null;
+	#previous = null;
+	#movingSince = null;
+	#changes = 0;
+	/** Whether the last frame picked was for a step. */
+	#forStep = false;
+	constructor(due) {
+		this.#due = [...due];
+	}
+	add(picture, at) {
+		this.#at = at;
+		const { kept: before, previous } = {
+			kept: this.#kept,
+			previous: this.#previous
+		};
+		this.#previous = picture;
+		if (!before || !previous) {
+			this.#keep(picture, at, "start");
+			return;
+		}
+		const due = [];
+		while (this.#due[0] && this.#due[0].at <= at) due.push(this.#due.shift().why);
+		const difference = changed(picture, before);
+		if (due.length > 0) {
+			if (difference >= SAME) this.#keep(picture, at, due.join("; "), true);
+			else this.same.push({
+				at,
+				why: due.join("; ")
+			});
+			return;
+		}
+		const big = picture.length * BIG_CHANGE;
+		if (difference < big) {
+			this.#movingSince = null;
+			return;
+		}
+		this.#movingSince ??= at;
+		if (this.#due[0] && this.#due[0].at - at <= REACT) return;
+		if (this.#changes < MOST_CHANGES && (changed(picture, previous) < big / 4 || at - this.#movingSince >= SETTLE)) {
+			this.#changes++;
+			this.#keep(picture, at, "the screen changed");
+		}
+	}
+	/** The video has ended. Moments past its end get the last picture. */
+	end() {
+		const last = this.#previous;
+		if (!last || !this.#kept) return;
+		const at = this.#at;
+		const why = this.#due.map((d) => d.why).join("; ");
+		if (changed(last, this.#kept) >= SAME) this.#keep(last, at, why || "end", why !== "");
+		else if (why) this.same.push({
+			at,
+			why
+		});
+	}
+	#keep(picture, at, why, forStep = false) {
+		const before = this.picked.at(-1);
+		if (forStep && before && !this.#forStep && at - before.at <= SOON) this.picked.pop();
+		this.#forStep = forStep;
+		this.#kept = picture;
+		this.#movingSince = null;
+		this.picked.push({
+			at,
+			why
+		});
+	}
+};
+/**
+* When to look at a video: after each moment, and all along in between, but less often in a long video so it doesn't
+* take long.
+*/
+function lookTimes(seconds, due) {
+	const apart = Math.max(1 / RATE, seconds / MOST_LOOKS);
+	const times = new Set(due.map((d) => d.at).filter((at) => at < seconds));
+	for (let i = 0; i * apart < seconds; i++) times.add(i * apart);
+	return [...times.add(seconds)].sort((a, b) => a - b);
+}
+/** Goes through the video and picks its frames. */
+async function pickFrames(video, timeline) {
+	const due = timeline ? moments(timeline) : [];
+	const picker = new FramePicker(due);
+	for (const at of lookTimes(video.seconds, due)) picker.add(await video.look(at), at);
+	picker.end();
+	return picker;
+}
+var DOC_VIDEO = /^\/api\/docs\/[0-9a-f-]{36}\/videos\/[0-9a-f-]{36}\.(webm|mp4)$/i;
+/** A video in a doc, as its text has it (`/api/docs/…`, with the server's address before it or ![[video:…]] around it). */
+function docVideoPath(video, serverUrl) {
+	const address = /^!?\[\[video:([^|\]]+)(?:\|[^\]]*)?\]\]$/.exec(video.trim())?.[1] ?? video.trim();
+	const path = address.startsWith(`${serverUrl}/`) ? address.slice(serverUrl.length) : address;
+	return DOC_VIDEO.test(path) ? path : null;
+}
+/** Runs `work` on the video as a file here: the file itself, or a doc's, downloaded for as long as it takes. */
+async function withVideo(api, video, work) {
+	const inDoc = docVideoPath(video, api.serverUrl);
+	if (!inDoc) {
+		if (/^(!?\[\[|https?:)/i.test(video.trim())) throw new Error("Only files on this computer and videos kept in a Pinmeld doc can be reviewed, not other sites'.");
+		return work(homePath(video));
+	}
+	const dir = await mkdtemp(join(tmpdir(), "pinmeld-video-"));
+	try {
+		const path = join(dir, `video${extname(inDoc).toLowerCase()}`);
+		await writeFile(path, await api.bytes(inDoc));
+		return await work(path);
+	} finally {
+		await rm(dir, {
+			recursive: true,
+			force: true
+		});
+	}
+}
+/** ~/ for the home folder. */
+var homePath = (path) => path.trim().startsWith("~/") ? join(homedir(), path.trim().slice(2)) : path.trim();
+// src/docVideo.ts
+/** Adding a video to a doc: uploaded to the doc, then embedded in its text. Unit-tested: test/docVideo.test.ts. */
+var TYPES = {
+	".webm": "video/webm",
+	".mp4": "video/mp4"
+};
+/** As the server allows (it checks too). */
+var MAX_BYTES = 104857600;
+/** Uploads the video. Returns what to put in the doc's text to play it there. */
+async function addVideoToDoc(api, docId, file, title) {
+	const path = homePath(file);
+	const type = TYPES[extname(path).toLowerCase()];
+	if (!type) throw new Error("Docs take .webm and .mp4 videos. Convert others first, for example with ffmpeg.");
+	if (await fileSize(path) > MAX_BYTES) throw new Error("It's over 100 MB: record a shorter one, or compress it.");
+	const { url } = await api.post(`/api/docs/${encodeURIComponent(docId)}/videos`, await readFile(path), type);
+	const name = title?.replace(/[[\]|\n]/g, " ").trim();
+	return `![[video:${url}${name ? `|${name}` : ""}]]`;
+}
+// src/video.ts
+/**
+* Seeing a video's frames in the same Chromium that records them, so nothing else needs installing: a hidden browser of
+* its own (no sign-ins, offline) opens the file, jumps to a time and draws the frame. Tested in a real Chromium:
+* test/video.test.ts.
+*/
+/** The small grey pictures frames are compared by: big enough that a changed number in a page's header shows. */
+var LOOK = {
+	width: 320,
+	height: 180
+};
+var CELL = {
+	width: 640,
+	height: 360
+};
+var GAP = 6;
+/** The longest side of a single frame: past this, Claude's view of it is scaled down anyway. */
+var FRAME_SIDE = 1280;
+var Video = class {
+	#page;
+	seconds;
+	constructor(page, seconds) {
+		this.#page = page;
+		this.seconds = seconds;
+	}
+	/** The frame at a time, small and grey, one byte a pixel. */
+	async look(at) {
+		const grey = await this.#page.evaluate(({ at, width, height }) => globalThis.player.look(at, width, height), {
+			at,
+			...LOOK
+		});
+		return new Uint8Array(Buffer.from(grey, "base64"));
+	}
+	/** The frames in one picture (JPEG), two across, in reading order. */
+	async sheet(frames) {
+		const jpeg = await this.#page.evaluate(({ times, cell, gap }) => globalThis.player.sheet(times, cell, gap), {
+			times: frames.map((f) => f.at),
+			cell: CELL,
+			gap: GAP
+		});
+		return Buffer.from(jpeg, "base64");
+	}
+	/** One frame (JPEG), or the part of it in `region` (fractions of the picture, 0 to 1). */
+	async frame(at, region = {
+		x: 0,
+		y: 0,
+		width: 1,
+		height: 1
+	}) {
+		const { x, y, width, height } = region;
+		if (![
+			x,
+			y,
+			width,
+			height
+		].every((n) => Number.isFinite(n) && n >= 0 && n <= 1) || width < .02 || height < .02 || x + width > 1.001 || y + height > 1.001) throw new Error("Give region as fractions of the picture from 0 to 1: x, y, width and height, inside it.");
+		if (at < 0 || at > this.seconds) throw new Error(`There's no frame at that time: the video is ${this.seconds.toFixed(1)} seconds long.`);
+		const jpeg = await this.#page.evaluate(({ at, region, longest }) => globalThis.player.frame(at, region, longest), {
+			at,
+			region: {
+				x,
+				y,
+				width,
+				height
+			},
+			longest: FRAME_SIDE
+		});
+		return Buffer.from(jpeg, "base64");
+	}
+};
+/** Opens the video for as long as `work` takes. */
+async function openVideo(path, work) {
+	if (![".webm", ".mp4"].includes(extname(path).toLowerCase())) throw new Error("Only .webm and .mp4 videos can be reviewed.");
+	const browser = await launch(true);
+	try {
+		const page = await (await browser.newContext({ offline: true })).newPage();
+		await page.setContent("<input type=file><video muted preload=auto></video>");
+		await page.setInputFiles("input", path);
+		const opened = await page.evaluate(prepare);
+		if ("problem" in opened) throw new Error(`The review browser can't play this video (${opened.problem}).`);
+		return await work(new Video(page, opened.seconds));
+	} finally {
+		await browser.close().catch(() => void 0);
+	}
+}
+/** Runs in the hidden page: loads the chosen file and sets up `player`. Uses nothing from outside itself. */
+async function prepare() {
+	const video = document.querySelector("video");
+	const file = document.querySelector("input").files[0];
+	const until = (event, start) => new Promise((resolve, reject) => {
+		const timer = setTimeout(() => finish(/* @__PURE__ */ new Error("it stopped responding")), 2e4);
+		const onEvent = () => finish();
+		const onError = () => finish(new Error(video.error?.message || "unknown format"));
+		const finish = (error) => {
+			clearTimeout(timer);
+			video.removeEventListener(event, onEvent);
+			video.removeEventListener("error", onError);
+			if (error) reject(error);
+			else resolve();
+		};
+		video.addEventListener(event, onEvent);
+		video.addEventListener("error", onError);
+		start();
+	});
+	const seek = (to) => until("seeked", () => {
+		video.currentTime = to;
+	});
+	try {
+		await until("loadeddata", () => {
+			video.src = URL.createObjectURL(file);
+		});
+		if (!Number.isFinite(video.duration)) await seek(1e6);
+	} catch (error) {
+		return { problem: error.message };
+	}
+	if (!video.videoWidth) return { problem: "there's no picture in it" };
+	const seconds = Number.isFinite(video.duration) ? video.duration : video.currentTime;
+	const canvas = (width, height) => {
+		const element = document.createElement("canvas");
+		element.width = width;
+		element.height = height;
+		const context = element.getContext("2d", { willReadFrequently: true });
+		context.imageSmoothingQuality = "high";
+		return {
+			element,
+			context
+		};
+	};
+	const jpeg = (element) => element.toDataURL("image/jpeg", .85).split(",")[1];
+	let small = null;
+	globalThis.player = {
+		seconds,
+		async look(at, width, height) {
+			await seek(Math.min(at, seconds));
+			small ??= canvas(width, height);
+			small.context.drawImage(video, 0, 0, width, height);
+			const { data } = small.context.getImageData(0, 0, width, height);
+			let grey = "";
+			for (let i = 0; i < data.length; i += 4) grey += String.fromCharCode(Math.round(.299 * data[i] + .587 * data[i + 1] + .114 * data[i + 2]));
+			return btoa(grey);
+		},
+		async sheet(times, cell, gap) {
+			const across = Math.min(2, times.length);
+			const down = Math.ceil(times.length / across);
+			const { element, context } = canvas(across * (cell.width + gap) - gap, down * (cell.height + gap) - gap);
+			context.fillRect(0, 0, element.width, element.height);
+			const scale = Math.min(cell.width / video.videoWidth, cell.height / video.videoHeight);
+			const [width, height] = [video.videoWidth * scale, video.videoHeight * scale];
+			for (const [i, at] of times.entries()) {
+				await seek(Math.min(at, seconds));
+				const x = i % across * (cell.width + gap) + (cell.width - width) / 2;
+				const y = Math.floor(i / across) * (cell.height + gap) + (cell.height - height) / 2;
+				context.drawImage(video, x, y, width, height);
+			}
+			return jpeg(element);
+		},
+		async frame(at, region, longest) {
+			await seek(at);
+			const [width, height] = [region.width * video.videoWidth, region.height * video.videoHeight];
+			const scale = Math.min(1, longest / Math.max(width, height));
+			const { element, context } = canvas(Math.round(width * scale), Math.round(height * scale));
+			const [x, y] = [region.x * video.videoWidth, region.y * video.videoHeight];
+			context.drawImage(video, x, y, width, height, 0, 0, element.width, element.height);
+			return jpeg(element);
+		}
+	};
+	return { seconds };
+}
 // src/tools.ts
 /** The tools Claude Code sees. Unit-tested: test/tools.test.ts. */
 var INSTRUCTIONS = `Review a web page or feature in a real browser and leave Pinmeld comments on it, as the signed-in person.
 Open the page with open_page, find elements with page_outline, try things with click, fill, press and scroll, and look with screenshot.
 If the site needs a login (open_page says when it landed on a login page), sign_in_to_site opens a window for the person to sign in themselves; it returns once they're signed in, and the sign-in is kept for later sessions.
 To show a problem in motion, start_recording before the steps and stop_recording after: the next comment gets the video, or stop_recording saves it to a file on this computer (save_to) without any comment. caption adds captions and chapter titles to a recording.
+Check a recording with review_video before anyone sees it: one small picture of its key moments.
+To show a recording in a Pinmeld doc, use add_video_to_doc, then put the text it gives in the doc with the Pinmeld MCP server's edit_doc.
 Leave each finding with comment, on the element it's about: say what's wrong, the steps, expected and actual.
 The first time, Pinmeld asks the person to sign in and allow the helper in their browser.
 For replies, resolving and reading existing comments, use the Pinmeld MCP server's tools.
@@ -1480,6 +1925,9 @@ function reviewTools(api, browser) {
 			timeout: 1e4
 		}), "image/png");
 	};
+	const timelines = /* @__PURE__ */ new Map();
+	/** Where the last of those went, for review_video without a video. */
+	let lastWent = null;
 	const where = () => text(`Now on ${browser.page().url()}${browser.recording ? " (recording)" : ""}`);
 	return [
 		{
@@ -1561,7 +2009,8 @@ function reviewTools(api, browser) {
 				required: ["selector"]
 			},
 			run: async (a) => {
-				await browser.page().locator(String(a.selector)).first().click({ timeout: 1e4 });
+				const target = browser.page().locator(String(a.selector)).first();
+				await browser.step(`click ${a.selector}`, () => target.click({ timeout: 1e4 }));
 				await settle(browser);
 				return [where()];
 			}
@@ -1578,7 +2027,8 @@ function reviewTools(api, browser) {
 				required: ["selector", "text"]
 			},
 			run: async (a) => {
-				await browser.page().locator(String(a.selector)).first().fill(String(a.text), { timeout: 1e4 });
+				const target = browser.page().locator(String(a.selector)).first();
+				await browser.step(`fill ${a.selector}`, () => target.fill(String(a.text), { timeout: 1e4 }));
 				return [where()];
 			}
 		},
@@ -1591,7 +2041,9 @@ function reviewTools(api, browser) {
 				required: ["key"]
 			},
 			run: async (a) => {
-				await browser.page().keyboard.press(String(a.key));
+				const { keyboard } = browser.page();
+				const key = String(a.key).length === 1 ? "a key" : String(a.key);
+				await browser.step(`press ${key}`, () => keyboard.press(String(a.key)));
 				await settle(browser);
 				return [where()];
 			}
@@ -1608,8 +2060,7 @@ function reviewTools(api, browser) {
 			},
 			run: async (a) => {
 				const page = browser.page();
-				if (a.selector) await page.locator(String(a.selector)).first().scrollIntoViewIfNeeded({ timeout: 1e4 });
-				else await page.mouse.wheel(0, Number(a.by) || 600);
+				await browser.step(a.selector ? `scroll to ${a.selector}` : `scroll by ${Number(a.by) || 600}`, () => a.selector ? page.locator(String(a.selector)).first().scrollIntoViewIfNeeded({ timeout: 1e4 }) : page.mouse.wheel(0, Number(a.by) || 600));
 				return [where()];
 			}
 		},
@@ -1675,7 +2126,7 @@ function reviewTools(api, browser) {
 		},
 		{
 			name: "caption",
-			description: "While recording: draw a caption along the bottom of the video (it stays until the next caption, or for seconds), or a chapter title in the middle (chapter: true, for seconds, 2 by default). They're also kept with their times: a video saved with save_to gets them as a .vtt captions file beside it.",
+			description: "While recording: draw a caption along the bottom of the video (it stays until the next caption or the next page, or for seconds; so caption a page after opening it), or a chapter title in the middle (chapter: true, for seconds, 2 by default). They're also kept with their times: a video saved with save_to gets them as a .vtt captions file beside it.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -1727,11 +2178,124 @@ function reviewTools(api, browser) {
 				const keep = typeof a.keep_for_comment === "boolean" ? a.keep_for_comment : !saveTo;
 				if (saveTo) {
 					const saved = await saveRecording(finished, saveTo);
+					timelines.set(saved.video, finished);
+					lastWent = saved.video;
 					lines.push(`Saved the video to ${saved.video}${saved.captions ? `, and its captions to ${saved.captions}` : ""}.`);
 				}
+				lines.push("Check it with review_video before people see it.");
 				if (keep) lines.push("The next comment gets it.");
 				else await browser.discardRecording();
 				return [text(lines.join("\n"))];
+			}
+		},
+		{
+			name: "review_video",
+			description: "Look over a video cheaply: check a recording with it before you attach it, put it in a doc or hand it over. By default you get its timeline (what was done and when, for recordings from this session) and one contact sheet: up to six small frames in one picture, after each step and wherever the screen changed (about 2,000 tokens). Look for steps that did nothing, captions that don't match the page, errors, and anything private. Only if something is unclear: at gives one frame full size (about 1,200 tokens), region just part of it (fewer). view: timeline is text only (about 100). Still frames don't show flicker or stutter: use at a few times close together for that.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					video: {
+						type: "string",
+						description: "A full path to a .webm or .mp4 (~/ for the home folder), or a video in a Pinmeld doc as its text has it (![[video:/api/docs/…]]). Default: the last recording."
+					},
+					view: {
+						type: "string",
+						enum: ["sheet", "timeline"],
+						description: "sheet (default), or only the timeline"
+					},
+					sheet: {
+						type: "number",
+						description: "Which sheet, when there's more than one (default 1)"
+					},
+					at: {
+						type: "number",
+						description: "Instead: one frame, at this many seconds"
+					},
+					region: {
+						type: "object",
+						description: "With at: only this part, as fractions of the picture from 0 to 1",
+						properties: {
+							x: { type: "number" },
+							y: { type: "number" },
+							width: { type: "number" },
+							height: { type: "number" }
+						},
+						required: [
+							"x",
+							"y",
+							"width",
+							"height"
+						]
+					}
+				}
+			},
+			readOnly: true,
+			run: async (a) => {
+				const given = typeof a.video === "string" && a.video.trim() ? a.video.trim() : null;
+				if (!given && browser.recording) throw new Error("Still recording: use stop_recording first.");
+				const recording = given ? null : browser.finishedRecording;
+				const video = given ?? recording?.path ?? lastWent;
+				if (!video) throw new Error("No recording to review: record one, or give a video.");
+				const timeline = recording ?? timelines.get(docVideoPath(video, api.serverUrl) ?? homePath(video)) ?? null;
+				const said = timeline ? `What was done:\n${timelineText(timeline)}` : "No timeline: it wasn't recorded in this session.";
+				if (a.view === "timeline") return [text(said)];
+				if (a.at !== void 0) {
+					const at = Number(a.at);
+					if (!Number.isFinite(at)) throw new Error("Give at in seconds.");
+					const frame = await withVideo(api, video, (path) => openVideo(path, (v) => v.frame(at, a.region)));
+					return [text(`The frame at ${stamp(at)}.`), image(frame)];
+				}
+				return withVideo(api, video, (path) => openVideo(path, async (opened) => {
+					const found = await pickFrames(opened, timeline);
+					const sheets = Math.ceil(found.picked.length / 6);
+					const n = Math.min(sheets, Math.max(1, Math.round(Number(a.sheet) || 1)));
+					const from = (n - 1) * 6;
+					const frames = found.picked.slice(from, from + 6);
+					return [text([
+						...n === 1 ? [said, ""] : [],
+						`${stamp(opened.seconds)} long. Sheet ${n} of ${sheets}, left to right, then down:`,
+						...frames.map((f, i) => `${from + i + 1}. ${stamp(f.at)} ${f.why}`),
+						...n === 1 && found.same.length > 0 ? ["Looked the same as the frame before, so left out:", ...found.same.map((s) => `${stamp(s.at)} ${s.why}`)] : []
+					].join("\n")), image(await opened.sheet(frames))];
+				}));
+			}
+		},
+		{
+			name: "add_video_to_doc",
+			description: "Upload a video to a Pinmeld doc, to play in it: the last recording (stopped, not yet used by a comment), or a .webm or .mp4 file on this computer. At most 100 MB. It returns the text that plays it: put that on a line of its own in the doc with the Pinmeld MCP server's edit_doc. Everyone who can read the doc can watch it.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					doc_id: {
+						type: "string",
+						description: "The doc's id (from the Pinmeld MCP server's create_doc or list_docs)"
+					},
+					file: {
+						type: "string",
+						description: "A full path to a .webm or .mp4 (~/ for the home folder). Default: the last recording."
+					},
+					title: {
+						type: "string",
+						description: "A name to show under the video"
+					}
+				},
+				required: ["doc_id"]
+			},
+			run: async (a) => {
+				const file = typeof a.file === "string" && a.file.trim() ? a.file.trim() : null;
+				if (!file && browser.recording) throw new Error("Still recording: use stop_recording first.");
+				const recording = file ? null : browser.finishedRecording;
+				const path = file ?? recording?.path;
+				if (!path) throw new Error("No recording to add: use start_recording and stop_recording first, or give a file.");
+				const embed = await addVideoToDoc(api, String(a.doc_id), path, a.title ? String(a.title) : void 0);
+				const timeline = recording ?? timelines.get(homePath(path));
+				const address = docVideoPath(embed, api.serverUrl);
+				if (timeline && address) {
+					timelines.set(address, timeline);
+					lastWent = address;
+				}
+				if (recording) await browser.discardRecording();
+				return [text(`Uploaded. Put this in the doc, on a line of its own (edit_doc):\n${embed}`)];
 			}
 		},
 		{

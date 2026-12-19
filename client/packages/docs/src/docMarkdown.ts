@@ -11,12 +11,15 @@
  * Atom feed's newest entries; without <code>!</code>, links to it</li>
  * <li><code>![[countdown:2027-01-31 17:00]]</code> shows a countdown that ticks every second (without <code>!</code>, in the
  * line); a time zone (<code>Z</code>, <code>UTC</code>, <code>+01:00</code>) makes it the same moment for everyone</li>
+ * <li><code>![[video:https://youtu.be/…]]</code> plays a video in the doc: YouTube, Vimeo, a video file at an https address,
+ * or one kept with a doc (videoLinks.ts); without <code>!</code>, links to it</li>
  * <li><code>#tag</code> at the start of a line or after a space; not headings, not all digits</li>
  * </ul>
  * Nothing in fenced code blocks or inline code counts.
  */
 
 import { publicOrigin } from "./host";
+import { type VideoRef, videoAt } from "./videoLinks";
 
 export interface WikiLink {
   /** The doc as written, e.g. "Roadmap" or "Research/Interviews". Null for comment and task links. */
@@ -40,6 +43,8 @@ export interface WikiLink {
   feed?: FeedRef | null;
   /** For [[countdown:2027-01-31 17:00]]: the moment it counts down to. */
   countdown?: CountdownRef | null;
+  /** For [[video:https://…]]: what plays it. */
+  video?: VideoRef | null;
   embed: boolean;
   /** Where the whole [[…]] is in the text. */
   from: number;
@@ -76,6 +81,7 @@ export const FEED_DEFAULT_COUNT = 5;
 export const FEED_MAX_COUNT = 50;
 
 export const COUNTDOWN_PREFIX = "countdown:";
+export const VIDEO_PREFIX = "video:";
 
 /** The moment a countdown counts down to. */
 export interface CountdownRef {
@@ -206,7 +212,7 @@ export function parseLink(raw: string, embed: boolean, from: number, to: number)
 
 const NO_TARGET = { target: null, heading: null, commentId: null, taskKey: null } as const;
 
-/** Countdowns, feeds, charts and data sources' tables: null if the link isn't a good one, undefined if it isn't one of these at all. */
+/** Countdowns, videos, feeds, charts and data sources' tables: null if the link isn't a good one, undefined if it isn't one of these at all. */
 function embedLink(
   inner: string,
   alias: string | null,
@@ -218,6 +224,10 @@ function embedLink(
   if (lower.startsWith(COUNTDOWN_PREFIX)) {
     const countdown = countdownAt(inner.slice(COUNTDOWN_PREFIX.length));
     return countdown && { ...NO_TARGET, alias, countdown, embed, from, to };
+  }
+  if (lower.startsWith(VIDEO_PREFIX)) {
+    const video = videoAt(inner.slice(VIDEO_PREFIX.length));
+    return video && { ...NO_TARGET, alias, video, embed, from, to };
   }
   if (lower.startsWith(FEED_PREFIX)) {
     const feed = feedLink(inner.slice(FEED_PREFIX.length));

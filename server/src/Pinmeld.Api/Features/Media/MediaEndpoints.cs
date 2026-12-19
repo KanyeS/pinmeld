@@ -53,7 +53,7 @@ internal static class MediaEndpoints
     };
 
     /// <summary>Whether the file starts the way its type says: an image's signature, WebM's EBML header, or MP4's ftyp box.</summary>
-    private static bool LooksLike(string type, byte[] head) => type switch
+    internal static bool LooksLike(string type, byte[] head) => type switch
     {
         "video/webm" => head.Length >= 4 && head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3,
         "video/mp4" => head.Length >= 8 && head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p',

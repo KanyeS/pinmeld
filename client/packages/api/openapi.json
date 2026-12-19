@@ -625,6 +625,26 @@
         }
       }
     },
+    "/api/docs/videos/uploads": {
+      "post": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "Add a video to a doc with a one-off token from get_doc_video_upload_url (MCP), in the X-Pinmeld-Upload-Token header: WebM or MP4, sent as the body",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVideoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orgs/{orgId}/feed": {
       "get": {
         "tags": [
@@ -5565,6 +5585,37 @@
         }
       }
     },
+    "/api/public/shares/{token}/videos/{videoId}": {
+      "get": {
+        "tags": [
+          "Sharing"
+        ],
+        "summary": "A video in a shared doc, or the part of it a Range header asks for",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "videoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/live/origins": {
       "get": {
         "tags": [
@@ -7107,6 +7158,69 @@
           },
           {
             "name": "pictureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/videos": {
+      "post": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "Add a video to a doc you can edit: WebM or MP4, at most 100 MB, sent as the body. Put the embed it returns in the text to play it there",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocVideoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs/{docId}/videos/{videoId}": {
+      "get": {
+        "tags": [
+          "Docs"
+        ],
+        "summary": "A video in a doc, or the part of it a Range header asks for",
+        "parameters": [
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "videoId",
             "in": "path",
             "required": true,
             "schema": {
@@ -14424,6 +14538,25 @@
             "items": {
               "$ref": "#/components/schemas/ElsewhereDocResponse"
             }
+          }
+        }
+      },
+      "DocVideoResponse": {
+        "required": [
+          "id",
+          "url",
+          "embed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "embed": {
+            "type": "string"
           }
         }
       },

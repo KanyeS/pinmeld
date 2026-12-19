@@ -39,10 +39,17 @@ describe("review tools", () => {
       "start_recording",
       "caption",
       "stop_recording",
+      "review_video",
+      "add_video_to_doc",
       "comment",
       "close_browser",
     ]);
-    expect(tools.filter((t) => t.readOnly).map((t) => t.name)).toEqual(["list_projects", "page_outline", "screenshot"]);
+    expect(tools.filter((t) => t.readOnly).map((t) => t.name)).toEqual([
+      "list_projects",
+      "page_outline",
+      "screenshot",
+      "review_video",
+    ]);
     expect(tool("comment").inputSchema.required).toEqual(["selector", "body"]);
   });
 

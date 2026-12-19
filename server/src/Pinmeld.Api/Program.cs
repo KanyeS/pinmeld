@@ -121,6 +121,7 @@ try
     app.MapDocEndpoints();
     app.MapBoardEndpoints();
     app.MapDocPictureEndpoints();
+    app.MapDocVideoEndpoints();
     app.MapFeedEndpoints();
     app.MapKanbanEndpoints();
     app.MapKanbanTrackerEndpoints();

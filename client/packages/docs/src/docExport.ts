@@ -16,6 +16,7 @@ import { hostPrinter, publicOrigin } from "./host";
 import { PICTURE_URL } from "./pictures";
 import { renderMarkdown } from "./reading";
 import readingCss from "./reading.css?raw";
+import { videoName } from "./videoLinks";
 
 /** What links and mentions in a doc point to, for the export. URLs are absolute, so they work outside the app. */
 export interface ExportContext {
@@ -37,7 +38,7 @@ const MENTION = /<@([0-9a-fA-F-]{36})>/g;
 const linkText = (text: string) => text.replace(/([[\]\\])/g, "\\$1");
 const linkUrl = (url: string) => url.replace(/[()\s]/g, (c) => encodeURIComponent(c));
 
-/** A Figma frame or a feed: a link to it, said to be one when it was shown in the doc. Null for any other link. */
+/** A Figma frame, a feed or a video: a link to it, said to be one when it was shown in the doc. Null for any other link. */
 function outsideLink(link: WikiLink): string | null {
   if (link.figma) {
     const url = figmaUrl(link.figma);
@@ -45,6 +46,11 @@ function outsideLink(link: WikiLink): string | null {
   }
   if (link.feed) {
     return `${link.embed ? "Feed: " : ""}[${linkText(link.alias ?? link.feed.url)}](${linkUrl(link.feed.url)})`;
+  }
+  if (link.video) {
+    // A doc's own by its full address, for whoever can read the doc.
+    const url = link.video.own ? publicOrigin() + link.video.url : link.video.url;
+    return `${link.embed ? "Video: " : ""}[${linkText(link.alias ?? videoName(link.video))}](${linkUrl(url)})`;
   }
   return null;
 }

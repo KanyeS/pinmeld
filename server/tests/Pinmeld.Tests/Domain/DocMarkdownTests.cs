@@ -90,6 +90,13 @@ public sealed class DocMarkdownTests
     }
 
     [Fact]
+    public void Videos_are_never_links_to_docs()
+    {
+        var links = DocMarkdown.Links("![[video:https://youtu.be/dQw4w9WgXcQ|Demo]] [[Video:https://example.com/a.mp4#t=5]] and [[Roadmap]]");
+        Assert.Equal(["Roadmap"], links.Select(l => l.Target));
+    }
+
+    [Fact]
     public void Countdowns_are_never_links_to_docs()
     {
         var links = DocMarkdown.Links("![[countdown:2027-01-31 17:00|Launch]] [[Countdown:2027-01-31]] and [[Roadmap]]");

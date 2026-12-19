@@ -137,6 +137,7 @@ describe("leaving a comment", () => {
       width: 1280,
       height: 800,
       captions: [],
+      steps: [],
     };
     const created = await postComment(
       api,

@@ -43,6 +43,7 @@ internal static class PublicShareEndpoints
         shares.MapGet("/{token}", GetAsync).Produces<PublicShareResponse>().WithSummary("A shared page, project or doc, read-only");
         shares.MapGet("/{token}/screenshots/{commentId:guid}", ScreenshotAsync).WithSummary("A shared comment's screenshot");
         shares.MapGet("/{token}/pictures/{pictureId}", PictureAsync).WithSummary("A picture in a shared doc");
+        shares.MapGet("/{token}/videos/{videoId}", VideoAsync).WithSummary("A video in a shared doc, or the part of it a Range header asks for");
         return app;
     }
 
@@ -175,6 +176,21 @@ internal static class PublicShareEndpoints
 
         http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
         return await DocPictureEndpoints.SendAsync(http, store, docId, pictureId, "private", ct);
+    }
+
+    /// <summary>A video in the shared doc's text (<c>/api/docs/{docId}/videos/{id}</c>), for guests.</summary>
+    private static async Task<IResult> VideoAsync(
+        string token, string videoId, PinmeldDbContext db, FeatureSwitches features, Media.IMediaStore store, TimeProvider clock, HttpContext http, CancellationToken ct)
+    {
+        var share = await FindAsync(db, token, clock.GetUtcNow().UtcDateTime, ct);
+        if (share is not { Kind: ShareKinds.Doc, DocId: { } docId }
+            || !await features.IsEnabledAsync(Feature.Docs, ct) || !await db.Docs.AnyAsync(d => d.Id == docId && d.DeletedAt == null, ct))
+        {
+            return TypedResults.NotFound();
+        }
+
+        http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        return await DocVideoEndpoints.SendAsync(http, db, store, docId, videoId, ct);
     }
 
     private static IResult Gone() =>

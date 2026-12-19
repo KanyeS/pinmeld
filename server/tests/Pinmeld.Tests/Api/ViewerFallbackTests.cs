@@ -20,13 +20,14 @@ public sealed class ViewerFallbackTests(PinmeldApiFactory factory)
     }
 
     [Fact]
-    public void Viewer_policy_allows_no_frames()
+    public void Viewer_policy_frames_only_video_players()
     {
         const string policy = Pinmeld.Api.Hosting.ViewerApp.ViewerPolicy;
 
-        Assert.Contains("frame-src 'none';", policy, StringComparison.Ordinal);
+        Assert.Contains("; frame-src https://www.youtube-nocookie.com https://player.vimeo.com;", policy, StringComparison.Ordinal);
         Assert.Contains("frame-ancestors 'none'", policy, StringComparison.Ordinal);
         Assert.DoesNotContain("unsafe-eval", policy, StringComparison.Ordinal);
+        Assert.Contains("media-src 'self' https:;", policy, StringComparison.Ordinal);
         // PNG exports (diagrams, boards) draw their SVG through a blob: URL.
         Assert.Contains("img-src 'self' data: blob: https:;", policy, StringComparison.Ordinal);
     }

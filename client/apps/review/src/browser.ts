@@ -8,6 +8,7 @@ import { type Browser, type BrowserContext, chromium, type Disposable, type Page
 import { type Caption, captionHtml, webVtt } from "./captions";
 import { knownOrigins, type OriginState, type StorageState, snapshot } from "./logins";
 import { CLICKS_FLAG } from "./page/clicks";
+import type { Step } from "./review";
 import { type SignInStatus, SignInWindow } from "./signin";
 
 /**
@@ -58,6 +59,8 @@ export interface Recording {
   height: number;
   /** Captions and chapters added while recording. */
   captions: Caption[];
+  /** What was done while recording: clicks, pages opened… */
+  steps: Step[];
 }
 
 export interface BrowserOptions {
@@ -94,6 +97,8 @@ const DEFAULT_VIEWPORT = { width: 1280, height: 800 };
 /** Most console and network entries kept (the server keeps 20). */
 const MAX_ENTRIES = 20;
 const MAX_MESSAGE = 500;
+/** A caption put up just before its page was left stays this long, so it can be read. */
+const CAPTION_MIN_MS = 1500;
 
 interface Recorder {
   page: Page;
@@ -105,6 +110,9 @@ interface Recorder {
   timer: NodeJS.Timeout;
   clicks: Disposable | null;
   captions: Caption[];
+  steps: Step[];
+  /** The page being shown, to tell when it's another. */
+  pageUrl: string;
   /** The caption on screen now, if it stays until the next one. */
   overlay: Disposable | null;
 }
@@ -294,6 +302,8 @@ export class ReviewBrowser {
       timer,
       clicks: null,
       captions: [],
+      steps: [],
+      pageUrl: pageOf(page.url()),
       overlay: null,
     };
     this.#recording = recorder;
@@ -305,7 +315,7 @@ export class ReviewBrowser {
   }
 
   /**
-   * Draws a caption into the recording (a bar along the bottom, until the next caption, or for `seconds`), or a
+   * Draws a caption into the recording (a bar along the bottom, until the next caption or page, or for `seconds`), or a
    * chapter title (centred, for `seconds`, 2 by default). Both are kept with their times, for a captions file.
    */
   async caption(text: string, options: { chapter?: boolean; seconds?: number } = {}): Promise<number> {
@@ -324,9 +334,7 @@ export class ReviewBrowser {
       return at;
     }
     // A new caption replaces the one on screen.
-    await recorder.overlay?.dispose().catch(() => undefined);
-    recorder.overlay = null;
-    for (const c of recorder.captions) if (!c.chapter && (c.until === undefined || c.until > at)) c.until = at;
+    await this.#clearCaption(recorder);
     const overlay = await screencast.showOverlay(
       captionHtml(words),
       seconds ? { duration: seconds * 1000 } : undefined,
@@ -334,6 +342,57 @@ export class ReviewBrowser {
     if (!seconds) recorder.overlay = overlay;
     recorder.captions.push({ at, text: words, chapter: false, ...(seconds ? { until: at + seconds } : {}) });
     return at;
+  }
+
+  /** Takes the caption off the recording now. */
+  async #clearCaption(recorder: Recorder): Promise<void> {
+    const at = (Date.now() - recorder.started) / 1000;
+    for (const c of recorder.captions) if (!c.chapter && (c.until === undefined || c.until > at)) c.until = at;
+    const overlay = recorder.overlay;
+    recorder.overlay = null;
+    await overlay?.dispose().catch(() => undefined);
+  }
+
+  /** Notes something done while recording, for its timeline. Never what was typed: it could be private. */
+  note(what: string): void {
+    const recorder = this.#recording;
+    if (recorder && !this.#stopping) recorder.steps.push({ at: (Date.now() - recorder.started) / 1000, what });
+  }
+
+  /** Does something, and notes it, also when it doesn't work. Listed before a page it opens. */
+  async step(what: string, work: () => Promise<unknown>): Promise<void> {
+    this.note(what);
+    const recorder = this.#recording;
+    const noted = recorder?.steps.at(-1);
+    try {
+      await work();
+    } catch (error) {
+      if (noted) noted.what = `${what}: didn't work`;
+      throw error;
+    } finally {
+      // It may have waited for the element first; what happened was at the end, unless a page has opened since.
+      if (recorder && noted && recorder.steps.at(-1) === noted) noted.at = (Date.now() - recorder.started) / 1000;
+    }
+  }
+
+  /** The recorded tab shows another page: the caption was about the one before. */
+  #pageChanged(url: string): void {
+    const recorder = this.#recording;
+    const now = pageOf(url);
+    if (!recorder || this.#stopping || now === recorder.pageUrl) return;
+    recorder.pageUrl = now;
+    this.note(`now on ${now}`);
+    const overlay = recorder.overlay;
+    const caption = recorder.captions.findLast((c) => !c.chapter);
+    if (!overlay || !caption) return;
+    const left = CAPTION_MIN_MS - (Date.now() - recorder.started - caption.at * 1000);
+    setTimeout(
+      () => {
+        // Unless another caption has replaced it by then.
+        if (recorder.overlay === overlay) void this.#clearCaption(recorder);
+      },
+      Math.max(0, left),
+    ).unref();
   }
 
   /** The time limit (ms) the last recording stopped by itself at, or 0 if it didn't (asked once). */
@@ -380,6 +439,7 @@ export class ReviewBrowser {
       poster: recorder.poster,
       ...this.#viewport,
       captions: recorder.captions,
+      steps: recorder.steps,
     };
     return this.#finished;
   }
@@ -487,6 +547,7 @@ export class ReviewBrowser {
     };
     page.on("framenavigated", (frame) => {
       if (frame !== page.mainFrame()) return;
+      this.#pageChanged(frame.url());
       this.#console = [];
       this.#network = [];
     });
@@ -632,6 +693,9 @@ function cancelled(signal?: AbortSignal): Promise<"cancelled"> {
   });
 }
 
+/** A page's address without its ?query and #hash, which change while it's the same page (and can hold secrets). */
+const pageOf = (url: string): string => url.replace(/[?#].*$/, "");
+
 /** 75000 → "1:15". */
 export function clock(ms: number): string {
   const total = Math.floor(ms / 1000);
@@ -639,7 +703,7 @@ export function clock(ms: number): string {
 }
 
 /** Starts Playwright's Chromium, or says how to install it. */
-async function launch(headless: boolean): Promise<Browser> {
+export async function launch(headless: boolean): Promise<Browser> {
   try {
     return await chromium.launch({ headless });
   } catch (error) {

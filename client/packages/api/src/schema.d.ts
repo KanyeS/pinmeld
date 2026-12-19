@@ -692,6 +692,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/docs/videos/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a video to a doc with a one-off token from get_doc_video_upload_url (MCP), in the X-Pinmeld-Upload-Token header: WebM or MP4, sent as the body */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocVideoResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{orgId}/feed": {
         parameters: {
             query?: never;
@@ -5808,6 +5844,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/shares/{token}/videos/{videoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A video in a shared doc, or the part of it a Range header asks for */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                    videoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/live/origins": {
         parameters: {
             query?: never;
@@ -7433,6 +7506,81 @@ export interface paths {
                 path: {
                     docId: string;
                     pictureId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a video to a doc you can edit: WebM or MP4, at most 100 MB, sent as the body. Put the embed it returns in the text to play it there */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocVideoResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs/{docId}/videos/{videoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A video in a doc, or the part of it a Range header asks for */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    docId: string;
+                    videoId: string;
                 };
                 cookie?: never;
             };
@@ -11274,6 +11422,11 @@ export interface components {
             spaces?: null | components["schemas"]["DocSpaceResponse"][];
             elsewhere?: null | components["schemas"]["ElsewhereDocResponse"][];
         };
+        DocVideoResponse: {
+            id: string;
+            url: string;
+            embed: string;
+        };
         ElsewhereDocResponse: {
             /** Format: uuid */
             id: string;
@@ -13422,6 +13575,7 @@ export type DocTextResponse = components['schemas']['DocTextResponse'];
 export type DocTheme = components['schemas']['DocTheme'];
 export type DocThemeResponse = components['schemas']['DocThemeResponse'];
 export type DocTreeResponse = components['schemas']['DocTreeResponse'];
+export type DocVideoResponse = components['schemas']['DocVideoResponse'];
 export type ElsewhereDocResponse = components['schemas']['ElsewhereDocResponse'];
 export type EmailSetupResponse = components['schemas']['EmailSetupResponse'];
 export type FeatureMatchResponse = components['schemas']['FeatureMatchResponse'];

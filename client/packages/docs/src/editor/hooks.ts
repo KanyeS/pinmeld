@@ -36,6 +36,8 @@ export interface EditorHooks {
    * `![alt](url)`. Without it, pictures aren't taken: files are ignored and data: URLs stay as they were pasted.
    */
   uploadPicture?(picture: Blob): Promise<string>;
+  /** Keeps a video file dropped or pasted into the text, and returns its address for `![[video:url]]`. */
+  uploadVideo?(video: Blob): Promise<string>;
   /** Where this person's pointer is in the text, for others to see; null when it leaves. */
   onPointer(pointer: { pos: number; dx: number; dy: number } | null): void;
 }

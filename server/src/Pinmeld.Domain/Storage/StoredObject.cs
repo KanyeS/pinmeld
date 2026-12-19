@@ -47,6 +47,9 @@ public static class StoredObjectKinds
     /// <summary>A picture in a doc's text (pasted, dropped or imported), at <c>/api/docs/{docId}/pictures/{id}</c>.</summary>
     public const string DocImage = "doc.image";
 
+    /// <summary>A video in a doc's text (dropped in, or uploaded by an AI assistant), at <c>/api/docs/{docId}/videos/{id}</c>.</summary>
+    public const string DocVideo = "doc.video";
+
     /// <summary>A full-page screenshot of a site map's page, taken by a run (see <c>SiteMapPage.ScreenshotKey</c>).</summary>
     public const string SiteMapScreenshot = "sitemap.screenshot";
 

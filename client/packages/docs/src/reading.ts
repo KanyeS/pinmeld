@@ -16,6 +16,7 @@ import {
 } from "./docLogic";
 import { type CountdownRef, type FeedRef, type FigmaRef, figmaUrl, parseLink, type WikiLink } from "./docMarkdown";
 import { PICTURE_URL } from "./pictures";
+import { type VideoRef, videoName } from "./videoLinks";
 
 /**
  * Renders a doc for reading, with markdown-it. Safe for text anyone in the organisation wrote:
@@ -45,6 +46,8 @@ export interface LinkResolver {
   guest?: boolean;
   /** Where to load a doc's own picture (`/api/docs/{id}/pictures/{pictureId}`) from, when not there (a share link's guests). */
   picture?(docId: string, pictureId: string): string;
+  /** The same for a doc's own video (`/api/docs/{id}/videos/{videoId}`). */
+  video?(docId: string, videoId: string): string;
   /** Checkboxes can be ticked (by someone who can edit the doc); otherwise they're shown but disabled. */
   tickable?: boolean;
   /**
@@ -428,7 +431,7 @@ md.renderer.rules.doctag = (tokens, idx) => {
 
 /** A [[link]] as HTML: to a doc, a task, a comment, a chart or a table, or a doc that isn't there yet. */
 function linkHtml(link: WikiLink, resolver: LinkResolver, raw = ""): string {
-  const special = specialLink(link, raw, Boolean(resolver.guest));
+  const special = specialLink(link, raw, resolver);
   if (special !== null) return special;
   const shown = link.alias ?? (link.heading ? `${link.target} › ${link.heading}` : link.target!);
   const target = resolver.doc(link);
@@ -483,8 +486,9 @@ function schemaEmbed(link: WikiLink, guest: boolean): string {
   return `<span class="doc-schema-embed" data-kind="${ref.kind}" data-source="${escapeHtml(ref.source)}" data-table="${escapeHtml(ref.table ?? "")}" data-hops="${ref.hops}">${shown}</span>`;
 }
 
-/** Charts, comments, Figma frames, feeds and tasks: links that aren't to docs. Null for a link to a doc. */
-function specialLink(link: WikiLink, raw: string, guest: boolean): string | null {
+/** Charts, comments, Figma frames, feeds, videos and tasks: links that aren't to docs. Null for a link to a doc. */
+function specialLink(link: WikiLink, raw: string, resolver: LinkResolver): string | null {
+  const guest = Boolean(resolver.guest);
   if (link.metric) {
     const shown = escapeHtml(link.alias ?? link.metric);
     // Live charts are only for people in the space: guests see what it is.
@@ -502,6 +506,7 @@ function specialLink(link: WikiLink, raw: string, guest: boolean): string | null
   if (link.figma) return figmaLink(link, link.figma);
   if (link.feed) return feedLink(link, link.feed, guest);
   if (link.countdown) return countdownHtml(link, link.countdown);
+  if (link.video) return videoLink(link, link.video, resolver);
   if (link.taskKey) return taskLink(link.taskKey, link.alias, guest);
   return null;
 }
@@ -543,6 +548,19 @@ function countdownHtml(link: WikiLink, ref: CountdownRef): string {
   return `<span class="doc-countdown${link.embed ? " doc-countdown-block" : ""}" data-countdown-at="${escapeHtml(ref.at)}"${
     ref.shown.includes(" ") ? "" : " data-date-only"
   }${title}>${escapeHtml(text)}</span>`;
+}
+
+/**
+ * [[video:…]] as a link to the video; ![[video:…]] as a placeholder videos.ts puts its player in (the link until then).
+ * Guests can play it too.
+ */
+function videoLink(link: WikiLink, ref: VideoRef, resolver: LinkResolver): string {
+  const own = ref.own && resolver.video ? resolver.video(ref.own.docId, ref.own.videoId) : null;
+  const anchor = `<a class="doc-video-link" href="${escapeHtml(own ?? ref.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.alias ?? videoName(ref))}</a>`;
+  if (!link.embed) return anchor;
+  return `<span class="doc-video" data-video="${ref.kind}" data-src="${escapeHtml(own ?? ref.src)}"${
+    ref.thumb ? ` data-thumb="${escapeHtml(ref.thumb)}"` : ""
+  }${link.alias ? ` data-title="${escapeHtml(link.alias)}"` : ""}>${anchor}</span>`;
 }
 
 function safeUrl(url: string, image: boolean): string | null {

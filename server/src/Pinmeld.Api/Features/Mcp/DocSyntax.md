@@ -25,11 +25,13 @@ inside `code` or fenced code blocks counts as a link, embed or tag.
 | `![[schema:Shop DB]]`, `![[schema:Shop DB/public.orders~2]]` | The data source's diagram, or the part of it around a table up to 1–3 relations away. |
 | `![[figma:<file key>/<node id>]]` | A Figma frame linked in a product (from list_figma_designs). Pasting a Figma address with node-id in the editor writes this. |
 | `![[feed:https://example.com/feed.xml]]`, `…feed.xml@10` | An RSS or Atom feed's newest entries (5, or 1–50 as given). A blog's page address works if the page names its feed. Public addresses only. |
-
 | `![[countdown:2027-01-31 17:00]]`, `…17:00 UTC`, `…17:00+01:00` | A countdown to that moment (days, hours, minutes, seconds), ticking while the doc is open; "Ended" once it's gone. A date alone counts to its midnight. Without a zone it's each reader's own local time; add `Z`, `UTC` or an offset so everyone counts to the same moment. Without the `!` it ticks in the line: `[[countdown:2027-01-31|Launch]]` reads "Launch in 3d 04:12:09". Shared links show it too. A value from the doc's logic works in it: `![[countdown:{{ launch }}|{{ name }}]]`. |
+| `![[video:https://www.youtube.com/watch?v=…]]`, `![[video:https://vimeo.com/…]]` | The YouTube or Vimeo video, playing in the doc. A start time in the address (`t=1m30s`, `#t=90s`) is kept. |
+| `![[video:https://example.com/demo.mp4]]` | A video file (MP4 or WebM) at an https address, playing in the doc. |
+| `![[video:/api/docs/<doc id>/videos/<id>.webm]]` | A video uploaded to this doc. get_doc_video_upload_url uploads one (a recording you made, say) and gives this text. People who can read the doc can play it, and so can guests on its shared link. |
 
-Without the `!`, `figma:` and `feed:` are plain links. Any embed takes `|Name` for its own name: `![[feed:https://…|Release notes]]`.
-People reading a shared link see names and links, never charts, tables, boards or other docs.
+Without the `!`, `figma:`, `feed:` and `video:` are plain links. Any embed takes `|Name` for its own name: `![[feed:https://…|Release notes]]`.
+People reading a shared link see videos, names and links, never charts, tables, boards or other docs.
 
 ## Blocks
 

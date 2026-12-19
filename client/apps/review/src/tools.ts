@@ -9,8 +9,21 @@ import {
 } from "./browser";
 import { chapterList } from "./captions";
 import { postComment } from "./comment";
+import { addVideoToDoc } from "./docVideo";
 import { pageLoginReason } from "./logins";
 import { type Content, image, type Tool, text } from "./mcp";
+import {
+  docVideoPath,
+  homePath,
+  PER_SHEET,
+  pickFrames,
+  type Region,
+  stamp,
+  type Timeline,
+  timelineText,
+  withVideo,
+} from "./review";
+import { openVideo } from "./video";
 
 /** The tools Claude Code sees. Unit-tested: test/tools.test.ts. */
 
@@ -18,6 +31,8 @@ export const INSTRUCTIONS = `Review a web page or feature in a real browser and 
 Open the page with open_page, find elements with page_outline, try things with click, fill, press and scroll, and look with screenshot.
 If the site needs a login (open_page says when it landed on a login page), sign_in_to_site opens a window for the person to sign in themselves; it returns once they're signed in, and the sign-in is kept for later sessions.
 To show a problem in motion, start_recording before the steps and stop_recording after: the next comment gets the video, or stop_recording saves it to a file on this computer (save_to) without any comment. caption adds captions and chapter titles to a recording.
+Check a recording with review_video before anyone sees it: one small picture of its key moments.
+To show a recording in a Pinmeld doc, use add_video_to_doc, then put the text it gives in the doc with the Pinmeld MCP server's edit_doc.
 Leave each finding with comment, on the element it's about: say what's wrong, the steps, expected and actual.
 The first time, Pinmeld asks the person to sign in and allow the helper in their browser.
 For replies, resolving and reading existing comments, use the Pinmeld MCP server's tools.
@@ -36,6 +51,10 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
     await element.scrollIntoViewIfNeeded({ timeout: 10_000 });
     return image(await element.screenshot({ type: "png", timeout: 10_000 }), "image/png");
   };
+  // What was done in recordings that have since been saved or put in a doc, by where they went.
+  const timelines = new Map<string, Timeline>();
+  /** Where the last of those went, for review_video without a video. */
+  let lastWent: string | null = null;
   const where = () => text(`Now on ${browser.page().url()}${browser.recording ? " (recording)" : ""}`);
 
   return [
@@ -111,7 +130,8 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
       description: "Click an element.",
       inputSchema: { type: "object", properties: { selector }, required: ["selector"] },
       run: async (a) => {
-        await browser.page().locator(String(a.selector)).first().click({ timeout: 10_000 });
+        const target = browser.page().locator(String(a.selector)).first();
+        await browser.step(`click ${a.selector}`, () => target.click({ timeout: 10_000 }));
         await settle(browser);
         return [where()];
       },
@@ -125,7 +145,8 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
         required: ["selector", "text"],
       },
       run: async (a) => {
-        await browser.page().locator(String(a.selector)).first().fill(String(a.text), { timeout: 10_000 });
+        const target = browser.page().locator(String(a.selector)).first();
+        await browser.step(`fill ${a.selector}`, () => target.fill(String(a.text), { timeout: 10_000 }));
         return [where()];
       },
     },
@@ -134,7 +155,10 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
       description: "Press a key or shortcut (Enter, Tab, Escape, Control+A…), in the focused element.",
       inputSchema: { type: "object", properties: { key: { type: "string" } }, required: ["key"] },
       run: async (a) => {
-        await browser.page().keyboard.press(String(a.key));
+        const { keyboard } = browser.page();
+        // One character is typing, which could be part of a password.
+        const key = String(a.key).length === 1 ? "a key" : String(a.key);
+        await browser.step(`press ${key}`, () => keyboard.press(String(a.key)));
         await settle(browser);
         return [where()];
       },
@@ -145,8 +169,11 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
       inputSchema: { type: "object", properties: { selector, by: { type: "number" } } },
       run: async (a) => {
         const page = browser.page();
-        if (a.selector) await page.locator(String(a.selector)).first().scrollIntoViewIfNeeded({ timeout: 10_000 });
-        else await page.mouse.wheel(0, Number(a.by) || 600);
+        await browser.step(a.selector ? `scroll to ${a.selector}` : `scroll by ${Number(a.by) || 600}`, () =>
+          a.selector
+            ? page.locator(String(a.selector)).first().scrollIntoViewIfNeeded({ timeout: 10_000 })
+            : page.mouse.wheel(0, Number(a.by) || 600),
+        );
         return [where()];
       },
     },
@@ -211,7 +238,7 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
     {
       name: "caption",
       description:
-        "While recording: draw a caption along the bottom of the video (it stays until the next caption, or for seconds), or a chapter title in the middle (chapter: true, for seconds, 2 by default). They're also kept with their times: a video saved with save_to gets them as a .vtt captions file beside it.",
+        "While recording: draw a caption along the bottom of the video (it stays until the next caption or the next page, or for seconds; so caption a page after opening it), or a chapter title in the middle (chapter: true, for seconds, 2 by default). They're also kept with their times: a video saved with save_to gets them as a .vtt captions file beside it.",
       inputSchema: {
         type: "object",
         properties: {
@@ -259,13 +286,126 @@ export function reviewTools(api: Api, browser: ReviewBrowser): Tool[] {
         const keep = typeof a.keep_for_comment === "boolean" ? a.keep_for_comment : !saveTo;
         if (saveTo) {
           const saved = await saveRecording(finished, saveTo);
+          timelines.set(saved.video, finished);
+          lastWent = saved.video;
           lines.push(
             `Saved the video to ${saved.video}${saved.captions ? `, and its captions to ${saved.captions}` : ""}.`,
           );
         }
+        lines.push("Check it with review_video before people see it.");
         if (keep) lines.push("The next comment gets it.");
         else await browser.discardRecording();
         return [text(lines.join("\n"))];
+      },
+    },
+    {
+      name: "review_video",
+      description:
+        "Look over a video cheaply: check a recording with it before you attach it, put it in a doc or hand it over. By default you get its timeline (what was done and when, for recordings from this session) and one contact sheet: up to six small frames in one picture, after each step and wherever the screen changed (about 2,000 tokens). Look for steps that did nothing, captions that don't match the page, errors, and anything private. Only if something is unclear: at gives one frame full size (about 1,200 tokens), region just part of it (fewer). view: timeline is text only (about 100). Still frames don't show flicker or stutter: use at a few times close together for that.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          video: {
+            type: "string",
+            description:
+              "A full path to a .webm or .mp4 (~/ for the home folder), or a video in a Pinmeld doc as its text has it (![[video:/api/docs/…]]). Default: the last recording.",
+          },
+          view: { type: "string", enum: ["sheet", "timeline"], description: "sheet (default), or only the timeline" },
+          sheet: { type: "number", description: "Which sheet, when there's more than one (default 1)" },
+          at: { type: "number", description: "Instead: one frame, at this many seconds" },
+          region: {
+            type: "object",
+            description: "With at: only this part, as fractions of the picture from 0 to 1",
+            properties: {
+              x: { type: "number" },
+              y: { type: "number" },
+              width: { type: "number" },
+              height: { type: "number" },
+            },
+            required: ["x", "y", "width", "height"],
+          },
+        },
+      },
+      readOnly: true,
+      run: async (a) => {
+        const given = typeof a.video === "string" && a.video.trim() ? a.video.trim() : null;
+        if (!given && browser.recording) throw new Error("Still recording: use stop_recording first.");
+        const recording = given ? null : browser.finishedRecording;
+        const video = given ?? recording?.path ?? lastWent;
+        if (!video) throw new Error("No recording to review: record one, or give a video.");
+        const timeline = recording ?? timelines.get(docVideoPath(video, api.serverUrl) ?? homePath(video)) ?? null;
+        const said = timeline
+          ? `What was done:\n${timelineText(timeline)}`
+          : "No timeline: it wasn't recorded in this session.";
+        if (a.view === "timeline") return [text(said)];
+        if (a.at !== undefined) {
+          const at = Number(a.at);
+          if (!Number.isFinite(at)) throw new Error("Give at in seconds.");
+          const frame = await withVideo(api, video, (path) =>
+            openVideo(path, (v) => v.frame(at, a.region as Region | undefined)),
+          );
+          return [text(`The frame at ${stamp(at)}.`), image(frame)];
+        }
+        return withVideo(api, video, (path) =>
+          openVideo(path, async (opened) => {
+            const found = await pickFrames(opened, timeline);
+            const sheets = Math.ceil(found.picked.length / PER_SHEET);
+            const n = Math.min(sheets, Math.max(1, Math.round(Number(a.sheet) || 1)));
+            const from = (n - 1) * PER_SHEET;
+            const frames = found.picked.slice(from, from + PER_SHEET);
+            const lines = [
+              // Once is enough: later sheets are of the same video.
+              ...(n === 1 ? [said, ""] : []),
+              `${stamp(opened.seconds)} long. Sheet ${n} of ${sheets}, left to right, then down:`,
+              ...frames.map((f, i) => `${from + i + 1}. ${stamp(f.at)} ${f.why}`),
+              ...(n === 1 && found.same.length > 0
+                ? [
+                    "Looked the same as the frame before, so left out:",
+                    ...found.same.map((s) => `${stamp(s.at)} ${s.why}`),
+                  ]
+                : []),
+            ];
+            return [text(lines.join("\n")), image(await opened.sheet(frames))];
+          }),
+        );
+      },
+    },
+    {
+      name: "add_video_to_doc",
+      description:
+        "Upload a video to a Pinmeld doc, to play in it: the last recording (stopped, not yet used by a comment), or a .webm or .mp4 file on this computer. At most 100 MB. It returns the text that plays it: put that on a line of its own in the doc with the Pinmeld MCP server's edit_doc. Everyone who can read the doc can watch it.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          doc_id: {
+            type: "string",
+            description: "The doc's id (from the Pinmeld MCP server's create_doc or list_docs)",
+          },
+          file: {
+            type: "string",
+            description: "A full path to a .webm or .mp4 (~/ for the home folder). Default: the last recording.",
+          },
+          title: { type: "string", description: "A name to show under the video" },
+        },
+        required: ["doc_id"],
+      },
+      run: async (a) => {
+        const file = typeof a.file === "string" && a.file.trim() ? a.file.trim() : null;
+        if (!file && browser.recording) throw new Error("Still recording: use stop_recording first.");
+        const recording = file ? null : browser.finishedRecording;
+        const path = file ?? recording?.path;
+        if (!path)
+          throw new Error("No recording to add: use start_recording and stop_recording first, or give a file.");
+        const embed = await addVideoToDoc(api, String(a.doc_id), path, a.title ? String(a.title) : undefined);
+        const timeline = recording ?? timelines.get(homePath(path));
+        const address = docVideoPath(embed, api.serverUrl);
+        if (timeline && address) {
+          timelines.set(address, timeline);
+          lastWent = address;
+        }
+        // Kept until now, so a failed upload can be tried again.
+        if (recording) await browser.discardRecording();
+        return [text(`Uploaded. Put this in the doc, on a line of its own (edit_doc):\n${embed}`)];
       },
     },
     {

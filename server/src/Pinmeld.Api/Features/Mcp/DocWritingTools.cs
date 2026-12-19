@@ -3,6 +3,7 @@ using System.Reflection;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.DataSources;
 using Pinmeld.Api.Features.DataSources.Schema;
+using Pinmeld.Api.Features.Docs;
 using Pinmeld.Infrastructure.Persistence;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -19,7 +20,7 @@ internal static class DocWritingTools
     /// <summary>The syntax reference as a resource. Two parts after the scheme, so it's never a doc's address (those have three).</summary>
     public const string SyntaxUri = DocFiles.Scheme + "help/doc-syntax.md";
 
-    public static readonly HashSet<string> Names = new(StringComparer.Ordinal) { "doc_syntax", "list_charts" };
+    public static readonly HashSet<string> Names = new(StringComparer.Ordinal) { "doc_syntax", "list_charts", "get_doc_video_upload_url" };
 
     /// <summary>Tables listed per data source, at most; search narrows them.</summary>
     private const int MaxTables = 100;
@@ -37,9 +38,22 @@ internal static class DocWritingTools
 
     [McpServerTool(Name = "doc_syntax", ReadOnly = true), Description(
         "Everything a doc's Markdown can do, with examples: links, embeds (other docs, boards, live charts, database tables and " +
-        "diagrams, Figma frames, RSS feeds), callouts, task lists, maths, footnotes and logic. Read it before writing a doc that " +
+        "diagrams, Figma frames, RSS feeds, videos), callouts, task lists, maths, footnotes and logic. Read it before writing a doc that " +
         "uses more than plain Markdown. The same text is the resource " + SyntaxUri + ".")]
     public static string DocSyntax() => SyntaxText;
+
+    [McpServerTool(Name = "get_doc_video_upload_url", OpenWorld = false), Description(
+        "A one-off way to add a video file (a recording you made, or one of the person's) to a doc from the person's terminal, as " +
+        "them: an address, a token (valid 15 minutes, for this doc only) and a curl command. This server can't read their files, so " +
+        "run the command next to the video (change the file's name in it). Its answer has embed: put that text in the doc with " +
+        "edit_doc, on a line of its own, and the video plays there; add |Title before the ]] to name it. WebM or MP4, at most 100 MB. " +
+        "YouTube, Vimeo and other web videos need no upload: write ![[video:https://…]]. With the Pinmeld review plugin, its " +
+        "add_video_to_doc does this in one step. Don't put the token in files or commits.")]
+    public static async Task<string> GetDocVideoUploadUrl(
+        [Description("Doc id")] Guid docId, IHttpContextAccessor http, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
+        DocVideoUploadTokens tokens, Demo.DemoPolicy demo, CancellationToken ct, [Description("The file's type: webm (the default) or mp4")] string format = "webm") =>
+        ToolResults.ToJson(await DocVideoEndpoints.TicketAsync(
+            docId, format.Trim().TrimStart('.').ToLowerInvariant(), http.HttpContext!.Request, access, currentUser, db, tokens, demo, ct));
 
     [McpServerTool(Name = "list_charts", ReadOnly = true), Description(
         "The charts saved in a doc space and the data sources shared with it (with their tables, for those with a schema map), " +

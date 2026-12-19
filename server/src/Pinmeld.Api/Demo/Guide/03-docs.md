@@ -46,6 +46,10 @@ understands. [Everything a doc can do](https://demo.pinmeld.online/orgs/0193d000
   ticking while the doc is open; once the time has gone it says when it ended. A date alone counts to midnight. Without
   a time zone everyone counts to 17:00 where they are; add `UTC` or an offset like `+01:00` so everyone counts to the
   same moment. Without the `!`, it ticks in the line: "Launch in 3d 04:12:09". People reading a shared link see it too.
+- `![[video:https://www.youtube.com/watch?v=…|Walkthrough]]` plays a video in the doc. It takes YouTube and Vimeo
+  addresses, and the https address of any MP4 or WebM file. Drop a video file (up to 100 MB) into the editor to keep it
+  with the doc; Claude can add the recordings it makes the same way. People reading a shared link can play them too.
+  Without the `!`, it's just a link. (Videos can't be added on this demo.)
 - `[[comment:…]]` embeds a page comment as a card: type `[[` and pick one, or paste a comment's link. The comment then
   lists the doc under **Docs that link**.
 - `[[task:DEMO-1]]` links a kanban task and shows its title and status.

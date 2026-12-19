@@ -167,9 +167,10 @@ describe.skipIf(!hasChromium)("recording", () => {
     expect(await page.locator("input[name=email]").inputValue()).toBe("typed before recording");
     await browser.caption("The login page", { chapter: true });
     await browser.caption("The email field keeps what was typed");
-    await page.locator("a").click();
+    await browser.step("click a", () => page.locator("a").click());
     await page.waitForURL(/authorize/);
-    await wait(1500);
+    await wait(2500);
+    // The caption about the page before went with it, once it could be read.
     await browser.caption("The provider's sign-in");
     await wait(1000);
     const recording = await browser.stopRecording();
@@ -179,6 +180,11 @@ describe.skipIf(!hasChromium)("recording", () => {
       ["The email field keeps what was typed", false],
       ["The provider's sign-in", false],
     ]);
+    const [, email, provider] = recording.captions;
+    expect(email!.until! - email!.at).toBeGreaterThan(1.4);
+    expect(provider!.at - email!.until!).toBeGreaterThan(0.5);
+    expect(recording.steps[0]?.what).toBe("click a");
+    expect(recording.steps[1]?.what).toMatch(/^now on http.*authorize$/);
     expect(await page.locator("[data-pinmeld-click]").count()).toBe(0);
 
     const out = join(mkdtempSync(join(tmpdir(), "pinmeld-review-save-")), "walkthrough");

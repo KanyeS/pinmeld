@@ -17,6 +17,7 @@ internal static class McpSetup
         services.AddScoped<DocText>();
         services.AddScoped<BoardEditor>();
         services.AddScoped<DocFiles>();
+        services.AddSingleton<DocVideoUploadTokens>();
         services.AddMcpServer(o =>
             {
                 o.ServerInfo = new() { Name = "Pinmeld", Version = typeof(McpSetup).Assembly.GetName().Version?.ToString() ?? "1.0.0" };
