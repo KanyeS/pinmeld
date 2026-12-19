@@ -1,22 +1,23 @@
-import {
-  BaseEdge,
-  type Edge,
-  EdgeLabelRenderer,
-  type EdgeProps,
-  getStraightPath,
-  type InternalNode,
-  useInternalNode,
-} from "@xyflow/react";
+import { BaseEdge, type Edge, EdgeLabelRenderer, type EdgeProps } from "@xyflow/react";
 import { Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useBoard } from "./boardContext";
 import { type ArrowAnimation, type ArrowSketch, updateArrow } from "./boardModel";
+import type { BoardNode } from "./cards";
+import { isMark, type Pt, pointAlong, type RouteBox, type RoutePoint, Router, routePath } from "./routing";
 import { drawShape } from "./shapes/shapeDraw";
 import { DEFAULT_STYLE } from "./shapes/shapeModel";
 
 /** An arrow someone drew (stored on the board), or one drawn for a [[link]] or a linked comment (not stored). */
 export type ArrowEdge = Edge<
-  { label?: string; color?: string; animation?: ArrowAnimation; sketch?: ArrowSketch },
+  {
+    label?: string;
+    color?: string;
+    animation?: ArrowAnimation;
+    sketch?: ArrowSketch;
+    route?: RoutePoint[];
+    labelAt?: Pt;
+  },
   "arrow"
 >;
 
@@ -30,15 +31,13 @@ export function seedOf(id: string): number {
 /** An arrow drawn with the arrow tool: hand-drawn, with its own arrowheads, between where it leaves and meets the cards. */
 function SketchedArrow({
   id,
-  from,
-  to,
+  route,
   color,
   sketch,
   selected,
 }: {
   id: string;
-  from: { x: number; y: number };
-  to: { x: number; y: number };
+  route: RoutePoint[];
   color?: string;
   sketch: ArrowSketch;
   selected?: boolean;
@@ -51,14 +50,16 @@ function SketchedArrow({
           ...sketch,
           stroke: color,
           kind: "arrow",
-          points: [from.x, from.y, to.x, to.y],
+          points: route.flatMap((p) => [p.x, p.y]),
+          // Rounding bends would swing the line out over the cards it's going round.
+          edges: "sharp",
           seed: seedOf(id),
         },
         0,
         0,
         "var(--board-ink)",
       ),
-    [id, from.x, from.y, to.x, to.y, color, sketch],
+    [id, route, color, sketch],
   );
   return (
     <g className={selected ? "board-sketch-arrow selected" : "board-sketch-arrow"}>
@@ -90,53 +91,73 @@ const ANIMATION_LABEL = {
   fast: "Animate the arrow slowly",
   slow: "Stop animating the arrow",
 } as const;
-export type LinkEdge = Edge<Record<string, never>, "link">;
+export type LinkEdge = Edge<{ route?: RoutePoint[] }, "link">;
 export type BoardEdge = ArrowEdge | LinkEdge;
 
-/** Where the line from one node's centre to another's leaves the first node's box. */
-function edgePoint(node: InternalNode, toward: { x: number; y: number }): { x: number; y: number } {
-  const w = node.measured.width ?? 0;
-  const h = node.measured.height ?? 0;
-  const cx = node.internals.positionAbsolute.x + w / 2;
-  const cy = node.internals.positionAbsolute.y + h / 2;
-  const dx = toward.x - cx;
-  const dy = toward.y - cy;
-  if (dx === 0 && dy === 0) return { x: cx, y: cy };
-  // Scale the direction so it just reaches the nearer side of the box.
-  const scale = 1 / Math.max(Math.abs(dx) / (w / 2 || 1), Math.abs(dy) / (h / 2 || 1));
-  return { x: cx + dx * scale, y: cy + dy * scale };
+/** About how big a label is drawn (.board-edge-label), to find it a place clear of the cards. */
+const labelSize = (label: string) => ({ w: label.length * 6.5 + 18, h: 24 });
+
+/**
+ * The board's arrows with the way each one goes, round any card between the two it joins. Follows cards as they're dragged
+ * and as they grow with their content; arrows whose way doesn't change aren't redrawn.
+ */
+export function useRoutedEdges(nodes: BoardNode[], edges: BoardEdge[]): BoardEdge[] {
+  const [router] = useState(() => new Router());
+  const boxes = useMemo(() => boxesOf(nodes), [nodes]);
+  const last = useRef(new Map<string, { edge: BoardEdge; routed: BoardEdge }>());
+  return useMemo(() => {
+    const routes = router.update(
+      boxes,
+      edges.map((e) => ({ id: e.id, from: e.source, to: e.target })),
+    );
+    const next: typeof last.current = new Map();
+    const all = edges.map((edge) => {
+      const was = last.current.get(edge.id);
+      const route = routes.get(edge.id);
+      // The label's place is looked for each time: a card can come under it without touching the arrow.
+      const label = edge.type === "arrow" ? edge.data?.label : undefined;
+      const at = route && (label ? router.labelAt(route, labelSize(label)) : pointAlong(route, 0.5));
+      const old = was?.routed.data as ArrowEdge["data"];
+      const routed =
+        was?.edge === edge && old?.route === route && old?.labelAt?.x === at?.x && old?.labelAt?.y === at?.y
+          ? was.routed
+          : ({ ...edge, data: { ...edge.data, route, labelAt: at } } as BoardEdge);
+      next.set(edge.id, { edge, routed });
+      return routed;
+    });
+    last.current = next;
+    return all;
+  }, [router, boxes, edges]);
 }
 
-function centre(node: InternalNode) {
-  return {
-    x: node.internals.positionAbsolute.x + (node.measured.width ?? 0) / 2,
-    y: node.internals.positionAbsolute.y + (node.measured.height ?? 0) / 2,
-  };
-}
-
-/** The straight line between two cards, from edge to edge, whichever sides face each other. */
-function useFloatingPath(source: string, target: string) {
-  const from = useInternalNode(source);
-  const to = useInternalNode(target);
-  if (!from || !to) return null;
-  const start = edgePoint(from, centre(to));
-  const end = edgePoint(to, centre(from));
-  const [path, labelX, labelY] = getStraightPath({
-    sourceX: start.x,
-    sourceY: start.y,
-    targetX: end.x,
-    targetY: end.y,
+/** Where each card is drawn. */
+function boxesOf(nodes: BoardNode[]): RouteBox[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  return nodes.flatMap((n) => {
+    const card = n.type === "comment" ? undefined : n.data.card;
+    const parent = n.parentId ? byId.get(n.parentId) : undefined;
+    return [
+      {
+        id: n.id,
+        x: n.position.x + (parent?.position.x ?? 0),
+        y: n.position.y + (parent?.position.y ?? 0),
+        w: n.measured?.width ?? n.width ?? card?.w ?? 0,
+        h: n.measured?.height ?? n.height ?? card?.h ?? 0,
+        mark: card?.type === "shape" && isMark(card.kind),
+      },
+    ];
   });
-  return { path, labelX, labelY, start, end };
 }
 
-export function ArrowEdgeView({ id, source, target, data, selected, markerEnd }: EdgeProps<ArrowEdge>) {
-  const geometry = useFloatingPath(source, target);
+export function ArrowEdgeView({ id, data, selected, markerEnd }: EdgeProps<ArrowEdge>) {
+  const route = data?.route;
+  const path = useMemo(() => routePath(route ?? []), [route]);
+  const at = data?.labelAt;
   const { doc, canEdit } = useBoard();
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(data?.label ?? "");
   useEffect(() => setLabel(data?.label ?? ""), [data?.label]);
-  if (!geometry) return null;
+  if (!route || !at) return null;
   const save = () => {
     setEditing(false);
     if (label.trim() !== (data?.label ?? "")) updateArrow(doc, id, { label: label.trim() || null });
@@ -145,19 +166,10 @@ export function ArrowEdgeView({ id, source, target, data, selected, markerEnd }:
   const sketch = data?.sketch;
   return (
     <>
-      {sketch && (
-        <SketchedArrow
-          id={id}
-          from={geometry.start}
-          to={geometry.end}
-          color={data?.color}
-          sketch={sketch}
-          selected={selected}
-        />
-      )}
+      {sketch && <SketchedArrow id={id} route={route} color={data?.color} sketch={sketch} selected={selected} />}
       <BaseEdge
         id={id}
-        path={geometry.path}
+        path={path}
         markerEnd={sketch ? undefined : markerEnd}
         interactionWidth={16}
         className={data?.animation ? `board-arrow-${data.animation}` : undefined}
@@ -174,7 +186,7 @@ export function ArrowEdgeView({ id, source, target, data, selected, markerEnd }:
         <EdgeLabelRenderer>
           <div
             className="board-edge-label nodrag nopan"
-            style={{ transform: `translate(-50%, -50%) translate(${geometry.labelX}px, ${geometry.labelY}px)` }}
+            style={{ transform: `translate(-50%, -50%) translate(${at.x}px, ${at.y}px)` }}
             onDoubleClick={() => canEdit && setEditing(true)}
           >
             {editing ? (
@@ -223,13 +235,14 @@ export function ArrowEdgeView({ id, source, target, data, selected, markerEnd }:
 }
 
 /** A [[link]] between two docs on the board, or a doc's link to a comment: dashed, and follows the docs' text. */
-export function LinkEdgeView({ id, source, target, markerEnd }: EdgeProps<LinkEdge>) {
-  const geometry = useFloatingPath(source, target);
-  if (!geometry) return null;
+export function LinkEdgeView({ id, data, markerEnd }: EdgeProps<LinkEdge>) {
+  const route = data?.route;
+  const path = useMemo(() => routePath(route ?? []), [route]);
+  if (!route) return null;
   return (
     <BaseEdge
       id={id}
-      path={geometry.path}
+      path={path}
       markerEnd={markerEnd}
       style={{ stroke: "var(--board-link)", strokeWidth: 1.5, strokeDasharray: "6 5" }}
     />

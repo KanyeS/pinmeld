@@ -292,6 +292,7 @@ function SiteMapGraph({
       items={items}
       links={links}
       onOpen={(id) => onSelect(id)}
+      settingsKey="pinmeld.sitemap.graph"
       ariaLabel="Graph of the site's pages and the links between them"
       highlight={highlight}
       focus={focus}

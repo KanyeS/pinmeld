@@ -1,7 +1,8 @@
 import { Input } from "@pinmeld/ui/components/input";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { GraphCanvas, type GraphFocus } from "@/docs/graph/GraphCanvas";
-import type { Edge, Node } from "@/docs/graph/graphModel";
+import { GraphSlider, useStoredSetting } from "@/docs/graph/GraphSlider";
+import { type Edge, NODE_SIZE, type Node, SPACING } from "@/docs/graph/graphModel";
 import { searchGraph } from "@/docs/graph/graphSearch";
 
 /**
@@ -34,6 +35,8 @@ export interface GraphPaneProps {
   /** A click on a thing (with Ctrl or Cmd held: `newTab`). */
   onOpen: (id: string, newTab: boolean) => void;
   ariaLabel: string;
+  /** Where the Node size and Spacing sliders are remembered in the browser, like `pinmeld.board.graph`. */
+  settingsKey: string;
   /** What's lit by a search kept outside the pane; leave out to use the pane's own search box. */
   highlight?: ReadonlySet<string> | null;
   /** The thing to glide to and light (from outside the pane); its own search's picks are glided to as well. */
@@ -48,6 +51,8 @@ export interface GraphPaneProps {
 export function GraphPane(props: GraphPaneProps) {
   const { items, links } = props;
   const data = useMemo(() => buildData(items, links), [items, links]);
+  const [nodeSize, setNodeSize] = useStoredSetting(`${props.settingsKey}.nodeSize`, NODE_SIZE);
+  const [spacing, setSpacing] = useStoredSetting(`${props.settingsKey}.spacing`, SPACING);
   const ownSearch = props.highlight === undefined;
   const [query, setQuery] = useState("");
   // The node to glide to: the latest asked for, by the pane's own search or from outside.
@@ -68,6 +73,8 @@ export function GraphPane(props: GraphPaneProps) {
         highlight={highlight ?? null}
         focus={focus}
         onClearFocus={() => setFocus(null)}
+        nodeSize={nodeSize}
+        spacing={spacing}
         onOpen={(node, newTab) => props.onOpen(node.id, newTab)}
         ariaLabel={props.ariaLabel}
       />
@@ -107,7 +114,13 @@ export function GraphPane(props: GraphPaneProps) {
           )}
         </div>
       )}
-      {props.controls && <div className="absolute top-3 right-3">{props.controls}</div>}
+      <div className="pointer-events-none absolute top-3 right-3 flex flex-col items-end gap-2 [&>*]:pointer-events-auto">
+        {props.controls}
+        <div className="flex w-44 flex-col gap-2 rounded-md border bg-background/95 px-3 py-2 shadow-sm">
+          <GraphSlider label="Node size" range={NODE_SIZE} value={nodeSize} onChange={setNodeSize} />
+          <GraphSlider label="Spacing" range={SPACING} value={spacing} onChange={setSpacing} />
+        </div>
+      </div>
       <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2 text-xs text-muted-foreground">
         <span className="pointer-events-auto rounded-md border bg-background/90 px-2 py-1">{props.legend}</span>
         <span className="rounded-md bg-background/80 px-2 py-1">

@@ -23,7 +23,7 @@ import * as Y from "yjs";
 import type { AwarenessUser, DocSession } from "@/docs/collab";
 import { type DocTree, docPath } from "@/docs/docsApi";
 import { DRAG_DOC } from "@/docs/sidebar/folders";
-import { kanbanQueries, type TaskSummary } from "@/kanban/kanbanApi";
+import { kanbanQueries } from "@/kanban/kanbanApi";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
 import { useGraphView } from "./BoardGraph";
@@ -49,7 +49,7 @@ import {
   setColumn,
 } from "./boardModel";
 import type { BoardNode, CardNode, CommentNode } from "./cards";
-import { type BoardEdge, edgeTypes } from "./edges";
+import { type BoardEdge, edgeTypes, useRoutedEdges } from "./edges";
 import { pasteOrDrop } from "./media";
 import { nodeTypes } from "./nodeTypes";
 import type { Placed } from "./shapes/arrange";
@@ -58,6 +58,7 @@ import { StylePanel } from "./shapes/StylePanel";
 import { containerAt, editShape } from "./shapes/shapeModel";
 import { GRID, useTools } from "./shapes/tools";
 import { isTyping, useBoardShortcuts } from "./shapes/useBoardShortcuts";
+import { taskLinks } from "./taskLinks";
 
 export interface BoardCanvasProps {
   orgId: string;
@@ -188,39 +189,6 @@ export function toNode(card: Card, cardIds: Set<string>, previous: BoardNode | u
 }
 
 const POINTER_EVERY_MS = 80;
-
-/** Arrows for tasks pinned from kanbans: from their kanban's card, to the doc they link, and from their parent task's card. */
-function taskLinks(
-  cards: Card[],
-  tasks: Map<string, TaskSummary>,
-  marker: { type: MarkerType; width: number; height: number },
-): BoardEdge[] {
-  const cardOfDoc = new Map(cards.flatMap((c) => (c.type === "doc" ? [[c.docId, c.id] as const] : [])));
-  const cardOfTask = new Map(
-    cards.flatMap((c) => (c.type === "task" ? [[`${c.kanbanId}/${c.taskId}`, c.id] as const] : [])),
-  );
-  const edges: BoardEdge[] = [];
-  const link = (from: string | undefined, to: string | undefined, kind: string) => {
-    if (!from || !to || from === to) return;
-    edges.push({
-      id: `${kind}:${from}:${to}`,
-      source: from,
-      target: to,
-      type: "link",
-      markerEnd: { ...marker, color: "var(--board-link)" },
-      deletable: false,
-      selectable: false,
-    });
-  };
-  for (const c of cards) {
-    if (c.type !== "task") continue;
-    const task = tasks.get(`${c.kanbanId}/${c.taskId}`);
-    link(cardOfDoc.get(c.kanbanId), c.id, "kanban");
-    if (task?.linkedDocId) link(c.id, cardOfDoc.get(task.linkedDocId), "task-doc");
-    if (task?.parentTaskId) link(cardOfTask.get(`${c.kanbanId}/${task.parentTaskId}`), c.id, "subtask");
-  }
-  return edges;
-}
 
 function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef }: BoardCanvasProps) {
   const doc = session.doc;
@@ -375,6 +343,8 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
     if (showLinks) linked.push(...taskLinks(cards, pinnedTasks, marker));
     return [...linked, ...drawn, ...comments.edges];
   }, [arrows, cards, cardIds, canEdit, showLinks, graph.data, comments.edges, pinnedTasks]);
+
+  const routedEdges = useRoutedEdges(nodes, edges);
 
   /* ------------------------------------------------------------------ changes from xyflow */
 
@@ -687,7 +657,7 @@ function Canvas({ orgId, boardId, session, tree, canEdit, liveCursors, followRef
       >
         <ReactFlow<BoardNode, BoardEdge>
           nodes={nodes}
-          edges={edges}
+          edges={routedEdges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}

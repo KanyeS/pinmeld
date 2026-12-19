@@ -16,6 +16,7 @@ import {
   readCards,
 } from "./boardModel";
 import { boardJson, boardMarkdown, readingOrder } from "./boardOutline";
+import { isMark, type RoutePoint, Router, routePath } from "./routing";
 import { excalidrawFile } from "./shapes/excalidraw";
 import { drawShape, pathsSvg } from "./shapes/shapeDraw";
 import { DEFAULT_STYLE, FONTS, INK, LINEAR, type ShapeData } from "./shapes/shapeModel";
@@ -156,17 +157,6 @@ export function wrap(text: string, width: number, font: Font, max: number, measu
   return shown;
 }
 
-/** Where the line from one box's centre toward a point leaves the box. */
-function edgePoint(box: BoardItem, toward: { x: number; y: number }) {
-  const cx = box.x + box.w / 2;
-  const cy = box.y + box.h / 2;
-  const dx = toward.x - cx;
-  const dy = toward.y - cy;
-  if (dx === 0 && dy === 0) return { x: cx, y: cy };
-  const scale = 1 / Math.max(Math.abs(dx) / (box.w / 2 || 1), Math.abs(dy) / (box.h / 2 || 1));
-  return { x: cx + dx * scale, y: cy + dy * scale };
-}
-
 function textLines(lines: string[], x: number, y: number, lineHeight: number, font: Font, fill: string) {
   return lines
     .map(
@@ -298,9 +288,17 @@ export function chartLines(series: (number | null)[][], box: { x: number; y: num
   return parts.join("");
 }
 
-function drawConnection(c: BoardConnection, from: BoardItem, to: BoardItem, measure: Measure, step?: number): string {
-  const start = edgePoint(from, { x: to.x + to.w / 2, y: to.y + to.h / 2 });
-  const end = edgePoint(to, { x: from.x + from.w / 2, y: from.y + from.h / 2 });
+/** An arrow along its way round the cards (`route`, from the router that worked it out, which also places its label). */
+function drawConnection(
+  c: BoardConnection,
+  route: RoutePoint[],
+  router: Router,
+  measure: Measure,
+  step?: number,
+): string {
+  const start = route[0]!;
+  const end = route[route.length - 1]!;
+  const label = c.label ? connectionLabel(c.label, route, router, measure) : "";
   const colour = c.color ?? (c.kind === "link" ? COLOURS.link : COLOURS.arrow);
   if (c.sketch) {
     const drawn = drawShape(
@@ -309,41 +307,41 @@ function drawConnection(c: BoardConnection, from: BoardItem, to: BoardItem, meas
         ...c.sketch,
         stroke: c.color,
         kind: "arrow",
-        points: [start.x, start.y, end.x, end.y],
+        points: route.flatMap((p) => [p.x, p.y]),
+        // Rounding bends would swing the line out over the cards it's going round.
+        edges: "sharp",
         seed: seedOf(`${c.from}>${c.to}`),
       },
       0,
       0,
       INK,
     );
-    const label = c.label ? connectionLabel(c.label, start, end, measure) : "";
     return `<g${stepMark(step)}>${pathsSvg(drawn.paths, 100)}${label}</g>`;
   }
   // Arrowhead: a small triangle at the end, pointing along the line.
-  const angle = Math.atan2(end.y - start.y, end.x - start.x);
+  const before = route[route.length - 2]!;
+  const angle = Math.atan2(end.y - before.y, end.x - before.x);
   const head = (spread: number) =>
     `${(end.x - 11 * Math.cos(angle - spread)).toFixed(1)},${(end.y - 11 * Math.sin(angle - spread)).toFixed(1)}`;
   const dash = c.animation ? ' stroke-dasharray="9 5"' : c.kind === "link" ? ' stroke-dasharray="6 4"' : "";
-  const line = `<line x1="${start.x.toFixed(1)}" y1="${start.y.toFixed(1)}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}" stroke="${esc(colour)}" stroke-width="1.8"${dash}`;
+  const tag = route.length > 2 ? "path" : "line";
+  const shape =
+    tag === "path"
+      ? `d="${routePath(route)}" fill="none"`
+      : `x1="${start.x.toFixed(1)}" y1="${start.y.toFixed(1)}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}"`;
+  const line = `<${tag} ${shape} stroke="${esc(colour)}" stroke-width="1.8"${dash}`;
   const parts = [
-    c.animation ? `${line} class="edge-animation-${c.animation}">${ARROW_MOTION[c.animation]}</line>` : `${line}/>`,
+    c.animation ? `${line} class="edge-animation-${c.animation}">${ARROW_MOTION[c.animation]}</${tag}>` : `${line}/>`,
     `<polygon points="${end.x.toFixed(1)},${end.y.toFixed(1)} ${head(0.4)} ${head(-0.4)}" fill="${esc(colour)}"/>`,
   ];
-  if (c.label) parts.push(connectionLabel(c.label, start, end, measure));
-  return `<g${stepMark(step)}>${parts.join("")}</g>`;
+  return `<g${stepMark(step)}>${parts.join("")}${label}</g>`;
 }
 
-/** An arrow's label, in a box halfway along it. */
-function connectionLabel(
-  text: string,
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-  measure: Measure,
-) {
+/** An arrow's label, in a box on it: halfway along, or the nearest place that covers no card. */
+function connectionLabel(text: string, route: RoutePoint[], router: Router, measure: Measure) {
   const [label = ""] = wrap(text, 220, BODY, 1, measure);
   const width = measure(label, css(BODY)) + 14;
-  const mx = (start.x + end.x) / 2;
-  const my = (start.y + end.y) / 2;
+  const { x: mx, y: my } = router.labelAt(route, { w: width, h: 22 });
   return `<rect x="${(mx - width / 2).toFixed(1)}" y="${(my - 11).toFixed(1)}" width="${width.toFixed(1)}" height="22" rx="6" fill="${COLOURS.background}" stroke="${COLOURS.border}"/>${textLines([label], mx - width / 2 + 7, my + 4.5, 18, BODY, COLOURS.text)}`;
 }
 
@@ -422,15 +420,18 @@ export function boardSvg(data: BoardExportData, measure: Measure): { svg: string
   const top = Math.min(...items.map((i) => i.y)) - MARGIN;
   const width = Math.ceil(Math.max(...items.map((i) => i.x + i.w)) + MARGIN - left);
   const height = Math.ceil(Math.max(...items.map((i) => i.y + i.h)) + MARGIN - top);
-  const byId = new Map(items.map((i) => [i.id, i]));
   const steps = boardSteps(data);
   const columns = items.filter((i) => i.type === "column").map((i) => drawItem(i, measure, steps.get(i.id)));
-  const lines = data.connections.flatMap((c) => {
-    const from = byId.get(c.from);
-    const to = byId.get(c.to);
+  const router = new Router();
+  const routes = router.update(
+    items.map(({ id, x, y, w, h, shape }) => ({ id, x, y, w, h, mark: !!shape && isMark(shape.kind) })),
+    data.connections.map((c, i) => ({ id: String(i), from: c.from, to: c.to })),
+  );
+  const lines = data.connections.flatMap((c, i) => {
+    const route = routes.get(String(i));
     // An arrow shows with the later of the two cards it joins.
     const step = steps.size ? Math.max(steps.get(c.from) ?? 0, steps.get(c.to) ?? 0) : undefined;
-    return from && to && from !== to ? [drawConnection(c, from, to, measure, step)] : [];
+    return route && c.from !== c.to ? [drawConnection(c, route, router, measure, step)] : [];
   });
   const cards = items.filter((i) => i.type !== "column").map((i) => drawItem(i, measure, steps.get(i.id)));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="board-picture" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}">

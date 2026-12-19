@@ -71,6 +71,7 @@ export function BoardGraph({
         items={items}
         links={links}
         onOpen={(id) => onPick(id)}
+        settingsKey="pinmeld.board.graph"
         ariaLabel="Graph of the board's cards and the arrows between them"
         searchLabel="Find a card…"
         controls={
