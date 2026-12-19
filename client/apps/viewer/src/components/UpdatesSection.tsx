@@ -2,19 +2,19 @@ import type { UpdaterStatus } from "@pinmeld/api";
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
 import { Checkbox } from "@pinmeld/ui/components/checkbox";
-import { useQuery } from "@tanstack/react-query";
 import { ErrorText, Loading, SectionTitle } from "@/components/Layout";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
-import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
+import { useUpdateProgress } from "@/lib/useUpdateProgress";
+import { UpdateProgressCard } from "./UpdateProgressCard";
 
 /**
  * Updates of Pinmeld itself, for instance administrators: the version running, the newest release, whether releases
  * install by themselves, and the updater that installs them (an opt-in container: `docker compose --profile updates`).
  */
 export function UpdatesSection() {
-  const updates = useQuery(queries.admin.updates());
+  const { updates, progress, updating } = useUpdateProgress({ idleMs: 30_000 });
   const action = useAction();
   const u = updates.data;
 
@@ -38,6 +38,8 @@ export function UpdatesSection() {
       <SectionTitle>Updates</SectionTitle>
       <ErrorText error={action.error} />
 
+      {progress && <UpdateProgressCard progress={progress} />}
+
       <div className="space-y-2 rounded-xl border px-4 py-3 text-sm">
         <p>
           This server runs Pinmeld <span className="font-medium">{u.current}</span>.
@@ -59,22 +61,16 @@ export function UpdatesSection() {
         )}
         <div className="flex flex-wrap gap-2 pt-1">
           {!u.checksOff && (
-            <Button variant="outline" size="sm" disabled={action.pending} onClick={() => void check()}>
+            <Button variant="outline" size="sm" disabled={action.pending || updating} onClick={() => void check()}>
               Check now
             </Button>
           )}
-          {u.updateAvailable && u.latest && updaterReady && !u.installRequested && (
+          {u.updateAvailable && u.latest && updaterReady && !u.installRequested && !updating && (
             <Button size="sm" disabled={action.pending} onClick={() => void install()}>
               Install {u.latest.version} now
             </Button>
           )}
         </div>
-        {u.installRequested && (
-          <p className="text-muted-foreground">
-            The updater installs {u.installRequested} within the next few minutes, after backing up the database. The
-            server restarts, so people may see it reconnect.
-          </p>
-        )}
       </div>
 
       <div className="flex items-start gap-3 rounded-xl border px-4 py-3">
