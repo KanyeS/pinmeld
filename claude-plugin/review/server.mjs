@@ -271,6 +271,8 @@ var escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({
 	"\"": "&quot;",
 	"'": "&#39;"
 })[c] ?? c);
+/** Text for a WebVTT cue, where &, < and > mean something: escaped, "-->" can't be taken for a cue's times. */
+var escapeCue = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /** A caption bar along the bottom of the page, as the video shows it. */
 function captionHtml(text) {
 	return `<div style="position:fixed;left:50%;bottom:32px;transform:translateX(-50%);max-width:80%;padding:10px 18px;border-radius:8px;background:rgba(17,24,39,.85);color:#fff;font:600 22px/1.35 system-ui,sans-serif;text-align:center;white-space:pre-wrap;pointer-events:none">${escapeHtml(text)}</div>`;
@@ -288,7 +290,7 @@ function vttTime(seconds) {
 function webVtt(captions) {
 	return `WEBVTT\n\n${[...captions].sort((a, b) => a.at - b.at).map((c) => {
 		const until = Math.max(c.until ?? c.at + 2, c.at + .5);
-		const text = (c.chapter ? `Chapter: ${c.text}` : c.text).replace(/-->/g, "->").replace(/\n\s*\n/g, "\n");
+		const text = escapeCue(c.chapter ? `Chapter: ${c.text}` : c.text).replace(/\n\s*\n/g, "\n");
 		return `${vttTime(c.at)} --> ${vttTime(until)}\n${text}`;
 	}).join("\n\n")}\n`;
 }
