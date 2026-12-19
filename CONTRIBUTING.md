@@ -38,3 +38,10 @@ The client uses pnpm, at the version in `client/package.json` (`engines.pnpm`). 
 
 ## Commits
 Make one focused commit per feature, and keep the build and tests passing on every commit.
+
+## Releases
+A push to `main` that passes CI is released by itself: [auto-release.yml](.github/workflows/auto-release.yml) tags it with the next patch version and starts the server image, extension and desktop builds. To change that, put a line of its own in a commit message:
+- `Release: minor` or `Release: major`: a bigger version step.
+- `Release: skip`, in the latest commit: no release for this push. Its changes go out with the next one.
+
+Pushes that only change docs, workflows or the website aren't released. Pushing a `vX.Y.Z` tag by hand still works.

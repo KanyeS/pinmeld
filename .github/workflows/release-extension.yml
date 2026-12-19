@@ -6,6 +6,7 @@ name: Release extension
 #   pinmeld-extension-chrome-store-<version>.zip  (the Chrome build for the Chrome Web Store upload: no manifest "key")
 #   git tag v0.2.0 && git push origin v0.2.0   ->  Release v0.2.0 with the zips (same tag as the server image)
 #   Manual run from the Actions tab             ->  the zips as a workflow artifact only, no release
+# Usually auto-release.yml makes the tag and starts this on it, once CI passes on main.
 on:
   push:
     tags: ["v*.*.*"]

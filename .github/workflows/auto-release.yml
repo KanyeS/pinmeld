@@ -1,0 +1,67 @@
+name: Auto release
+
+# When CI passes on main, tags that commit with the next version and starts the release builds (server image, extension,
+# desktop app). The version goes up by a patch, or as a line in a commit message since the last release asks:
+#   Release: minor   (or major)
+#   Release: skip    (in the latest commit: no release for this push; its changes go out with the next one)
+# Nothing is released when only docs, workflows or the website changed. A tag pushed by hand still works as before.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write # the tag
+  actions: write # starting the release workflows
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and start the release builds
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TESTED: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - id: next
+        name: Work out the version
+        run: |
+          if [[ "$(git rev-parse origin/main)" != "$TESTED" ]]; then
+            echo "main has moved on since $TESTED: its own CI run decides." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          tag=$(.github/scripts/next-version.sh 2> >(tee -a "$GITHUB_STEP_SUMMARY" >&2))
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Tag it
+        if: steps.next.outputs.tag != ''
+        env:
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG" "$TESTED"
+          git push origin "refs/tags/$TAG"
+
+      # A tag pushed with the workflow's own token starts nothing (GitHub's guard against loops), so they're started here.
+      # If one couldn't be started, run it from the Actions tab with the tag chosen as the ref.
+      - name: Start the release builds
+        if: steps.next.outputs.tag != ''
+        env:
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          failed=0
+          for workflow in release.yml release-extension.yml release-desktop.yml; do
+            gh workflow run "$workflow" --ref "$TAG" || { echo "::error::Couldn't start $workflow for $TAG"; failed=1; }
+          done
+          exit $failed

@@ -12,6 +12,7 @@ name: Release desktop app
 # SmartScreen ("More info", "Run anyway"). Updates are signed with the project's update key: the
 # TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets. Its public half is in tauri.conf.json; a
 # release signed with another key is refused by every installed app.
+# Usually auto-release.yml makes the tag and starts this on it, once CI passes on main.
 on:
   push:
     tags: ["v*.*.*"]
