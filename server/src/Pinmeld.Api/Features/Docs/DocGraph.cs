@@ -46,14 +46,13 @@ internal static class DocGraph
         var siteDocs = docs.Where(d => d.Kind == DocKinds.Site).Select(d => d.Id).ToList();
         var sites = siteDocs.Count == 0 ? [] : await db.HostedSites.AsNoTracking().Where(s => siteDocs.Contains(s.DocId)).Select(s => new { s.DocId, s.Slug }).ToListAsync(ct);
         var siteComments = new List<(Guid DocId, Guid AnnotationId)>();
-        foreach (var site in sites)
+        if (sites.Count > 0)
         {
-            var path = "/sites/" + site.Slug;
-            siteComments.AddRange((await db.Annotations.AsNoTracking().WithoutHidden(hiddenFeatures)
-                .Where(a => a.OrganizationId == orgId && a.DeletedAt == null && a.PageUrl.Contains(path) && visibleProjects.Contains(a.ProjectId))
-                .OrderByDescending(a => a.CreatedAt).Take(MaxSiteComments).Select(a => new { a.Id, a.PageUrl }).ToListAsync(ct))
-                .Where(a => HostedSite.SlugIn(a.PageUrl) == site.Slug)
-                .Select(a => (site.DocId, a.Id)));
+            var bySlug = (await db.Annotations.AsNoTracking().WithoutHidden(hiddenFeatures)
+                .Where(a => a.OrganizationId == orgId && a.DeletedAt == null && a.PageUrl.Contains("/sites/") && visibleProjects.Contains(a.ProjectId))
+                .OrderByDescending(a => a.CreatedAt).Select(a => new { a.Id, a.PageUrl }).ToListAsync(ct))
+                .ToLookup(a => HostedSite.SlugIn(a.PageUrl), a => a.Id);
+            siteComments.AddRange(sites.SelectMany(site => bySlug[site.Slug].Take(MaxSiteComments).Select(id => (site.DocId, id))));
         }
 
         commentIds = [.. commentIds.Union(siteComments.Select(c => c.AnnotationId))];

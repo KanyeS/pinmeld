@@ -63,6 +63,8 @@ For each change:
 What the server's tests hold new code to:
 - **Every endpoint says who can call it**: `RequireAuthorization()`, or `AllowAnonymous()` and a line with the reason in `EndpointAuthorizationTests`. One that says nothing needs sign-in.
 - **Every endpoint that takes an id is called as someone from another organisation** (`CrossOrganizationTests`), with a request made up from the OpenAPI document. If a new one can't be called that way, teach the test how.
+- **Reading more things takes bigger queries, not more of them** (`QueryCountTests`): every `GET` in the API is called for a small organisation and again for a bigger one, and no query may run more often. Get what a loop needs in one query before it. For something that isn't a `GET`, add a test like the folder one.
+- **No query reads a whole table** (`TableScanTests`): SQLite is asked how it would run every query the tests run. Add an index, or list the query in `KnownScans.cs` with why it needs every row. It looks at the other tests' queries, so run the whole suite.
 - **Every MCP tool** has a description and says whether it only reads, deletes, or reaches outside Pinmeld.
 
 Coverage (`pnpm test:coverage`, and the Coverage job's summary in CI) shows code that no test runs. It isn't a target. Whether the tests would *notice* a mistake is what mutation testing shows: it breaks the code in small ways and lists the changes no test caught. Run it after changing who can do what, from `server/tests/Pinmeld.Tests`:
