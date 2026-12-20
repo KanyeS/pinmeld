@@ -37,8 +37,8 @@ export function AccessMapDialog({
 }: {
   orgId: string;
   subject: MapSubject;
-  preview?: MapPreview;
-  title?: string;
+  preview?: MapPreview | undefined;
+  title?: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {

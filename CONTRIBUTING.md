@@ -36,6 +36,43 @@ The client uses pnpm, at the version in `client/package.json` (`engines.pnpm`). 
 - **API types are generated, not written.** `@pinmeld/api` holds a copy of the server's OpenAPI document (`openapi.json`), the types generated from it (`src/schema.d.ts`) and a typed fetch client; the viewer and the extension call the server only through it. After changing an endpoint or a request/response record on the server, run the server tests with `PINMELD_UPDATE_OPENAPI=1` to rewrite `openapi.json`, then `pnpm api:generate` in `client/`. CI fails if either file is out of date. On the server, give every endpoint that returns JSON a `.Produces<T>()`, and mark string fields with a fixed set of values `[property: AllowedValues(...)]` so the client gets a union type.
 - **Shared code:** DOM helpers (`h`, `lineIcon`, `copyText`, `shadowTokens`, `followColorScheme`) are in `@pinmeld/overlay`; the docs core (Markdown, editor, formatting) is in `@pinmeld/docs`; theme and components in `@pinmeld/ui`.
 
+## Testing
+For each change:
+1. **Say what must always be true**, and who must *not* be able to do it, before writing the code. "A commenter can't edit" and "another organisation can't tell it exists" are tests too.
+2. **For a bug, write the failing test first**, and see it fail.
+3. **Use the cheapest test that would catch the mistake:**
+
+   | What could go wrong | Test |
+   | --- | --- |
+   | The wrong type, a missed case, swapped ids | None: have the compiler refuse it (see below) |
+   | Logic on its own: parsing, ordering, merging | Unit test. For "whatever people put in", a property test with `fast-check` (`*.property.test.ts`) |
+   | An endpoint, who may call it, the database | Server test over HTTP (`server/tests`) |
+   | A rule for the whole codebase | Architecture test: few of them, and their message says how to fix it |
+   | Every part working together | Browser test ([apps/viewer/e2e](client/apps/viewer/e2e/README.md)): only for the few paths people can't do without |
+
+4. **Open a pull request to `dev`** and merge it when CI is green.
+5. **Try interface changes by hand** before they go to `main`, which releases them.
+
+What the server's tests hold new code to:
+- **Every endpoint says who can call it**: `RequireAuthorization()`, or `AllowAnonymous()` and a line with the reason in `EndpointAuthorizationTests`. One that says nothing needs sign-in.
+- **Every endpoint that takes an id is called as someone from another organisation** (`CrossOrganizationTests`), with a request made up from the OpenAPI document. If a new one can't be called that way, teach the test how.
+- **Every MCP tool** has a description and says whether it only reads, deletes, or reaches outside Pinmeld.
+
+Coverage (`pnpm test:coverage`, and the Coverage job's summary in CI) shows code that no test runs. It isn't a target. Whether the tests would *notice* a mistake is what mutation testing shows: it breaks the code in small ways and lists the changes no test caught. Run it after changing who can do what, from `server/tests/Pinmeld.Tests`:
+
+```
+dotnet tool restore
+dotnet stryker                                      # the permission rules, under a minute
+dotnet stryker --config-file stryker-access.json    # the server's access checks (about 15 minutes)
+```
+
+## Letting the compiler check
+- **Data from outside is `unknown` until it's checked** (responses, files, localStorage, messages from pages): read it with `@pinmeld/json`, never `JSON.parse(...) as X`. An architecture test refuses the cast.
+- **Handle every case.** In TypeScript, end a `switch` over a union with `default: value satisfies never`, unless its return type already forces every case. In C#, name every value of our own enums and leave out `_ =>`, so that adding a value is a build error wherever it matters.
+- **Access checks take typed ids**: `access.CheckDocAsync(docId.AsDoc(), …)`. Convert a `Guid` where you know what it is (the route parameter), not further in.
+- **A missing field and an `undefined` one differ** (`exactOptionalPropertyTypes`). If both are fine in a type of ours, write `field?: T | undefined`; for another library's object, leave the key out (`defined()` in `@pinmeld/json`).
+- **Avoid new `!` assertions and `any`**: they tell the compiler to stop checking.
+
 ## Commits
 Make one focused commit per feature, and keep the build and tests passing on every commit.
 

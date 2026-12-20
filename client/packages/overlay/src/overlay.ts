@@ -117,6 +117,8 @@ export class Overlay {
       case "scrollTo":
         this.#doc.defaultView?.scrollTo(message.x, message.y);
         break;
+      default:
+        message satisfies never;
     }
     this.render();
   }

@@ -58,7 +58,7 @@ export function record(stream: MediaStream, tabId: number, ended: (error: string
     clearInterval(tick);
     for (const track of stream.getTracks()) track.stop();
     const seconds = Math.round((Date.now() - began) / 1000);
-    void poster.then((still) => finish(new Blob(chunks, { type: type.split(";")[0] }), still, seconds));
+    void poster.then((still) => finish(new Blob(chunks, { type: type.split(";")[0] ?? "" }), still, seconds));
   };
 
   async function finish(blob: Blob, still: Blob | null, seconds: number): Promise<void> {

@@ -5,6 +5,8 @@
  * Claude can't change anything itself. Where the chat is kept and how it reaches Claude Code is up to each (ChatPlace).
  */
 
+import { asNumber, asObject, asString, parseJson, readJson } from "@pinmeld/json";
+
 /** What a turn used, as Claude Code or the model's server reports it. */
 export interface ChatUsage {
   inputTokens: number;
@@ -36,7 +38,7 @@ export interface ChatMessage {
   /** On the person's messages: the threads that went with it. */
   attached?: ChatAttachment[];
   /** What was attached, as sent: kept so a failed turn can be sent again. */
-  context?: string;
+  context?: string | undefined;
   actions?: ChatAction[];
   usage?: ChatUsage | null;
 }
@@ -518,15 +520,26 @@ export type ServerPost = (path: string, body: unknown) => Promise<Response>;
 
 /** The server's own message for a refused request (a problem's title), or its status. */
 async function problemOf(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { title?: unknown; errors?: Record<string, unknown> };
-    const first = body.errors && Object.values(body.errors).flat()[0];
-    if (typeof first === "string") return first;
-    if (typeof body.title === "string" && body.title) return body.title;
-  } catch {
-    // not JSON
-  }
+  const body = asObject(await readJson(response));
+  const first = Object.values(asObject(body.errors)).flat()[0];
+  if (typeof first === "string") return first;
+  if (typeof body.title === "string" && body.title) return body.title;
   return `The server answered ${response.status}.`;
+}
+
+/** A turn's usage as the server sent it; null when it's missing or isn't one. */
+function readUsage(value: unknown): ChatUsage | null {
+  const u = asObject(value);
+  const inputTokens = asNumber(u.inputTokens);
+  const outputTokens = asNumber(u.outputTokens);
+  if (inputTokens === undefined || outputTokens === undefined) return null;
+  return {
+    inputTokens,
+    outputTokens,
+    costUsd: asNumber(u.costUsd) ?? null,
+    model: asString(u.model) ?? null,
+    durationMs: asNumber(u.durationMs) ?? null,
+  };
 }
 
 /** Server-sent events, as they arrive: each event's name and its data, parsed. */
@@ -543,11 +556,7 @@ export async function* serverSentEvents(response: Response): AsyncGenerator<{ ev
       else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
     }
     if (data.length === 0) return null;
-    try {
-      return { event, data: JSON.parse(data.join("\n")) as unknown };
-    } catch {
-      return { event, data: data.join("\n") as unknown };
-    }
+    return { event, data: parseJson(data.join("\n")) ?? data.join("\n") };
   };
   for (;;) {
     const { done, value } = await reader.read();
@@ -579,14 +588,14 @@ export async function serverChat(
   });
   if (!response.ok) throw new Error(await problemOf(response));
   for await (const { event, data } of serverSentEvents(response)) {
-    const d = (data ?? {}) as { text?: unknown; usage?: ChatUsage; message?: unknown };
+    const d = asObject(data);
     if (event === "thinking") onProgress({ type: "thinking" });
     else if (event === "delta" && typeof d.text === "string") onProgress({ type: "delta", text: d.text });
     else if (event === "error")
       throw new Error(typeof d.message === "string" ? d.message : "The model couldn't answer.");
     else if (event === "done" && typeof d.text === "string") {
       const sessionId = request.sessionId?.startsWith("server-") ? request.sessionId : `server-${crypto.randomUUID()}`;
-      return { text: d.text, sessionId, usage: d.usage ?? null };
+      return { text: d.text, sessionId, usage: readUsage(d.usage) };
     }
   }
   throw new Error("The server's model stopped without answering.");
@@ -595,11 +604,11 @@ export async function serverChat(
 /** Rewrites a comment draft with the server's model (POST /api/assistant/improve). */
 export async function serverImprove(
   post: ServerPost,
-  request: { text: string; url?: string; page?: unknown },
+  request: { text: string; url?: string | undefined; page?: unknown },
 ): Promise<{ text: string; usage: ChatUsage | null }> {
   const response = await post("/api/assistant/improve", request);
   if (!response.ok) throw new Error(await problemOf(response));
-  const body = (await response.json()) as { text?: unknown; usage?: ChatUsage };
+  const body = asObject(await readJson(response));
   if (typeof body.text !== "string" || !body.text) throw new Error("The model returned an empty comment.");
-  return { text: body.text, usage: body.usage ?? null };
+  return { text: body.text, usage: readUsage(body.usage) };
 }

@@ -23,7 +23,7 @@ internal static class SiteWarning
     private static readonly TimeSpan Remember = TimeSpan.FromDays(30);
 
     public static void Map(IEndpointRouteBuilder app) =>
-        app.MapPost($"/sites/{{slug}}/{AcceptPath}", AcceptAsync).ExcludeFromDescription().DisableAntiforgery();
+        app.MapPost($"/sites/{{slug}}/{AcceptPath}", AcceptAsync).AllowAnonymous().ExcludeFromDescription().DisableAntiforgery();
 
     /// <summary>Whether this browser accepted the warning for this version of the site.</summary>
     public static bool Accepted(HttpRequest request, int version) =>
@@ -42,7 +42,7 @@ internal static class SiteWarning
         var site = await db.HostedSites.AsNoTracking()
             .Where(s => s.Slug == slug && s.LiveVersion != null && db.Docs.Any(d => d.Id == s.DocId && d.DeletedAt == null))
             .Select(s => new { s.DocId, s.LiveVersion }).SingleOrDefaultAsync(ct);
-        if (site is null || !(await access.CheckDocAsync(site.DocId, Permission.View, ct)).IsAllowed)
+        if (site is null || !(await access.CheckDocAsync(site.DocId.AsDoc(), Permission.View, ct)).IsAllowed)
         {
             return TypedResults.NotFound();
         }

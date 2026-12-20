@@ -46,7 +46,7 @@ internal static class ViewerApp
             context.Response.Headers.CacheControl = "no-cache";
             context.Response.Headers.ContentSecurityPolicy = ViewerPolicy;
             await context.Response.SendFileAsync(index);
-        });
+        }).AllowAnonymous();
         return app;
     }
 

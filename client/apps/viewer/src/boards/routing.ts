@@ -20,7 +20,7 @@ export interface RouteBox extends Pt {
   w: number;
   h: number;
   /** A drawn line or pen stroke: arrows may join it, and may cross it. */
-  mark?: boolean;
+  mark?: boolean | undefined;
 }
 
 /** Drawn lines, arrows and pen strokes are marks on the board rather than cards: other arrows may cross them. */

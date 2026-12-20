@@ -110,7 +110,6 @@ public sealed class FeatureOptions
         Feature.DataSources => DataSources,
         Feature.Figma => Figma,
         Feature.WelcomeGuide => WelcomeGuide,
-        _ => null,
     };
 }
 
@@ -332,7 +331,6 @@ internal static class FeatureSwitchExtensions
         Feature.DataSources => "Data sources and charts",
         Feature.Figma => "Figma",
         Feature.WelcomeGuide => "Welcome guide",
-        _ => feature.ToString(),
     };
 
     /// <summary>/api/docs/{id}/{part} and below.</summary>

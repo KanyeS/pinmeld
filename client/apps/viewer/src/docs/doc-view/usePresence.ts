@@ -11,7 +11,7 @@ type Pointer = { pos: number; dx: number; dy: number };
 
 /** Where the doc is shown: the editor while editing, the reading view while reading. */
 export interface PresenceTarget {
-  view?: EditorView | null;
+  view?: EditorView | null | undefined;
   reading?: HTMLElement | null;
 }
 

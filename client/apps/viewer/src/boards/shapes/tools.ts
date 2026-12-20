@@ -1,3 +1,4 @@
+import { isObject, parseJson } from "@pinmeld/json";
 import { useCallback, useState } from "react";
 import { DEFAULT_STYLE, readStyle, type ShapeKind, type ShapeStyle } from "./shapeModel";
 
@@ -32,12 +33,8 @@ const STYLE_KEY = "pinmeld.board.style";
 const GRID_KEY = "pinmeld.board.grid";
 
 function loadStyle(): ShapeStyle {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STYLE_KEY) ?? "{}") as Record<string, unknown>;
-    return readStyle((key) => saved[key]);
-  } catch {
-    return DEFAULT_STYLE;
-  }
+  const saved = parseJson(localStorage.getItem(STYLE_KEY));
+  return isObject(saved) ? readStyle((key) => saved[key]) : DEFAULT_STYLE;
 }
 
 /**

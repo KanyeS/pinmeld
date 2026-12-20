@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 /** Whether the setup guide is open, and the step asked for: one guide for the whole app, opened from anywhere. */
 interface SetupOpen {
   isOpen: boolean;
-  step?: string;
+  step?: string | undefined;
 }
 
 let current: SetupOpen = { isOpen: false };

@@ -1,5 +1,6 @@
 import { PICTURE_TYPES } from "@pinmeld/docs/pictures";
 import { VIDEO_TYPES } from "@pinmeld/docs/videoLinks";
+import { asObject, asString, problemText, readJson } from "@pinmeld/json";
 
 /** As the server allows (it checks too). */
 const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
@@ -27,8 +28,9 @@ async function upload(path: string, file: Blob): Promise<string> {
     body: file,
   });
   if (!response.ok) {
-    const problem = (await response.json().catch(() => null)) as { title?: string; detail?: string } | null;
-    throw new Error(problem?.detail ?? problem?.title ?? `the upload failed (${response.status})`);
+    throw new Error((await problemText(response)) ?? `the upload failed (${response.status})`);
   }
-  return ((await response.json()) as { url: string }).url;
+  const url = asString(asObject(await readJson(response)).url);
+  if (!url) throw new Error("the server's answer didn't say where it is");
+  return url;
 }

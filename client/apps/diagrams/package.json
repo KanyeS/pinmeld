@@ -9,10 +9,8 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@pinmeld/docs": "workspace:*",
     "dompurify": "3.5.0",
     "mermaid": "12.3.0"
-  },
-  "devDependencies": {
-    "@pinmeld/docs": "workspace:*"
   }
 }

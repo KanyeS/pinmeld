@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
+import { asObject, asString } from "@pinmeld/json";
 import { browserOf, osOf, screenshotArea } from "@pinmeld/overlay";
 import type { Page } from "playwright-core";
-import type { Api, LiveProject } from "./api";
+import { type Api, type LiveProject, visibleProjects } from "./api";
 import { deleteRecording, fileSize, type LogEntry, type NetworkEntry, type Recording } from "./browser";
 import { type Described, PAGE_GLOBAL } from "./page/describe";
 
@@ -14,7 +15,7 @@ export interface CommentInput {
   /** A Playwright selector for the element: CSS, text=…, role=button[name="Save"]… */
   selector: string;
   body: string;
-  projectId?: string;
+  projectId?: string | undefined;
   /** Outline the element (the default), or a pin at a point in it (fractions of its box, centre by default). */
   mark?: "element" | "pin";
   point?: { x: number; y: number };
@@ -120,15 +121,17 @@ export async function postComment(api: Api, sources: CommentSources, input: Comm
   const { page } = sources;
   const described = await describeElement(page, input.selector);
   if (!described) throw new Error("The page script isn't loaded: reload the page with open_page.");
-  const project = chooseProject(await api.json<LiveProject[]>("GET", "/api/live/projects"), input.projectId);
+  const project = chooseProject(await visibleProjects(api), input.projectId);
   const pageUrl = page.url();
-  const created = await api.json<{ id: string }>(
+  const answer = await api.json(
     "POST",
     `/api/projects/${encodeURIComponent(project.id)}/live/annotations`,
     annotationBody(input, described, pageUrl),
   );
-  const id = encodeURIComponent(created.id);
-  const result: Created = { id: created.id, project, pageUrl, attached: [], problems: [] };
+  const commentId = asString(asObject(answer).id);
+  if (!commentId) throw new Error("Pinmeld's answer didn't have the new comment's id.");
+  const id = encodeURIComponent(commentId);
+  const result: Created = { id: commentId, project, pageUrl, attached: [], problems: [] };
   const attempt = async (what: string, work: () => Promise<void>) => {
     try {
       await work();
@@ -150,9 +153,9 @@ export async function postComment(api: Api, sources: CommentSources, input: Comm
         "image/jpeg",
       );
     });
-    await attempt("page details", () =>
-      api.json("PUT", `/api/annotations/${id}/context`, pageContext(described, sources)),
-    );
+    await attempt("page details", async () => {
+      await api.json("PUT", `/api/annotations/${id}/context`, pageContext(described, sources));
+    });
   }
 
   const recording = input.attachRecording === false ? null : sources.takeRecording();

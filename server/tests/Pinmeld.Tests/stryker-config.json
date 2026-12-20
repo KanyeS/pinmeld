@@ -1,0 +1,11 @@
+{
+  "stryker-config": {
+    "project": "Pinmeld.Domain.csproj",
+    "mutate": ["Authorization/**/*.cs"],
+    "test-case-filter": "FullyQualifiedName~Pinmeld.Tests.Domain",
+    "ignore-methods": ["ArgumentNullException.ThrowIfNull"],
+    "configuration": "Release",
+    "reporters": ["progress", "json", "html"],
+    "thresholds": { "high": 95, "low": 90, "break": 0 }
+  }
+}

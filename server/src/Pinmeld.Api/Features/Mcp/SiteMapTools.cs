@@ -165,7 +165,7 @@ internal static class SiteMapTools
         IOptions<SiteMapOptions> options, TimeProvider clock, CancellationToken ct,
         [Description("The most pages to visit (1 to 1000); omit for 200")] int? maxPages = null)
     {
-        var seen = await access.CheckDocAsync(mapId, Permission.View, ct);
+        var seen = await access.CheckDocAsync(mapId.AsDoc(), Permission.View, ct);
         if (!seen.IsAllowed)
         {
             ToolResults.Value<object>(seen.Denied!);
@@ -174,7 +174,7 @@ internal static class SiteMapTools
         // An assistant runs maps only for the map's organisation's Admins and Owners (not people it's shared with from elsewhere).
         var orgId = await db.SiteMaps.AsNoTracking().Where(m => m.DocId == mapId).Select(m => (Guid?)m.OrganizationId).SingleOrDefaultAsync(ct)
             ?? throw new McpException("That isn't a site map.");
-        if (await access.GetOrganizationRoleAsync(orgId, ct) is not >= Role.Admin)
+        if (await access.GetOrganizationRoleAsync(orgId.AsOrganization(), ct) is not >= Role.Admin)
         {
             throw new McpException("Only the organisation's Admins and Owners can run site maps from an assistant. Others can run it in Pinmeld.");
         }
@@ -235,7 +235,7 @@ internal static class SiteMapTools
         });
     }
 
-    [McpServerTool(Name = "add_site_map_checks"), Description(
+    [McpServerTool(Name = "add_site_map_checks", OpenWorld = false), Description(
         "Add items to the checklist on one element of a site map's page (or the page as a whole, with selector \"body\"), " +
         "for things a crawl can't check: keyboard use, focus, error messages and how they're announced, autocomplete, " +
         "captions… Short, checkable statements, like \"A wrong value shows an error next to the field\". Take the route and " +
@@ -255,7 +255,7 @@ internal static class SiteMapTools
         return ToolResults.ToJson(new { Added = added.Select(Item) });
     }
 
-    [McpServerTool(Name = "update_site_map_check"), Description(
+    [McpServerTool(Name = "update_site_map_check", OpenWorld = false), Description(
         "Tick or untick an item of a site map's checklist, and/or change its text. Ticks go on the run given (the latest when " +
         "left out) when the map unticks everything for each run, or for good otherwise. Tick only what you've tried and seen " +
         "pass. Commenters and above.")]
@@ -288,7 +288,7 @@ internal static class SiteMapTools
         return ToolResults.ToJson(Item(item!));
     }
 
-    [McpServerTool(Name = "remove_site_map_check", Destructive = true), Description(
+    [McpServerTool(Name = "remove_site_map_check", Destructive = true, OpenWorld = false), Description(
         "Remove an item from a site map's checklist, with its ticks on every run. Commenters and above.")]
     public static async Task<string> RemoveSiteMapCheck(
         [Description("Site map id")] Guid mapId, [Description("The item's id, from read_site_map_checklists")] Guid checkId,

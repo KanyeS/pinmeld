@@ -1,4 +1,4 @@
-import { isoDate, LogicError, type LogicSources, Pending, type Value, withRef } from "@pinmeld/docs/docLogic";
+import { isoDate, LogicError, type LogicSources, Pending, type Value, withRef } from "@pinmeld/docs/docExpressions";
 import { parseLink } from "@pinmeld/docs/docMarkdown";
 import * as Y from "yjs";
 import { boardApi } from "@/boards/boardApi";
@@ -19,8 +19,8 @@ const FRESH_MS = 15_000;
 
 interface Entry {
   at: number;
-  value?: Value[];
-  error?: string;
+  value?: Value[] | undefined;
+  error?: string | undefined;
   loading?: Promise<void>;
 }
 
@@ -101,7 +101,7 @@ export function logicSources(orgId: string, tree: DocTree, docId: string): Logic
     const link = parseLink(name, false, 0, 0);
     const ofKind = {
       docs: tree.docs.filter((d) => d.kind === kind),
-      elsewhere: tree.elsewhere?.filter((d) => d.kind === kind),
+      elsewhere: (tree.elsewhere ?? []).filter((d) => d.kind === kind),
     };
     const found = link ? linkTarget(ofKind, orgId, link, space) : null;
     if (!found) throw new LogicError(`There's no ${kind} called “${name}” that you can open.`);
@@ -165,6 +165,12 @@ async function boardCards(boardId: string, all: Pick<DocSummary, "id" | "title" 
         case "image":
           out.push({ ...base, text: card.alt ?? null });
           break;
+        case "chart":
+        case "table":
+        case "shape":
+          break; // only the cards people write or link
+        default:
+          card satisfies never;
       }
     }
     return out;

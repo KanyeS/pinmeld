@@ -69,7 +69,7 @@ internal static class MetricEndpoints
 
     internal static async Task<IResult> ListAsync(Guid orgId, Guid? projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, projectId, Permission.View, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), projectId.AsProduct(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -88,7 +88,7 @@ internal static class MetricEndpoints
         Guid orgId, CreateMetricRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, MetricQueryService queries,
         DemoPolicy demo, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, request.ProjectId, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), request.ProjectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -134,7 +134,7 @@ internal static class MetricEndpoints
     private static async Task<IResult> PreviewAsync(
         Guid orgId, PreviewMetricRequest request, AccessService access, PinmeldDbContext db, MetricQueryService queries, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, request.ProjectId, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), request.ProjectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -354,7 +354,7 @@ internal static class MetricEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckSpaceAsync(snapshot.OrganizationId, snapshot.ProjectId, Permission.View, ct);
+        var check = await access.CheckSpaceAsync(snapshot.OrganizationId.AsOrganization(), snapshot.ProjectId.AsProduct(), Permission.View, ct);
         if (!check.IsAllowed && !(docId is { } doc && await ShownInDocAsync(snapshot, doc, access, db, text, ct)))
         {
             return check.Denied!;
@@ -365,7 +365,7 @@ internal static class MetricEndpoints
 
     private static async Task<bool> ShownInDocAsync(MetricSnapshot snapshot, Guid docId, AccessService access, PinmeldDbContext db, DocText text, CancellationToken ct)
     {
-        if (!(await access.CheckDocAsync(docId, Permission.View, ct)).IsAllowed)
+        if (!(await access.CheckDocAsync(docId.AsDoc(), Permission.View, ct)).IsAllowed)
         {
             return false;
         }
@@ -409,7 +409,7 @@ internal static class MetricEndpoints
             return new Found(null, null, false, TypedResults.NotFound());
         }
 
-        var check = await access.CheckSpaceAsync(metric.OrganizationId, metric.ProjectId, permission, ct);
+        var check = await access.CheckSpaceAsync(metric.OrganizationId.AsOrganization(), metric.ProjectId.AsProduct(), permission, ct);
         if (!check.IsAllowed)
         {
             return new Found(null, null, false, check.Denied);
@@ -469,7 +469,7 @@ internal static class MetricEndpoints
             return null;
         }
 
-        var admin = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var admin = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         return admin.IsAllowed ? null : TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Only organisation Admins write queries for this data source.");
     }
 

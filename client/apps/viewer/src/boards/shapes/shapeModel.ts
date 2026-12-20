@@ -34,7 +34,7 @@ export type Arrowhead = "none" | "arrow" | "triangle" | "dot" | "bar";
 
 export interface ShapeStyle {
   /** The line's colour. `undefined` is the theme's ink (dark on light, light on dark). */
-  stroke?: string;
+  stroke?: string | undefined;
   /** "transparent" for none. */
   fill: string;
   fillStyle: FillStyle;
@@ -88,7 +88,7 @@ export const FONTS: Record<FontName, string> = {
 
 export interface ShapeData extends ShapeStyle {
   kind: ShapeKind;
-  points?: number[];
+  points?: number[] | undefined;
   seed: number;
 }
 
@@ -285,7 +285,7 @@ function inside(kind: ShapeKind, p: Pt, w: number, h: number): boolean {
  * An unfilled rectangle is only hit on its edge, as on paper.
  */
 export function hitShape(
-  shape: { kind: ShapeKind; x: number; y: number; w: number; h: number; points?: number[]; fill: string },
+  shape: { kind: ShapeKind; x: number; y: number; w: number; h: number; points?: number[] | undefined; fill: string },
   at: Pt,
   slack: number,
 ): boolean {
@@ -299,7 +299,7 @@ export function hitShape(
 
 /** Whether a segment from `a` to `b` (on the board) passes within `slack` of a shape's line: for the eraser. */
 export function segmentHitsShape(
-  shape: { kind: ShapeKind; x: number; y: number; w: number; h: number; points?: number[]; fill: string },
+  shape: { kind: ShapeKind; x: number; y: number; w: number; h: number; points?: number[] | undefined; fill: string },
   a: Pt,
   b: Pt,
   slack: number,
@@ -320,13 +320,13 @@ export function containerAt<
   T extends {
     id: string;
     type: string;
-    kind?: ShapeKind;
+    kind?: ShapeKind | undefined;
     x: number;
     y: number;
     w: number;
     h: number;
     z: number;
-    locked?: boolean;
+    locked?: boolean | undefined;
   },
 >(cards: T[], at: Pt): T | undefined {
   return cards
@@ -346,10 +346,10 @@ export function editShape(id: string): void {
 export interface NewShape {
   kind: ShapeKind;
   box: Box;
-  points?: number[];
+  points?: number[] | undefined;
   text?: string;
   style?: Partial<ShapeStyle>;
-  groups?: string[];
+  groups?: string[] | undefined;
   locked?: boolean;
   seed?: number;
 }

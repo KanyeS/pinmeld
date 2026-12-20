@@ -493,6 +493,8 @@ export class LiveSession {
         break;
       case "ready":
         break;
+      default:
+        message satisfies never;
     }
   }
 

@@ -155,6 +155,8 @@ async function onTabMessage(tab: TabPort, message: PresenceUp): Promise<void> {
       return send(tab, "Select", message.data ?? null);
     case "idle":
       return send(tab, "Idle");
+    default:
+      message satisfies never;
   }
 }
 

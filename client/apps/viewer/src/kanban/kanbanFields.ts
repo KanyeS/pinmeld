@@ -10,6 +10,7 @@
  * - `settings`: plain values; `docLinks` false hides "Open as doc" and "Link a doc" on the kanban's tasks.
  */
 
+import { asObject, parseJson } from "@pinmeld/json";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import * as Y from "yjs";
@@ -125,7 +126,7 @@ export function parseFieldValue(
       return field.options.includes(text) ? text : undefined;
     case "url":
       return /^https?:\/\//i.test(text) ? text : `https://${text}`;
-    default:
+    case "text":
       return text.slice(0, 2000);
   }
 }
@@ -194,13 +195,7 @@ export function readViews(doc: Y.Doc): SavedView[] {
   const views: SavedView[] = [];
   for (const [id, map] of viewsOf(doc)) {
     if (!(map instanceof Y.Map)) continue;
-    let filters: Record<string, unknown> = {};
-    try {
-      const parsed = JSON.parse(str(map.get("filters")) ?? "{}");
-      if (parsed && typeof parsed === "object") filters = parsed;
-    } catch {
-      // a view written badly shows everything
-    }
+    const filters = asObject(parseJson(str(map.get("filters")))); // a view written badly shows everything
     views.push({
       id,
       name: str(map.get("name")) ?? "View",
@@ -215,7 +210,13 @@ export function readViews(doc: Y.Doc): SavedView[] {
 
 export function saveView(
   doc: Y.Doc,
-  view: { id?: string; name: string; filters: Record<string, unknown>; groupBy: string; layout: KanbanLayout },
+  view: {
+    id?: string | undefined;
+    name: string;
+    filters: Record<string, unknown>;
+    groupBy: string;
+    layout: KanbanLayout;
+  },
 ): string {
   const id = view.id ?? newId();
   doc.transact(() => {

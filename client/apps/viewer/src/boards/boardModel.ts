@@ -35,12 +35,12 @@ interface CardBase {
   /** Stacking order: higher is on top. */
   z: number;
   /** The column the card is in, if any. */
-  parent?: string;
-  color?: string;
+  parent?: string | undefined;
+  color?: string | undefined;
   /** Groups it's in, innermost first: picking one card of a group picks the whole group. */
-  groups?: string[];
+  groups?: string[] | undefined;
   /** Can't be moved, resized or deleted until it's unlocked. */
-  locked?: boolean;
+  locked?: boolean | undefined;
 }
 
 export interface DocCard extends CardBase {
@@ -58,16 +58,16 @@ export interface NoteCard extends CardBase {
 export interface ImageCard extends CardBase {
   type: "image";
   mediaId: string;
-  alt?: string;
+  alt?: string | undefined;
 }
 
 export interface LinkCard extends CardBase {
   type: "link";
   url: string;
-  title?: string;
-  description?: string;
+  title?: string | undefined;
+  description?: string | undefined;
   /** The page's preview picture, as the page gives it. */
-  image?: string;
+  image?: string | undefined;
 }
 
 export interface ColumnCard extends CardBase {
@@ -89,7 +89,7 @@ export interface ChartCard extends CardBase {
   type: "chart";
   metricId: string;
   /** A range like 24h or 7d; none follows the board's range. */
-  range?: string;
+  range?: string | undefined;
 }
 
 /** A table from a data source's schema map: its columns, live from the stored map. */
@@ -104,7 +104,7 @@ export interface TableCard extends CardBase {
 export interface ShapeCard extends CardBase, ShapeData {
   type: "shape";
   /** Free text's words, or a box shape's label. */
-  text?: Y.Text;
+  text?: Y.Text | undefined;
 }
 
 export type Card =
@@ -122,12 +122,12 @@ export interface Arrow {
   id: string;
   from: string;
   to: string;
-  label?: string;
-  color?: string;
+  label?: string | undefined;
+  color?: string | undefined;
   /** Its dashes move along it, like an animated arrow in a doc's diagram. */
-  animation?: ArrowAnimation;
+  animation?: ArrowAnimation | undefined;
   /** Drawn with the arrow tool: hand-drawn, in this style. Arrows without it are drawn plain. */
-  sketch?: ArrowSketch;
+  sketch?: ArrowSketch | undefined;
 }
 
 /** How an arrow drawn with the arrow tool looks (the colour is the arrow's `color`). */
@@ -293,8 +293,14 @@ export function readCards(doc: Y.Doc): Card[] {
     const card = readCard(id, map);
     if (card) cards.push(card);
   }
-  // Columns under everything, so cards dragged over them stay visible.
-  return cards.sort((a, b) => (a.type === "column" ? 0 : 1) - (b.type === "column" ? 0 : 1) || a.z - b.z);
+  // Columns under everything, so cards dragged over them stay visible. Two cards added at the same moment get the same z:
+  // those go by id, so everyone sees the same one on top.
+  return cards.sort(
+    (a, b) =>
+      (a.type === "column" ? 0 : 1) - (b.type === "column" ? 0 : 1) ||
+      a.z - b.z ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
 }
 
 export function readArrows(doc: Y.Doc): Arrow[] {
@@ -342,13 +348,21 @@ function topZ(doc: Y.Doc): number {
 
 type NewCard =
   | { type: "doc"; docId: string }
-  | { type: "note"; text?: string; color?: string }
-  | { type: "image"; mediaId: string; alt?: string; w?: number; h?: number }
-  | { type: "link"; url: string; title?: string; description?: string; image?: string; w?: number; h?: number }
-  | { type: "column"; title?: string }
+  | { type: "note"; text?: string | undefined; color?: string | undefined }
+  | { type: "image"; mediaId: string; alt?: string | undefined; w?: number | undefined; h?: number | undefined }
+  | {
+      type: "link";
+      url: string;
+      title?: string | undefined;
+      description?: string | undefined;
+      image?: string | undefined;
+      w?: number | undefined;
+      h?: number | undefined;
+    }
+  | { type: "column"; title?: string | undefined }
   | { type: "task"; kanbanId: string; taskId: string; key: string }
-  | { type: "chart"; metricId: string; range?: string }
-  | { type: "table"; dataSourceId: string; table: string; h?: number };
+  | { type: "chart"; metricId: string; range?: string | undefined }
+  | { type: "table"; dataSourceId: string; table: string; h?: number | undefined };
 
 /** Adds a card with its top-left corner at (x, y), on top of the others. Returns its id. */
 export function addCard(doc: Y.Doc, at: { x: number; y: number }, card: NewCard): string {
@@ -405,6 +419,8 @@ function setFields(map: Y.Map<unknown>, card: NewCard): void {
       map.set("dataSourceId", card.dataSourceId);
       map.set("table", card.table);
       break;
+    default:
+      card satisfies never;
   }
 }
 
@@ -501,7 +517,7 @@ export function addArrow(
   doc: Y.Doc,
   from: string,
   to: string,
-  sketch?: ArrowSketch & { color?: string },
+  sketch?: ArrowSketch & { color?: string | undefined },
 ): string | null {
   if (from === to) return null;
   for (const a of readArrows(doc)) {
@@ -526,7 +542,11 @@ export function addArrow(
 export function updateArrow(
   doc: Y.Doc,
   id: string,
-  fields: { label?: string | null; color?: string | null; animation?: ArrowAnimation | null } & Partial<ArrowSketch>,
+  fields: {
+    label?: string | null | undefined;
+    color?: string | null | undefined;
+    animation?: ArrowAnimation | null | undefined;
+  } & Partial<ArrowSketch>,
 ): void {
   const map = arrowsOf(doc).get(id);
   if (!map) return;
@@ -665,6 +685,11 @@ function summarize(card: Card, docs: Map<string, DocRef>, links: string[], text:
       if (words) text.push(words);
       break;
     }
+    case "chart":
+    case "table":
+      break; // what they show comes from their data source, not the board
+    default:
+      card satisfies never;
   }
 }
 

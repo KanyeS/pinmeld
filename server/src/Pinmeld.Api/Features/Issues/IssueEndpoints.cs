@@ -93,7 +93,7 @@ internal static class IssueEndpoints
 
     private static async Task<IResult> ListAsync(Guid projectId, AccessService access, PinmeldDbContext db, IntegrationSecrets secrets, TrackerAccounts accounts, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -106,7 +106,7 @@ internal static class IssueEndpoints
     internal static async Task<IResult> ChoicesAsync(
         Guid projectId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, TrackerAccounts accounts, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.Comment, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -130,7 +130,7 @@ internal static class IssueEndpoints
         Guid projectId, CreateTrackerRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, IntegrationSecrets secrets,
         Trackers trackers, TrackerAccounts accounts, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -191,7 +191,7 @@ internal static class IssueEndpoints
         Guid projectId, Guid id, UpdateTrackerRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, IntegrationSecrets secrets,
         Trackers trackers, TrackerAccounts accounts, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -250,7 +250,7 @@ internal static class IssueEndpoints
         Guid projectId, IssueTypesRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, IntegrationSecrets secrets,
         Trackers trackers, TrackerAccounts accounts, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -296,7 +296,7 @@ internal static class IssueEndpoints
 
     private static async Task<IResult> DeleteAsync(Guid projectId, Guid id, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -308,7 +308,7 @@ internal static class IssueEndpoints
     private static async Task<IResult> TestAsync(
         Guid projectId, Guid id, AccessService access, CurrentUser currentUser, PinmeldDbContext db, Trackers trackers, TrackerAccounts accounts, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -346,7 +346,7 @@ internal static class IssueEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckCommentAsync(comment.ProjectId, comment.FeatureId, Permission.Comment, ct);
+        var check = await access.CheckCommentAsync(comment.ProjectId.AsProduct(), comment.FeatureId.AsFeature(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -388,7 +388,7 @@ internal static class IssueEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckCommentAsync(comment.ProjectId, comment.FeatureId, Permission.Comment, ct);
+        var check = await access.CheckCommentAsync(comment.ProjectId.AsProduct(), comment.FeatureId.AsFeature(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -487,7 +487,7 @@ internal static class IssueEndpoints
     internal static async Task<IResult> TrackerIssueTypesAsync(
         Guid projectId, Guid id, AccessService access, CurrentUser currentUser, PinmeldDbContext db, IssueService issues, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.Comment, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -519,7 +519,7 @@ internal static class IssueEndpoints
         Guid projectId, Guid id, string? q, AccessService access, CurrentUser currentUser, PinmeldDbContext db, IssueService issues, CancellationToken ct,
         bool? pullRequests = null)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.Comment, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -608,7 +608,7 @@ internal static class IssueEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckCommentAsync(comment.ProjectId, comment.FeatureId, Permission.Comment, ct);
+        var check = await access.CheckCommentAsync(comment.ProjectId.AsProduct(), comment.FeatureId.AsFeature(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

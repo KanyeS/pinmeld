@@ -49,7 +49,7 @@ export const SkeletonView = memo(function SkeletonView({
   /** The selector of the element whose checklist is open: outlined. */
   picked?: string | null;
   /** Makes each box with a selector clickable, to open its checklist. */
-  onPick?: (block: SkeletonBlock) => void;
+  onPick?: ((block: SkeletonBlock) => void) | undefined;
 }) {
   const width = Math.max(skeleton.w, 320);
   const height = Math.max(Math.min(skeleton.h, crop ? width * crop : skeleton.h), 200);

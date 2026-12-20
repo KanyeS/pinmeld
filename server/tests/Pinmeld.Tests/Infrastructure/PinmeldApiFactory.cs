@@ -87,6 +87,8 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Pinmeld:SiteMaps:CrawlerKey", CrawlerKey);
         builder.UseSetting("Pinmeld:Updates:UpdaterKey", UpdaterKey);
         builder.UseSetting("Pinmeld:Updates:ApiUrl", ReleasesApi);
+        // Far from now, or a test that turns automatic updates on would see one start by itself.
+        builder.UseSetting("Pinmeld:Updates:InstallHour", $"{(DateTime.Now.Hour + 12) % 24}");
         builder.UseSetting("Pinmeld:DataSources:SelfPrometheusUrl", SelfPrometheusUrl);
         foreach (var (key, value) in ExtraSettings)
         {

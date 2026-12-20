@@ -173,6 +173,5 @@ internal static class FeatureEndpoints
         Feature.DataSources => "Data sources and charts: organisation Admins connect Prometheus and other sources and share them with spaces, whose people chart them live on boards and in docs. Queries go from the server. Needs docs.",
         Feature.Figma => "Figma: show Figma frames in docs and on boards, lay a design over the live page in the extension, keep comments in step with Figma, and import prototypes as hosted sites. People connect their own Figma accounts once an Admin sets up the Figma app.",
         Feature.WelcomeGuide => "Welcome guide: the first time someone signs in, a short tour of what they can use here, following the features that are on: their organisations and vault, commenting on pages, docs, the tools they can connect, and where every setting is. They can open it again from their account menu.",
-        _ => "",
     };
 }

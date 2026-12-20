@@ -124,7 +124,7 @@ internal static class DocMoveEndpoints
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        var now2 = await access.CheckDocAsync(doc.Id, Permission.View, ct);
+        var now2 = await access.CheckDocAsync(doc.Id.AsDoc(), Permission.View, ct);
         return TypedResults.Ok(new DocChangedResponse(await DocEndpoints.ResponseAsync(moved, now2.Access!, currentUser, db, ct), []));
     }
 
@@ -142,7 +142,7 @@ internal static class DocMoveEndpoints
         }
 
         // Only the vault's owner manages its docs, and only a vault's docs move this way.
-        var check = await access.CheckDocHomeAsync(doc.Id, Permission.Comment, ct);
+        var check = await access.CheckDocHomeAsync(doc.Id.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return (check.Denied!, null);
@@ -160,7 +160,7 @@ internal static class DocMoveEndpoints
         }
 
         // Into a space there where they could make a doc themselves; organisations they aren't in aren't revealed.
-        var space = await access.CheckSpaceAsync(targetId, projectId, Permission.Comment, ct);
+        var space = await access.CheckSpaceAsync(targetId.AsOrganization(), projectId.AsProduct(), Permission.Comment, ct);
         if (!space.IsAllowed)
         {
             return (space.Denied!, null);

@@ -1,3 +1,4 @@
+import { asObject, isObject } from "@pinmeld/json";
 import type * as Y from "yjs";
 import { DocSession } from "@/docs/collab";
 import { loadTask } from "@/docs/doc-view/taskLinks";
@@ -38,16 +39,17 @@ export interface ImportedCard {
   y: number;
   w: number;
   h: number;
-  column?: string;
-  color?: string;
+  column?: string | undefined;
+  color?: string | undefined;
   title: string;
   body: string;
-  meta?: string;
-  url?: string;
+  meta?: string | undefined;
+  url?: string | undefined;
   /** A drawing's shape and style. */
-  shape?: ShapeData;
-  groups?: string[];
-  z?: number;
+  shape?: ShapeData | undefined;
+  groups?: string[] | undefined;
+  z?: number | undefined;
+  locked?: boolean | undefined;
 }
 
 export interface ImportedBoard {
@@ -55,10 +57,10 @@ export interface ImportedBoard {
   arrows: {
     from: string;
     to: string;
-    label?: string;
-    color?: string;
-    animation?: ArrowAnimation;
-    sketch?: ArrowSketch;
+    label?: string | undefined;
+    color?: string | undefined;
+    animation?: ArrowAnimation | undefined;
+    sketch?: ArrowSketch | undefined;
   }[];
   /** From an Excalidraw file: its drawings as they'll be pasted, and pictures to upload. */
   excalidraw?: Clip & { images: PendingImage[] };
@@ -86,15 +88,15 @@ export function boardFromJson(value: unknown): ImportedBoard {
   if (!isBoardJson(value)) throw new Error("this JSON isn't a board export");
   const v = value as { cards: unknown[]; connections: unknown[] };
   const cards = v.cards.flatMap((c): ImportedCard[] => {
-    const card = c as Record<string, unknown>;
+    const card = asObject(c);
     const id = str(card.id);
     const type = card.type as CardType;
     if (!id || !TYPES.includes(type)) return [];
     const size = CARD_SIZES[type];
     let shape: ShapeData | undefined;
     if (type === "shape") {
-      const s = card.shape as Record<string, unknown> | undefined;
-      if (!s || !isShapeKind(s.kind)) return [];
+      const s = asObject(card.shape);
+      if (!isShapeKind(s.kind)) return [];
       const points = readPoints(s.points);
       if ((s.kind === "line" || s.kind === "arrow" || s.kind === "draw") && !points) return [];
       shape = { kind: s.kind, points, seed: num(s.seed, 1), ...readStyle((key) => s[key]) };
@@ -112,6 +114,7 @@ export function boardFromJson(value: unknown): ImportedBoard {
         shape,
         groups: groups.length ? groups : undefined,
         z: num(card.z, 0),
+        locked: card.locked === true ? true : undefined,
         column: str(card.column),
         color: str(card.color),
         title: str(card.title) ?? "",
@@ -123,12 +126,12 @@ export function boardFromJson(value: unknown): ImportedBoard {
   });
   const ids = new Set(cards.map((c) => c.id));
   const arrows = v.connections.flatMap((a) => {
-    const arrow = a as Record<string, unknown>;
+    const arrow = asObject(a);
     const from = str(arrow.from);
     const to = str(arrow.to);
     // Arrows for links are drawn by the board from the docs themselves.
     if (!from || !to || arrow.kind === "link" || !ids.has(from) || !ids.has(to)) return [];
-    const sketch = arrow.sketch as Record<string, unknown> | undefined;
+    const sketch = isObject(arrow.sketch) ? arrow.sketch : undefined;
     const style = sketch ? readStyle((key) => sketch[key]) : undefined;
     return [
       {
@@ -220,7 +223,7 @@ function placeCard(
     case "table":
       // Its data source may not be this organisation's: it comes back as the columns it listed.
       return note("Table");
-    default:
+    case "image":
       return note("Picture");
   }
 }
@@ -257,6 +260,7 @@ function fillBoard(doc: Y.Doc, data: ImportedBoard, lookups: Lookups): number {
       ids.set(card.id, id);
       updateCard(doc, id, placement(card, byId, ids));
       if (card.groups && !asNote) updateCard(doc, id, { groups: card.groups });
+      if (card.locked && !asNote) updateCard(doc, id, { locked: true });
     }
     for (const arrow of data.arrows) {
       const from = ids.get(arrow.from);

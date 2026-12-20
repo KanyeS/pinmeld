@@ -14,7 +14,7 @@ export type { StorageItemResponse as StorageItem, StorageOverviewResponse as Sto
  * Whose storage the Storage page shows: one organisation's (its admins), or the whole server's (instance
  * administrators). The same calls under /api/orgs/{orgId}/storage or /api/admin/storage.
  */
-export type StorageScope = { orgId?: string };
+export type StorageScope = { orgId?: string | undefined };
 
 export const GB = 1024 ** 3;
 

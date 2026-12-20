@@ -1,3 +1,4 @@
+import { defined } from "@pinmeld/json";
 import "@xyflow/react/dist/style.css";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
@@ -146,9 +147,9 @@ const FIXED_HEIGHT = new Set<Card["type"]>(["image", "column", "chart"]);
 export function toNode(card: Card, cardIds: Set<string>, previous: BoardNode | undefined, canEdit: boolean): CardNode {
   if (card.type === "shape") {
     const keep = previous?.dragging || previous?.resizing;
-    return {
+    return defined({
       id: card.id,
-      type: "shape",
+      type: "shape" as const,
       className: "board-shape-node",
       position: keep && previous ? previous.position : { x: card.x, y: card.y },
       data: { card },
@@ -162,12 +163,12 @@ export function toNode(card: Card, cardIds: Set<string>, previous: BoardNode | u
       draggable: canEdit && !card.locked,
       deletable: !card.locked,
       connectable: canEdit && card.kind !== "line" && card.kind !== "arrow" && card.kind !== "draw",
-    };
+    });
   }
   const fixed = FIXED_HEIGHT.has(card.type) || (card.type === "doc" && !!card.expanded);
   const parentId = card.parent && cardIds.has(card.parent) ? card.parent : undefined;
   const keep = previous?.dragging || previous?.resizing; // this person is moving it: their copy wins until they let go
-  return {
+  return defined({
     id: card.id,
     type: card.type,
     position: keep && previous ? previous.position : { x: card.x, y: card.y },
@@ -185,7 +186,7 @@ export function toNode(card: Card, cardIds: Set<string>, previous: BoardNode | u
     dragHandle: card.type === "doc" && card.expanded ? ".board-drag" : undefined,
     style:
       card.type === "doc" && card.expanded ? undefined : { minHeight: FIXED_HEIGHT.has(card.type) ? undefined : 40 },
-  };
+  });
 }
 
 const POINTER_EVERY_MS = 80;

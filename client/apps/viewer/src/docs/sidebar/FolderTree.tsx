@@ -39,7 +39,7 @@ export interface FolderTreeProps {
   node: FolderNode;
   depth: number;
   orgId: string;
-  activeId?: string;
+  activeId?: string | undefined;
   open: Set<string>;
   toggle: (path: string) => void;
   draft: Draft;

@@ -55,7 +55,7 @@ internal static partial class DocPictureEndpoints
         }
 
         // Editing a doc's text is Commenter and above, as in the docs hub.
-        var check = await access.CheckDocAsync(docId, Permission.Comment, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -129,7 +129,7 @@ internal static partial class DocPictureEndpoints
         }
 
         // Readable in history and in the trash too, as the doc's text is.
-        var check = await access.CheckDocAsync(docId, Permission.View, ct, includeDeleted: true);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.View, ct, includeDeleted: true);
         if (!check.IsAllowed)
         {
             return check.Denied!;

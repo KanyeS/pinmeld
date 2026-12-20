@@ -105,11 +105,11 @@ export function DocIcon({
   className,
   kind,
 }: {
-  icon?: string | null;
-  color?: string | null;
+  icon?: string | null | undefined;
+  color?: string | null | undefined;
   className?: string;
   /** Boards, kanbans, hosted sites and site maps get their own default icons. */
-  kind?: string | null;
+  kind?: string | null | undefined;
 }) {
   const library = useIcons();
   const look = useDocLook();

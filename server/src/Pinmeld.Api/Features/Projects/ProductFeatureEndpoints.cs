@@ -66,14 +66,14 @@ internal static class ProductFeatureEndpoints
 
     internal static async Task<IResult> ListAsync(Guid projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.View, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
         }
 
         // Managers see every feature, to manage them; others only those they can see.
-        var hidden = check.Role.Grants(Permission.ManageAccess) ? [] : await access.GetHiddenFeaturesAsync(check.OrganizationId, ct);
+        var hidden = check.Role.Grants(Permission.ManageAccess) ? [] : await access.GetHiddenFeaturesAsync(check.OrganizationId.AsOrganization(), ct);
         var features = (await db.ProductFeatures.AsNoTracking().Where(f => f.ProjectId == projectId).ToListAsync(ct)).Where(f => !hidden.Contains(f.Id)).ToList();
         var ids = features.Select(f => f.Id).ToList();
         var audiences = (await db.Audiences.AsNoTracking().Where(a => a.ResourceType == AccessResourceType.Feature && ids.Contains(a.ResourceId)).ToListAsync(ct))
@@ -90,7 +90,7 @@ internal static class ProductFeatureEndpoints
     private static async Task<IResult> CreateAsync(
         Guid projectId, CreateFeatureRequest request, AccessService access, PinmeldDbContext db, AuditLog audit, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -127,7 +127,7 @@ internal static class ProductFeatureEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckProjectAsync(feature.ProjectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(feature.ProjectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -165,7 +165,7 @@ internal static class ProductFeatureEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckProjectAsync(feature.ProjectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(feature.ProjectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -189,7 +189,7 @@ internal static class ProductFeatureEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckProjectAsync(feature.ProjectId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(feature.ProjectId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -214,7 +214,7 @@ internal static class ProductFeatureEndpoints
     /// <summary>For the extension: which product and feature a page belongs to, so it can pick them for a new comment.</summary>
     private static async Task<IResult> MatchAsync(Guid orgId, string? url, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -225,9 +225,9 @@ internal static class ProductFeatureEndpoints
             return TypedResults.NoContent();
         }
 
-        var roles = await access.GetProjectRolesAsync(orgId, ct);
+        var roles = await access.GetProjectRolesAsync(orgId.AsOrganization(), ct);
         var commentable = roles.Where(r => r.Value.Grants(Permission.Comment)).Select(r => r.Key).ToList();
-        var hidden = await access.GetHiddenFeaturesAsync(orgId, ct);
+        var hidden = await access.GetHiddenFeaturesAsync(orgId.AsOrganization(), ct);
         var features = (await db.ProductFeatures.AsNoTracking().Where(f => commentable.Contains(f.ProjectId)).ToListAsync(ct)).Where(f => !hidden.Contains(f.Id)).ToList();
         var projects = await db.Projects.AsNoTracking().Where(p => commentable.Contains(p.Id) && !p.IsArchived).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         var best = FeaturePatterns.Best(features.Where(f => projects.ContainsKey(f.ProjectId)), key);
@@ -243,7 +243,7 @@ internal static class ProductFeatureEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckCommentAsync(annotation.ProjectId, annotation.FeatureId, Permission.Comment, ct);
+        var check = await access.CheckCommentAsync(annotation.ProjectId.AsProduct(), annotation.FeatureId.AsFeature(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -251,7 +251,7 @@ internal static class ProductFeatureEndpoints
 
         if (request.FeatureId is { } featureId
             && (!await db.ProductFeatures.AnyAsync(f => f.Id == featureId && f.ProjectId == annotation.ProjectId, ct)
-                || (await access.GetHiddenFeaturesAsync(annotation.OrganizationId, ct)).Contains(featureId)))
+                || (await access.GetHiddenFeaturesAsync(annotation.OrganizationId.AsOrganization(), ct)).Contains(featureId)))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["featureId"] = ["That feature isn't in this comment's product."] });
         }

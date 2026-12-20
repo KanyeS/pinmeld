@@ -24,7 +24,15 @@ export function personColor(id: string): string {
   return `hsl(${Math.abs(hash) % 360} 55% 45%)`;
 }
 
-export function Avatar({ person, id, size = 22 }: { person?: KanbanPerson; id: string; size?: number }) {
+export function Avatar({
+  person,
+  id,
+  size = 22,
+}: {
+  person?: KanbanPerson | undefined;
+  id: string;
+  size?: number | undefined;
+}) {
   const name = person?.displayName ?? "Someone";
   return (
     <span

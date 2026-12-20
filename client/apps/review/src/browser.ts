@@ -4,9 +4,10 @@ import { chmod, copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile 
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, extname, isAbsolute, join } from "node:path";
+import { parseJson } from "@pinmeld/json";
 import { type Browser, type BrowserContext, chromium, type Disposable, type Page } from "playwright-core";
 import { type Caption, captionHtml, webVtt } from "./captions";
-import { knownOrigins, type OriginState, type StorageState, snapshot } from "./logins";
+import { isStorageState, knownOrigins, type OriginState, type StorageState, snapshot } from "./logins";
 import { CLICKS_FLAG } from "./page/clicks";
 import type { Step } from "./review";
 import { type SignInStatus, SignInWindow } from "./signin";
@@ -76,7 +77,7 @@ export interface BrowserOptions {
 export interface SignInRequest {
   url: string;
   /** A page that needs a login, to tell when the person is signed in. */
-  checkUrl?: string;
+  checkUrl?: string | undefined;
   /** Cancelling stops the wait; the window stays open for the person, and keeps saving their sign-in. */
   signal?: AbortSignal;
   /** Told what it's waiting for, every few seconds. */
@@ -318,7 +319,7 @@ export class ReviewBrowser {
    * Draws a caption into the recording (a bar along the bottom, until the next caption or page, or for `seconds`), or a
    * chapter title (centred, for `seconds`, 2 by default). Both are kept with their times, for a captions file.
    */
-  async caption(text: string, options: { chapter?: boolean; seconds?: number } = {}): Promise<number> {
+  async caption(text: string, options: { chapter?: boolean; seconds?: number | undefined } = {}): Promise<number> {
     const recorder = this.#recording;
     if (!recorder || this.#stopping)
       throw new Error("Not recording: captions go in a recording (start_recording first).");
@@ -508,11 +509,8 @@ export class ReviewBrowser {
 
   async #savedLogins(): Promise<StorageState | null> {
     if (!this.#options.siteLogins) return null;
-    try {
-      return JSON.parse(await readFile(this.#options.siteLogins, "utf8")) as StorageState;
-    } catch {
-      return null;
-    }
+    const saved = parseJson(await readFile(this.#options.siteLogins, "utf8").catch(() => null));
+    return isStorageState(saved) ? saved : null;
   }
 
   /**

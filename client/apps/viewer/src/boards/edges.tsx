@@ -11,10 +11,10 @@ import { DEFAULT_STYLE } from "./shapes/shapeModel";
 /** An arrow someone drew (stored on the board), or one drawn for a [[link]] or a linked comment (not stored). */
 export type ArrowEdge = Edge<
   {
-    label?: string;
-    color?: string;
-    animation?: ArrowAnimation;
-    sketch?: ArrowSketch;
+    label?: string | undefined;
+    color?: string | undefined;
+    animation?: ArrowAnimation | undefined;
+    sketch?: ArrowSketch | undefined;
     route?: RoutePoint[];
     labelAt?: Pt;
   },
@@ -38,9 +38,9 @@ function SketchedArrow({
 }: {
   id: string;
   route: RoutePoint[];
-  color?: string;
+  color?: string | undefined;
   sketch: ArrowSketch;
-  selected?: boolean;
+  selected?: boolean | undefined;
 }) {
   const drawn = useMemo(
     () =>
@@ -170,7 +170,7 @@ export function ArrowEdgeView({ id, data, selected, markerEnd }: EdgeProps<Arrow
       <BaseEdge
         id={id}
         path={path}
-        markerEnd={sketch ? undefined : markerEnd}
+        {...(sketch || !markerEnd ? {} : { markerEnd })}
         interactionWidth={16}
         className={data?.animation ? `board-arrow-${data.animation}` : undefined}
         style={
@@ -243,7 +243,7 @@ export function LinkEdgeView({ id, data, markerEnd }: EdgeProps<LinkEdge>) {
     <BaseEdge
       id={id}
       path={path}
-      markerEnd={markerEnd}
+      {...(markerEnd ? { markerEnd } : {})}
       style={{ stroke: "var(--board-link)", strokeWidth: 1.5, strokeDasharray: "6 5" }}
     />
   );

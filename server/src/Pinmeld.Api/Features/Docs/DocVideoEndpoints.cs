@@ -75,7 +75,7 @@ internal static partial class DocVideoEndpoints
 
         var type = Types.SingleOrDefault(t => t.Value == extension).Key
             ?? throw new ModelContextProtocol.McpException("Docs take webm and mp4 videos. Convert others first, for example with ffmpeg.");
-        var check = await access.CheckDocAsync(docId, Permission.Comment, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             throw new ModelContextProtocol.McpException((check.Denied as IStatusCodeHttpResult)?.StatusCode == StatusCodes.Status404NotFound
@@ -99,7 +99,7 @@ internal static partial class DocVideoEndpoints
         TimeProvider clock, CancellationToken ct)
     {
         // Editing a doc's text is Commenter and above, as in the docs hub.
-        var check = await access.CheckDocAsync(docId, Permission.Comment, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.Comment, ct);
         return check.IsAllowed ? await ReceiveAsync(docId, currentUser.Id!.Value, request, db, store, meter, clock, ct) : check.Denied!;
     }
 
@@ -200,7 +200,7 @@ internal static partial class DocVideoEndpoints
         Guid docId, string videoId, HttpContext http, AccessService access, PinmeldDbContext db, IMediaStore store, CancellationToken ct)
     {
         // Readable in history and in the trash too, as the doc's text is.
-        var check = await access.CheckDocAsync(docId, Permission.View, ct, includeDeleted: true);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.View, ct, includeDeleted: true);
         return check.IsAllowed ? await SendAsync(http, db, store, docId, videoId, ct) : check.Denied!;
     }
 

@@ -58,7 +58,7 @@ internal static class AccessRequestEndpoints
             return TypedResults.NotFound();
         }
 
-        var caller = await access.GetCallerAsync(project.OrganizationId, ct);
+        var caller = await access.GetCallerAsync(project.OrganizationId.AsOrganization(), ct);
         if (caller.OrganizationRole is null || await Vaults.IsVaultAsync(db, project.OrganizationId, ct))
         {
             return TypedResults.NotFound();
@@ -116,7 +116,7 @@ internal static class AccessRequestEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckProjectAsync(resourceId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(resourceId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -248,7 +248,7 @@ internal static class AccessRequestEndpoints
             return (null, null, TypedResults.NotFound());
         }
 
-        var check = await access.CheckProjectAsync(request.ResourceId, Permission.ManageAccess, ct);
+        var check = await access.CheckProjectAsync(request.ResourceId.AsProduct(), Permission.ManageAccess, ct);
         if (!check.IsAllowed)
         {
             return (null, null, check.Denied);

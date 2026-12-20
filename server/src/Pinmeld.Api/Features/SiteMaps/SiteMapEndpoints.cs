@@ -173,7 +173,7 @@ internal static class SiteMapEndpoints
         }
 
         // Demo visitors look round maps but don't run them (or audit their pages).
-        var canRun = (await access.CheckDocAsync(docId, Permission.Comment, ct)).IsAllowed
+        var canRun = (await access.CheckDocAsync(docId.AsDoc(), Permission.Comment, ct)).IsAllowed
             && !(demo.Enabled && await Demo.DemoCaller.LimitedUserAsync(http, db, ct) is not null);
         var runs = await db.SiteMapRuns.AsNoTracking().Where(r => r.DocId == docId).OrderByDescending(r => r.StartedAt).ToListAsync(ct);
         var responses = await RunResponsesAsync(runs, db, clock, ct);
@@ -209,7 +209,7 @@ internal static class SiteMapEndpoints
         var features = doc.ProjectId is { } projectId
             ? await db.ProductFeatures.AsNoTracking().Where(f => f.ProjectId == projectId).ToListAsync(ct)
             : [];
-        var hidden = features.Count == 0 ? [] : await access.GetHiddenFeaturesAsync(doc.OrganizationId, ct);
+        var hidden = features.Count == 0 ? [] : await access.GetHiddenFeaturesAsync(doc.OrganizationId.AsOrganization(), ct);
         features = [.. features.Where(f => !hidden.Contains(f.Id))];
 
         var findings = SiteMapFindings.Compute(run.StartUrl,
@@ -572,7 +572,7 @@ internal static class SiteMapEndpoints
             return (null, TypedResults.NotFound());
         }
 
-        var check = await access.CheckDocAsync(docId, permission, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), permission, ct);
         return check.IsAllowed ? (map, null) : (null, check.Denied!);
     }
 

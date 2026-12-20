@@ -91,7 +91,7 @@ export function Frame({
   minWidth?: number;
   minHeight?: number;
   className?: string;
-  style?: React.CSSProperties;
+  style?: React.CSSProperties | undefined;
   children: ReactNode;
 }) {
   const { doc, canEdit, selectedBy } = useBoard();
@@ -247,7 +247,7 @@ function DocCardBody({
   preview: string;
   canEdit: boolean;
   onToggle: () => void;
-  onPin?: (task: Task) => void;
+  onPin?: ((task: Task) => void) | undefined;
 }) {
   const { orgId, tree } = useBoard();
   return (

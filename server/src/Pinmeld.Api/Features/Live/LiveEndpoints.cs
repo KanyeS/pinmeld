@@ -174,7 +174,7 @@ internal static class LiveEndpoints
         Guid projectId, CreateLiveAnnotationRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, Docs.DocIndexer indexer,
         Notifications.NotificationService notifications, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.Comment, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -191,7 +191,7 @@ internal static class LiveEndpoints
             return InvalidUrl();
         }
 
-        var hidden = await access.GetHiddenFeaturesAsync(project.OrganizationId, ct);
+        var hidden = await access.GetHiddenFeaturesAsync(project.OrganizationId.AsOrganization(), ct);
         if (request.FeatureId is { } featureId && hidden.Contains(featureId))
         {
             return TypedResults.NotFound();
@@ -204,7 +204,7 @@ internal static class LiveEndpoints
 
     internal static async Task<IResult> PagesAsync(Guid projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.View, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -212,7 +212,7 @@ internal static class LiveEndpoints
 
         var info = await db.Projects.Where(p => p.Id == projectId).Select(p => new { p.Name, p.OrganizationId }).SingleAsync(ct);
         return TypedResults.Ok(await SummariesAsync(
-            db, new() { [projectId] = (info.Name, "", info.OrganizationId) }, await access.GetHiddenFeaturesAsync(info.OrganizationId, ct), ct));
+            db, new() { [projectId] = (info.Name, "", info.OrganizationId) }, await access.GetHiddenFeaturesAsync(info.OrganizationId.AsOrganization(), ct), ct));
     }
 
     internal static async Task<IResult> AllPagesAsync(CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)

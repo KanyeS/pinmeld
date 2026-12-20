@@ -1,0 +1,25 @@
+{
+  "stryker-config": {
+    "project": "Pinmeld.Api.csproj",
+    "mutate": [
+      "Access/AccessService.cs",
+      "Access/DocAccess.cs"
+    ],
+    "ignore-methods": [
+      "ArgumentNullException.ThrowIfNull"
+    ],
+    "configuration": "Release",
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "thresholds": {
+      "high": 95,
+      "low": 90,
+      "break": 0
+    },
+    "additional-timeout": 180000,
+    "concurrency": 6
+  }
+}

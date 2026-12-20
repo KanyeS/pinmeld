@@ -17,7 +17,7 @@ export function StateIcon({
   className,
 }: {
   state: string;
-  pullRequest?: boolean;
+  pullRequest?: boolean | undefined;
   className?: string;
 }) {
   if (!pullRequest) {

@@ -38,7 +38,7 @@ export interface ChartComments {
   pins: ChartPin[];
   onOpen: (pin: ChartPin, at: { x: number; y: number }) => void;
   /** Clicking a point starts a comment on it; absent when the person can't comment. */
-  onPick?: (point: { time: number; series: string | null }, at: { x: number; y: number }) => void;
+  onPick?: ((point: { time: number; series: string | null }, at: { x: number; y: number }) => void) | undefined;
 }
 
 /**
@@ -52,7 +52,7 @@ export function MetricChart({
 }: {
   result: QueryResult;
   view: MetricView;
-  comments?: ChartComments;
+  comments?: ChartComments | undefined;
 }) {
   const plot = useMemo(() => toPlot(result, view.unit), [result, view.unit]);
   const [asTable, setAsTable] = useState(false);
@@ -148,7 +148,7 @@ function XYChart({
   plot: Plot;
   kind: "line" | "area" | "bar";
   markers: NonNullable<QueryResult["markers"]>;
-  comments?: ChartComments;
+  comments?: ChartComments | undefined;
 }) {
   const { ref, width, height } = useSize();
   const [hover, setHover] = useState<number | null>(null);
@@ -506,7 +506,7 @@ function Stat({ series }: { series: Series }) {
 }
 
 /** Every value, as a table: the chart's accessible twin. */
-export function ResultTable({ result, unit }: { result: QueryResult; unit?: string }) {
+export function ResultTable({ result, unit }: { result: QueryResult; unit?: string | undefined }) {
   const rows = result.rows.slice(-500).reverse();
   return (
     <div className="nowheel min-h-0 flex-1 overflow-auto rounded border text-xs">

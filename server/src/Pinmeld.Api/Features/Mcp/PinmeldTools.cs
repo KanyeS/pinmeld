@@ -154,13 +154,13 @@ internal static class PinmeldTools
         [Description("Project id")] Guid projectId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct,
         [Description("Only comments on this page address (optional)")] string? url = null)
     {
-        var check = await access.CheckProjectAsync(projectId, Permission.View, ct);
+        var check = await access.CheckProjectAsync(projectId.AsProduct(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             ToolResults.Ok(check.Denied!);
         }
 
-        var query = db.Annotations.AsNoTracking().WithoutHidden(await access.GetHiddenFeaturesAsync(check.OrganizationId, ct))
+        var query = db.Annotations.AsNoTracking().WithoutHidden(await access.GetHiddenFeaturesAsync(check.OrganizationId.AsOrganization(), ct))
             .Where(a => a.ProjectId == projectId && a.DeletedAt == null && a.Status == AnnotationStatus.Open);
         if (url is not null)
         {
@@ -185,7 +185,7 @@ internal static class PinmeldTools
         }
 
         var owner = await db.Annotations.Where(a => a.Id == commentId && a.DeletedAt == null).Select(a => new { a.ProjectId, a.FeatureId }).SingleOrDefaultAsync(ct);
-        var check = owner is null ? AccessResult.NotFound() : await access.CheckCommentAsync(owner.ProjectId, owner.FeatureId, Permission.View, ct);
+        var check = owner is null ? AccessResult.NotFound() : await access.CheckCommentAsync(owner.ProjectId.AsProduct(), owner.FeatureId.AsFeature(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             ToolResults.Ok(check.Denied!);
@@ -460,7 +460,7 @@ internal static class PinmeldTools
         "to it). Doc cards name their doc; notes have their text. docLinks are arrows the board draws because one doc links another.")]
     public static async Task<string> ReadBoard([Description("Board id")] Guid boardId, AccessService access, BoardEditor boards, CancellationToken ct)
     {
-        var check = await access.CheckDocAsync(boardId, Permission.View, ct);
+        var check = await access.CheckDocAsync(boardId.AsDoc(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             ToolResults.Ok(check.Denied!);
@@ -504,7 +504,7 @@ internal static class PinmeldTools
         [Description("New title (omit to keep)")] string? title = null, [Description("New folder path (omit to keep; empty for the top level)")] string? folder = null,
         [Description("Move it to this space: a product id (from list_projects), or \"general\" (omit to keep)")] string? space = null)
     {
-        if (!(await access.CheckDocAsync(docId, Domain.Authorization.Permission.View, ct)).IsAllowed)
+        if (!(await access.CheckDocAsync(docId.AsDoc(), Domain.Authorization.Permission.View, ct)).IsAllowed)
         {
             throw new McpException("Not found, or you don't have access to it.");
         }
@@ -658,7 +658,7 @@ internal static class PinmeldTools
     /// <summary>Editing a doc's text needs Commenter or above in its organisation, or in one it's shared with for editing, as in the app.</summary>
     private static async Task RequireEditAsync(Guid docId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckDocAsync(docId, Permission.Comment, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             ToolResults.Ok(check.Denied!);

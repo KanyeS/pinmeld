@@ -15,7 +15,7 @@ export interface FolderNode {
 /** What's being typed in the sidebar: a new doc or folder (in `parent`), or a folder's new name. */
 export type Draft =
   /** With `template`: a new doc copied from it (its kind is the template's). */
-  | { kind: "doc" | "board" | "kanban" | "site" | "folder"; parent: string; template?: DocSummary }
+  | { kind: "doc" | "board" | "kanban" | "site" | "folder"; parent: string; template?: DocSummary | undefined }
   | { kind: "rename"; path: string }
   | null;
 

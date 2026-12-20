@@ -143,7 +143,7 @@ internal static class NotificationEndpoints
 
     private static async Task<IResult> LookupAsync(Guid orgId, string? q, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -168,7 +168,7 @@ internal static class NotificationEndpoints
 
     private static async Task<IResult> ListAsync(Guid orgId, AccessService access, PinmeldDbContext db, IntegrationSecrets secrets, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -182,7 +182,7 @@ internal static class NotificationEndpoints
         Guid orgId, CreateIntegrationRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, IntegrationSecrets secrets,
         IEmailSender email, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -234,7 +234,7 @@ internal static class NotificationEndpoints
     private static async Task<IResult> UpdateAsync(
         Guid orgId, Guid id, UpdateIntegrationRequest request, AccessService access, PinmeldDbContext db, IntegrationSecrets secrets, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -288,7 +288,7 @@ internal static class NotificationEndpoints
 
     private static async Task<IResult> DeleteAsync(Guid orgId, Guid id, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -301,7 +301,7 @@ internal static class NotificationEndpoints
     private static async Task<IResult> TestAsync(
         Guid orgId, Guid id, AccessService access, CurrentUser currentUser, PinmeldDbContext db, NotificationDispatcher dispatcher, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageProjects, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageProjects, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

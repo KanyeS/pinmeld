@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline";
+import { asObject, isObject, parseJson } from "@pinmeld/json";
 
 /**
  * Just enough of the Model Context Protocol (https://modelcontextprotocol.io) for a local server with tools, over stdio:
@@ -34,9 +35,17 @@ interface Message {
   params?: Record<string, unknown>;
 }
 
+/** Anything else (null, a batch, parameters in a list) would break the server while it answers. */
+const isMessage = (value: unknown): value is Message =>
+  isObject(value) &&
+  (value.params === undefined || isObject(value.params)) &&
+  (value.method === undefined || typeof value.method === "string") &&
+  (value.id === undefined || value.id === null || typeof value.id === "string" || typeof value.id === "number");
+
 /** Protocol versions this server speaks, newest first. */
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
+const INVALID_REQUEST = -32600;
 const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
 const PARSE_ERROR = -32700;
@@ -94,8 +103,8 @@ export class McpServer {
       case "tools/call": {
         const tool = this.#tools.get(String(message.params?.name ?? ""));
         if (!tool) return fail(INVALID_PARAMS, `Unknown tool: ${String(message.params?.name)}`);
-        const args = (message.params?.arguments ?? {}) as Record<string, unknown>;
-        const token = (message.params?._meta as { progressToken?: unknown } | undefined)?.progressToken;
+        const args = asObject(message.params?.arguments);
+        const token = asObject(message.params?._meta).progressToken;
         let step = 0;
         const progress = (text: string) => {
           if (typeof token !== "string" && typeof token !== "number") return;
@@ -132,11 +141,13 @@ export class McpServer {
     const pending = new Set<Promise<void>>();
     lines.on("line", (line) => {
       if (!line.trim()) return;
-      let message: Message;
-      try {
-        message = JSON.parse(line) as Message;
-      } catch {
+      const message = parseJson(line);
+      if (message === undefined) {
         write({ jsonrpc: "2.0", id: null, error: { code: PARSE_ERROR, message: "Not JSON." } });
+        return;
+      }
+      if (!isMessage(message)) {
+        write({ jsonrpc: "2.0", id: null, error: { code: INVALID_REQUEST, message: "Not a JSON-RPC message." } });
         return;
       }
       // Tools can take a while (a page loading, sign-in): keep answering other messages meanwhile.

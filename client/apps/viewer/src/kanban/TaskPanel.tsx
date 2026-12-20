@@ -456,7 +456,7 @@ function EstimateInput({
   disabled,
   onSave,
 }: {
-  value?: number;
+  value?: number | undefined;
   disabled: boolean;
   onSave: (v: number | undefined) => void;
 }) {

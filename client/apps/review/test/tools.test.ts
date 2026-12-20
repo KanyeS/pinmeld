@@ -6,8 +6,15 @@ import { reviewTools } from "../src/tools";
 
 const api = {
   json: vi.fn(async () => [
-    { id: "p1", name: "Web app", organizationName: "Acme", myRole: "Commenter", canComment: true },
-    { id: "p2", name: "Docs", organizationName: "Acme", myRole: "Viewer", canComment: false },
+    {
+      id: "p1",
+      name: "Web app",
+      organizationId: "o1",
+      organizationName: "Acme",
+      myRole: "Commenter",
+      canComment: true,
+    },
+    { id: "p2", name: "Docs", organizationId: "o1", organizationName: "Acme", myRole: "Viewer", canComment: false },
   ]),
 } as unknown as Api;
 const browser = {

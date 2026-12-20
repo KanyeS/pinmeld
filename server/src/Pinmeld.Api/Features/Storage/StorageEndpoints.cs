@@ -105,7 +105,7 @@ internal static class StorageEndpoints
             {
                 var orgId = Guid.TryParse(context.HttpContext.Request.RouteValues["orgId"]?.ToString(), out var id) ? id : Guid.Empty;
                 var access = context.HttpContext.RequestServices.GetRequiredService<AccessService>();
-                var check = await access.CheckOrganizationAsync(orgId, Permission.ManageStorage, context.HttpContext.RequestAborted);
+                var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageStorage, context.HttpContext.RequestAborted);
                 return check.IsAllowed ? await next(context) : check.Denied;
             });
 

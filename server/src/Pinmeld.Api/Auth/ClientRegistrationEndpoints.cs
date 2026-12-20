@@ -49,7 +49,7 @@ internal static class ClientRegistrationEndpoints
 
     public static IEndpointRouteBuilder MapClientRegistrationEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/connect/register", RegisterAsync).ExcludeFromDescription().RequireRateLimiting(AuthenticationSetup.AuthRateLimitPolicy);
+        app.MapPost("/connect/register", RegisterAsync).AllowAnonymous().ExcludeFromDescription().RequireRateLimiting(AuthenticationSetup.AuthRateLimitPolicy);
         return app;
     }
 

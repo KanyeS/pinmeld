@@ -85,7 +85,7 @@ try
     Pinmeld.Api.Demo.DemoSetup.UsePinmeldDemo(app);
 
     app.MapPinmeldHealthChecks();
-    app.MapOpenApi("/openapi/{documentName}.json");
+    app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
     app.MapSystemEndpoints();
     app.MapPinmeldAuthEndpoints();
     app.MapMeEndpoints();

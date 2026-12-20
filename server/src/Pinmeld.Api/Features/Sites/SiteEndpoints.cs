@@ -71,7 +71,7 @@ internal static partial class SiteEndpoints
         MapTokenUpload(app);
 
         // The site itself: outside /api, and served to the browser as pages, not as API answers.
-        app.MapMethods("/sites/{slug}/{**path}", ["GET", "HEAD"], ServeAsync).ExcludeFromDescription();
+        app.MapMethods("/sites/{slug}/{**path}", ["GET", "HEAD"], ServeAsync).AllowAnonymous().ExcludeFromDescription();
         return app;
     }
 
@@ -91,7 +91,7 @@ internal static partial class SiteEndpoints
             return denied;
         }
 
-        var check = await access.CheckDocAsync(docId, Permission.Comment, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.Comment, ct);
         return TypedResults.Ok(await ResponseAsync(docId, check.IsAllowed, db, ct));
     }
 
@@ -409,7 +409,7 @@ internal static partial class SiteEndpoints
         // map crawler with its pass for this site. The rest of the files go by the site's unguessable address alone: the
         // sandboxed page's own requests carry no cookies.
         if (!http.RequestServices.GetRequiredService<SiteMaps.SiteCrawlPass>().Allows(http.Request, site.DocId)
-            && !(await access.CheckDocAsync(site.DocId, Permission.View, ct)).IsAllowed)
+            && !(await access.CheckDocAsync(site.DocId.AsDoc(), Permission.View, ct)).IsAllowed)
         {
             return TypedResults.NotFound();
         }
@@ -454,7 +454,7 @@ internal static partial class SiteEndpoints
             return (null, TypedResults.NotFound());
         }
 
-        var check = await access.CheckDocAsync(docId, permission, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), permission, ct);
         return check.IsAllowed ? (site, null) : (null, check.Denied!);
     }
 

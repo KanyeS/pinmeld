@@ -216,7 +216,7 @@ function ShapeText({
 }
 
 /** When editing ends, free text left empty goes away (as it does on paper: nothing was written). */
-function EmptyRemover({ id, text, kind, doc }: { id: string; text?: Y.Text; kind: string; doc: Y.Doc }) {
+function EmptyRemover({ id, text, kind, doc }: { id: string; text?: Y.Text | undefined; kind: string; doc: Y.Doc }) {
   useEffect(
     () => () => {
       if (kind === "text" && text && text.toString().trim() === "") removeCards(doc, [id]);

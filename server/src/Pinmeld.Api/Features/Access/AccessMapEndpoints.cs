@@ -73,13 +73,13 @@ internal static class AccessMapEndpoints
         }
 
         // The caller: an Admin sees everything; a Manager of any product sees the products they can see.
-        var caller = await access.GetCallerAsync(orgId, ct);
+        var caller = await access.GetCallerAsync(orgId.AsOrganization(), ct);
         if (caller.OrganizationRole is null)
         {
             return TypedResults.NotFound();
         }
 
-        var callerRoles = await access.GetProjectRolesAsync(orgId, ct);
+        var callerRoles = await access.GetProjectRolesAsync(orgId.AsOrganization(), ct);
         var callerIsAdmin = caller.OrganizationRole >= Role.Admin;
         if (!callerIsAdmin && !callerRoles.Values.Any(r => r >= Role.Manager))
         {

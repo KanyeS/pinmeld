@@ -10,6 +10,7 @@
     "install-browser": "playwright-core install chromium"
   },
   "dependencies": {
+    "@pinmeld/json": "workspace:*",
     "@pinmeld/overlay": "workspace:*",
     "playwright-core": "1.66.0"
   }

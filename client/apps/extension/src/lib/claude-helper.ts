@@ -49,15 +49,17 @@ export const MAX_IMPROVE_TEXT = 10_000;
  * (live/improve-context.ts) and capped here before it leaves for the helper.
  */
 export interface PageForImprove {
-  title?: string;
-  description?: string;
+  title?: string | undefined;
+  description?: string | undefined;
   /** The page's headings (h1 to h3), in order. */
-  outline?: string[];
+  outline?: string[] | undefined;
   /** The text of the part of the page the commented element is in. */
-  section?: string;
-  element?: { tag: string; selector: string; label?: string; text: string; html?: string };
+  section?: string | undefined;
+  element?:
+    | { tag: string; selector: string; label?: string | undefined; text: string; html?: string | undefined }
+    | undefined;
   /** Text the commenter highlighted. */
-  quote?: string;
+  quote?: string | undefined;
 }
 
 /** What a rewrite used, as the helper reports it (older helpers don't). */
@@ -79,7 +81,7 @@ export interface Improved {
 export interface ImproveRequest {
   text: string;
   url?: string;
-  page?: PageForImprove;
+  page?: PageForImprove | undefined;
 }
 
 const cut = (value: unknown, max: number): string | undefined =>

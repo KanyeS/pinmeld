@@ -220,13 +220,13 @@ internal static class DocEndpoints
 
     internal static async Task<IResult> TreeAsync(Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
         }
 
-        var scope = await access.GetDocScopeAsync(orgId, ct);
+        var scope = await access.GetDocScopeAsync(orgId.AsOrganization(), ct);
         var docs = await scope.Filter(db.Docs.AsNoTracking()).Where(d => d.DeletedAt == null)
             .Select(d => new { d.Id, d.ProjectId, d.FeatureId, d.Folder, d.Title, d.UpdatedAt, d.Icon, d.Color, d.Kind, d.IsLocked, d.IsTemplate }).ToListAsync(ct);
         var ids = docs.Select(d => d.Id).ToHashSet();
@@ -285,7 +285,7 @@ internal static class DocEndpoints
         Guid orgId, CreateDocRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, TimeProvider clock,
         FeatureSwitches features, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, request.ProjectId, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), request.ProjectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -346,7 +346,7 @@ internal static class DocEndpoints
             return badFeature;
         }
 
-        if (request.FeatureId is { } featureId && (await access.GetHiddenFeaturesAsync(orgId, ct)).Contains(featureId))
+        if (request.FeatureId is { } featureId && (await access.GetHiddenFeaturesAsync(orgId.AsOrganization(), ct)).Contains(featureId))
         {
             return TypedResults.NotFound();
         }
@@ -416,7 +416,7 @@ internal static class DocEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocAsync(doc.Id, Permission.View, ct);
+        var check = await access.CheckDocAsync(doc.Id.AsDoc(), Permission.View, ct);
         return check.IsAllowed ? TypedResults.Ok(await ResponseAsync(doc, check.Access!, currentUser, db, ct)) : check.Denied!;
     }
 
@@ -428,7 +428,7 @@ internal static class DocEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocAsync(docId, Permission.View, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -448,7 +448,7 @@ internal static class DocEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocHomeAsync(doc.Id, Permission.Comment, ct);
+        var check = await access.CheckDocHomeAsync(doc.Id.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -523,7 +523,7 @@ internal static class DocEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocHomeAsync(doc.Id, Permission.Comment, ct);
+        var check = await access.CheckDocHomeAsync(doc.Id.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -539,7 +539,7 @@ internal static class DocEndpoints
             return badFeature;
         }
 
-        if (request.FeatureId is { } featureId && (await access.GetHiddenFeaturesAsync(doc.OrganizationId, ct)).Contains(featureId))
+        if (request.FeatureId is { } featureId && (await access.GetHiddenFeaturesAsync(doc.OrganizationId.AsOrganization(), ct)).Contains(featureId))
         {
             return TypedResults.NotFound();
         }
@@ -556,7 +556,7 @@ internal static class DocEndpoints
             return TypedResults.Ok(new DocChangedResponse(await ResponseAsync(doc, check.Access!, currentUser, db, ct), []));
         }
 
-        var target = await access.CheckSpaceAsync(doc.OrganizationId, request.ProjectId, Permission.Comment, ct);
+        var target = await access.CheckSpaceAsync(doc.OrganizationId.AsOrganization(), request.ProjectId.AsProduct(), Permission.Comment, ct);
         if (!target.IsAllowed)
         {
             return target.Denied!;
@@ -592,7 +592,7 @@ internal static class DocEndpoints
         await indexer.RelinkAsync(doc.OrganizationId, [doc.PathKey, doc.TitleKey], ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        var moved = await access.CheckDocAsync(doc.Id, Permission.View, ct);
+        var moved = await access.CheckDocAsync(doc.Id.AsDoc(), Permission.View, ct);
         return TypedResults.Ok(new DocChangedResponse(await ResponseAsync(doc, moved.Access ?? check.Access!, currentUser, db, ct), []));
     }
 
@@ -609,7 +609,7 @@ internal static class DocEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocHomeAsync(doc.Id, Permission.Comment, ct);
+        var check = await access.CheckDocHomeAsync(doc.Id.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -639,7 +639,7 @@ internal static class DocEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocHomeAsync(doc.Id, Permission.View, ct);
+        var check = await access.CheckDocHomeAsync(doc.Id.AsDoc(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -690,7 +690,7 @@ internal static class DocEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocHomeAsync(doc.Id, Permission.Comment, ct);
+        var check = await access.CheckDocHomeAsync(doc.Id.AsDoc(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -725,13 +725,13 @@ internal static class DocEndpoints
 
     internal static async Task<IResult> DeletedAsync(Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
         }
 
-        var scope = await access.GetDocScopeAsync(orgId, ct);
+        var scope = await access.GetDocScopeAsync(orgId.AsOrganization(), ct);
         var rows = await scope.Filter(db.Docs.AsNoTracking()).Where(d => d.DeletedAt != null)
             .OrderByDescending(d => d.DeletedAt).Take(DeletedListLimit)
             .Select(d => new { d.Id, d.ProjectId, d.Folder, d.Title, DeletedAt = d.DeletedAt!.Value, d.UpdatedByUserId, d.Icon, d.Color }).ToListAsync(ct);
@@ -749,7 +749,7 @@ internal static class DocEndpoints
         }
 
         // A locked doc comes back only for those who can edit it locked.
-        var check = await access.CheckSpaceAsync(doc.OrganizationId, doc.ProjectId, doc.IsLocked ? Permission.ManageAccess : Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(doc.OrganizationId.AsOrganization(), doc.ProjectId.AsProduct(), doc.IsLocked ? Permission.ManageAccess : Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -817,7 +817,7 @@ internal static class DocEndpoints
 
     private static async Task<IResult> CreateFolderAsync(Guid orgId, FolderRequest request, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, request.ProjectId, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), request.ProjectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -847,13 +847,13 @@ internal static class DocEndpoints
         var space = request.ProjectId;
         var target = request.AcrossSpaces ? request.ToProjectId : space;
         var across = target != space;
-        var check = await access.CheckSpaceAsync(orgId, space, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), space.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
         }
 
-        if (across && await access.CheckSpaceAsync(orgId, target, Permission.Comment, ct) is { IsAllowed: false } targetCheck)
+        if (across && await access.CheckSpaceAsync(orgId.AsOrganization(), target.AsProduct(), Permission.Comment, ct) is { IsAllowed: false } targetCheck)
         {
             return targetCheck.Denied!;
         }
@@ -977,7 +977,7 @@ internal static class DocEndpoints
 
     private static async Task<IResult> DeleteFolderAsync(Guid orgId, string path, Guid? projectId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckSpaceAsync(orgId, projectId, Permission.Comment, ct);
+        var check = await access.CheckSpaceAsync(orgId.AsOrganization(), projectId.AsProduct(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -1004,7 +1004,7 @@ internal static class DocEndpoints
 
     internal static async Task<IResult> SearchAsync(Guid orgId, string? q, AccessService access, PinmeldDbContext db, DocIndexer indexer, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -1013,7 +1013,7 @@ internal static class DocEndpoints
         // More hits than shown: the ones in spaces the caller can't see are dropped after the match.
         var hits = await indexer.SearchAsync(orgId, q ?? "", 120, ct);
         var ids = hits.Select(h => h.DocId).ToList();
-        var scope = await access.GetDocScopeAsync(orgId, ct);
+        var scope = await access.GetDocScopeAsync(orgId.AsOrganization(), ct);
         var docs = await scope.Filter(db.Docs.AsNoTracking()).Where(d => ids.Contains(d.Id) && d.DeletedAt == null).ToDictionaryAsync(d => d.Id, ct);
         var results = hits.Where(h => docs.ContainsKey(h.DocId)).Take(30)
             .Select(h => new DocSearchResultResponse(h.DocId, docs[h.DocId].Folder, docs[h.DocId].Title, h.Snippet, docs[h.DocId].ProjectId)).ToList();
@@ -1039,14 +1039,14 @@ internal static class DocEndpoints
 
     private static async Task<IResult> LookupAsync(Guid orgId, string? q, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
         }
 
         var term = (q ?? "").Trim().ToLowerInvariant();
-        var scope = await access.GetDocScopeAsync(orgId, ct);
+        var scope = await access.GetDocScopeAsync(orgId.AsOrganization(), ct);
         var docs = await scope.Filter(db.Docs.AsNoTracking())
             .Where(d => d.DeletedAt == null && (term.Length == 0 || d.TitleKey.Contains(term)))
             .Select(d => new { d.Id, d.ProjectId, d.Folder, d.Title, d.TitleKey, d.UpdatedAt, d.Icon, d.Color, d.Kind })
@@ -1077,13 +1077,13 @@ internal static class DocEndpoints
 
     internal static async Task<IResult> TagsAsync(Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
         }
 
-        var scope = await access.GetDocScopeAsync(orgId, ct);
+        var scope = await access.GetDocScopeAsync(orgId.AsOrganization(), ct);
         var ids = await scope.Filter(db.Docs.AsNoTracking()).Where(d => d.DeletedAt == null).Select(d => d.Id).ToListAsync(ct);
         return TypedResults.Ok(await TagCountsAsync(db, orgId, ids.ToHashSet(), ct));
     }
@@ -1108,7 +1108,7 @@ internal static class DocEndpoints
     /// </summary>
     internal static async Task<IResult> SetTagStyleAsync(Guid orgId, string tag, DocAppearanceRequest request, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.Comment, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.Comment, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -1153,13 +1153,13 @@ internal static class DocEndpoints
     private static async Task<IResult> GraphAsync(
         Guid orgId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocActivity activity, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
         }
 
-        var scope = await access.GetDocScopeAsync(orgId, ct);
+        var scope = await access.GetDocScopeAsync(orgId.AsOrganization(), ct);
         var docs = await scope.Filter(db.Docs.AsNoTracking()).Where(d => d.DeletedAt == null)
             .Select(d => new { d.Id, d.Title, d.Folder, d.Icon, d.Color, d.Kind }).ToListAsync(ct);
         var docIds = docs.Select(d => d.Id).ToHashSet();
@@ -1170,7 +1170,7 @@ internal static class DocEndpoints
 
         // Comments only appear if the caller can see them.
         var visibleProjects = (await LiveEndpoints.VisibleProjectsAsync(currentUser, db, ct) ?? []).Select(v => v.Project.Id).ToHashSet();
-        var hiddenFeatures = await access.GetHiddenFeaturesAsync(orgId, ct);
+        var hiddenFeatures = await access.GetHiddenFeaturesAsync(orgId.AsOrganization(), ct);
         var commentIds = links.Select(l => l.SourceAnnotationId ?? l.TargetAnnotationId).OfType<Guid>().Distinct().ToList();
 
         // Hosted sites link to the comments left on their pages (comments are kept by page address, which has the site's slug).
@@ -1338,7 +1338,7 @@ internal static class DocEndpoints
     /// </summary>
     internal static async Task<IResult> TextAsync(Guid docId, AccessService access, PinmeldDbContext db, DocText text, CancellationToken ct)
     {
-        var check = await access.CheckDocAsync(docId, Permission.View, ct);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -1408,7 +1408,7 @@ internal static class DocEndpoints
 
     private static async Task<IResult?> ReadableDocAsync(Guid docId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckDocAsync(docId, Permission.View, ct, includeDeleted: true);
+        var check = await access.CheckDocAsync(docId.AsDoc(), Permission.View, ct, includeDeleted: true);
         return check.IsAllowed ? null : check.Denied;
     }
 

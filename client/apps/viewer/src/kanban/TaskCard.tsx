@@ -76,12 +76,12 @@ export interface TaskCardProps {
   task: Task;
   columns: Column[];
   people: Map<string, KanbanPerson>;
-  parent?: Task;
+  parent?: Task | undefined;
   subtasks: { done: number; total: number };
   blocked: boolean;
-  peers?: KanbanPeer[];
+  peers?: KanbanPeer[] | undefined;
   selected?: boolean;
-  compact?: boolean;
+  compact?: boolean | undefined;
   /** Custom fields: up to three with a value show on the card. */
   fields?: FieldDef[];
 }

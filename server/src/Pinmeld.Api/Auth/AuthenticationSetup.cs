@@ -4,6 +4,7 @@ using Pinmeld.Api.Auditing;
 using Pinmeld.Infrastructure;
 using Pinmeld.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
@@ -149,11 +150,22 @@ internal static partial class AuthenticationSetup
                 };
             });
 
-        services.AddAuthorization(o => o.AddPolicy(McpResource.Policy, policy => policy
-            .AddAuthenticationSchemes(AuthSchemes.Mcp)
-            .RequireAuthenticatedUser()
-            .RequireAssertion(context => context.Resource is HttpContext http
-                && context.User.GetAudiences().Contains(McpResource.Uri(http.Request), StringComparer.Ordinal))));
+        services.AddAuthorization(o =>
+        {
+            o.AddPolicy(McpResource.Policy, policy => policy
+                .AddAuthenticationSchemes(AuthSchemes.Mcp)
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.Resource is HttpContext http
+                    && context.User.GetAudiences().Contains(McpResource.Uri(http.Request), StringComparer.Ordinal)));
+
+            // An endpoint that doesn't say who can call it needs sign-in, so forgetting to say can't open it to everyone.
+            // Addresses that aren't an endpoint at all (a missing file) stay a plain 404. EndpointAuthorizationTests checks
+            // that each endpoint does say, and lists the ones that are open.
+            o.FallbackPolicy = new AuthorizationPolicyBuilder()
+                .RequireAssertion(context => context.User.Identity?.IsAuthenticated == true
+                    || (context.Resource is HttpContext http && http.GetEndpoint() is null))
+                .Build();
+        });
         services.AddAntiforgery(o => o.Cookie.Name = "pinmeld.consent");
 
         services.AddOpenIddict()

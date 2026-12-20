@@ -4,6 +4,7 @@
  * same paths into their pictures, so a board looks the same everywhere. Nothing here touches the DOM.
  */
 
+import { defined } from "@pinmeld/json";
 import { getStroke } from "perfect-freehand";
 import type { Options } from "roughjs/bin/core";
 import { RoughGenerator } from "roughjs/bin/generator";
@@ -15,7 +16,7 @@ export interface ShapePath {
   paint: "stroke" | "fill";
   color: string;
   width?: number;
-  dash?: string;
+  dash?: string | undefined;
 }
 
 export interface Drawn {
@@ -28,7 +29,7 @@ export interface Drawn {
 
 export interface Drawable extends ShapeStyle {
   kind: ShapeKind;
-  points?: number[];
+  points?: number[] | undefined;
   seed: number;
 }
 
@@ -43,7 +44,7 @@ function dashFor(style: ShapeStyle): string | undefined {
 
 function roughOptions(shape: Drawable, ink: string, filled: boolean): Options {
   const w = shape.strokeWidth;
-  return {
+  return defined({
     seed: shape.seed || 1,
     roughness: shape.roughness,
     bowing: shape.roughness ? 1 : 0,
@@ -57,7 +58,7 @@ function roughOptions(shape: Drawable, ink: string, filled: boolean): Options {
     disableMultiStroke: shape.strokeStyle !== "solid" || shape.roughness === 0,
     preserveVertices: shape.roughness < 2,
     fixedDecimalPlaceDigits: 1,
-  };
+  });
 }
 
 /** Paths for one Rough.js drawing: its line in the stroke colour (dashed if the style is), its fill in the fill colour. */
@@ -122,7 +123,7 @@ function arrowhead(head: Arrowhead, from: Pt, tip: Pt, shape: Drawable, ink: str
   // Big enough to see on a thick line, never longer than a third of a short arrow.
   const size = Math.min(Math.max(12, shape.strokeWidth * 5 + 8), Math.max(6, length / 3));
   const at = (a: number, s = size) => ({ x: tip.x - Math.cos(angle + a) * s, y: tip.y - Math.sin(angle + a) * s });
-  const options = { ...roughOptions(shape, ink, false), strokeLineDash: undefined };
+  const options = roughOptions(shape, ink, false);
   const solid = { ...shape, strokeStyle: "solid" as const };
   switch (head) {
     case "arrow":

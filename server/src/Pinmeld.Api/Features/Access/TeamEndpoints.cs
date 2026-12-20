@@ -40,7 +40,7 @@ internal static class TeamEndpoints
 
     private static async Task<IResult> ListAsync(Guid orgId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -56,7 +56,7 @@ internal static class TeamEndpoints
 
     private static async Task<IResult> CreateAsync(Guid orgId, TeamRequest request, AccessService access, PinmeldDbContext db, AuditLog audit, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -128,7 +128,7 @@ internal static class TeamEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckOrganizationAsync(orgId.Value, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.Value.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -199,7 +199,7 @@ internal static class TeamEndpoints
             return (null, TypedResults.NotFound());
         }
 
-        var check = await access.CheckOrganizationAsync(team.OrganizationId, Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(team.OrganizationId.AsOrganization(), Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return (null, check.Denied);

@@ -281,7 +281,7 @@ internal static class SiteMapChecks
     /// <summary>Commenters and above change checklists, except the demo's visitors, who only look round its sample map.</summary>
     private static async Task<bool> CanEditAsync(
         Guid docId, AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo, HttpContext http, CancellationToken ct) =>
-        (await access.CheckDocAsync(docId, Permission.Comment, ct)).IsAllowed
+        (await access.CheckDocAsync(docId.AsDoc(), Permission.Comment, ct)).IsAllowed
         && !(demo.Enabled && await Demo.DemoCaller.LimitedUserAsync(http, db, ct) is not null);
 
     private static async Task<IResult?> EditableAsync(

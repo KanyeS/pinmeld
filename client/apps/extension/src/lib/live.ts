@@ -189,8 +189,8 @@ export async function openLiveInTab(tabId: number, view: "comments" | "activity"
 /** The page a request came from: its real origin (never one the page claims), and its window and tab. */
 export interface Sender {
   origin: string;
-  windowId?: number;
-  tabId?: number;
+  windowId?: number | undefined;
+  tabId?: number | undefined;
 }
 
 type Handler<K extends LiveRequest["type"]> = (

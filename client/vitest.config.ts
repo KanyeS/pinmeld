@@ -24,5 +24,14 @@ export default defineConfig({
     environment: "jsdom",
     // Shadow-DOM styles are imported as strings (`./x.css?inline`); load their real text rather than an empty stub.
     css: true,
+    // `pnpm test:coverage`: to find code no test runs, files no test loads included. A figure to read, not a target.
+    coverage: {
+      provider: "v8",
+      include: ["packages/*/src/**/*.{ts,tsx}", "apps/*/src/**/*.{ts,tsx}"],
+      exclude: ["**/*.d.ts"],
+      // The tests with a time limit can miss it while being measured.
+      reportOnFailure: true,
+      reporter: ["text-summary", "json-summary", "html"],
+    },
   },
 });

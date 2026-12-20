@@ -1,3 +1,4 @@
+import { asObject, isString } from "@pinmeld/json";
 import type { BrowserContext, Cookie, Page } from "playwright-core";
 
 /**
@@ -12,6 +13,17 @@ import type { BrowserContext, Cookie, Page } from "playwright-core";
 
 export type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 export type OriginState = StorageState["origins"][number];
+
+/** Whether a saved file holds a storage state. Its cookies and origins are Playwright's own, so only the outline is checked. */
+export function isStorageState(value: unknown): value is StorageState {
+  const state = asObject(value);
+  return (
+    Array.isArray(state.cookies) &&
+    state.cookies.every((c) => isString(asObject(c).name) && isString(asObject(c).value)) &&
+    Array.isArray(state.origins) &&
+    state.origins.every((o) => isString(asObject(o).origin) && Array.isArray(asObject(o).localStorage))
+  );
+}
 
 /**
  * The site a host belongs to, near enough: its last two labels (example.com for app.staging.example.com), or three

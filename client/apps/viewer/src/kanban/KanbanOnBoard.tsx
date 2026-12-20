@@ -25,7 +25,7 @@ export function KanbanOnBoard({
   orgId: string;
   kanbanId: string;
   tree: DocTree;
-  pinTask?: (task: Task) => void;
+  pinTask?: ((task: Task) => void) | undefined;
 }) {
   const { me } = useMe();
   const treeRef = useRef(tree);
@@ -57,7 +57,7 @@ function Live({
   kanbanId: string;
   tree: DocTree;
   session: DocSession;
-  pinTask?: (task: Task) => void;
+  pinTask?: ((task: Task) => void) | undefined;
   meId: string;
 }) {
   const status = useSessionState(session);

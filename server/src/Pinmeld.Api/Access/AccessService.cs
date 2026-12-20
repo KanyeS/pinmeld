@@ -59,8 +59,9 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
     private readonly Dictionary<Guid, DocScope> _scopes = [];
     private readonly Dictionary<Guid, HashSet<Guid>> _hiddenFeatures = [];
 
-    public async Task<Role?> GetOrganizationRoleAsync(Guid organizationId, CancellationToken cancellationToken)
+    public async Task<Role?> GetOrganizationRoleAsync(OrganizationId organization, CancellationToken cancellationToken)
     {
+        var organizationId = organization.Value;
         var user = await currentUser.GetAsync(cancellationToken);
         if (user is null || user.IsDisabled)
         {
@@ -78,15 +79,16 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    /// <summary>The caller's organisation role, teams and grants in <paramref name="organizationId"/>, loaded once per request.</summary>
-    public async Task<CallerAccess> GetCallerAsync(Guid organizationId, CancellationToken cancellationToken)
+    /// <summary>The caller's organisation role, teams and grants in <paramref name="organization"/>, loaded once per request.</summary>
+    public async Task<CallerAccess> GetCallerAsync(OrganizationId organization, CancellationToken cancellationToken)
     {
+        var organizationId = organization.Value;
         if (_callers.TryGetValue(organizationId, out var cached))
         {
             return cached;
         }
 
-        var orgRole = await GetOrganizationRoleAsync(organizationId, cancellationToken);
+        var orgRole = await GetOrganizationRoleAsync(organization, cancellationToken);
         CallerAccess caller;
         if (orgRole is null || currentUser.Id is not { } userId)
         {
@@ -102,9 +104,10 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
         return caller;
     }
 
-    public async Task<AccessResult> CheckOrganizationAsync(Guid organizationId, Permission permission, CancellationToken cancellationToken)
+    public async Task<AccessResult> CheckOrganizationAsync(OrganizationId organization, Permission permission, CancellationToken cancellationToken)
     {
-        var role = await GetOrganizationRoleAsync(organizationId, cancellationToken);
+        var organizationId = organization.Value;
+        var role = await GetOrganizationRoleAsync(organization, cancellationToken);
         if (role is null)
         {
             return AccessResult.NotFound();
@@ -115,15 +118,16 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
             : AccessResult.Forbidden(role.Value, organizationId);
     }
 
-    public async Task<AccessResult> CheckProjectAsync(Guid projectId, Permission permission, CancellationToken cancellationToken)
+    public async Task<AccessResult> CheckProjectAsync(ProductId product, Permission permission, CancellationToken cancellationToken)
     {
+        var projectId = product.Value;
         var organizationId = await db.Projects.Where(p => p.Id == projectId).Select(p => (Guid?)p.OrganizationId).SingleOrDefaultAsync(cancellationToken);
         if (organizationId is null)
         {
             return AccessResult.NotFound();
         }
 
-        var caller = await GetCallerAsync(organizationId.Value, cancellationToken);
+        var caller = await GetCallerAsync(organizationId.Value.AsOrganization(), cancellationToken);
         if (caller.ProjectRole(projectId) is not { } role)
         {
             return AccessResult.NotFound();
@@ -138,9 +142,9 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
     /// The caller's access to a doc, through its organisation or an organisation it's shared with (see <see cref="DocAccess"/>),
     /// checked against <paramref name="permission"/>. Use <see cref="CheckDocHomeAsync"/> for what only its own organisation does.
     /// </summary>
-    public async Task<DocAccessResult> CheckDocAsync(Guid docId, Permission permission, CancellationToken cancellationToken, bool includeDeleted = false)
+    public async Task<DocAccessResult> CheckDocAsync(DocId id, Permission permission, CancellationToken cancellationToken, bool includeDeleted = false)
     {
-        var doc = currentUser.Id is { } userId ? await DocAccess.RoleAsync(db, userId, docId, includeDeleted, cancellationToken) : null;
+        var doc = currentUser.Id is { } userId ? await DocAccess.RoleAsync(db, userId, id.Value, includeDeleted, cancellationToken) : null;
         if (doc is null)
         {
             return new DocAccessResult(null, TypedResults.NotFound());
@@ -153,9 +157,9 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
     /// For renaming, moving, deleting, restoring and sharing a doc: needs <paramref name="permission"/> in the doc's own
     /// organisation. People who only have it through a share get 403, and say why.
     /// </summary>
-    public async Task<DocAccessResult> CheckDocHomeAsync(Guid docId, Permission permission, CancellationToken cancellationToken, bool includeDeleted = false)
+    public async Task<DocAccessResult> CheckDocHomeAsync(DocId id, Permission permission, CancellationToken cancellationToken, bool includeDeleted = false)
     {
-        var check = await CheckDocAsync(docId, Permission.View, cancellationToken, includeDeleted);
+        var check = await CheckDocAsync(id, Permission.View, cancellationToken, includeDeleted);
         if (!check.IsAllowed)
         {
             return check;
@@ -171,28 +175,30 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
     }
 
     /// <summary>The doc spaces the caller can see in an organisation (General and products), loaded once per request.</summary>
-    public async Task<DocScope> GetDocScopeAsync(Guid organizationId, CancellationToken cancellationToken)
+    public async Task<DocScope> GetDocScopeAsync(OrganizationId organization, CancellationToken cancellationToken)
     {
+        var organizationId = organization.Value;
         if (_scopes.TryGetValue(organizationId, out var cached))
         {
             return cached;
         }
 
-        var caller = await GetCallerAsync(organizationId, cancellationToken);
+        var caller = await GetCallerAsync(organization, cancellationToken);
         var scope = caller.OrganizationRole is not { } orgRole
             ? DocScope.None(organizationId)
             : DocAccess.FromGrants(
                 organizationId, orgRole,
                 await db.Projects.Where(p => p.OrganizationId == organizationId).Select(p => p.Id).ToListAsync(cancellationToken),
                 caller.Grants.Where(g => g.ResourceType == AccessResourceType.Project).ToLookup(g => g.ResourceId, g => g.Role),
-                await GetHiddenFeaturesAsync(organizationId, cancellationToken));
+                await GetHiddenFeaturesAsync(organization, cancellationToken));
         _scopes[organizationId] = scope;
         return scope;
     }
 
     /// <summary>The features in an organisation whose comments and docs the caller can't see (<see cref="FeatureAccess"/>), loaded once per request.</summary>
-    public async Task<HashSet<Guid>> GetHiddenFeaturesAsync(Guid organizationId, CancellationToken cancellationToken)
+    public async Task<HashSet<Guid>> GetHiddenFeaturesAsync(OrganizationId organization, CancellationToken cancellationToken)
     {
+        var organizationId = organization.Value;
         if (_hiddenFeatures.TryGetValue(organizationId, out var cached))
         {
             return cached;
@@ -207,17 +213,18 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
     /// The caller's access to a feature: their role in its product, checked against <paramref name="permission"/>. A
     /// feature they can't see is 404; its product's Managers manage it (restricted or not) with Manage access there.
     /// </summary>
-    public async Task<AccessResult> CheckFeatureAsync(Guid featureId, Permission permission, CancellationToken cancellationToken)
+    public async Task<AccessResult> CheckFeatureAsync(FeatureId feature, Permission permission, CancellationToken cancellationToken)
     {
+        var featureId = feature.Value;
         var projectId = await db.ProductFeatures.Where(f => f.Id == featureId).Select(f => (Guid?)f.ProjectId).SingleOrDefaultAsync(cancellationToken);
         if (projectId is null)
         {
             return AccessResult.NotFound();
         }
 
-        var check = await CheckProjectAsync(projectId.Value, permission, cancellationToken);
+        var check = await CheckProjectAsync(projectId.Value.AsProduct(), permission, cancellationToken);
         var manages = check.IsAllowed && check.Role.Grants(Permission.ManageAccess);
-        return !manages && check.OrganizationId != default && (await GetHiddenFeaturesAsync(check.OrganizationId, cancellationToken)).Contains(featureId)
+        return !manages && check.OrganizationId != default && (await GetHiddenFeaturesAsync(check.OrganizationId.AsOrganization(), cancellationToken)).Contains(featureId)
             ? AccessResult.NotFound()
             : check;
     }
@@ -226,11 +233,11 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
     /// The caller's access to a comment: their role in its product, checked against <paramref name="permission"/>; and a
     /// comment in a feature they can't see is 404, like one in a product they can't.
     /// </summary>
-    public async Task<AccessResult> CheckCommentAsync(Guid projectId, Guid? featureId, Permission permission, CancellationToken cancellationToken)
+    public async Task<AccessResult> CheckCommentAsync(ProductId product, FeatureId? feature, Permission permission, CancellationToken cancellationToken)
     {
-        var check = await CheckProjectAsync(projectId, permission, cancellationToken);
-        if (featureId is { } f && check.OrganizationId != default
-            && (await GetHiddenFeaturesAsync(check.OrganizationId, cancellationToken)).Contains(f))
+        var check = await CheckProjectAsync(product, permission, cancellationToken);
+        if (feature is { Value: var f } && check.OrganizationId != default
+            && (await GetHiddenFeaturesAsync(check.OrganizationId.AsOrganization(), cancellationToken)).Contains(f))
         {
             return AccessResult.NotFound();
         }
@@ -239,24 +246,25 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
     }
 
     /// <summary>
-    /// The caller's role in one doc space of an organisation: General (<paramref name="projectId"/> null) or a product,
+    /// The caller's role in one doc space of an organisation: General (<paramref name="product"/> null) or a product,
     /// checked against <paramref name="permission"/>. A product that isn't in the organisation, or that they can't see, is 404.
     /// </summary>
-    public async Task<AccessResult> CheckSpaceAsync(Guid organizationId, Guid? projectId, Permission permission, CancellationToken cancellationToken)
+    public async Task<AccessResult> CheckSpaceAsync(OrganizationId organization, ProductId? product, Permission permission, CancellationToken cancellationToken)
     {
-        var scope = await GetDocScopeAsync(organizationId, cancellationToken);
-        if (scope.RoleIn(projectId) is not { } role)
+        var scope = await GetDocScopeAsync(organization, cancellationToken);
+        if (scope.RoleIn(product?.Value) is not { } role)
         {
             return AccessResult.NotFound();
         }
 
-        return role.Grants(permission) ? new AccessResult(role, organizationId, null) : AccessResult.Forbidden(role, organizationId);
+        return role.Grants(permission) ? new AccessResult(role, organization.Value, null) : AccessResult.Forbidden(role, organization.Value);
     }
 
     /// <summary>The caller's role in every product of an organisation they can see. Products they can't see are left out.</summary>
-    public async Task<Dictionary<Guid, Role>> GetProjectRolesAsync(Guid organizationId, CancellationToken cancellationToken)
+    public async Task<Dictionary<Guid, Role>> GetProjectRolesAsync(OrganizationId organization, CancellationToken cancellationToken)
     {
-        var caller = await GetCallerAsync(organizationId, cancellationToken);
+        var organizationId = organization.Value;
+        var caller = await GetCallerAsync(organization, cancellationToken);
         if (caller.OrganizationRole is null)
         {
             return [];
@@ -270,8 +278,9 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
     }
 
     /// <summary>The items in an organisation the caller has asked for access to and is still waiting on.</summary>
-    public async Task<HashSet<Guid>> GetPendingRequestsAsync(Guid organizationId, CancellationToken cancellationToken)
+    public async Task<HashSet<Guid>> GetPendingRequestsAsync(OrganizationId organization, CancellationToken cancellationToken)
     {
+        var organizationId = organization.Value;
         var userId = currentUser.Id;
         return userId is null ? [] : (await db.AccessRequests
             .Where(r => r.OrganizationId == organizationId && r.UserId == userId && r.Status == AccessRequestStatus.Pending)

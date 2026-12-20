@@ -118,14 +118,20 @@ export type LiveRequest =
   | { type: "live.reply"; annotationId: string; body: string; via?: boolean }
   | { type: "live.replyDelete"; id: string; version: number }
   | { type: "live.trackers"; projectId: string }
-  | { type: "live.issue"; annotationId: string; connectionId: string; parent?: string; issueType?: string }
+  | {
+      type: "live.issue";
+      annotationId: string;
+      connectionId: string;
+      parent?: string | undefined;
+      issueType?: string | undefined;
+    }
   | { type: "live.issueTypes"; projectId: string; connectionId: string }
   | { type: "live.trackerAccounts" }
   /* Figma designs of the page, to compare it with. */
   | { type: "live.designs"; projectId: string; url: string }
   | { type: "live.designImage"; frameId: string }
   | { type: "live.commentDesign"; annotationId: string; frameId: string; x: number; y: number }
-  | { type: "live.trackerPlaces"; kind: TrackerChoiceResponse["kind"]; q: string; site?: string }
+  | { type: "live.trackerPlaces"; kind: TrackerChoiceResponse["kind"]; q: string; site?: string | undefined }
   | {
       type: "live.issuePersonal";
       annotationId: string;

@@ -87,11 +87,12 @@ const isDone = (task: Task, data: KanbanExportData) =>
 
 /**
  * A CSV cell: quoted when it needs to be. Cells that a spreadsheet would run as a formula (starting =, +, -, @, tab or
- * return) get a leading apostrophe, so opening the file can't run anything someone typed into a task.
+ * return) get a leading apostrophe, so opening the file can't run anything someone typed into a task. So does text that
+ * already looks like that, so that importing the file, which takes one off, gives back what was typed.
  */
 export function csvCell(value: string | number | undefined): string {
   let text = value === undefined ? "" : String(value);
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/^'*[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -366,5 +367,7 @@ export async function exportKanban(
       return save(new Blob([await kanbanHtml(data)], { type: "text/html;charset=utf-8" }), file("html"));
     case "pdf":
       return printHtml(options.title, await kanbanHtml(data));
+    default:
+      format satisfies never;
   }
 }

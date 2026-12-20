@@ -30,7 +30,7 @@ export function SectionNav({
   base: string;
   label: string;
   groups: NavGroup[];
-  section?: string;
+  section?: string | undefined;
 }) {
   const all = groups.flatMap((g) => g.sections);
   const current = all.find((s) => s.id === section) ?? all[0];

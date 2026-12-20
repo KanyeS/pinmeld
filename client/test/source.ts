@@ -8,16 +8,13 @@ import { dirname, join, relative, resolve } from "node:path";
 
 export const CLIENT_ROOT = resolve(import.meta.dirname, "..");
 
-/** The workspace projects, by folder. */
-export const PROJECTS = [
-  "packages/api",
-  "packages/overlay",
-  "packages/ui",
-  "apps/extension",
-  "apps/viewer",
-  "apps/site",
-] as const;
-export type Project = (typeof PROJECTS)[number];
+/** The workspace projects, by folder: every package and app there is, so a new one is checked from its first day. */
+export const PROJECTS: readonly string[] = ["packages", "apps"].flatMap((kind) =>
+  readdirSync(join(CLIENT_ROOT, kind))
+    .map((name) => `${kind}/${name}`)
+    .filter((folder) => existsSync(join(CLIENT_ROOT, folder, "package.json"))),
+);
+export type Project = string;
 
 const SKIP = new Set(["node_modules", "dist", "public"]);
 

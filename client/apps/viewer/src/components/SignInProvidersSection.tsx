@@ -82,7 +82,7 @@ export function SignInProvidersSection() {
     draft: Draft;
     preset: Preset;
     isNew: boolean;
-    needsSecret?: boolean;
+    needsSecret?: boolean | undefined;
   } | null>(null);
   const action = useAction();
 
@@ -213,7 +213,7 @@ function ProviderForm({
   redirectUriPrefix,
   onDone,
 }: {
-  initial: { draft: Draft; preset: Preset; isNew: boolean; needsSecret?: boolean };
+  initial: { draft: Draft; preset: Preset; isNew: boolean; needsSecret?: boolean | undefined };
   redirectUriPrefix: string;
   onDone: () => void;
 }) {

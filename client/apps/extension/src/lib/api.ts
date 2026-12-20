@@ -25,7 +25,7 @@ async function authorizedFetch(request: Request): Promise<Response> {
   const send = (token: string) => {
     const headers = new Headers(request.headers);
     headers.set("Authorization", `Bearer ${token}`);
-    return fetch(target, { method: request.method, headers, body });
+    return fetch(target, { method: request.method, headers, ...(body && { body }) });
   };
   let response = await send(await getAccessToken());
   if (response.status === 401) response = await send(await getAccessToken(true));

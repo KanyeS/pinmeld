@@ -236,7 +236,7 @@ internal static partial class BoardEndpoints
             return TypedResults.NotFound();
         }
 
-        var check = await access.CheckDocAsync(boardId, permission, ct);
+        var check = await access.CheckDocAsync(boardId.AsDoc(), permission, ct);
         return check.IsAllowed ? null : check.Denied!;
     }
 }

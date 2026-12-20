@@ -34,7 +34,7 @@ export interface SignInOutcome {
 export interface SignInWindowOptions {
   url: string;
   /** A page that needs a login, fetched in the window's session to tell when the person is signed in. */
-  checkUrl?: string;
+  checkUrl?: string | undefined;
   /** The sign-ins to start from. */
   state: StorageState | null;
   timeoutMs: number;

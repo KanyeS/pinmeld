@@ -50,7 +50,7 @@ interface Stored {
   id: string;
   blob: Blob;
   /** A still from early in the recording, with a play symbol: shown in issues where the video can't play. */
-  poster?: Blob;
+  poster?: Blob | undefined;
   at: number;
 }
 

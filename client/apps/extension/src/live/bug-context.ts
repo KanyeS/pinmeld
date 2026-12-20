@@ -1,3 +1,4 @@
+import { asObject, parseJson } from "@pinmeld/json";
 import {
   browserOf,
   type Draft,
@@ -66,12 +67,8 @@ export function pageScripts(doc: Document = document): string[] {
     })
     .filter((name) => name.length > 0);
   const built = [...new Set(names)].filter((n) => HASHED.test(n));
-  try {
-    const next = JSON.parse(doc.getElementById("__NEXT_DATA__")?.textContent ?? "null") as { buildId?: unknown } | null;
-    if (typeof next?.buildId === "string") built.unshift(`next build ${next.buildId}`);
-  } catch {
-    // Not a Next.js page, or not its data.
-  }
+  const next = asObject(parseJson(doc.getElementById("__NEXT_DATA__")?.textContent));
+  if (typeof next.buildId === "string") built.unshift(`next build ${next.buildId}`);
   return built.slice(0, MAX_SCRIPTS);
 }
 

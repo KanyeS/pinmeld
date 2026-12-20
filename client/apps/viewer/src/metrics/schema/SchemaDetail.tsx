@@ -21,7 +21,7 @@ export function SchemaDetail({
   map: SchemaMap;
   table: SchemaTable;
   onSelect: (key: string) => void;
-  onBoard?: () => void;
+  onBoard?: (() => void) | undefined;
 }) {
   const keep = (m: SchemaMap) => keepMap(space, sourceId, m);
   const hide = useMutation({

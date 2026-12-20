@@ -149,7 +149,7 @@ function Diagram({
           focusable: false,
           selectable: false,
           zIndex: on ? 1 : 0,
-          markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: colour },
+          markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: colour ?? null },
           style: {
             stroke: colour,
             strokeWidth: on ? 2 : 1.25,

@@ -21,7 +21,7 @@ export function MarkdownGuide({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Applies a format to the editor's selection; absent when the doc isn't being edited. */
-  onInsert?: (format: FormatId) => void;
+  onInsert?: ((format: FormatId) => void) | undefined;
 }) {
   const everything = useMemo(
     () =>
@@ -64,7 +64,7 @@ export function MarkdownGuide({
   );
 }
 
-function Row({ example, onInsert }: { example: MarkdownExample; onInsert?: (format: FormatId) => void }) {
+function Row({ example, onInsert }: { example: MarkdownExample; onInsert?: ((format: FormatId) => void) | undefined }) {
   const rendered = useMemo(() => (example.preview ? null : renderMarkdown(example.snippet, RESOLVER)), [example]);
   const preview = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: draws maths and diagrams again whenever the preview changes

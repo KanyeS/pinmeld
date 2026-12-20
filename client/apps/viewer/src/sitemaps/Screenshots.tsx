@@ -13,7 +13,15 @@ import { siteMapApi } from "./siteMapApi";
  * The map's switch for full-page screenshots of its pages. Off unless someone turns it on: they're kept as files, and only
  * the latest finished run's are kept.
  */
-export function ScreenshotSwitch({ docId, on, hide }: { docId: string; on: boolean; hide?: string[] | null }) {
+export function ScreenshotSwitch({
+  docId,
+  on,
+  hide,
+}: {
+  docId: string;
+  on: boolean;
+  hide?: string[] | null | undefined;
+}) {
   const client = useQueryClient();
   const set = useMutation({
     mutationFn: (value: boolean) => siteMapApi.setScreenshots(docId, value),

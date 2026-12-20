@@ -195,7 +195,7 @@ function SiteMapper() {
       .then((state) => {
         setServerUrl(state.serverUrl);
         setSignedIn(state.signedIn);
-        if (state.signedIn) return send({ type: "siteMap.spaces" }).then(setSpaces);
+        return state.signedIn ? send({ type: "siteMap.spaces" }).then(setSpaces) : undefined;
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);

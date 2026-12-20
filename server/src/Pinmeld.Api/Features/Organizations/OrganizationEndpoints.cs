@@ -65,7 +65,7 @@ internal static class OrganizationEndpoints
 
     private static async Task<IResult> GetAsync(Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -77,7 +77,7 @@ internal static class OrganizationEndpoints
 
     private static async Task<IResult> UpdateAsync(Guid orgId, UpdateOrganizationRequest request, AccessService access, PinmeldDbContext db, AuditLog audit, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -121,7 +121,7 @@ internal static class OrganizationEndpoints
     private static async Task<IResult> ListMembersAsync(
         Guid orgId, AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo, HttpContext http, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.View, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.View, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -142,7 +142,7 @@ internal static class OrganizationEndpoints
 
     private static async Task<IResult> SetMemberRoleAsync(Guid orgId, Guid userId, SetRoleRequest request, AccessService access, PinmeldDbContext db, AuditLog audit, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -185,7 +185,7 @@ internal static class OrganizationEndpoints
     private static async Task<IResult> RemoveMemberAsync(Guid orgId, Guid userId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, AuditLog audit, CancellationToken ct)
     {
         var isSelf = currentUser.Id == userId;
-        var check = await access.CheckOrganizationAsync(orgId, isSelf ? Permission.View : Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), isSelf ? Permission.View : Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -232,7 +232,7 @@ internal static class OrganizationEndpoints
 
     private static async Task<IResult> ListInvitationsAsync(Guid orgId, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -251,7 +251,7 @@ internal static class OrganizationEndpoints
         Guid orgId, CreateInvitationRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, AuditLog audit,
         TimeProvider clock, IOptions<Auth.PinmeldAuthOptions> options, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -304,7 +304,7 @@ internal static class OrganizationEndpoints
 
     private static async Task<IResult> RevokeInvitationAsync(Guid orgId, Guid invitationId, AccessService access, PinmeldDbContext db, AuditLog audit, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;
@@ -324,7 +324,7 @@ internal static class OrganizationEndpoints
 
     private static async Task<IResult> ListAuditAsync(Guid orgId, DateTime? before, int? limit, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var check = await access.CheckOrganizationAsync(orgId, Permission.ManageMembers, ct);
+        var check = await access.CheckOrganizationAsync(orgId.AsOrganization(), Permission.ManageMembers, ct);
         if (!check.IsAllowed)
         {
             return check.Denied!;

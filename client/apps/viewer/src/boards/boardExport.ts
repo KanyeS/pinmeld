@@ -39,26 +39,26 @@ export interface BoardItem {
   w: number;
   h: number;
   /** The column it's in, if any. */
-  column?: string;
+  column?: string | undefined;
   /** A note's or column's own colour. */
-  color?: string;
+  color?: string | undefined;
   /** Bold first line: a doc's title, a task's key and title, a link's title, a column's name. */
   title: string;
   /** Text under it: a note's text, a doc's opening, a link's description. */
   body: string;
   /** A small line: a task's status, a link's site, "Kanban" for a kanban's card. */
-  meta?: string;
+  meta?: string | undefined;
   /** Where it leads (docs, tasks, links). */
-  url?: string;
+  url?: string | undefined;
   /** A picture card's image, as a data: URL. */
-  image?: string;
+  image?: string | undefined;
   /** A chart card's lines: each series' values in order (null where there's none), drawn under its title. */
   chart?: (number | null)[][];
   /** Stacking order: higher is on top. */
-  z?: number;
+  z?: number | undefined;
   /** Groups it's in, innermost first. */
-  groups?: string[];
-  locked?: boolean;
+  groups?: string[] | undefined;
+  locked?: boolean | undefined;
   /** A drawing's shape and style (its text, if any, is `body`). */
   shape?: ShapeData;
 }
@@ -66,14 +66,14 @@ export interface BoardItem {
 export interface BoardConnection {
   from: string;
   to: string;
-  label?: string;
-  color?: string;
+  label?: string | undefined;
+  color?: string | undefined;
   /** Drawn by someone, or drawn by the board for a [[link]] or a pinned task. */
   kind: "drawn" | "link";
   /** Its dashes move along it (drawn arrows only). */
-  animation?: ArrowAnimation;
+  animation?: ArrowAnimation | undefined;
   /** Drawn by hand with the arrow tool, in this style. */
-  sketch?: ArrowSketch;
+  sketch?: ArrowSketch | undefined;
 }
 
 export interface BoardExportData {
@@ -554,7 +554,7 @@ function toItem(
       } = card;
       return { ...base, title: "", body: text?.toString() ?? "", shape };
     }
-    default:
+    case "column":
       return { ...base, color: card.color, title: card.title, body: "" };
   }
 }
@@ -752,5 +752,7 @@ export async function exportBoard(
       );
     case "pdf":
       return printHtml(options.title, await boardHtml(data, svg, width, height));
+    default:
+      format satisfies never;
   }
 }
