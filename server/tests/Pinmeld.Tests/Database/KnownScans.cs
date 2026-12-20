@@ -34,9 +34,12 @@ internal static class KnownScans
         "Docs: StorageInventory.TrashAsync",
         "ShareLinks: ShareEndpoints.AdminListAsync",
 
-        // Few rows however big the server gets: one for each site, map, announcement, person or connected app.
+        // Few rows however big the server gets: one for each site, map, kanban, data source, announcement, person or connected app.
         "Announcements: AnnouncementSchedule.PassedAsync",
+        "DataSources: SchemaRefresher.RunAsync",
+        "FigmaSiteSources: FigmaCommentSyncService.RunAsync",
         "HostedSites: SiteQueries.ListAsync",
+        "KanbanBoards: KanbanSyncService.RunAsync",
         "SiteMaps: SiteMapQueries.ListAsync",
         "Users: UpdateService.NotifyAdminsAsync",
 
