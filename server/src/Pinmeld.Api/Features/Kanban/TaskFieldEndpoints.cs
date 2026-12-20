@@ -1,10 +1,10 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auditing;
 using Pinmeld.Domain.Auditing;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Settings;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Kanban;
 
@@ -47,7 +47,7 @@ internal static class TaskFieldEndpoints
 
     private static async Task<IResult> KanbanFieldsAsync(Guid kanbanId, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        if (await KanbanEndpoints.KanbanAsync(kanbanId, Permission.View, access, db, ct) is { } denied)
+        if (await KanbanSettings.CheckAsync(kanbanId, Permission.View, access, db, ct) is { } denied)
         {
             return denied;
         }

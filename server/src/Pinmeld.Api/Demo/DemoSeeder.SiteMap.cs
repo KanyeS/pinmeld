@@ -1,7 +1,7 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Features.SiteMaps;
 using Pinmeld.Domain.Docs;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Demo;
 
@@ -113,15 +113,15 @@ internal sealed partial class DemoSeeder
         db.SiteMapRuns.Add(run);
         await db.SaveChangesAsync(ct);
 
-        foreach (var batch in pages.Chunk(SiteMapEndpoints.MaxPagesPerBatch))
+        foreach (var batch in pages.Chunk(SiteMapRuns.MaxPagesPerBatch))
         {
-            if (await SiteMapEndpoints.StorePagesAsync(run, new SiteMapPagesRequest(batch, groups), db, clock, ct) is not null)
+            if (await SiteMapRuns.StorePagesAsync(run, new SiteMapPagesRequest(batch, groups), db, clock, ct) is not null)
             {
                 throw new InvalidOperationException("The demo's sample site map has pages the server refuses.");
             }
         }
 
-        if (await SiteMapEndpoints.FinishRunAsync(run, new FinishSiteMapRunRequest(SiteMapRunStatuses.Done, Groups: groups), Team, db, indexer, clock, ct) is not null)
+        if (await SiteMapRuns.FinishRunAsync(run, new FinishSiteMapRunRequest(SiteMapRunStatuses.Done, Groups: groups), Team, db, indexer, clock, ct) is not null)
         {
             throw new InvalidOperationException("The demo's sample site map run couldn't be finished.");
         }

@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium } from "playwright-core";
 import { afterEach, describe, expect, it } from "vitest";
-import { ReviewBrowser, saveRecording } from "../src/browser";
+import { ReviewBrowser } from "../src/browser";
 import { pageLoginReason, type StorageState } from "../src/logins";
+import { saveRecording } from "../src/recordings";
 import { type SsoSite, ssoSite } from "./sso-site";
 
 /**

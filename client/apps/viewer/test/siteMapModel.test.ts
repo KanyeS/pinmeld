@@ -1,14 +1,13 @@
 import type { SiteMapFindingResponse, SiteMapPageResponse, SiteMapRunDetailResponse } from "@pinmeld/api";
 import { describe, expect, it } from "vitest";
+import { layoutRoutes, routeEdges } from "../src/sitemaps/siteMapLayout";
 import {
   buildReport,
   buildRoutes,
   compareRuns,
   lastPart,
-  layoutRoutes,
   pageAddresses,
   pageIssues,
-  routeEdges,
   searchRoutes,
   tagOf,
   tally,

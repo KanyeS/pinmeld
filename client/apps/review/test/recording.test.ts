@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compressRecording } from "../src/browser";
+import { compressRecording } from "../src/recordings";
 
 const hasFfmpeg = (() => {
   try {

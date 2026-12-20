@@ -1,10 +1,11 @@
+import type { Picture } from "@pinmeld/docs/diagramPicture";
 import { markedSteps } from "@pinmeld/docs/diagramSteps";
-import type { Picture } from "@pinmeld/docs/diagramTools";
 import * as Y from "yjs";
 import { fromBase64 } from "@/docs/collab";
 import { boardApi } from "./boardApi";
-import { boardSteps, boardSvg, canvasMeasure, gatherBoard } from "./boardExport";
+import { canvasMeasure, gatherBoard } from "./boardExport";
 import { boardMarkdown } from "./boardOutline";
+import { boardSteps, boardSvg } from "./boardSvg";
 
 /**
  * A board as a picture, for ![[Board]] in a doc: the same picture as its SVG export, drawn from the board as it is now

@@ -1,13 +1,12 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auditing;
 using Pinmeld.Api.Features.Me;
+using Pinmeld.Api.Features.Notifications;
+using Pinmeld.Api.Hosting;
 using Pinmeld.Api.Network;
 using Pinmeld.Domain.Auditing;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-
-using Pinmeld.Api.Features.Notifications;
-using Pinmeld.Api.Hosting;
 
 namespace Pinmeld.Api.Features.Admin;
 
@@ -62,7 +61,7 @@ internal static class AdminEndpoints
             user.IsDisabled = true;
             audit.Record(AuditActions.UserDisabled, null, "user", userId, new { user.Email });
             await db.SaveChangesAsync(ct);
-            await MeEndpoints.RevokeUserAccessAsync(userId, db, context.RequestServices, ct);
+            await MyAccount.RevokeUserAccessAsync(userId, db, context.RequestServices, ct);
             return Results.NoContent();
         }).Produces(StatusCodes.Status204NoContent).WithSummary("Disable a user and immediately end all their sessions and extension tokens");
 

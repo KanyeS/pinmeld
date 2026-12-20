@@ -14,9 +14,9 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useMe } from "@/App";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { Link } from "@/lib/router";
 import {
   askToAllow,

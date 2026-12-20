@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createContext, lazy, type ReactNode, Suspense, useContext } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import { AnnouncementBanners } from "./components/Announcements";
 import { GlobalShortcuts } from "./components/GlobalShortcuts";
 import { Layout, Loading, Page, PageTitle } from "./components/Layout";
@@ -11,6 +11,7 @@ import { UpdateNotice } from "./components/UpdateNotice";
 import { DesktopTitleBar, WindowFrame } from "./components/WindowControls";
 import { ApiError, type Me } from "./lib/api";
 import { AccentColor, DocLookProvider } from "./lib/appearance";
+import { MeProvider } from "./lib/me";
 import { useCurrentOrg } from "./lib/orgs";
 import { queries } from "./lib/queries";
 import { findRoute, match, type Route, usePath } from "./lib/router";
@@ -24,26 +25,13 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { SignInPage } from "./pages/SignInPage";
 
 // The docs app (editor, live editing, graph) loads only when someone opens docs.
-const DocsPage = lazy(() => import("./docs/DocsPage").then((m) => ({ default: m.DocsPage })));
-const GraphPage = lazy(() => import("./docs/GraphPage").then((m) => ({ default: m.GraphPage })));
+const DocsPage = lazy(() => import("./workspace/DocsPage").then((m) => ({ default: m.DocsPage })));
+const GraphPage = lazy(() => import("./workspace/GraphPage").then((m) => ({ default: m.GraphPage })));
 const TasksPage = lazy(() => import("./kanban/TasksPage").then((m) => ({ default: m.TasksPage })));
 const SchemaPage = lazy(() => import("./metrics/schema/SchemaPage").then((m) => ({ default: m.SchemaPage })));
 const SitesPage = lazy(() => import("./sites/SitesPage").then((m) => ({ default: m.SitesPage })));
 // Share links: for guests, with nothing of the signed-in app.
 const SharePage = lazy(() => import("./pages/SharePage").then((m) => ({ default: m.SharePage })));
-
-const MeContext = createContext<{ me: Me } | null>(null);
-
-export function useMe() {
-  const value = useContext(MeContext);
-  if (!value) throw new Error("useMe outside a signed-in page");
-  return value;
-}
-
-/** The signed-in person, or null on pages anyone can open. */
-export function useOptionalMe(): Me | null {
-  return useContext(MeContext)?.me ?? null;
-}
 
 export function App() {
   const path = usePath();
@@ -92,7 +80,7 @@ function SignedInApp({ path }: { path: string }) {
     );
 
   return (
-    <MeContext.Provider value={{ me }}>
+    <MeProvider me={me}>
       <GlobalShortcuts />
       {me.isSystemAdmin && <SetupWizard />}
       <Tours />
@@ -106,7 +94,7 @@ function SignedInApp({ path }: { path: string }) {
           <Suspense fallback={<Loading />}>{pageFor(path, me)}</Suspense>
         </Layout>
       </CurrentOrgLook>
-    </MeContext.Provider>
+    </MeProvider>
   );
 }
 

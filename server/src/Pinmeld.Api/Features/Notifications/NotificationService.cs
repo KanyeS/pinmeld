@@ -1,12 +1,12 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Auth;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Notifications;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Notifications;
 
@@ -155,7 +155,7 @@ internal sealed class NotificationService(PinmeldDbContext db, IEmailSender emai
     }
 
     /// <summary>People were assigned tasks on a kanban: tell each (not whoever assigned them).</summary>
-    public async Task TasksAssignedAsync(Doc kanban, IReadOnlyList<Kanban.KanbanIndexer.Assignment> assigned, Guid actorUserId, CancellationToken ct)
+    public async Task TasksAssignedAsync(Doc kanban, IReadOnlyList<TaskAssignment> assigned, Guid actorUserId, CancellationToken ct)
     {
         foreach (var a in assigned)
         {

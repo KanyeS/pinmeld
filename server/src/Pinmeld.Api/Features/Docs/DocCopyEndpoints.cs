@@ -1,11 +1,12 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Media;
+using Pinmeld.Api.Features.Storage;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Storage;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Docs;
 
@@ -91,7 +92,7 @@ internal static class DocCopyEndpoints
             : await db.StoredObjects.AsNoTracking().Where(o => o.DocId == source.Id && fileKinds.Contains(o.Kind)).ToListAsync(ct);
         if (pictures.Count > 0 && await meter.RefusalAsync(source.OrganizationId, pictures.Sum(p => p.Size), ct) is { } full)
         {
-            return Storage.StorageEndpoints.Full(full);
+            return StorageMeter.Full(full);
         }
 
         var updates = await db.DocUpdates.AsNoTracking().Where(u => u.DocId == source.Id && u.Seq > source.SnapshotSeq).OrderBy(u => u.Seq)
@@ -101,8 +102,8 @@ internal static class DocCopyEndpoints
         var repoint = pictures.Count > 0 && source.Kind == DocKinds.Doc
             ? new (string From, string To)[]
             {
-                (DocPictureEndpoints.UrlPrefix(source.Id), DocPictureEndpoints.UrlPrefix(copyId)),
-                (DocVideoEndpoints.UrlPrefix(source.Id), DocVideoEndpoints.UrlPrefix(copyId)),
+                (DocPictures.UrlPrefix(source.Id), DocPictures.UrlPrefix(copyId)),
+                (DocVideos.UrlPrefix(source.Id), DocVideos.UrlPrefix(copyId)),
             }
             : [];
         var (state, text) = Merged(source.State, updates, source.Kind == DocKinds.Doc, repoint);
@@ -132,14 +133,14 @@ internal static class DocCopyEndpoints
             }
 
             // Through a temporary file: a video can be too big to hold in memory.
-            await using var buffer = DocVideoEndpoints.TempFile();
+            await using var buffer = DocVideos.TempFile();
             await file.Content.CopyToAsync(buffer, ct);
             buffer.Position = 0;
             var size = buffer.Length;
             var key = picture.Kind switch
             {
-                StoredObjectKinds.DocImage => DocPictureEndpoints.Key(copy.Id, mediaId),
-                StoredObjectKinds.DocVideo => DocVideoEndpoints.Key(copy.Id, mediaId),
+                StoredObjectKinds.DocImage => DocPictures.Key(copy.Id, mediaId),
+                StoredObjectKinds.DocVideo => DocVideos.Key(copy.Id, mediaId),
                 _ => BoardEndpoints.MediaKey(copy.Id, mediaId),
             };
             await store.PutAsync(key, buffer, picture.ContentType, ct);
@@ -154,7 +155,7 @@ internal static class DocCopyEndpoints
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.Docs.Add(copy);
         // History says where it came from: "created from template X", or "created as a copy of X".
-        db.DocRevisions.Add(DocEndpoints.Revision(copy, DocActions.Created, userId, now, source));
+        db.DocRevisions.Add(DocRevision.Of(copy, DocActions.Created, userId, now, source));
         await db.SaveChangesAsync(ct);
         await indexer.IndexDocAsync(copy, ct);
         await indexer.RelinkAsync(copy.OrganizationId, [copy.PathKey, copy.TitleKey], ct);
@@ -193,7 +194,7 @@ internal static class DocCopyEndpoints
         // Only this column: the doc's text and version are left alone.
         await db.Docs.Where(d => d.Id == doc.Id).ExecuteUpdateAsync(u => u.SetProperty(d => d.IsTemplate, request.IsTemplate), ct);
         doc.IsTemplate = request.IsTemplate;
-        return TypedResults.Ok(await DocEndpoints.ResponseAsync(doc, check.Access!, currentUser, db, ct));
+        return TypedResults.Ok(await DocQueries.ResponseAsync(doc, check.Access!, currentUser, db, ct));
     }
 
     /// <summary>"Title (copy)", shortened to fit the longest title.</summary>
@@ -207,7 +208,7 @@ internal static class DocCopyEndpoints
     private static async Task<string> FreeTitleAsync(PinmeldDbContext db, Guid orgId, Guid? projectId, string folder, string title, CancellationToken ct)
     {
         var candidate = title;
-        for (var n = 2; await DocEndpoints.PathTakenAsync(db, orgId, projectId, DocPaths.Key(folder, candidate), null, ct); n++)
+        for (var n = 2; await DocNames.PathTakenAsync(db, orgId, projectId, DocPaths.Key(folder, candidate), null, ct); n++)
         {
             var number = $" {n}";
             candidate = (title.Length + number.Length > Doc.MaxTitleLength ? title[..(Doc.MaxTitleLength - number.Length)].TrimEnd() : title) + number;

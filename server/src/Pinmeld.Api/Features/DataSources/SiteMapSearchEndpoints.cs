@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.DataSources.Adapters;
 using Pinmeld.Api.Features.SiteMaps;
@@ -6,7 +7,6 @@ using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.DataSources;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.DataSources;
 
@@ -40,7 +40,7 @@ internal static class SiteMapSearchEndpoints
             return TypedResults.NotFound();
         }
 
-        var (_, denied) = await SiteMapEndpoints.MapAsync(docId, Permission.View, access, db, ct);
+        var (_, denied) = await SiteMapQueries.MapAsync(docId, Permission.View, access, db, ct);
         if (denied is not null)
         {
             return denied;
@@ -79,7 +79,7 @@ internal static class SiteMapSearchEndpoints
         }
         catch (DataSourceException ex)
         {
-            return DataSourceEndpoints.SourceFailed(ex);
+            return UsableDataSources.SourceFailed(ex);
         }
     }
 

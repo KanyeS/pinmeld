@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useMe } from "@/App";
 import { DocSession } from "@/docs/collab";
 import { useSessionState } from "@/docs/doc-view/useSessionState";
-import type { DocTree } from "@/docs/docsApi";
 import { spaceOf, summaryDocs } from "@/docs/links";
+import type { DocTree } from "@/lib/docsApi";
+import { kanbanApi, kanbanQueries } from "@/lib/kanbanApi";
+import { useMe } from "@/lib/me";
 import { KanbanColumns } from "./KanbanColumns";
-import { kanbanApi, kanbanQueries } from "./kanbanApi";
 import { KanbanContext, type KanbanContextValue, useKanbanPeers, useKanbanState } from "./kanbanContext";
 import { addTask, summaryMarkdown, type Task } from "./kanbanModel";
 import { TaskPanel } from "./TaskPanel";

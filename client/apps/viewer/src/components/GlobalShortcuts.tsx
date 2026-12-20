@@ -1,8 +1,8 @@
 import { isDesktop } from "@pinmeld/docs/host";
 import { useState } from "react";
-import { useMe } from "@/App";
 import { toggleClaude } from "@/claude/desktop-chat";
 import { moveInList } from "@/lib/listNavigation";
+import { useMe } from "@/lib/me";
 import { homeGraph, useCurrentOrg } from "@/lib/orgs";
 import { navigate, usePath } from "@/lib/router";
 import { isTyping, type Shortcut, useShortcuts } from "@/lib/shortcuts";

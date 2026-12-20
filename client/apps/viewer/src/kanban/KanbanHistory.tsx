@@ -6,7 +6,7 @@ import * as Y from "yjs";
 import { ErrorText } from "@/components/Layout";
 import { fromBase64 } from "@/docs/collab";
 import { RevisionButton } from "@/docs/doc-view/HistoryDialog";
-import { type DocRevision, docsApi } from "@/docs/docsApi";
+import { type DocRevision, docsApi } from "@/lib/docsApi";
 import { queries } from "@/lib/queries";
 import { KanbanColumns } from "./KanbanColumns";
 import { KanbanContext, type KanbanContextValue, useKanbanContext, useKanbanState } from "./kanbanContext";

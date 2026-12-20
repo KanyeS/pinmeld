@@ -1,13 +1,7 @@
-using System.Net;
-using Pinmeld.Api.Features.Docs;
+using Microsoft.Extensions.Options;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Api.Network;
-using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Network;
-using Microsoft.AspNetCore.SignalR;
-using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Pinmeld.Api.Features.Presence;
 
@@ -21,12 +15,9 @@ namespace Pinmeld.Api.Features.Presence;
 /// </list>
 /// </summary>
 internal sealed partial class PresenceRevalidator(
-    PresenceRegistry registry,
-    DocsRegistry docs,
-    IHubContext<DocsHub> docsHub,
+    IEnumerable<ILiveConnections> hubs,
     NetworkAccess network,
     FeatureSwitches features,
-    IServiceScopeFactory scopes,
     IOptions<PresenceOptions> options,
     TimeProvider clock,
     ILogger<PresenceRevalidator> logger) : BackgroundService
@@ -62,109 +53,26 @@ internal sealed partial class PresenceRevalidator(
 
     public async Task RevalidateAsync(CancellationToken ct)
     {
-        await RevalidatePresenceAsync(ct);
-        await RevalidateDocsAsync(ct);
-    }
-
-    private async Task RevalidateDocsAsync(CancellationToken ct)
-    {
-        var connections = docs.All();
-        if (connections.Count == 0)
+        foreach (var hub in hubs)
         {
-            return;
-        }
-
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<PinmeldDbContext>();
-        foreach (var connection in connections)
-        {
-            var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == connection.Peer.UserId, ct);
-            if (user is not { IsDisabled: false } || !string.Equals(user.SecurityStamp, connection.SecurityStamp, StringComparison.Ordinal))
-            {
-                connection.Context.Abort();
-                continue;
-            }
-
-            foreach (var (docId, open) in connection.Docs)
-            {
-                // A doc deleted while it's open isn't closed here (its page says so); losing the organisation or the share is.
-                var access = await Pinmeld.Api.Access.DocAccess.RoleAsync(db, user.Id, docId, includeDeleted: true, ct);
-                if (access is null)
-                {
-                    connection.Docs.TryRemove(docId, out _);
-                    await docsHub.Groups.RemoveFromGroupAsync(connection.ConnectionId, DocsHub.Group(docId), ct);
-                    await docsHub.Clients.Client(connection.ConnectionId).SendAsync("closed", docId, "You no longer have access to this doc.", ct);
-                    await docsHub.Clients.Group(DocsHub.Group(docId)).SendAsync("peerLeave", docId, connection.Peer.Id, open.ClientId, ct);
-                    continue;
-                }
-
-                var canEdit = access.Role.Grants(Permission.Comment);
-                if (canEdit != open.CanEdit)
-                {
-                    open.CanEdit = canEdit;
-                    await docsHub.Clients.Client(connection.ConnectionId).SendAsync("access", docId, canEdit, ct);
-                }
-            }
-        }
-    }
-
-    private async Task RevalidatePresenceAsync(CancellationToken ct)
-    {
-        var connections = registry.All();
-        if (connections.Count == 0)
-        {
-            return;
-        }
-
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<PinmeldDbContext>();
-        foreach (var byUser in connections.GroupBy(c => c.Peer.UserId))
-        {
-            var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == byUser.Key, ct);
-            var organizations = user is { IsDisabled: false } ? await PresenceHub.OrganizationsAsync(user, db, ct) : null;
-            foreach (var connection in byUser)
-            {
-                if (organizations is null || !string.Equals(user!.SecurityStamp, connection.SecurityStamp, StringComparison.Ordinal))
-                {
-                    connection.Context.Abort();
-                    continue;
-                }
-
-                await registry.SetOrganizationsAsync(connection, organizations);
-            }
+            await hub.RevalidateAsync(ct);
         }
     }
 
     /// <summary>A feature was turned off: close its live connections now (they can't reconnect while it's off).</summary>
     private void CloseTurnedOff(IReadOnlyDictionary<Feature, bool> changed)
     {
-        if (changed.TryGetValue(Feature.LiveCursors, out var cursors) && !cursors)
+        foreach (var (_, context) in hubs.Where(h => changed.TryGetValue(h.Feature, out var on) && !on).SelectMany(h => h.Open()))
         {
-            foreach (var connection in registry.All())
-            {
-                connection.Context.Abort();
-            }
-        }
-
-        if (changed.TryGetValue(Feature.Docs, out var docsOn) && !docsOn)
-        {
-            foreach (var connection in docs.All())
-            {
-                connection.Context.Abort();
-            }
+            context.Abort();
         }
     }
 
     private void CloseOutsideNetwork(IpAllowList list)
     {
-        if (network.RestrictionDisabled)
+        foreach (var (address, context) in hubs.SelectMany(h => h.Open()))
         {
-            return;
-        }
-
-        foreach (var (address, context) in registry.All().Select(c => (c.Address, c.Context)).Concat(docs.All().Select(c => (c.Address, c.Context))))
-        {
-            if (!(address is { } ip && IPAddress.IsLoopback(ip)) && !list.Allows(address))
+            if (!network.KeepsOpen(list, address))
             {
                 context.Abort();
             }

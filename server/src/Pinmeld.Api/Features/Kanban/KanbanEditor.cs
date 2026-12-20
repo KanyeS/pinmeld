@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Kanban;
 
@@ -85,12 +85,12 @@ internal sealed class KanbanEditor(PinmeldDbContext db, DocText docText, TimePro
         }
 
         var current = await ReadAsync(kanbanId, ct) ?? throw new InvalidOperationException("That isn't a kanban.");
-        if (current.Tasks.Count >= KanbanEndpoints.MaxTasks)
+        if (current.Tasks.Count >= KanbanTaskQueries.MaxTasks)
         {
-            throw new InvalidOperationException($"A kanban can have at most {KanbanEndpoints.MaxTasks} tasks.");
+            throw new InvalidOperationException($"A kanban can have at most {KanbanTaskQueries.MaxTasks} tasks.");
         }
 
-        var keys = await KanbanEndpoints.ReserveAsync(db, kanbanId, 1, ct);
+        var keys = await KanbanSettings.ReserveAsync(db, kanbanId, 1, ct);
         var prefix = await db.KanbanBoards.AsNoTracking().Where(k => k.DocId == kanbanId).Select(k => k.KeyPrefix).SingleAsync(ct);
         var now = Now();
         var task = new KanbanDoc.Task

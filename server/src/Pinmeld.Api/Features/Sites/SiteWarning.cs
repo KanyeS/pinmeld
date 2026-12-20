@@ -1,10 +1,10 @@
 using System.Text.Encodings.Web;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auth;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Sites;
 
@@ -31,10 +31,10 @@ internal static class SiteWarning
 
     private static async Task<IResult> AcceptAsync(string slug, HttpContext http, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        var prefix = $"{http.Request.PathBase}{SitePolicy.Prefix(slug)}";
+        var prefix = $"{http.Request.PathBase}{HostedSite.PathOf(slug)}";
         http.Response.Headers.CacheControl = "no-store";
         // Only the warning page (Pinmeld's own origin) can accept: not a link, another site, or the sandboxed site ("null").
-        if (!SiteEndpoints.Slug().IsMatch(slug) || http.Request.Headers.Origin.ToString() != $"{http.Request.Scheme}://{http.Request.Host}")
+        if (!SiteServing.Slug().IsMatch(slug) || http.Request.Headers.Origin.ToString() != $"{http.Request.Scheme}://{http.Request.Host}")
         {
             return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
         }
@@ -72,9 +72,9 @@ internal static class SiteWarning
             .SingleAsync(ct);
 
         var origin = McpResource.Origin(http.Request);
-        var prefix = $"{http.Request.PathBase}{SitePolicy.Prefix(slug)}";
+        var prefix = $"{http.Request.PathBase}{HostedSite.PathOf(slug)}";
         var headers = http.Response.Headers;
-        headers.ContentSecurityPolicy = $"default-src 'none'; style-src 'unsafe-inline'; form-action {origin}{SitePolicy.Prefix(slug)}; base-uri 'none'; frame-ancestors 'none'";
+        headers.ContentSecurityPolicy = $"default-src 'none'; style-src 'unsafe-inline'; form-action {origin}{HostedSite.PathOf(slug)}; base-uri 'none'; frame-ancestors 'none'";
         headers.CacheControl = "no-store";
         headers["Cross-Origin-Resource-Policy"] = "same-origin";
         headers.Remove("Access-Control-Allow-Origin");

@@ -3,8 +3,9 @@ import { asObject, asString } from "@pinmeld/json";
 import { browserOf, osOf, screenshotArea } from "@pinmeld/overlay";
 import type { Page } from "playwright-core";
 import { type Api, type LiveProject, visibleProjects } from "./api";
-import { deleteRecording, fileSize, type LogEntry, type NetworkEntry, type Recording } from "./browser";
+import type { LogEntry, NetworkEntry } from "./browser";
 import { type Described, PAGE_GLOBAL } from "./page/describe";
+import { deleteRecording, fileSize, type Recording } from "./recordings";
 
 /**
  * Leaving a comment on the open page, as the extension does: the comment anchored to an element, then (best effort) a

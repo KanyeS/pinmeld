@@ -41,19 +41,19 @@ import {
   Trash2,
 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
-import { useMe } from "@/App";
+import { DocIcon } from "@/components/docIcons";
+import { type Appearance, IconPicker } from "@/components/IconPicker";
 import { ErrorText } from "@/components/Layout";
 import { PublicBadge, useDocPublicLink } from "@/components/Shares";
+import { type DocInfo, type DocTree, docsApi } from "@/lib/docsApi";
 import { timeAgo } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { personTitle } from "@/lib/people";
 import { refreshAll } from "@/lib/query";
 import { navigate } from "@/lib/router";
 import { isVault } from "@/lib/vault";
 import type { DocSession, Peer, SessionStatus } from "../collab";
 import { DocActivityCount } from "../DocActivity";
-import { DocIcon } from "../docIcons";
-import { type DocInfo, type DocTree, docsApi } from "../docsApi";
-import { type Appearance, IconPicker } from "../IconPicker";
 import { rewriteLinks } from "../links";
 import { TagBar } from "../tags";
 import { CopyMenuItems, TemplateBadge, useTemplateToggle } from "./CopyActions";

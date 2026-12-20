@@ -2,12 +2,12 @@ import { Button } from "@pinmeld/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { GuideLink } from "@/components/GuideLink";
 import { ErrorText, SectionTitle } from "@/components/Layout";
 import { api } from "@/lib/api";
 import { dateTime, timeAgo } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
 

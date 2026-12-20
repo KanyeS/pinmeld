@@ -9,6 +9,7 @@ internal static class SiteSetup
         services.AddHttpClient(RetireDatabase.ClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton<RetireDatabase>();
         services.AddSingleton<ISiteThreatLookup, WebRiskLookup>();
+        services.AddScoped<Docs.IDocKind, SiteKind>();
         services.AddSingleton<SiteScanner>();
         services.AddSingleton<SiteUploadTokens>();
         return services;

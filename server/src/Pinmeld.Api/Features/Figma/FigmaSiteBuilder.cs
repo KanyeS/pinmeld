@@ -2,17 +2,9 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
+using Pinmeld.Api.Features.Sites;
 
 namespace Pinmeld.Api.Features.Figma;
-
-/// <summary>A page of a site built from Figma: the frame it shows and the file it's in.</summary>
-/// <param name="X">Where the frame is on its Figma page (left), for comments Figma places by page position.</param>
-/// <param name="Y">Where the frame is on its Figma page (top).</param>
-public sealed record FigmaScreen(string Path, string NodeId, string Name, double Width, double Height, double X = 0, double Y = 0)
-{
-    /// <summary>What links to the page: the start is the site's own address (<c>./</c>), so it's one page, not two.</summary>
-    public string Href => Path == "index.html" ? "./" : Path;
-}
 
 /// <summary>Something to click on a screen: where it is in the frame, and where it goes.</summary>
 /// <param name="Href">A page of the site, or an https address (opened in a new tab).</param>

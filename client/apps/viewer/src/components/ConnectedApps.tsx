@@ -4,12 +4,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pinmeld/ui/components
 import { useQuery } from "@tanstack/react-query";
 import { Bot, Check, Copy, ExternalLink } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { GuideLink } from "@/components/GuideLink";
 import { ErrorText, SectionTitle } from "@/components/Layout";
 import { api } from "@/lib/api";
 import { dateTime, timeAgo } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
 

@@ -50,7 +50,7 @@ public sealed record AnnotationResponse(
     IReadOnlyList<Notifications.PersonResponse>? People = null,
     IReadOnlyList<Issues.IssueResponse>? Issues = null,
     IReadOnlyList<Issues.IssueCommentResponse>? IssueComments = null,
-    IReadOnlyList<Media.MediaResponse>? Media = null)
+    IReadOnlyList<MediaResponse>? Media = null)
 {
     /// <summary>The app that left the comment for its author ("Claude Code"), shown as "via …"; empty if they made it themselves.</summary>
     public string Via { get; init; } = "";
@@ -59,7 +59,7 @@ public sealed record AnnotationResponse(
     public Guid? FeatureId { get; init; }
 
     /// <summary>The Figma design it was made against, in the extension's design view, or null.</summary>
-    public Figma.CommentDesignResponse? Design { get; init; }
+    public CommentDesignResponse? Design { get; init; }
 }
 
 /// <summary>A reply in a comment's thread, oldest first.</summary>
@@ -97,7 +97,7 @@ public sealed record AnnotationDetailResponse(
     IReadOnlyList<Notifications.PersonResponse>? People = null,
     IReadOnlyList<Issues.IssueResponse>? Issues = null,
     IReadOnlyList<Issues.IssueCommentResponse>? IssueComments = null,
-    IReadOnlyList<Media.MediaResponse>? Media = null)
+    IReadOnlyList<MediaResponse>? Media = null)
 {
     /// <summary>The app that left the comment for its author ("Claude Code"), shown as "via …"; empty if they made it themselves.</summary>
     public string Via { get; init; } = "";
@@ -110,3 +110,6 @@ public sealed record AnnotationDetailResponse(
 }
 
 public sealed record AnnotationRevisionResponse(int Version, string Action, AuthorSummary Actor, DateTime OccurredAt, JsonElement State);
+
+/// <param name="Kind">fullpage or video.</param>
+public sealed record MediaResponse(string Kind, string ContentType, long Size, int Width, int Height);

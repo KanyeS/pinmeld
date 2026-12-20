@@ -5,14 +5,14 @@ import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { useMe } from "@/App";
 import { ErrorText } from "@/components/Layout";
 import { atLeast } from "@/lib/api";
+import { type DocInfo, docPath, docsApi } from "@/lib/docsApi";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { refreshAll, useAction } from "@/lib/query";
 import { navigate } from "@/lib/router";
 import { isVault, organizationsOf } from "@/lib/vault";
-import { type DocInfo, docPath, docsApi } from "../docsApi";
 
 /** Whether this doc can be moved out of the vault: it's in your vault, and it's a doc, board or kanban. */
 export function useCanMoveToOrg(info: DocInfo): boolean {

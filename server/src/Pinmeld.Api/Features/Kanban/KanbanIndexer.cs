@@ -1,7 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Kanban;
 
@@ -12,11 +12,8 @@ namespace Pinmeld.Api.Features.Kanban;
 /// </summary>
 internal static class KanbanIndexer
 {
-    /// <summary>People newly assigned to a task.</summary>
-    public sealed record Assignment(KanbanTask Task, IReadOnlyList<Guid> Added);
-
     /// <summary>Updates the kanban's task rows from <paramref name="state"/> (its whole Yjs state). Call inside the snapshot's transaction.</summary>
-    public static async Task<List<Assignment>> IndexAsync(PinmeldDbContext db, Doc doc, byte[] state, DateTime now, CancellationToken ct)
+    public static async Task<List<TaskAssignment>> IndexAsync(PinmeldDbContext db, Doc doc, byte[] state, DateTime now, CancellationToken ct)
     {
         KanbanDoc.State board;
         using (var ydoc = DocText.Load(state, []))
@@ -27,10 +24,10 @@ internal static class KanbanIndexer
         return await IndexAsync(db, doc, board, now, ct);
     }
 
-    public static async Task<List<Assignment>> IndexAsync(PinmeldDbContext db, Doc doc, KanbanDoc.State board, DateTime now, CancellationToken ct)
+    public static async Task<List<TaskAssignment>> IndexAsync(PinmeldDbContext db, Doc doc, KanbanDoc.State board, DateTime now, CancellationToken ct)
     {
         var rows = await db.KanbanTasks.Include(t => t.Assignees).Include(t => t.Tags).Where(t => t.DocId == doc.Id).ToDictionaryAsync(t => t.TaskId, StringComparer.Ordinal, ct);
-        var assigned = new List<Assignment>();
+        var assigned = new List<TaskAssignment>();
         foreach (var task in board.Tasks.Values)
         {
             if (task.Id.Length > 64)
@@ -104,7 +101,7 @@ internal static class KanbanIndexer
 
             if (added.Count > 0)
             {
-                assigned.Add(new Assignment(row, added));
+                assigned.Add(new TaskAssignment(row, added));
             }
         }
 

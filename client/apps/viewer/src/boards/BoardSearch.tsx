@@ -2,8 +2,9 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import { Panel, useReactFlow } from "@xyflow/react";
 import { Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { absolutePosition, type Card } from "./boardModel";
+import { absolutePosition } from "./boardModel";
 import { type BoardNames, searchBoard } from "./boardSearch";
+import type { Card } from "./boardTypes";
 
 /** How many hits the list shows; the rest are counted. */
 const LISTED = 8;

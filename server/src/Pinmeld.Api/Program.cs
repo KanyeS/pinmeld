@@ -12,9 +12,9 @@ using Pinmeld.Api.Features.Issues;
 using Pinmeld.Api.Features.Kanban;
 using Pinmeld.Api.Features.Live;
 using Pinmeld.Api.Features.Mcp;
-using Pinmeld.Api.Features.Notifications;
 using Pinmeld.Api.Features.Me;
 using Pinmeld.Api.Features.Media;
+using Pinmeld.Api.Features.Notifications;
 using Pinmeld.Api.Features.Organizations;
 using Pinmeld.Api.Features.Presence;
 using Pinmeld.Api.Features.Projects;
@@ -54,6 +54,7 @@ try
     builder.Services.AddPinmeldNetworkLookup(builder.Configuration);
     builder.Services.AddPinmeldAuth(builder.Configuration, builder.Environment);
     builder.Services.AddPinmeldPresence(builder.Configuration);
+    builder.Services.AddPinmeldDocs(builder.Configuration);
     builder.Services.AddPinmeldMcp();
     builder.Services.AddPinmeldNotifications(builder.Configuration);
     builder.Services.AddPinmeldIssues();

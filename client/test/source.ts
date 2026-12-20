@@ -68,6 +68,12 @@ export function resolveRelative(from: string, specifier: string): string {
     .join("/");
 }
 
+/** The client file or folder an import means (relative, or "@/…", an app's own src/); null for a package. */
+export function importTarget(from: string, specifier: string): string | null {
+  if (specifier.startsWith(".")) return resolveRelative(from, specifier);
+  return specifier.startsWith("@/") ? `${projectOf(from)}/src/${specifier.slice(2).split("?")[0]}` : null;
+}
+
 /** Whether a resolved import path exists as written, or with a .ts/.tsx/index.ts ending. */
 export function exists(path: string): boolean {
   const candidates = [path, `${path}.ts`, `${path}.tsx`, `${path}.d.ts`, `${path}/index.ts`];

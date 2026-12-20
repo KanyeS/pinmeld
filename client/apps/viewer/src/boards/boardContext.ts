@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type * as Y from "yjs";
-import type { DocTree } from "@/docs/docsApi";
+import type { DocTree } from "@/lib/docsApi";
 import type { BoardDoc } from "./boardApi";
 
 /** What every card on a board needs, without passing it through xyflow's node data. */

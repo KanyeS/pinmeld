@@ -1,12 +1,12 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Docs;
 
 /// <summary>
 /// Keeps doc history from growing without bound. While someone edits, an "edited" entry with the whole text is kept every
-/// few minutes (see <see cref="DocsHub.AddEditRevisionsAsync"/>): fine for today, but a day of editing a long doc is a hundred
+/// few minutes (see <see cref="DocSnapshots"/>): fine for today, but a day of editing a long doc is a hundred
 /// copies of it. Every few hours, older entries are thinned: after a day, each person's last edit of each hour is kept; after
 /// a week, their last of each day. Other entries (created, renamed, moved, deleted, restored) and each doc's newest entry
 /// always stay. Every entry holds the whole text, so the ones kept still show exactly what the doc was then.

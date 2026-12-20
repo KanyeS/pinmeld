@@ -1,10 +1,10 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Pinmeld.Domain.Network;
 using Pinmeld.Domain.Settings;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Pinmeld.Api.Network;
 
@@ -73,6 +73,10 @@ public sealed class NetworkAccess(IOptions<NetworkOptions> options, IServiceScop
             _loadLock.Release();
         }
     }
+
+    /// <summary>Whether <paramref name="list"/> lets a live connection from <paramref name="address"/> stay open (one from this machine always can).</summary>
+    public bool KeepsOpen(IpAllowList list, IPAddress? address) =>
+        RestrictionDisabled || (address is not null && IPAddress.IsLoopback(address)) || list.Allows(address);
 
     public void Dispose() => _loadLock.Dispose();
 

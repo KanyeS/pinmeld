@@ -1,9 +1,9 @@
 import type { EditorHooks } from "@pinmeld/docs/editor";
-import { kanbanApi, type TaskSummary } from "@/kanban/kanbanApi";
+import { docPath } from "@/lib/docsApi";
+import { kanbanApi, type TaskSummary } from "@/lib/kanbanApi";
 import { queries } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
 import { navigate } from "@/lib/router";
-import { docPath } from "../docsApi";
 
 /**
  * [[task:WEB-12]] in docs: the task, looked up by key in the reader's organisation (or, from a vault, in your organisations

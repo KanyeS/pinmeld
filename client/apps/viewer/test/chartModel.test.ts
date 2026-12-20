@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { chartLines } from "../src/boards/boardExport";
 import { addCard, boardRange, readCards, setBoardRange, updateCard } from "../src/boards/boardModel";
+import { chartLines } from "../src/boards/boardSvg";
 import { chartMarkdown, EXPORT_ROWS, sample } from "../src/metrics/chartExport";
 import {
   extent,

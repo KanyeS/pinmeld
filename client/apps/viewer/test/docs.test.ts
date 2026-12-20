@@ -3,7 +3,7 @@ import { extractLinks, extractTags, figmaFrameOf, headings, relinkEdits } from "
 import { renderMarkdown } from "@pinmeld/docs/reading";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { fuzzyScore } from "../src/docs/fuzzy";
+import { fuzzyScore } from "../src/lib/fuzzy";
 
 describe("doc links and tags (same rules as the server)", () => {
   it("parses Obsidian links", () => {

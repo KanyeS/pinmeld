@@ -5,9 +5,9 @@ import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { describe, expect, it, vi } from "vitest";
 import type { Api, LiveProject } from "../src/api";
-import type { Recording } from "../src/browser";
 import { annotationBody, chooseProject, DEFAULT_COLOR, pageContext, postComment } from "../src/comment";
 import type { Described } from "../src/page/describe";
+import type { Recording } from "../src/recordings";
 
 const project = (id: string, canComment = true): LiveProject => ({
   id,

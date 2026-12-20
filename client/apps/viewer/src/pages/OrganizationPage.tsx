@@ -16,26 +16,26 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pinmeld/ui/components/tabs";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
-import { useMe } from "@/App";
 import { AnnouncementsSection } from "@/components/AnnouncementsSection";
 import { OrgDocLookSection } from "@/components/AppearanceSettings";
 import { AccessMapButton } from "@/components/access/AccessMap";
 import { TeamsSection } from "@/components/access/TeamsSection";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { DataSourcesSection } from "@/components/DataSourcesSection";
 import { OrgFigmaSection } from "@/components/FigmaSections";
 import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { ErrorText, Loading, Page, PageTitle, SectionTitle } from "@/components/Layout";
 import { LinkCards } from "@/components/LinkCards";
 import { StorageSection } from "@/components/StorageSection";
-import { TaskFieldsSection } from "@/components/TaskFieldsSection";
+import { TaskFieldsSection } from "@/kanban/TaskFieldsSection";
 import { api, atLeast, type Member, ORG_ROLES, type Organization, type Role } from "@/lib/api";
 import { dateTime } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { personTitle } from "@/lib/people";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
 import { Link, navigate } from "@/lib/router";
 import { isVault } from "@/lib/vault";
+import { DataSourcesSection } from "@/metrics/DataSourcesSection";
 
 /** The tab named in the address (`?tab=storage`), so links such as the storage warning open the right one. */
 const tabInUrl = () => new URLSearchParams(window.location.search).get("tab") ?? "projects";

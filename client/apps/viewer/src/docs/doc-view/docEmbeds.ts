@@ -1,6 +1,6 @@
 import { enhance } from "@pinmeld/docs/enhance";
 import { renderMarkdown } from "@pinmeld/docs/reading";
-import { docsApi } from "../docsApi";
+import { docsApi } from "@/lib/docsApi";
 
 /**
  * ![[Doc]] in the reading view: the doc's text, read-only, in a frame with its name (and organisation, for a vault's

@@ -7,7 +7,8 @@
  */
 
 import * as Y from "yjs";
-import { arrowsOf, type Card, cardsOf, LOCAL, newId, readCards } from "../boardModel";
+import { arrowsOf, cardsOf, LOCAL, newId, readCards } from "../boardModel";
+import type { Card } from "../boardTypes";
 
 export const outerGroup = (card: Pick<Card, "groups">): string | undefined => card.groups?.[card.groups.length - 1];
 

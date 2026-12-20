@@ -2,7 +2,8 @@ import { BaseEdge, type Edge, EdgeLabelRenderer, type EdgeProps } from "@xyflow/
 import { Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBoard } from "./boardContext";
-import { type ArrowAnimation, type ArrowSketch, updateArrow } from "./boardModel";
+import { updateArrow } from "./boardModel";
+import type { ArrowAnimation, ArrowSketch } from "./boardTypes";
 import type { BoardNode } from "./cards";
 import { isMark, type Pt, pointAlong, type RouteBox, type RoutePoint, Router, routePath } from "./routing";
 import { drawShape } from "./shapes/shapeDraw";

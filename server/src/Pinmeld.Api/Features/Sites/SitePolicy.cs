@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Pinmeld.Domain.Docs;
+
 namespace Pinmeld.Api.Features.Sites;
 
 /// <summary>
@@ -32,12 +34,10 @@ internal static partial class SitePolicy
     public static string Csp(string origin, string slug, IEnumerable<string> externalHosts)
     {
         var hosts = string.Concat(CommonHosts.Concat(externalHosts).Distinct(StringComparer.Ordinal).Select(h => $" https://{h}"));
-        var own = $"{origin}{Prefix(slug)}";
+        var own = $"{origin}{HostedSite.PathOf(slug)}";
         return $"{Sandbox}; default-src {own} data: blob: 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'{hosts}; "
             + $"form-action {own}{hosts}; base-uri 'none'; frame-ancestors 'none'";
     }
-
-    public static string Prefix(string slug) => $"/sites/{slug}/";
 
     /// <summary>
     /// Points absolute paths (<c>/assets/app.js</c>, as Vite writes them by default) at the site's folder: in HTML attributes,
@@ -46,7 +46,7 @@ internal static partial class SitePolicy
     /// </summary>
     public static string? Rewrite(string path, string text, string slug)
     {
-        var prefix = Prefix(slug);
+        var prefix = HostedSite.PathOf(slug);
         var changed = Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".html" or ".htm" => HtmlPath().Replace(text, m => m.Groups[1].Value + prefix),

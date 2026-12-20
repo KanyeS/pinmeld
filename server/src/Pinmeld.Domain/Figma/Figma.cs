@@ -249,3 +249,11 @@ public sealed class FigmaComment
 
     public DateTime CreatedAt { get; init; }
 }
+
+/// <summary>Where files and frames are in Figma itself.</summary>
+public static class FigmaLinks
+{
+    public static string File(string fileKey) => $"https://www.figma.com/design/{fileKey}";
+
+    public static string Frame(string fileKey, string nodeId) => $"{File(fileKey)}?node-id={Uri.EscapeDataString(nodeId.Replace(':', '-'))}";
+}

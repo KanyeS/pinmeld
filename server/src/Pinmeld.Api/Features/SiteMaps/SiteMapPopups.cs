@@ -1,8 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.SiteMaps;
 
@@ -25,7 +25,7 @@ internal static class SiteMapPopups
     private static async Task<IResult> SetAsync(
         Guid docId, SetSiteMapDismissRequest request, AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo, HttpContext http, CancellationToken ct)
     {
-        var (_, denied) = await SiteMapEndpoints.MapAsync(docId, Permission.Comment, access, db, ct);
+        var (_, denied) = await SiteMapQueries.MapAsync(docId, Permission.Comment, access, db, ct);
         if (denied is not null)
         {
             return denied;

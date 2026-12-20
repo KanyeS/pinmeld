@@ -1,8 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Pinmeld.Api.Features.SiteMaps;
 
@@ -45,7 +45,7 @@ internal sealed partial class SiteMapScheduler(
         var db = scope.ServiceProvider.GetRequiredService<PinmeldDbContext>();
         var now = clock.GetUtcNow().UtcDateTime;
 
-        var stale = now - SiteMapServerEndpoints.QueueTimeout;
+        var stale = now - SiteMapServerRuns.QueueTimeout;
         await db.SiteMapRuns.Where(r => r.OnServer && r.Status == SiteMapRunStatuses.Queued && r.StartedAt < stale)
             .ExecuteUpdateAsync(u => u
                 .SetProperty(r => r.Status, SiteMapRunStatuses.Failed)
@@ -59,7 +59,7 @@ internal sealed partial class SiteMapScheduler(
         var queued = 0;
         foreach (var map in due)
         {
-            map.NextRunAt = SiteMapServerEndpoints.NextRun(map, now);
+            map.NextRunAt = SiteMapServerRuns.NextRun(map, now);
             await db.SaveChangesAsync(ct);
             if (map.ScheduledByUserId is not { } userId || map.StartUrl.Length == 0)
             {
@@ -67,7 +67,7 @@ internal sealed partial class SiteMapScheduler(
             }
 
             // A run still going (or waiting) when the next is due: this one is skipped.
-            var (run, _) = await SiteMapServerEndpoints.EnqueueAsync(map, map.ScheduleMaxPages, userId, db, clock, ct);
+            var (run, _) = await SiteMapServerRuns.EnqueueAsync(map, map.ScheduleMaxPages, userId, db, clock, ct);
             if (run is not null)
             {
                 queued++;

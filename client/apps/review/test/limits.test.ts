@@ -3,7 +3,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { clock, recordingLimit, savePath } from "../src/browser";
+import { clock } from "../src/browser";
+import { recordingLimit, savePath } from "../src/recordings";
 
 describe("recording limits", () => {
   it("is a minute unless asked, between 5 seconds and 10 minutes", () => {

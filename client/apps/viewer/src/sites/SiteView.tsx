@@ -18,13 +18,13 @@ import {
   XCircle,
 } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
-import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
 import { usePageTour } from "@/components/tour/usePageTour";
 import { TitleRow } from "@/docs/doc-view/DocHeader";
-import { docsApi } from "@/docs/docsApi";
+import { docsApi } from "@/lib/docsApi";
 import { dateTime, formatBytes } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { Link, navigate } from "@/lib/router";
 import { useDocVisit } from "../docs/DocActivity";

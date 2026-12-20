@@ -1,6 +1,6 @@
 import type { MarkerType } from "@xyflow/react";
-import type { TaskSummary } from "@/kanban/kanbanApi";
-import type { Card } from "./boardModel";
+import type { TaskSummary } from "@/lib/kanbanApi";
+import type { Card } from "./boardTypes";
 import type { BoardEdge } from "./edges";
 
 /** Arrows for tasks pinned from kanbans: from their kanban's card, to the doc they link, and from their parent task's card. */

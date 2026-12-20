@@ -12,9 +12,9 @@ import { Badge } from "@pinmeld/ui/components/badge";
 import { DropdownMenuItem } from "@pinmeld/ui/components/dropdown-menu";
 import { Copy, LayoutTemplate } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { type DocInfo, type DocTree, docPath, docsApi } from "@/lib/docsApi";
 import { refreshAll } from "@/lib/query";
 import { navigate } from "@/lib/router";
-import { type DocInfo, type DocTree, docPath, docsApi } from "../docsApi";
 
 /** Docs and boards can be copied and be templates; a kanban's tasks and a site's files live elsewhere. */
 export const canCopy = (kind: DocInfo["kind"]) => kind === "doc" || kind === "board";

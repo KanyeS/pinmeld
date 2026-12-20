@@ -19,22 +19,18 @@ import {
 } from "@xyflow/react";
 import { House, ListChecks, Search, X } from "lucide-react";
 import { memo, useEffect, useId, useMemo, useState } from "react";
-import { GraphPane } from "@/components/GraphPane";
+import { GraphPane } from "@/components/graph/GraphPane";
 import type { CheckCount } from "./checklists";
 import { SkeletonView } from "./Skeleton";
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
   GRAPH_FROM_ROUTES,
-  HEALTH_COLORS,
-  HEALTH_LABELS,
   layoutRoutes,
-  pageIssues,
-  type Route,
   routeEdges,
   type SiteMapLayout,
-  searchRoutes,
-} from "./siteMapModel";
+} from "./siteMapLayout";
+import { HEALTH_COLORS, HEALTH_LABELS, pageIssues, type Route, searchRoutes } from "./siteMapModel";
 
 type CardData = { route: Route; dimmed: boolean; checks: CheckCount | null };
 

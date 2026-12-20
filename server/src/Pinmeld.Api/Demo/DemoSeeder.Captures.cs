@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Pinmeld.Api.Features.Annotations;
+using Pinmeld.Api.Features.Media;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Storage;
 
@@ -77,7 +78,7 @@ internal sealed partial class DemoSeeder
     {
         await using var content = OpenSample(file);
         var size = content.Length;
-        var key = $"{a.Id}/{kind}-{Guid.CreateVersion7()}.{PublicMediaEndpoints.Extension(type)}";
+        var key = $"{a.Id}/{kind}-{Guid.CreateVersion7()}.{MediaFiles.Extension(type)}";
         await media.PutAsync(key, content, type, ct);
 
         db.StoredObjects.Add(new StoredObject

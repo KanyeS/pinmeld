@@ -685,7 +685,7 @@ public sealed class SiteTests(PinmeldApiFactory factory)
     [InlineData("index.html", false)]
     [InlineData("data.json", false)]
     public void Only_build_output_named_by_its_content_is_cached_for_good(string path, bool hashed) =>
-        Assert.Equal(hashed, SiteEndpoints.Hashed(path));
+        Assert.Equal(hashed, SiteServing.Hashed(path));
 
     [Fact]
     public async Task Browsers_keep_a_sites_files_and_ask_the_server_only_about_the_rest()
@@ -713,7 +713,7 @@ public sealed class SiteTests(PinmeldApiFactory factory)
         }
 
         var store = factory.Services.GetRequiredService<Pinmeld.Api.Features.Media.IMediaStore>();
-        await store.DeleteAsync(SiteEndpoints.FileKey(siteId, 1, "logo.png"), CancellationToken.None); // proves the store isn't read
+        await store.DeleteAsync(SiteUploads.FileKey(siteId, 1, "logo.png"), CancellationToken.None); // proves the store isn't read
         using (var again = new HttpRequestMessage(HttpMethod.Get, new Uri($"{site.Url}logo.png", UriKind.Relative)))
         {
             again.Headers.TryAddWithoutValidation("If-None-Match", tag);

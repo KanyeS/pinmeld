@@ -1,8 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Issues;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Live;
 
@@ -33,13 +33,13 @@ internal static class LivePullRequests
 
     private static async Task<IResult> ListAsync(CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
-        if (await LiveEndpoints.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
+        if (await AccessService.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
         {
             return TypedResults.Unauthorized();
         }
 
         var ids = visible.Select(v => v.Project.Id).ToList();
-        var hidden = await LiveEndpoints.HiddenFeaturesAsync(currentUser, db, visible, ct);
+        var hidden = await AccessService.HiddenFeaturesAsync(currentUser, db, visible, ct);
         var urls = await (from i in db.AnnotationIssues.AsNoTracking()
                           where i.PullRequest
                           join a in db.Annotations.AsNoTracking().WithoutHidden(hidden) on i.AnnotationId equals a.Id
@@ -51,7 +51,7 @@ internal static class LivePullRequests
 
     private static async Task<IResult> GetAsync(string? url, CurrentUser currentUser, PinmeldDbContext db, IssueSyncService sync, CancellationToken ct)
     {
-        if (await LiveEndpoints.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
+        if (await AccessService.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
         {
             return TypedResults.Unauthorized();
         }
@@ -63,7 +63,7 @@ internal static class LivePullRequests
 
         var projects = visible.ToDictionary(v => v.Project.Id, v => v.Project.Name);
         var ids = projects.Keys.ToList();
-        var hidden = await LiveEndpoints.HiddenFeaturesAsync(currentUser, db, visible, ct);
+        var hidden = await AccessService.HiddenFeaturesAsync(currentUser, db, visible, ct);
         var rows = await (from i in db.AnnotationIssues.AsNoTracking()
                           where i.PullRequest && i.Url == url
                           join c in db.IssueTrackerConnections.AsNoTracking() on i.ConnectionId equals c.Id

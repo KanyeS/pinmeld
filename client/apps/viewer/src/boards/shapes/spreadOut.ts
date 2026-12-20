@@ -8,7 +8,8 @@ import {
   type SimulationNodeDatum,
 } from "d3-force";
 import type * as Y from "yjs";
-import { type Arrow, type Card, cardsOf, LOCAL } from "../boardModel";
+import { cardsOf, LOCAL } from "../boardModel";
+import type { Arrow, Card } from "../boardTypes";
 import { outerGroup, type Placed } from "./arrange";
 
 /**

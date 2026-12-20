@@ -1,9 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auditing;
 using Pinmeld.Domain.Auditing;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Storage;
 
@@ -21,14 +21,12 @@ public sealed record UpdateOrganizationStorageLimitRequest(long? LimitBytes);
 /// </summary>
 internal static class StorageEndpoints
 {
-    /// <summary>The answer to an upload past a cap.</summary>
-    public static IResult Full(string detail) =>
-        TypedResults.Problem(statusCode: StatusCodes.Status507InsufficientStorage, title: "Storage is full", detail: detail);
 
     public static IServiceCollection AddPinmeldStorage(this IServiceCollection services)
     {
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SectionName);
         services.AddSingleton<StorageMeter>();
+        services.AddScoped<StorageInventory>();
         services.AddScoped<StorageCleanup>();
         services.AddHostedService<StorageBackfill>();
         return services;
@@ -38,17 +36,17 @@ internal static class StorageEndpoints
     public static RouteGroupBuilder MapAdminStorageEndpoints(this RouteGroupBuilder admin)
     {
         var instance = new StorageScope(null);
-        admin.MapGet("/storage", (StorageCleanup cleanup, CancellationToken ct) => cleanup.OverviewAsync(instance, ct))
+        admin.MapGet("/storage", (StorageInventory inventory, CancellationToken ct) => inventory.OverviewAsync(instance, ct))
             .WithSummary("What the whole server stores, by kind and by organisation, and its caps");
-        admin.MapGet("/storage/items", async (string category, int? offset, StorageCleanup cleanup, CancellationToken ct) =>
-                await cleanup.ItemsAsync(instance, category, offset ?? 0, ct) is { } items ? Results.Ok(items) : Results.NotFound())
+        admin.MapGet("/storage/items", async (string category, int? offset, StorageInventory inventory, CancellationToken ct) =>
+                await inventory.ItemsAsync(instance, category, offset ?? 0, ct) is { } items ? Results.Ok(items) : Results.NotFound())
             .Produces<StorageItemsResponse>().WithSummary("The biggest things of a kind (category), largest first, 50 at a time");
         admin.MapPost("/storage/preview", (StoragePreviewRequest request, StorageCleanup cleanup, CancellationToken ct) => cleanup.PreviewAsync(instance, request.ItemIds ?? [], ct))
             .Produces<StoragePreviewResponse>().WithSummary("What deleting these would delete and what people would notice. Deletes nothing.");
         admin.MapPost("/storage/delete", (StorageDeleteRequest request, StorageCleanup cleanup, CancellationToken ct) => cleanup.DeleteAsync(instance, request, ct))
             .Produces<StorageDeletedResponse>().WithSummary("Permanently delete what a preview showed. Refused (409) if anything about it changed since.");
 
-        admin.MapPut("/storage/limits", async (UpdateStorageLimitsRequest request, StorageMeter meter, StorageCleanup cleanup, CurrentUser currentUser,
+        admin.MapPut("/storage/limits", async (UpdateStorageLimitsRequest request, StorageMeter meter, StorageInventory inventory, CurrentUser currentUser,
             PinmeldDbContext db, AuditLog audit, CancellationToken ct) =>
         {
             if (request.TotalBytes is < 0 || request.DefaultOrgBytes is < 0 || request.WarnPercent is < 1 or > 100)
@@ -59,7 +57,7 @@ internal static class StorageEndpoints
             audit.Record(AuditActions.StorageLimitsChanged, null, "instance", (string?)null, new { request.TotalBytes, request.DefaultOrgBytes, request.WarnPercent });
             await meter.SaveLimitsAsync(request.TotalBytes, request.DefaultOrgBytes, request.WarnPercent, db, currentUser.Id, ct);
             meter.Invalidate();
-            return Results.Ok(await cleanup.OverviewAsync(instance, ct));
+            return Results.Ok(await inventory.OverviewAsync(instance, ct));
         }).Produces<StorageOverviewResponse>().WithSummary("Set the whole server's cap and the default cap for organisations. Uploads past a cap are refused.");
 
         admin.MapPut("/storage/orgs/{orgId:guid}/limit", async (Guid orgId, UpdateOrganizationStorageLimitRequest request, StorageMeter meter,
@@ -109,10 +107,10 @@ internal static class StorageEndpoints
                 return check.IsAllowed ? await next(context) : check.Denied;
             });
 
-        org.MapGet("", (Guid orgId, StorageCleanup cleanup, CancellationToken ct) => cleanup.OverviewAsync(new StorageScope(orgId), ct))
+        org.MapGet("", (Guid orgId, StorageInventory inventory, CancellationToken ct) => inventory.OverviewAsync(new StorageScope(orgId), ct))
             .WithSummary("What the organisation stores, by kind and by product, and its cap (Admin and above)");
-        org.MapGet("/items", async (Guid orgId, string category, int? offset, StorageCleanup cleanup, CancellationToken ct) =>
-                await cleanup.ItemsAsync(new StorageScope(orgId), category, offset ?? 0, ct) is { } items ? Results.Ok(items) : Results.NotFound())
+        org.MapGet("/items", async (Guid orgId, string category, int? offset, StorageInventory inventory, CancellationToken ct) =>
+                await inventory.ItemsAsync(new StorageScope(orgId), category, offset ?? 0, ct) is { } items ? Results.Ok(items) : Results.NotFound())
             .Produces<StorageItemsResponse>().WithSummary("The organisation's biggest things of a kind (category), largest first, 50 at a time");
         org.MapPost("/preview", (Guid orgId, StoragePreviewRequest request, StorageCleanup cleanup, CancellationToken ct) =>
                 cleanup.PreviewAsync(new StorageScope(orgId), request.ItemIds ?? [], ct))

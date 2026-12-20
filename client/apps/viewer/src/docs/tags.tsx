@@ -12,10 +12,10 @@ import { Input } from "@pinmeld/ui/components/input";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { Palette, Plus, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState, useSyncExternalStore } from "react";
+import { IconSvg, useIcons } from "@/components/docIcons";
+import { IconPicker } from "@/components/IconPicker";
+import { type DocTagInfo, type DocTree, docsApi } from "@/lib/docsApi";
 import type { DocSession } from "./collab";
-import { IconSvg, useIcons } from "./docIcons";
-import { type DocTagInfo, type DocTree, docsApi } from "./docsApi";
-import { IconPicker } from "./IconPicker";
 
 /** A tag that #tag extraction would find: letters, digits, _ / -, with at least one letter or _. */
 const VALID_TAG = /^[\p{L}\p{N}_/-]*[\p{L}_][\p{L}\p{N}_/-]*$/u;

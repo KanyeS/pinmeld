@@ -162,3 +162,6 @@ public sealed class KanbanTaskTag
 
     public required string Tag { get; init; }
 }
+
+/// <summary>People newly assigned to a task.</summary>
+public sealed record TaskAssignment(KanbanTask Task, IReadOnlyList<Guid> Added);

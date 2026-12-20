@@ -1,9 +1,10 @@
 using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
+using Pinmeld.Api.Features.Media;
 using Pinmeld.Api.Features.Sharing;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Annotations;
 
@@ -22,18 +23,7 @@ internal static class PublicMediaEndpoints
         return app;
     }
 
-    /// <summary>A new public token: 32 random bytes, as base64url.</summary>
-    public static string NewToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    /// <summary>The file's extension for a content type, for addresses trackers recognise as images.</summary>
-    public static string Extension(string contentType) => contentType switch
-    {
-        "image/jpeg" => "jpg",
-        "image/webp" => "webp",
-        "video/webm" => "webm",
-        "video/mp4" => "mp4",
-        _ => "png",
-    };
 
     private static async Task<IResult> GetAsync(
         string file, HttpContext http, PinmeldDbContext db, FeatureSwitches features, Media.IMediaStore store, CancellationToken ct)
@@ -61,11 +51,11 @@ internal static class PublicMediaEndpoints
                                join a in db.Annotations on m.AnnotationId equals a.Id
                                where a.DeletedAt == null
                                select m).SingleOrDefaultAsync(ct);
-            return media is null ? TypedResults.NotFound() : await Media.MediaEndpoints.SendAsync(http, store, media, ct);
+            return media is null ? TypedResults.NotFound() : await MediaFiles.SendAsync(http, store, media, ct);
         }
 
         headers.XContentTypeOptions = "nosniff";
         headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-        return TypedResults.File(screenshot.Bytes, screenshot.ContentType, entityTag: ContextEndpoints.ScreenshotTag(screenshot));
+        return TypedResults.File(screenshot.Bytes, screenshot.ContentType, entityTag: CommentContext.ScreenshotTag(screenshot));
     }
 }

@@ -117,7 +117,7 @@ describe("project boundaries", () => {
 });
 
 describe("file size", () => {
-  /** Past this, a file is doing too much: split it into modules with one job each. */
+  /** Past this, a file is doing too much, whatever it's for: split it into modules with one job each. */
   const MAX_LINES = 800;
 
   it(`no source file is longer than ${MAX_LINES} lines`, () => {

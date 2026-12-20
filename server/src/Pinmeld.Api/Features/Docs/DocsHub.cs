@@ -1,14 +1,15 @@
 using System.Collections.Concurrent;
 using System.Net;
-using Pinmeld.Api.Features.Presence;
-using Pinmeld.Api.Hosting;
-using Pinmeld.Domain.Authorization;
-using Pinmeld.Domain.Docs;
-using Pinmeld.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Pinmeld.Api.Features.Presence;
+using Pinmeld.Api.Hosting;
+using Pinmeld.Api.Network;
+using Pinmeld.Domain.Authorization;
+using Pinmeld.Domain.Docs;
+using Pinmeld.Infrastructure.Persistence;
 
 namespace Pinmeld.Api.Features.Docs;
 
@@ -97,15 +98,15 @@ internal sealed class DocsRegistry(IOptions<PresenceOptions> options)
 /// </summary>
 [Authorize(AuthenticationSchemes = PresenceTicketHandler.SchemeName)]
 internal sealed partial class DocsHub(
-    DocsRegistry registry, PinmeldDbContext db, DocIndexer indexer, DocEditBuffer edits, IOptions<PresenceOptions> options, TimeProvider clock,
-    FeatureSwitches features, Notifications.NotificationService notifications, Demo.DemoDocGuard demo, DocActivity activity) : Hub
+    DocsRegistry registry, PinmeldDbContext db, DocSnapshots snapshots, DocEditBuffer edits, IOptions<PresenceOptions> options, TimeProvider clock,
+    FeatureSwitches features, Notifications.NotificationService notifications, Demo.DemoDocGuard demo, DocActivity activity,
+    NetworkAccess network) : Hub
 {
     /// <summary>Ask an editor for a snapshot once this many updates are waiting, and again every <see cref="CompactEvery"/> after.</summary>
     public const int CompactAfter = 100;
     public const int CompactEvery = 50;
     public const int MaxUpdateBytes = 256 * 1024;
     public const int MaxStateBytes = 2 * 1024 * 1024;
-    private static readonly TimeSpan EditRevisionEvery = TimeSpan.FromMinutes(5);
 
     public static string Group(Guid docId) => $"doc:{docId:N}";
 
@@ -122,7 +123,7 @@ internal sealed partial class DocsHub(
         {
             DemoLimited = !user.IsSystemAdmin,
         };
-        if (!registry.TryAdd(connection))
+        if (!registry.TryAdd(connection) || !await LiveIdentity.StillAllowedAsync(Context, Feature.Docs, features, network))
         {
             Context.Abort();
         }
@@ -248,104 +249,26 @@ internal sealed partial class DocsHub(
 
         // The edits it includes may still be waiting to be saved.
         await edits.FlushAsync(Context.ConnectionAborted);
-        (Doc Doc, string OldContent, Guid LastEditor, IReadOnlyList<Kanban.KanbanIndexer.Assignment> Assigned)? saved = null;
+        SavedSnapshot? saved = null;
         await DemoCheckAsync(async () =>
-            saved = await SaveSnapshotAsync(db, indexer, docId, state, markdown, upToSeq, me.Peer.UserId, clock.GetUtcNow().UtcDateTime, default));
+            saved = await snapshots.SaveAsync(docId, state, markdown, upToSeq, me.Peer.UserId, default));
         if (saved is null)
         {
             return false;
         }
 
         edits.SnapshotSaved(docId, upToSeq);
-        if (!string.Equals(saved.Value.OldContent, markdown, StringComparison.Ordinal))
+        if (!string.Equals(saved.OldContent, markdown, StringComparison.Ordinal))
         {
-            await notifications.DocEditedAsync(saved.Value.Doc, saved.Value.OldContent, saved.Value.LastEditor, Context.ConnectionAborted);
+            await notifications.DocEditedAsync(saved.Doc, saved.OldContent, saved.LastEditor, Context.ConnectionAborted);
         }
 
-        if (saved.Value.Assigned.Count > 0)
+        if (saved.Afterwards is { } afterwards)
         {
-            await notifications.TasksAssignedAsync(saved.Value.Doc, saved.Value.Assigned, saved.Value.LastEditor, Context.ConnectionAborted);
+            await afterwards(saved.LastEditor, Context.ConnectionAborted);
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Saves a snapshot: replaces the stored updates up to <paramref name="upToSeq"/> with <paramref name="state"/>, and saves the
-    /// markdown for search, links and history. Null if a newer snapshot is already stored or the updates don't exist (yet).
-    /// Call <see cref="DocEditBuffer.FlushAsync"/> first.
-    /// </summary>
-    /// <param name="editedBy">Someone whose edit the state includes beyond <paramref name="upToSeq"/> (a server-side edit): recorded as the
-    /// last editor, and in history.</param>
-    /// <returns>For a kanban, also the people newly assigned to its tasks, to tell.</returns>
-    internal static async Task<(Doc Doc, string OldContent, Guid LastEditor, IReadOnlyList<Kanban.KanbanIndexer.Assignment> Assigned)?> SaveSnapshotAsync(
-        PinmeldDbContext db, DocIndexer indexer, Guid docId, byte[] state, string markdown, long upToSeq, Guid savedBy, DateTime now, CancellationToken ct,
-        Guid? editedBy = null)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-
-        // Only if nothing newer was stored meanwhile, and only up to updates that exist.
-        var accepted = await db.Docs.Where(d => d.Id == docId && d.DeletedAt == null && d.SnapshotSeq <= upToSeq && d.LastSeq >= upToSeq)
-            .ExecuteUpdateAsync(s => s.SetProperty(d => d.State, state).SetProperty(d => d.SnapshotSeq, upToSeq), ct);
-        if (accepted == 0)
-        {
-            return null;
-        }
-
-        var editors = await db.DocUpdates.Where(u => u.DocId == docId && u.Seq <= upToSeq).OrderBy(u => u.Seq).Select(u => u.UserId).ToListAsync(ct);
-        if (editedBy is { } extra)
-        {
-            editors.Add(extra);
-        }
-
-        await db.DocUpdates.Where(u => u.DocId == docId && u.Seq <= upToSeq).ExecuteDeleteAsync(ct);
-
-        var doc = await db.Docs.SingleAsync(d => d.Id == docId, ct);
-        await db.Entry(doc).ReloadAsync(ct); // may be tracked from earlier in the request, from before the update above
-        var oldContent = doc.Content;
-        var lastEditor = editors.Count > 0 ? editors[^1] : savedBy;
-        var textChanged = !string.Equals(doc.Content, markdown, StringComparison.Ordinal);
-        // A board's summary stays the same when cards only move, resize or get arrows: any edit it includes counts.
-        var boardEdited = DocKinds.HasCards(doc.Kind) && editors.Count > 0;
-        if (textChanged || boardEdited)
-        {
-            doc.Content = markdown;
-            doc.UpdatedAt = now;
-            doc.UpdatedByUserId = lastEditor;
-
-            await AddEditRevisionsAsync(db, doc, editors.Count > 0 ? [.. editors.Distinct()] : [savedBy], now, ct);
-
-            await db.SaveChangesAsync(ct);
-            if (textChanged)
-            {
-                await indexer.IndexDocAsync(doc, ct);
-            }
-        }
-
-        // A kanban's tasks, for "My tasks", reminders and the tracker sync.
-        List<Kanban.KanbanIndexer.Assignment> assigned = [];
-        if (doc.Kind == DocKinds.Kanban && (boardEdited || textChanged))
-        {
-            assigned = await Kanban.KanbanIndexer.IndexAsync(db, doc, state, now, ct);
-        }
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return (doc, oldContent, lastEditor, assigned);
-    }
-
-    /// <summary>History: an "edited" entry per person, at most every few minutes each. Call after the doc's content changed.</summary>
-    internal static async Task AddEditRevisionsAsync(PinmeldDbContext db, Doc doc, IReadOnlyList<Guid> editors, DateTime now, CancellationToken ct)
-    {
-        foreach (var editor in editors)
-        {
-            var last = await db.DocRevisions.Where(r => r.DocId == doc.Id && r.ActorUserId == editor && r.Action == DocActions.Edited)
-                .MaxAsync(r => (DateTime?)r.OccurredAt, ct);
-            if (last is null || now - last.Value >= EditRevisionEvery)
-            {
-                db.DocRevisions.Add(DocEndpoints.Revision(doc, DocActions.Edited, editor, now));
-            }
-        }
     }
 
     /// <summary>The caller's id if the demo's limits apply to them (see <see cref="Demo.DemoCaller"/>); null otherwise.</summary>

@@ -54,7 +54,7 @@ public sealed class SiteMapPopupTests(PinmeldApiFactory factory)
         await ana.PostJsonAsync($"/api/docs/{mapId}/sitemap/server-runs", new { maxPages = 10 }).ExpectAsync(HttpStatusCode.Created);
 
         using var crawler = factory.CreateClient();
-        crawler.DefaultRequestHeaders.Add(SiteMapServerEndpoints.CrawlerKeyHeader, PinmeldApiFactory.CrawlerKey);
+        crawler.DefaultRequestHeaders.Add(CrawlerJobs.KeyHeader, PinmeldApiFactory.CrawlerKey);
         crawler.DefaultRequestHeaders.Add("X-Pinmeld-Csrf", "1");
         DismissJobDto? job = null;
         for (var i = 0; i < 50 && job?.DocId != mapId; i++)

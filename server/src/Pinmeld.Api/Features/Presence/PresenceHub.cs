@@ -1,12 +1,15 @@
 using System.Text.Json;
-using Pinmeld.Api.Auth;
-using Pinmeld.Api.Features.Live;
-using Pinmeld.Domain.Users;
-using Pinmeld.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Pinmeld.Api.Access;
+using Pinmeld.Api.Auth;
+using Pinmeld.Api.Features.Live;
+using Pinmeld.Api.Hosting;
+using Pinmeld.Api.Network;
+using Pinmeld.Domain.Users;
+using Pinmeld.Infrastructure.Persistence;
 
 namespace Pinmeld.Api.Features.Presence;
 
@@ -18,7 +21,8 @@ namespace Pinmeld.Api.Features.Presence;
 /// <c>select(page, peerId, anchor|null)</c>, <c>idle(page, peerId, null)</c>.</para>
 /// </summary>
 [Authorize(AuthenticationSchemes = PresenceTicketHandler.SchemeName)]
-internal sealed class PresenceHub(PresenceRegistry registry, PinmeldDbContext db, IOptions<PresenceOptions> options, TimeProvider clock) : Hub
+internal sealed class PresenceHub(PresenceRegistry registry, PinmeldDbContext db, IOptions<PresenceOptions> options, TimeProvider clock,
+    FeatureSwitches features, NetworkAccess network) : Hub
 {
     public override async Task OnConnectedAsync()
     {
@@ -36,7 +40,7 @@ internal sealed class PresenceHub(PresenceRegistry registry, PinmeldDbContext db
         {
             Organizations = await OrganizationsAsync(user, db, ct),
         };
-        if (!registry.TryAdd(connection))
+        if (!registry.TryAdd(connection) || !await LiveIdentity.StillAllowedAsync(Context, Feature.LiveCursors, features, network))
         {
             Context.Abort();
         }
@@ -60,7 +64,7 @@ internal sealed class PresenceHub(PresenceRegistry registry, PinmeldDbContext db
 
     /// <summary>Organisations in which the user can view at least one project.</summary>
     internal static async Task<IReadOnlySet<Guid>> OrganizationsAsync(User user, PinmeldDbContext db, CancellationToken ct) =>
-        (await LiveEndpoints.VisibleProjectsAsync(user, db, ct)).Select(p => p.Project.OrganizationId).ToHashSet();
+        (await AccessService.VisibleProjectsAsync(user, db, ct)).Select(p => p.Project.OrganizationId).ToHashSet();
 
     private PresenceConnection Me() =>
         registry.Get(Context.ConnectionId) ?? throw new HubException("This connection is closing.");
@@ -141,6 +145,14 @@ internal static class LiveIdentity
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, ct);
         return user is { IsDisabled: false } && string.Equals(user.SecurityStamp, stamp, StringComparison.Ordinal) ? user : null;
     }
+
+    /// <summary>
+    /// Whether the connection can stay. Ask once it's registered: whoever opened it counts as connected before that, so an
+    /// administrator could have turned the feature off, or changed the networks it's allowed from, without this one being closed.
+    /// </summary>
+    public static async Task<bool> StillAllowedAsync(HubCallerContext context, Feature feature, FeatureSwitches features, NetworkAccess network) =>
+        await features.IsEnabledAsync(feature, context.ConnectionAborted)
+        && network.KeepsOpen((await network.CurrentAsync(context.ConnectionAborted)).List, context.GetHttpContext()?.Connection.RemoteIpAddress);
 
     /// <summary>A new peer id for this connection, with the person's name and colour.</summary>
     public static PresencePeer PeerFor(User user) => new(Guid.NewGuid().ToString("N"), user.Id, user.Name, PresenceColors.For(user.Id), user.DisplayName);

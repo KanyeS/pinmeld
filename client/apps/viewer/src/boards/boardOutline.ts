@@ -2,7 +2,7 @@
  * A board as text: the outline in Markdown (columns, their cards, the cards around them, then the connections), and
  * everything as JSON. The picture formats are in boardExport.ts.
  */
-import type { BoardExportData, BoardItem } from "./boardExport";
+import type { BoardExportData, BoardItem } from "./boardSvg";
 
 /** Reading order: top to bottom, then left to right (things on about the same row count as one row). */
 export const readingOrder = (a: BoardItem, b: BoardItem) => Math.round((a.y - b.y) / 40) || a.x - b.x;

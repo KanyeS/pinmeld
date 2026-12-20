@@ -2,7 +2,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@pinmeld/ui/components/
 import { cn } from "@pinmeld/ui/lib/utils";
 import { Check, Plus, UserRound } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
-import type { KanbanPerson } from "./kanbanApi";
+import type { KanbanPerson } from "@/lib/kanbanApi";
 import type { Task } from "./kanbanModel";
 
 /** Up to two initials, for an avatar. */

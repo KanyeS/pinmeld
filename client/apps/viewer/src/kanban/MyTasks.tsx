@@ -3,9 +3,9 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import { useQueries } from "@tanstack/react-query";
 import { SquareKanban } from "lucide-react";
 import { SectionTitle } from "@/components/Layout";
-import { docPath } from "@/docs/docsApi";
+import { docPath } from "@/lib/docsApi";
+import { kanbanQueries, type TaskSummary } from "@/lib/kanbanApi";
 import { Link } from "@/lib/router";
-import { kanbanQueries, type TaskSummary } from "./kanbanApi";
 import { addDays, localDate } from "./kanbanModel";
 
 /** The open tasks assigned to this person, across their organisations' kanbans: overdue first, then by due date. */

@@ -160,7 +160,7 @@ public sealed class SiteMapScreenshotTests(PinmeldApiFactory factory)
         }
 
         using var crawler = factory.CreateClient();
-        crawler.DefaultRequestHeaders.Add(SiteMapServerEndpoints.CrawlerKeyHeader, PinmeldApiFactory.CrawlerKey);
+        crawler.DefaultRequestHeaders.Add(CrawlerJobs.KeyHeader, PinmeldApiFactory.CrawlerKey);
         crawler.DefaultRequestHeaders.Add("X-Pinmeld-Csrf", "1");
         ShotJobDto? job = null;
         for (var i = 0; i < 50 && job?.DocId != mapId; i++)

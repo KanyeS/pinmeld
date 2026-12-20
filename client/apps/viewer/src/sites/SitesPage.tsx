@@ -7,11 +7,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Ban, CheckCircle2, ExternalLink, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { DocIcon } from "@/components/docIcons";
 import { ErrorText, Loading, Page, PageTitle } from "@/components/Layout";
 import { OrgScopePicker } from "@/components/OrgScopePicker";
 import { usePageTour } from "@/components/tour/usePageTour";
-import { DocIcon } from "@/docs/docIcons";
-import { docPath } from "@/docs/paths";
+import { docPath } from "@/lib/docPaths";
 import { dateTime, timeAgo } from "@/lib/format";
 import { useOrgFilter } from "@/lib/orgs";
 import { Link, usePath } from "@/lib/router";

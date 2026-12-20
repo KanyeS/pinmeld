@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { DocGraph } from "../src/docs/docsApi";
-import { buildGraph } from "../src/docs/graph/graphModel";
+import { buildGraph } from "../src/components/graph/graphModel";
 import { BUILT_IN_LOOK, resolveDocLook, textOn } from "../src/lib/appearance";
+import type { DocGraph } from "../src/lib/docsApi";
 
 describe("docs look", () => {
   it("is the built-in look when nothing is set", () => {

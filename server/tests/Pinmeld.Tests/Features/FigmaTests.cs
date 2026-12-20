@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Pinmeld.Api.Features.Sites;
 using Pinmeld.Tests.Infrastructure;
 
 namespace Pinmeld.Tests.Features;
@@ -752,7 +753,7 @@ public sealed class FigmaTests(PinmeldApiFactory factory)
     private async Task<byte[]> SiteBytesAsync(Guid siteId, int version, string path)
     {
         var store = factory.Services.GetRequiredService<Pinmeld.Api.Features.Media.IMediaStore>();
-        await using var file = await store.GetAsync(Pinmeld.Api.Features.Sites.SiteEndpoints.FileKey(siteId, version, path), null, null, CancellationToken.None);
+        await using var file = await store.GetAsync(SiteUploads.FileKey(siteId, version, path), null, null, CancellationToken.None);
         Assert.NotNull(file);
         using var copy = new MemoryStream();
         await file!.Content.CopyToAsync(copy);

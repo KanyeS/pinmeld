@@ -1,5 +1,5 @@
+import { type CommentInfo, docsApi } from "@/lib/docsApi";
 import { hostOf } from "@/lib/format";
-import { type CommentInfo, docsApi } from "../docsApi";
 import { commentCardHeading } from "./docViewText";
 
 /** Comments linked from docs, loaded once per page view. Null: deleted, or in a project the reader can't see. */

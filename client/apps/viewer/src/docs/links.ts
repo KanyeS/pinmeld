@@ -1,6 +1,6 @@
 import { relinkEdits, type WikiLink } from "@pinmeld/docs/docMarkdown";
+import { type DocSummary, type DocTree, docsApi } from "@/lib/docsApi";
 import { editDoc } from "./collab";
-import { type DocSummary, type DocTree, docsApi } from "./docsApi";
 
 /** The space a doc is in: its product's id, or null for General (and for docs not in the tree). */
 export function spaceOf(tree: Pick<DocTree, "docs">, docId: string): string | null {

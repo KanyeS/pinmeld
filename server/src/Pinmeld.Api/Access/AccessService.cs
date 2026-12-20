@@ -1,8 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Projects;
 using Pinmeld.Domain.Users;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Access;
 
@@ -287,6 +287,18 @@ public sealed class AccessService(PinmeldDbContext db, CurrentUser currentUser)
             .Select(r => r.ResourceId)
             .ToListAsync(cancellationToken)).ToHashSet();
     }
+
+    /// <summary>Every non-archived project the caller can view, with their effective role. Null if the caller is signed out or disabled.</summary>
+    internal static async Task<List<(Project Project, Role Role, string OrganizationName)>?> VisibleProjectsAsync(CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
+    {
+        var user = await currentUser.GetAsync(ct);
+        return user is null || user.IsDisabled ? null : await VisibleProjectsAsync(user, db, ct);
+    }
+
+    /// <summary>The features, in the organisations of <paramref name="visible"/>, whose comments the caller can't see.</summary>
+    internal static Task<HashSet<Guid>> HiddenFeaturesAsync(
+        CurrentUser currentUser, PinmeldDbContext db, IEnumerable<(Project Project, Role Role, string OrganizationName)> visible, CancellationToken ct) =>
+        FeatureAccess.HiddenAsync(db, currentUser.Id!.Value, [.. visible.Select(v => v.Project.OrganizationId).Distinct()], ct);
 
     /// <summary>Every non-archived product <paramref name="user"/> can view, in every organisation, with their role.</summary>
     internal static async Task<List<(Project Project, Role Role, string OrganizationName)>> VisibleProjectsAsync(User user, PinmeldDbContext db, CancellationToken ct)

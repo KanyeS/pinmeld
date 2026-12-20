@@ -3,11 +3,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
 import { Building2, X } from "lucide-react";
 import { useState } from "react";
-import { useMe } from "@/App";
 import { ErrorText } from "@/components/Layout";
+import { type DocInfo, docsApi } from "@/lib/docsApi";
+import { useMe } from "@/lib/me";
 import { useAction } from "@/lib/query";
 import { isVault, organizationsOf } from "@/lib/vault";
-import { type DocInfo, docsApi } from "../docsApi";
 
 /** Organisation roles that can create docs there, so can share a doc into it. */
 const CAN_SHARE_INTO = new Set(["Commenter", "Editor", "Manager", "Admin", "Owner"]);

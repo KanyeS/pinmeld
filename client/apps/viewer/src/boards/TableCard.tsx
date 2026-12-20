@@ -5,8 +5,8 @@ import { spaceOf } from "@/docs/links";
 import { navigate } from "@/lib/router";
 import { schemaPath, schemaQueries } from "@/metrics/schema/schemaApi";
 import { useBoard } from "./boardContext";
-import type { TableCard } from "./boardModel";
-import { type CardNode, Frame } from "./cards";
+import type { TableCard } from "./boardTypes";
+import { type CardNode, Frame } from "./cardFrame";
 
 /** How long after a change a table card says it changed. */
 const RECENT_MS = 14 * 24 * 60 * 60 * 1000;

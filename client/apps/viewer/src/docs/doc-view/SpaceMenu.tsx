@@ -7,9 +7,9 @@ import {
 } from "@pinmeld/ui/components/dropdown-menu";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { Boxes, Building2, Check, ChevronDown, Puzzle } from "lucide-react";
+import type { DocInfo, DocTree } from "@/lib/docsApi";
+import { docsApi } from "@/lib/docsApi";
 import { refreshAll } from "@/lib/query";
-import type { DocInfo, DocTree } from "../docsApi";
-import { docsApi } from "../docsApi";
 
 /**
  * Which space the doc is in: General (everyone in the organisation) or a product's (only people with access to it), and

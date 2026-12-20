@@ -2,9 +2,9 @@ import { isDesktop } from "@pinmeld/docs/host";
 import type { ReactNode } from "react";
 import type { TourStep } from "@/components/tour/Tour";
 import type { Me } from "@/lib/api";
+import { EXTENSION_ID } from "@/lib/extension";
 import { Link } from "@/lib/router";
 import { openVault, organizationsOf } from "@/lib/vault";
-import { EXTENSION_ID } from "@/sitemaps/OpenMapper";
 import { closeWelcome } from "./welcome-store";
 
 type Role = Me["organizations"][number]["role"];

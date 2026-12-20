@@ -52,7 +52,7 @@ internal sealed partial class DemoSeeder
         {
             OrganizationId = DemoPolicy.OrganizationId, ProjectId = DemoPolicy.ProductId, MetricId = orders.Id, Name = "Orders, last week", ViewJson = orders.ViewJson,
             From = range.From, To = range.To, TakenByUserId = Team, TakenAt = now,
-            ResultJson = JsonSerializer.Serialize(MetricEndpoints.ToResponse(new QueryOutcome(result, range, now)), MetricEndpoints.Json),
+            ResultJson = JsonSerializer.Serialize(MetricQueries.ToResponse(new QueryOutcome(result, range, now)), MetricSnapshots.Json),
         };
         db.MetricSnapshots.Add(snapshot);
 

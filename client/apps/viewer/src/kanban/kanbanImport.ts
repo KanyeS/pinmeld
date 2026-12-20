@@ -1,8 +1,8 @@
 import { asList, asObject, isObject } from "@pinmeld/json";
 import { DocSession } from "@/docs/collab";
-import { type DocTree, docsApi } from "@/docs/docsApi";
 import { summaryDocs } from "@/docs/links";
-import { kanbanApi } from "./kanbanApi";
+import { type DocTree, docsApi } from "@/lib/docsApi";
+import { kanbanApi } from "@/lib/kanbanApi";
 import {
   addColumn,
   addRelation,

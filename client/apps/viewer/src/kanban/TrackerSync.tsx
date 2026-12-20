@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import type * as Y from "yjs";
 import { ErrorText } from "@/components/Layout";
 import { timeAgo } from "@/lib/format";
-import { CATEGORY_LABELS } from "./KanbanColumns";
-import { type KanbanSettings, kanbanApi, kanbanQueries } from "./kanbanApi";
+import { type KanbanSettings, kanbanApi, kanbanQueries } from "@/lib/kanbanApi";
+import { CATEGORY_LABELS } from "./ColumnHeader";
 import { readColumns } from "./kanbanModel";
 
 type SyncResult = { pulled: number; pushed: number; created: number; error?: string | null } | null | undefined;
