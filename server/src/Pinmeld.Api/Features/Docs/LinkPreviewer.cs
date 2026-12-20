@@ -75,7 +75,7 @@ internal sealed partial class LinkPreviewer(IHttpClientFactory clients, IMemoryC
             var html = await ReadStartAsync(response, ct);
             return Parse(html, final);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or RegexMatchTimeoutException or OperationCanceledException && !ct.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or OperationCanceledException && !ct.IsCancellationRequested)
         {
             return plain;
         }
@@ -110,32 +110,29 @@ internal sealed partial class LinkPreviewer(IHttpClientFactory clients, IMemoryC
     internal static LinkPreviewResponse Parse(string html, Uri page)
     {
         var meta = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (Match tag in MetaTag().Matches(html))
+        string? pageTitle = null;
+        var inTitle = false;
+        foreach (var piece in HtmlTokens.Read(html))
         {
-            var attrs = Attributes(tag.Value);
-            var name = attrs.GetValueOrDefault("property") ?? attrs.GetValueOrDefault("name");
-            if (name is not null && attrs.GetValueOrDefault("content") is { } content)
+            if (piece.IsStart("meta") && (piece.Attribute("property") ?? piece.Attribute("name")) is { } name && piece.Attribute("content") is { } content)
             {
                 meta.TryAdd(name, content);
             }
+
+            if (inTitle && piece.IsText)
+            {
+                pageTitle += piece.Token.Data;
+            }
+            else
+            {
+                inTitle = pageTitle is null && piece.IsStart("title");
+            }
         }
 
-        var title = meta.GetValueOrDefault("og:title") ?? meta.GetValueOrDefault("twitter:title")
-            ?? (TitleTag().Match(html) is { Success: true } t ? t.Groups[1].Value : null);
+        var title = meta.GetValueOrDefault("og:title") ?? meta.GetValueOrDefault("twitter:title") ?? pageTitle;
         var description = meta.GetValueOrDefault("og:description") ?? meta.GetValueOrDefault("twitter:description") ?? meta.GetValueOrDefault("description");
         var image = meta.GetValueOrDefault("og:image") ?? meta.GetValueOrDefault("twitter:image");
         return new LinkPreviewResponse(page.AbsoluteUri, Clean(title), Clean(description), Absolute(image, page));
-    }
-
-    private static Dictionary<string, string> Attributes(string tag)
-    {
-        var attrs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (Match a in Attribute().Matches(tag))
-        {
-            attrs.TryAdd(a.Groups["name"].Value, a.Groups["dq"].Success ? a.Groups["dq"].Value : a.Groups["sq"].Success ? a.Groups["sq"].Value : a.Groups["bare"].Value);
-        }
-
-        return attrs;
     }
 
     private static string? Clean(string? text)
@@ -145,26 +142,17 @@ internal sealed partial class LinkPreviewer(IHttpClientFactory clients, IMemoryC
             return null;
         }
 
-        var decoded = Whitespace().Replace(WebUtility.HtmlDecode(text), " ").Trim();
+        var decoded = Whitespace().Replace(text, " ").Trim();
         return decoded.Length == 0 ? null : decoded.Length > MaxText ? decoded[..MaxText].TrimEnd() + "…" : decoded;
     }
 
     private static string? Absolute(string? image, Uri page) =>
-        image is not null && Uri.TryCreate(page, WebUtility.HtmlDecode(image.Trim()), out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+        image is not null && Uri.TryCreate(page, image.Trim(), out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
             ? uri.AbsoluteUri
             : null;
 
     /// <summary>Whether an address is on the public internet; see <see cref="OutboundGuard.IsPublic"/>.</summary>
     internal static bool IsPublic(IPAddress address) => OutboundGuard.IsPublic(address);
-
-    [GeneratedRegex("<meta\\b[^>]*>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex MetaTag();
-
-    [GeneratedRegex("""(?<name>[a-zA-Z:_-]+)\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<bare>[^\s>]+))""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Attribute();
-
-    [GeneratedRegex("<title[^>]*>([^<]*)</title>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex TitleTag();
 
     [GeneratedRegex("\\s+")]
     private static partial Regex Whitespace();

@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <UserSecretsId>pinmeld-api</UserSecretsId>
+    <!-- The .razor files are only for drawing a few pages on the server: leave Blazor's browser scripts out. -->
+    <RequiresAspNetWebAssets>false</RequiresAspNetWebAssets>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Pinmeld.Domain\Pinmeld.Domain.csproj" />
@@ -20,6 +22,8 @@
     <PackageReference Include="YDotNet" />
     <PackageReference Include="YDotNet.Native.Linux" />
     <PackageReference Include="MailKit" />
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="Markdig" />
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="MaxMind.Db" />
     <PackageReference Include="Microsoft.ClearScript.V8" />
@@ -44,7 +48,9 @@
     <!-- The demo's sample comments' screenshots, full-page capture and recording (of the practice page). -->
     <EmbeddedResource Include="Demo/Samples/*" LogicalName="Pinmeld.Api.Demo.Samples.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Demo/Guide/*.md" LogicalName="Pinmeld.Api.Demo.Guide.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Features/Mcp/DocSyntax.md" LogicalName="Pinmeld.Api.Mcp.DocSyntax.md" />
+    <!-- The demo's sample docs. ${name} is filled in by DemoSeeder. -->
+    <EmbeddedResource Include="Demo/Docs/*.md" LogicalName="Pinmeld.Api.Demo.Docs.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Features/Mcp/*.md" LogicalName="Pinmeld.Api.Mcp.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Features/Assistant/*.txt" LogicalName="Pinmeld.Api.Assistant.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Demo/Guide/images/*" LogicalName="Pinmeld.Api.Demo.Guide.images.%(Filename)%(Extension)" />
   </ItemGroup>

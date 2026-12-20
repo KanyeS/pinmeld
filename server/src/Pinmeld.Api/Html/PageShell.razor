@@ -1,0 +1,24 @@
+@* The document around every page the server draws itself. The viewer's pages are the React app's, not these. *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@Title</title>
+@Head
+</head>
+<body>
+@ChildContent
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter]
+    public RenderFragment? Head { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+}

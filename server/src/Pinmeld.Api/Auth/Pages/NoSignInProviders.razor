@@ -1,0 +1,19 @@
+@* Shown while the server has no sign-in provider: what the person running it needs to set. *@
+<AuthPage Title="Pinmeld: no sign-in provider">
+    <Styles>
+        <style>
+            body { max-width: 40rem; }
+            code { background: #f2f2f2; padding: 0 .2rem; border-radius: 3px; }
+        </style>
+    </Styles>
+    <ChildContent>
+        <h1>No sign-in provider is set up yet</h1>
+        <p>Pinmeld stores no passwords: it signs people in through Google or an OpenID Connect identity server. Whoever runs this server sets one up, then restarts it:</p>
+        <ul>
+            <li><strong>Google:</strong> create a Google OAuth client and set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code>.</li>
+            <li><strong>Just you, or a few people:</strong> start the small Dex identity server that comes with Pinmeld: <code>docker compose -f docker-compose.yml -f docker-compose.dex.yml up -d</code> (see "Running Pinmeld by yourself" in <code>docs/sso-oidc.md</code>).</li>
+            <li><strong>Your company's provider</strong> (Okta, Microsoft Entra ID, JumpCloud, Keycloak, …): set the <code>OIDC_*</code> settings.</li>
+        </ul>
+        <p>Also set <code>PINMELD_BOOTSTRAP_ADMINS</code> to your email, so you become the administrator. Steps for each provider are in <code>docs/sso-oidc.md</code>.</p>
+    </ChildContent>
+</AuthPage>

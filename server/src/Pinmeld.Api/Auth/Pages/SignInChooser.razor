@@ -1,0 +1,26 @@
+<AuthPage Title="Pinmeld: sign in">
+    <Styles>
+        <style>
+            .button { display: inline-block; min-width: 16rem; padding: .6rem 1rem; border: 1px solid #ccc; border-radius: 6px; text-decoration: none; color: inherit; }
+        </style>
+    </Styles>
+    <ChildContent>
+        <h1>Sign in to Pinmeld</h1>
+        @foreach (var provider in Providers)
+        {
+            <p><a class="button" href="@Address(provider)">Sign in with @provider.DisplayName</a></p>
+        }
+    </ChildContent>
+</AuthPage>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SignInProvider> Providers { get; set; } = [];
+
+    /// <summary>Where to go after signing in: a path on this server, already checked.</summary>
+    [Parameter, EditorRequired]
+    public string ReturnUrl { get; set; } = "/";
+
+    private string Address(SignInProvider provider) =>
+        $"/auth/login?provider={Uri.EscapeDataString(provider.Id)}&returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+}

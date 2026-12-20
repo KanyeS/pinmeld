@@ -1,0 +1,73 @@
+@* "Allow this app to use Pinmeld as you?" ConsentPage.cs sends it, with the headers that protect it. *@
+<AuthPage Title="@($"Pinmeld: allow {AppName}?")">
+    <Styles>
+        <style>
+            body { color: #1f2328; }
+            .box { border: 1px solid #ddd; border-radius: 14px; padding: 1rem 1.25rem; margin: 1.25rem 0; }
+            ul { padding-left: 1.2rem; }
+            .muted { color: #777; font-size: .9rem; }
+            .warn { color: #b45309; }
+            button { font: inherit; padding: .6rem 1.2rem; border-radius: 8px; border: 1px solid #ccc; background: none; color: inherit; cursor: pointer; margin-right: .5rem; }
+            button.allow { background: #6d28d9; border-color: #6d28d9; color: #fff; }
+            @@media (prefers-color-scheme: dark) {
+                body { background: #16161a; color: #eee; }
+                .box { border-color: #333; }
+            }
+        </style>
+    </Styles>
+    <ChildContent>
+        <h1>Allow @AppName to use Pinmeld?</h1>
+        @if (Expired)
+        {
+            <p class="warn">That form expired. Please choose again.</p>
+        }
+        @if (Unverified)
+        {
+            <p class="warn"><strong>Unverified app.</strong> It named itself; Pinmeld can't check who made it. Only allow it if you started connecting it and <strong>@RedirectHost</strong> is where you expect it to run.</p>
+        }
+        <p><strong>@AppName</strong> wants to use Pinmeld as <strong>@UserName</strong>.</p>
+        <div class="box">
+            <p>It will be able to do anything you can:</p>
+            <ul>
+                <li>read comments, replies and docs in your organisations</li>
+                <li>reply to and resolve comments, and create, edit and delete docs, where your role allows</li>
+            </ul>
+        </div>
+        <p class="muted">It will send you back to <strong>@RedirectHost</strong>. Only allow apps you trust. You can disconnect it at any time under Connected apps in Pinmeld.</p>
+        <form method="post" action="@FormAction">
+            @foreach (var (name, value) in HiddenFields)
+            {
+                <input type="hidden" name="@name" value="@value">
+            }
+            <button class="allow" type="submit" name="consent" value="allow">Allow</button>
+            <button type="submit" name="consent" value="deny">Don't allow</button>
+        </form>
+    </ChildContent>
+</AuthPage>
+
+@code {
+    [Parameter, EditorRequired]
+    public string AppName { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string UserName { get; set; } = "";
+
+    /// <summary>Where the app sends people back to: the one thing about itself it can't fake.</summary>
+    [Parameter, EditorRequired]
+    public string RedirectHost { get; set; } = "";
+
+    /// <summary>The app registered itself, so it chose its own name.</summary>
+    [Parameter, EditorRequired]
+    public bool Unverified { get; set; }
+
+    /// <summary>They answered, but on a form that was no longer valid.</summary>
+    [Parameter, EditorRequired]
+    public bool Expired { get; set; }
+
+    [Parameter, EditorRequired]
+    public string FormAction { get; set; } = "";
+
+    /// <summary>The app's original request and the antiforgery token, sent back with the answer.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<KeyValuePair<string, string>> HiddenFields { get; set; } = [];
+}

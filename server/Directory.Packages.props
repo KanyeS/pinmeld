@@ -11,7 +11,11 @@
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
   </ItemGroup>
-  <ItemGroup Label="HTML processing (MIT)">
+  <ItemGroup Label="Reading HTML and markdown">
+    <!-- MIT -->
+    <PackageVersion Include="AngleSharp" Version="1.11.2" />
+    <!-- BSD-2-Clause -->
+    <PackageVersion Include="Markdig" Version="1.8.0" />
   </ItemGroup>
   <ItemGroup Label="Authentication">
     <!-- MIT -->
