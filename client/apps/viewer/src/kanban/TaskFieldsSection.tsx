@@ -2,9 +2,9 @@ import type { TaskField } from "@pinmeld/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorText, Loading, SectionTitle } from "@/components/Layout";
-import { FieldDefsEditor } from "@/kanban/FieldInputs";
-import type { FieldType } from "@/kanban/kanbanFields";
 import { api } from "@/lib/api";
+import { FieldDefsEditor } from "./FieldInputs";
+import type { FieldType } from "./kanbanFields";
 
 const key = (orgId: string) => ["orgs", orgId, "task-fields"];
 

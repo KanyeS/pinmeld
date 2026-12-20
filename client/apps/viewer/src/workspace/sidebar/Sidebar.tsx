@@ -2,26 +2,8 @@ import { asList, isString, parseJson } from "@pinmeld/json";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { Boxes, Building2, Network, PanelLeftClose, Search, Trash2 } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { DocIcon } from "@/components/docIcons";
 import { ErrorText } from "@/components/Layout";
-import { useProductFilter } from "@/lib/orgs";
-import { useAction } from "@/lib/query";
-import { Link, navigate } from "@/lib/router";
-import { formatKeys, useShortcuts } from "@/lib/shortcuts";
-import { DocIcon } from "../docIcons";
-import {
-  type DocSpace,
-  type DocSummary,
-  type DocTagInfo,
-  type DocTree,
-  docPath,
-  docsApi,
-  type SharedDoc,
-} from "../docsApi";
-import { ImportDialog } from "../importer/ImportDialog";
-import { rewriteLinks } from "../links";
-import { deletedDocsPath } from "../paths";
-import { TagPill, tagOf } from "../tags";
-import { AddMenu, DocRow, DraftInput, FolderChildren, IconButton } from "./FolderTree";
 import {
   buildTree,
   canDropFolder,
@@ -35,7 +17,25 @@ import {
   joinPath,
   nameOf,
   parentOf,
-} from "./folders";
+} from "@/docs/folders";
+import { rewriteLinks } from "@/docs/links";
+import { TagPill, tagOf } from "@/docs/tags";
+import { deletedDocsPath } from "@/lib/docPaths";
+import {
+  type DocSpace,
+  type DocSummary,
+  type DocTagInfo,
+  type DocTree,
+  docPath,
+  docsApi,
+  type SharedDoc,
+} from "@/lib/docsApi";
+import { useProductFilter } from "@/lib/orgs";
+import { useAction } from "@/lib/query";
+import { Link, navigate } from "@/lib/router";
+import { formatKeys, useShortcuts } from "@/lib/shortcuts";
+import { ImportDialog } from "../importer/ImportDialog";
+import { AddMenu, DocRow, DraftInput, FolderChildren, IconButton } from "./FolderTree";
 import { ResizeHandle, type SidebarLayout } from "./resize";
 
 export interface SidebarProps {

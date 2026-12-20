@@ -22,9 +22,9 @@ import {
 import { type DragEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import type { AwarenessUser, DocSession } from "@/docs/collab";
-import { type DocTree, docPath } from "@/docs/docsApi";
-import { DRAG_DOC } from "@/docs/sidebar/folders";
-import { kanbanQueries } from "@/kanban/kanbanApi";
+import { DRAG_DOC } from "@/docs/folders";
+import { type DocTree, docPath } from "@/lib/docsApi";
+import { kanbanQueries } from "@/lib/kanbanApi";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
 import { useGraphView } from "./BoardGraph";

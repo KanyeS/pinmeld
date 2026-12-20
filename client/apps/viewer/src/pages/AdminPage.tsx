@@ -20,7 +20,6 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
-import { useMe } from "@/App";
 import { AppearanceSection } from "@/components/AppearanceSettings";
 import { AssistantSection } from "@/components/AssistantSection";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -39,6 +38,7 @@ import { TrackerAppsSection } from "@/components/TrackerAppsSection";
 import { UpdatesSection } from "@/components/UpdatesSection";
 import { type AdminUser, api, type Me } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
 

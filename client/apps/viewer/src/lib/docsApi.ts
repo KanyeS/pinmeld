@@ -1,5 +1,5 @@
 import type { DocGraphResponse, DocResponse, DocSummaryResponse, DocTagCountResponse } from "@pinmeld/api";
-import { api } from "@/lib/api";
+import { api } from "./api";
 
 export type {
   AnnotationDetailResponse as CommentInfo,
@@ -116,4 +116,4 @@ export const docsApi = {
   comment: (id: string) => api.get("/api/annotations/{annotationId}", { params: { path: { annotationId: id } } }),
 };
 
-export { docPath } from "./paths";
+export { docPath } from "./docPaths";

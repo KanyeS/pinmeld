@@ -1,5 +1,5 @@
+import type { CommentInfo } from "@/lib/docsApi";
 import type { SessionStatus } from "../collab";
-import type { CommentInfo } from "../docsApi";
 
 /**
  * The doc view's decisions that don't need React: what the save status says, what a linked comment's chip says, and

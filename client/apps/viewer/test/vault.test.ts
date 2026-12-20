@@ -1,7 +1,7 @@
 import { renderMarkdown } from "@pinmeld/docs/reading";
 import { describe, expect, it } from "vitest";
-import type { DocTree } from "../src/docs/docsApi";
 import { linkTarget, linkTitles } from "../src/docs/links";
+import type { DocTree } from "../src/lib/docsApi";
 
 const link = (target: string, embed = false) =>
   ({ target, heading: null, alias: null, commentId: null, taskKey: null, embed }) as Parameters<typeof linkTarget>[2];

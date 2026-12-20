@@ -1,9 +1,8 @@
 import { Button } from "@pinmeld/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@pinmeld/ui/components/dialog";
 import { type ReactNode, useState } from "react";
+import { EXTENSION_ID } from "@/lib/extension";
 
-/** Pinmeld's Chrome extension: the same address for the store's and unpacked builds (its manifest carries the key). */
-export const EXTENSION_ID = "ijoiodhgbgfnjaogjhnbfibnagjcbhjg";
 const STORE_URL = `https://chromewebstore.google.com/detail/${EXTENSION_ID}`;
 
 /** Whether this browser runs Chrome's extensions, so a link to the extension's mapper can open. */

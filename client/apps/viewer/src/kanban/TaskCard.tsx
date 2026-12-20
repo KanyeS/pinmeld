@@ -15,7 +15,7 @@ import {
   ListTree,
   Zap,
 } from "lucide-react";
-import type { KanbanPerson } from "./kanbanApi";
+import type { KanbanPerson } from "@/lib/kanbanApi";
 import type { KanbanPeer } from "./kanbanContext";
 import { type FieldDef, showFieldValue } from "./kanbanFields";
 import { type Column, columnOf, dueState, type Priority, type Task, type TaskType } from "./kanbanModel";

@@ -6,19 +6,19 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Flame, MessageSquare, Search, TextSearch } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { GraphCanvas, type GraphFocus } from "@/components/graph/GraphCanvas";
+import { GraphSlider, useStoredSetting } from "@/components/graph/GraphSlider";
+import { activityOf, buildGraph, hottest, NODE_SIZE, type Node, SPACING } from "@/components/graph/graphModel";
+import { type GraphHit, searchGraph, textHitsById } from "@/components/graph/graphSearch";
 import { ErrorText, Loading } from "@/components/Layout";
 import { usePageTour } from "@/components/tour/usePageTour";
+import { TagPill } from "@/docs/tags";
 import { useDocLook } from "@/lib/appearance";
+import { type DocSearchResult, docsApi } from "@/lib/docsApi";
 import { queries } from "@/lib/queries";
 import { Link, navigate } from "@/lib/router";
 import { useShortcuts } from "@/lib/shortcuts";
-import { type DocSearchResult, docsApi } from "./docsApi";
-import { GraphCanvas, type GraphFocus } from "./graph/GraphCanvas";
-import { GraphSlider, useStoredSetting } from "./graph/GraphSlider";
-import { activityOf, buildGraph, hottest, NODE_SIZE, type Node, SPACING } from "./graph/graphModel";
-import { type GraphHit, searchGraph, textHitsById } from "./graph/graphSearch";
 import { Snippet } from "./QuickSwitcher";
-import { TagPill } from "./tags";
 
 /** How many search results the list shows; the graph lights up all of them. */
 const MAX_RESULTS = 8;

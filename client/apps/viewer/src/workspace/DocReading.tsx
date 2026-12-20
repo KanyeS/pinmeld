@@ -3,18 +3,18 @@ import { enhance } from "@pinmeld/docs/enhance";
 import { escapeHtml, renderMarkdown } from "@pinmeld/docs/reading";
 import { dropParked, parkVideos, startVideos } from "@pinmeld/docs/videos";
 import { type ChangeEvent, type MouseEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { DocSession } from "@/docs/collab";
+import { commentCard, loadComment } from "@/docs/doc-view/comments";
+import { showDocEmbeds } from "@/docs/doc-view/docEmbeds";
+import { setTaskChecked } from "@/docs/doc-view/docViewText";
+import { fillFeedEmbed, loadFeed } from "@/docs/doc-view/feedEmbeds";
+import { fillFigmaEmbed, loadFigmaFrame } from "@/docs/doc-view/figmaEmbeds";
+import { coordsInReading, textPosAtPoint } from "@/docs/doc-view/readingPositions";
+import { fillTaskLink, loadTask, openTask } from "@/docs/doc-view/taskLinks";
+import { type LinkTarget, linkTarget, spaceOf } from "@/docs/links";
+import { type DocTree, docPath } from "@/lib/docsApi";
 import { navigate } from "@/lib/router";
-import type { DocSession } from "../collab";
-import { type DocTree, docPath } from "../docsApi";
-import { type LinkTarget, linkTarget, spaceOf } from "../links";
-import { commentCard, loadComment } from "./comments";
-import { showDocEmbeds } from "./docEmbeds";
-import { setTaskChecked } from "./docViewText";
-import { fillFeedEmbed, loadFeed } from "./feedEmbeds";
-import { fillFigmaEmbed, loadFigmaFrame } from "./figmaEmbeds";
 import { logicSources, onLogicData } from "./logicSources";
-import { coordsInReading, textPosAtPoint } from "./readingPositions";
-import { fillTaskLink, loadTask, openTask } from "./taskLinks";
 
 /** How long typing (by anyone) must pause before the reading view is redrawn. */
 const RERENDER_DELAY_MS = 250;

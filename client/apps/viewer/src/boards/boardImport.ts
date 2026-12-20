@@ -2,9 +2,9 @@ import { asObject, isObject } from "@pinmeld/json";
 import type * as Y from "yjs";
 import { DocSession } from "@/docs/collab";
 import { loadTask } from "@/docs/doc-view/taskLinks";
-import { type DocTree, docsApi } from "@/docs/docsApi";
 import { summaryDocs } from "@/docs/links";
-import type { TaskSummary } from "@/kanban/kanbanApi";
+import { type DocTree, docsApi } from "@/lib/docsApi";
+import type { TaskSummary } from "@/lib/kanbanApi";
 import {
   type ArrowAnimation,
   type ArrowSketch,

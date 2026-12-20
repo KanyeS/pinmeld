@@ -3,10 +3,10 @@ import { parseLink } from "@pinmeld/docs/docMarkdown";
 import * as Y from "yjs";
 import { boardApi } from "@/boards/boardApi";
 import { readCards } from "@/boards/boardModel";
-import { kanbanApi, type TaskSummary } from "@/kanban/kanbanApi";
-import { fromBase64 } from "../collab";
-import type { DocSummary, DocTree } from "../docsApi";
-import { linkTarget, pathOf, reachableDocs, spaceOf } from "../links";
+import { fromBase64 } from "@/docs/collab";
+import { linkTarget, pathOf, reachableDocs, spaceOf } from "@/docs/links";
+import type { DocSummary, DocTree } from "@/lib/docsApi";
+import { kanbanApi, type TaskSummary } from "@/lib/kanbanApi";
 
 /**
  * Pinmeld data for a doc's logic (docs(), tasks(), board()), fetched as the person reading, so a doc only ever shows

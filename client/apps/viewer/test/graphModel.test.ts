@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { DocGraph, DocTree } from "../src/docs/docsApi";
 import {
   activityOf,
   badgeText,
@@ -28,7 +27,8 @@ import {
   shortLabel,
   toWorld,
   zoomView,
-} from "../src/docs/graph/graphModel";
+} from "../src/components/graph/graphModel";
+import type { DocGraph, DocTree } from "../src/lib/docsApi";
 
 const graph = {
   nodes: [

@@ -1,4 +1,4 @@
-import type { DocSearchResult } from "../docsApi";
+import type { DocSearchResult } from "@/lib/docsApi";
 import type { Node } from "./graphModel";
 
 /**

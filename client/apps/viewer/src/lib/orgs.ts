@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { useMe } from "@/App";
+import { useMe } from "./me";
 import { queries } from "./queries";
 import { match } from "./router";
 

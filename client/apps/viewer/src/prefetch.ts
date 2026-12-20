@@ -6,14 +6,14 @@ import { isDesktop } from "@pinmeld/docs/host";
  * a browser would fetch them on every visit, whether the person opens them or not.
  */
 const pages = [
-  () => import("../docs/DocsPage"),
-  () => import("../docs/GraphPage"),
-  () => import("../kanban/TasksPage"),
-  () => import("../sites/SitesPage"),
-  () => import("../boards/BoardView"),
-  () => import("../kanban/KanbanView"),
-  () => import("../sites/SiteView"),
-  () => import("../sitemaps/SiteMapView"),
+  () => import("./workspace/DocsPage"),
+  () => import("./workspace/GraphPage"),
+  () => import("./kanban/TasksPage"),
+  () => import("./sites/SitesPage"),
+  () => import("./boards/BoardView"),
+  () => import("./kanban/KanbanView"),
+  () => import("./sites/SiteView"),
+  () => import("./sitemaps/SiteMapView"),
 ];
 
 /** Waits until the browser has nothing else to do (or a while, where it can't say). */

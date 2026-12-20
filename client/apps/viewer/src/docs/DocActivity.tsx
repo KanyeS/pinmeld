@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Flame } from "lucide-react";
-import { docsApi } from "./docsApi";
+import { docsApi } from "@/lib/docsApi";
 
 /**
  * Counts this open of the doc in its activity (once a person a day, and anonymously: only totals are kept) and gives back

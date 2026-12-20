@@ -3,25 +3,25 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useState } from "react";
-import { useMe } from "@/App";
+import { DocIcon } from "@/components/docIcons";
 import { ErrorText, Loading } from "@/components/Layout";
 import { usePageTour } from "@/components/tour/usePageTour";
+import { type DocTree, docPath } from "@/lib/docsApi";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { Link } from "@/lib/router";
 import { useShortcuts } from "@/lib/shortcuts";
 import { DeletedDocs } from "./DeletedDocs";
 import { DocView } from "./DocView";
-import { DocIcon } from "./docIcons";
-import { type DocTree, docPath } from "./docsApi";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { ExpandSidebar, useSidebarLayout } from "./sidebar/resize";
 import { Sidebar } from "./sidebar/Sidebar";
 
 // The board canvas (and its drawing library) loads only when a board is opened; a kanban's columns likewise.
-const BoardView = lazy(() => import("../boards/BoardView").then((m) => ({ default: m.BoardView })));
-const KanbanView = lazy(() => import("../kanban/KanbanView").then((m) => ({ default: m.KanbanView })));
-const SiteView = lazy(() => import("../sites/SiteView").then((m) => ({ default: m.SiteView })));
-const SiteMapView = lazy(() => import("../sitemaps/SiteMapView").then((m) => ({ default: m.SiteMapView })));
+const BoardView = lazy(() => import("@/boards/BoardView").then((m) => ({ default: m.BoardView })));
+const KanbanView = lazy(() => import("@/kanban/KanbanView").then((m) => ({ default: m.KanbanView })));
+const SiteView = lazy(() => import("@/sites/SiteView").then((m) => ({ default: m.SiteView })));
+const SiteMapView = lazy(() => import("@/sitemaps/SiteMapView").then((m) => ({ default: m.SiteMapView })));
 
 /** What a doc in the tree (or shared with the organisation) is: a doc, a board, a kanban, a hosted site or a site map. */
 function kindOf(tree: DocTree, docId: string): string | undefined {

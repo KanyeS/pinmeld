@@ -2,8 +2,8 @@ import { publicOrigin } from "@pinmeld/docs/host";
 import type * as Y from "yjs";
 import { save } from "@/docs/doc-view/docExports";
 import { taskHref } from "@/docs/doc-view/taskLinks";
-import { type DocTree, docPath, docsApi } from "@/docs/docsApi";
-import { kanbanApi, type TaskSummary } from "@/kanban/kanbanApi";
+import { type DocTree, docPath, docsApi } from "@/lib/docsApi";
+import { kanbanApi, type TaskSummary } from "@/lib/kanbanApi";
 import { type BoardDoc, boardApi } from "./boardApi";
 import boardCss from "./boardExport.css?raw";
 import {
@@ -600,7 +600,7 @@ export async function gatherBoard(options: {
         )
       : Promise.resolve([]),
     tableCards.length
-      ? import("@/metrics/schema/boardTableExport").then((m) => m.tableCardItems(orgId, boardId, tableCards))
+      ? import("./boardTableExport").then((m) => m.tableCardItems(orgId, boardId, tableCards))
       : Promise.resolve(new Map<string, { title: string; body: string; meta?: string }>()),
   ]);
   const docInfo = new Map(previews.map((d) => [d.id, d]));

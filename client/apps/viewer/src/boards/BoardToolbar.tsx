@@ -33,11 +33,11 @@ import {
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
-import { useMe } from "@/App";
-import { DocIcon } from "@/docs/docIcons";
-import { type DocTree, docsApi } from "@/docs/docsApi";
-import { fuzzyScore } from "@/docs/fuzzy";
+import { DocIcon } from "@/components/docIcons";
 import { spaceOf } from "@/docs/links";
+import { type DocTree, docsApi } from "@/lib/docsApi";
+import { fuzzyScore } from "@/lib/fuzzy";
+import { useMe } from "@/lib/me";
 import { refreshAll } from "@/lib/query";
 import { MetricEditor } from "@/metrics/MetricEditor";
 import { metricQueries, RANGES, rangeName } from "@/metrics/metricsApi";

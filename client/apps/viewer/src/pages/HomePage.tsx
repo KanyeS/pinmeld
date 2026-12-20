@@ -3,10 +3,10 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@pinmeld/ui/co
 import { useQuery } from "@tanstack/react-query";
 import { Bot, ChevronRight } from "lucide-react";
 import { useLayoutEffect } from "react";
-import { useMe } from "@/App";
 import { Page, PageTitle } from "@/components/Layout";
 import { type CardItem, LinkCards } from "@/components/LinkCards";
 import { MyTasks } from "@/kanban/MyTasks";
+import { useMe } from "@/lib/me";
 import { homeGraph, useCurrentOrg } from "@/lib/orgs";
 import { queries } from "@/lib/queries";
 import { Link } from "@/lib/router";

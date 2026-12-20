@@ -6,10 +6,10 @@ import { App } from "./App";
 import { applyRememberedAccent } from "./lib/appearance";
 import { rememberLastPageOnDesktop } from "./lib/lastPage";
 import { keepCache, restoreCache } from "./lib/persistCache";
-import { prefetchPages, reloadWhenPagesAreGone } from "./lib/prefetch";
 import { queryClient } from "./lib/query";
 import { followTheme } from "./lib/theme";
 import { applyRememberedZoom } from "./lib/zoom";
+import { prefetchPages, reloadWhenPagesAreGone } from "./prefetch";
 import "./styles.css";
 
 // Light, dark or the system's, as chosen in the account menu; the theme's dark palette applies under the .dark class.

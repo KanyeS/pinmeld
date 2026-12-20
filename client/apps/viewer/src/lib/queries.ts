@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
-import { docsApi } from "@/docs/docsApi";
 import { api, type Role } from "./api";
+import { docsApi } from "./docsApi";
 
 /**
  * Everything the viewer reads from the server, as TanStack Query options: one place for each query's key and request,

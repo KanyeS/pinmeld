@@ -24,7 +24,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
 import { usePageTour } from "@/components/tour/usePageTour";
@@ -33,8 +32,9 @@ import { CopyMenuItems, canCopy, TemplateBadge, useTemplateToggle } from "@/docs
 import { PeopleHere, SaveStatus, TitleRow } from "@/docs/doc-view/DocHeader";
 import { OrgShareButton } from "@/docs/doc-view/OrgShareDialog";
 import { useSessionState } from "@/docs/doc-view/useSessionState";
-import { type DocInfo, type DocTree, docsApi } from "@/docs/docsApi";
 import { spaceOf, summaryDocs } from "@/docs/links";
+import { type DocInfo, type DocTree, docsApi } from "@/lib/docsApi";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
 import { useDocVisit } from "../docs/DocActivity";

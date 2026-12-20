@@ -4,9 +4,9 @@ import { useQueries } from "@tanstack/react-query";
 import { ErrorText, Loading, Page, PageTitle } from "@/components/Layout";
 import { OrgScopePicker } from "@/components/OrgScopePicker";
 import { usePageTour } from "@/components/tour/usePageTour";
+import { kanbanQueries } from "@/lib/kanbanApi";
 import { useOrgFilter } from "@/lib/orgs";
 import { navigate, usePath } from "@/lib/router";
-import { kanbanQueries } from "./kanbanApi";
 import { mergeTasks, TaskGroups } from "./MyTasks";
 
 export type TasksView = "mine" | "unassigned";

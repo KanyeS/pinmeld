@@ -8,7 +8,7 @@ import {
   statusDotClass,
   statusLabel,
 } from "../src/docs/doc-view/docViewText";
-import type { CommentInfo } from "../src/docs/docsApi";
+import type { CommentInfo } from "../src/lib/docsApi";
 
 const comment = (overrides: Partial<CommentInfo> = {}): CommentInfo => ({
   id: "c1",

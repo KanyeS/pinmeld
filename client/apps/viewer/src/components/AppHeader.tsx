@@ -31,13 +31,13 @@ import {
   Shield,
   Sparkles,
 } from "lucide-react";
-import { useMe } from "@/App";
 import { useAssistantName } from "@/claude/ClaudePanel";
 import { chatOffered, toggleClaude, useClaudeOpen } from "@/claude/desktop-chat";
 import { NotificationBell } from "@/components/NotificationBell";
 import { openTour, usePageTourId } from "@/components/tour/tour-store";
 import { openWelcome } from "@/components/welcome/welcome-store";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
 import { homeGraph, setLastOrg, setOrgScope, useCurrentOrg, useProductFilter } from "@/lib/orgs";
 import { forgetCache } from "@/lib/persistCache";
 import { queries } from "@/lib/queries";

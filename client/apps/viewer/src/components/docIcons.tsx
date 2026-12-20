@@ -9,7 +9,7 @@
 import { FileText } from "lucide-react";
 import { type SVGProps, useEffect, useState } from "react";
 import { type LookKind, useDocLook } from "@/lib/appearance";
-import { DEFAULT_ICONS } from "./builtInLook";
+import { DEFAULT_ICONS } from "@/lib/builtInLook";
 
 /** One icon's drawing, as Lucide describes it: SVG elements and their attributes on a 24×24 grid. */
 export type IconNode = [tag: string, attrs: Record<string, string | number | undefined>][];
@@ -29,7 +29,7 @@ export interface IconLibrary {
 }
 
 // The built-in look, kept apart so the appearance module can use it without importing this one.
-export { DEFAULT_ICONS, ICON_COLORS } from "./builtInLook";
+export { DEFAULT_ICONS, ICON_COLORS } from "@/lib/builtInLook";
 
 /** "BarChart3" → "bar-chart-3". Applied to every Lucide name, so lookups only ever compare names made the same way. */
 export function iconName(pascal: string): string {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { DocSummary } from "../src/docs/docsApi";
 import { resolveLink, spaceOf, summaryDocs } from "../src/docs/links";
+import type { DocSummary } from "../src/lib/docsApi";
 
 const doc = (id: string, title: string, folder = "", projectId: string | null = null): DocSummary => ({
   id,

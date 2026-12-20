@@ -14,8 +14,8 @@ import { timeAgo } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
 import { navigate } from "@/lib/router";
-import { type DataSource, type DataSourceKind, metricQueries, metricsApi } from "@/metrics/metricsApi";
-import { SCHEMA_KINDS, schemaPath } from "@/metrics/schema/schemaApi";
+import { type DataSource, type DataSourceKind, metricQueries, metricsApi } from "./metricsApi";
+import { SCHEMA_KINDS, schemaPath } from "./schema/schemaApi";
 
 interface Spaces {
   general: boolean;

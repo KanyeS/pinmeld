@@ -7,8 +7,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, RotateCcw, X } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { ErrorText, Loading, SectionTitle } from "@/components/Layout";
-import { IconSvg, useIcons } from "@/docs/docIcons";
-import { IconPicker } from "@/docs/IconPicker";
 import { api } from "@/lib/api";
 import {
   BUILT_IN_LOOK,
@@ -21,6 +19,8 @@ import {
 } from "@/lib/appearance";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
+import { IconSvg, useIcons } from "./docIcons";
+import { IconPicker } from "./IconPicker";
 
 /**
  * The settings for how things look: the instance's accent colour and default docs look (Admin → Appearance), and an

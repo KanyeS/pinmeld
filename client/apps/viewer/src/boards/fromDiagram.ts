@@ -1,7 +1,7 @@
 import { layoutGraph } from "@pinmeld/docs/diagramGraph";
 import { flowchartGraph } from "@pinmeld/docs/diagrams";
 import { DocSession } from "@/docs/collab";
-import { type DocTree, docsApi } from "@/docs/docsApi";
+import { type DocTree, docsApi } from "@/lib/docsApi";
 import { addArrow, addCard, CARD_SIZES, LOCAL, summaryMarkdown, updateArrow } from "./boardModel";
 
 /** Note colours by the box's shape in the flowchart: decisions yellow, starts and ends green, stores purple. */

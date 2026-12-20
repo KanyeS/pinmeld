@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { DocSummary } from "../src/docs/docsApi";
 import {
   buildTree,
   canDropFolder,
@@ -10,7 +9,8 @@ import {
   joinPath,
   nameOf,
   parentOf,
-} from "../src/docs/sidebar/folders";
+} from "../src/docs/folders";
+import type { DocSummary } from "../src/lib/docsApi";
 
 const doc = (title: string, folder = "", tags: string[] = []): DocSummary =>
   ({ id: `${folder}/${title}`, title, folder, tags }) as unknown as DocSummary;

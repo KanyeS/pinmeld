@@ -1,6 +1,6 @@
 /**
- * Which part of a codebase may depend on which, for the architecture tests: finding cycles, and telling when a known one
- * is gone. A dependency is written "from -> to".
+ * Which part of a codebase may depend on which, for the architecture tests. A dependency is written
+ * "from -> to".
  */
 
 const parse = (edge: string): [string, string] => {
@@ -41,16 +41,4 @@ export function cyclesIn(edges: Iterable<string>): string[] {
     if (!cycles.has(parts)) cycles.set(parts, [from, ...back].join(" -> "));
   }
   return [...cycles.values()];
-}
-
-/** The known wrong-way dependencies that are gone, or that no longer close a cycle: they can come off the list. */
-export function noLongerNeeded(edges: Iterable<string>, known: readonly string[]): string[] {
-  const present = new Set(edges);
-  const kept = new Set([...present].filter((edge) => !known.includes(edge)));
-  return known.filter((edge) => {
-    const [from, to] = parse(edge);
-    if (present.has(edge) && pathBetween(kept, to, from)) return false;
-    if (present.has(edge)) kept.add(edge);
-    return true;
-  });
 }

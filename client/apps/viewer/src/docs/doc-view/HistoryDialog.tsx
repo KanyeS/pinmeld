@@ -4,11 +4,11 @@ import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ErrorText } from "@/components/Layout";
+import { type DocRevision, docsApi } from "@/lib/docsApi";
 import { dateTime, timeAgo } from "@/lib/format";
 import { personTitle } from "@/lib/people";
 import { queries } from "@/lib/queries";
 import type { DocSession } from "../collab";
-import { type DocRevision, docsApi } from "../docsApi";
 
 type ShownRevision = DocRevision & { content: string };
 

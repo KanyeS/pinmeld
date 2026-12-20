@@ -24,7 +24,6 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMe } from "@/App";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorText, Loading } from "@/components/Layout";
 import { usePageTour } from "@/components/tour/usePageTour";
@@ -32,8 +31,10 @@ import { DocSession } from "@/docs/collab";
 import { PeopleHere, SaveStatus, TitleRow } from "@/docs/doc-view/DocHeader";
 import { OrgShareButton } from "@/docs/doc-view/OrgShareDialog";
 import { useSessionState } from "@/docs/doc-view/useSessionState";
-import { type DocTree, docsApi } from "@/docs/docsApi";
 import { spaceOf, summaryDocs } from "@/docs/links";
+import { type DocTree, docsApi } from "@/lib/docsApi";
+import { kanbanApi, kanbanQueries } from "@/lib/kanbanApi";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -42,7 +43,6 @@ import { type GroupBy, KanbanColumns } from "./KanbanColumns";
 import { KanbanHistory } from "./KanbanHistory";
 import { KanbanSettingsDialog } from "./KanbanSettings";
 import { FieldFilterValue, Summary, TaskList, ViewsBar } from "./KanbanViews";
-import { kanbanApi, kanbanQueries } from "./kanbanApi";
 import { KanbanContext, type KanbanContextValue, useKanbanPeers, useKanbanState } from "./kanbanContext";
 import { exportKanban, type KanbanExportFormat } from "./kanbanExport";
 import { type KanbanLayout, removeView, type SavedView, saveView, useAllFields } from "./kanbanFields";

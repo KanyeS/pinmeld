@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { DocSearchResult } from "../src/docs/docsApi";
-import type { Node } from "../src/docs/graph/graphModel";
-import { searchGraph, textHitsById } from "../src/docs/graph/graphSearch";
+import type { Node } from "../src/components/graph/graphModel";
+import { searchGraph, textHitsById } from "../src/components/graph/graphSearch";
+import type { DocSearchResult } from "../src/lib/docsApi";
 
 const node = (id: string, kind: Node["kind"], label: string, degree = 0) => ({ id, kind, label, degree });
 

@@ -26,12 +26,12 @@ import {
   Upload,
 } from "lucide-react";
 import { type DragEvent, type FormEvent, type ReactNode, useRef, useState } from "react";
-import { useMe } from "@/App";
+import { DocIcon } from "@/components/docIcons";
+import { DRAG_DOC, DRAG_FOLDER, DRAG_SPACE, type Draft, type FolderNode, INDENT_PX, isEmpty } from "@/docs/folders";
+import { pathOf } from "@/docs/links";
+import { type DocSummary, docPath } from "@/lib/docsApi";
+import { useMe } from "@/lib/me";
 import { Link } from "@/lib/router";
-import { DocIcon } from "../docIcons";
-import { type DocSummary, docPath } from "../docsApi";
-import { pathOf } from "../links";
-import { DRAG_DOC, DRAG_FOLDER, DRAG_SPACE, type Draft, type FolderNode, INDENT_PX, isEmpty } from "./folders";
 
 export interface FolderTreeProps {
   /** The space these folders are in: a product's id, or null for General. */

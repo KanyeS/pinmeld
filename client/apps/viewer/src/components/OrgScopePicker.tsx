@@ -9,7 +9,7 @@ import {
 } from "@pinmeld/ui/components/dropdown-menu";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { Building2, Check, ChevronDown } from "lucide-react";
-import { useMe } from "@/App";
+import { useMe } from "@/lib/me";
 import type { OrgFilter } from "@/lib/orgs";
 
 /**

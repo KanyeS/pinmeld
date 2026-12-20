@@ -1,6 +1,6 @@
 import type { KanbanSettingsResponse, PersonResponse, TaskSummaryResponse } from "@pinmeld/api";
 import { queryOptions } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api } from "./api";
 
 export type KanbanSettings = KanbanSettingsResponse;
 export type KanbanPerson = PersonResponse;

@@ -1,5 +1,5 @@
 import type { MarkerType } from "@xyflow/react";
-import type { TaskSummary } from "@/kanban/kanbanApi";
+import type { TaskSummary } from "@/lib/kanbanApi";
 import type { Card } from "./boardModel";
 import type { BoardEdge } from "./edges";
 

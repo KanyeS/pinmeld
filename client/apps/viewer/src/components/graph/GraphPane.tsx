@@ -1,9 +1,9 @@
 import { Input } from "@pinmeld/ui/components/input";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { GraphCanvas, type GraphFocus } from "@/docs/graph/GraphCanvas";
-import { GraphSlider, useStoredSetting } from "@/docs/graph/GraphSlider";
-import { type Edge, NODE_SIZE, type Node, SPACING } from "@/docs/graph/graphModel";
-import { searchGraph } from "@/docs/graph/graphSearch";
+import { GraphCanvas, type GraphFocus } from "./GraphCanvas";
+import { GraphSlider, useStoredSetting } from "./GraphSlider";
+import { type Edge, NODE_SIZE, type Node, SPACING } from "./graphModel";
+import { searchGraph } from "./graphSearch";
 
 /**
  * Anything with links between its parts, drawn the way the docs graph is: a dot per thing, laid out by forces so related

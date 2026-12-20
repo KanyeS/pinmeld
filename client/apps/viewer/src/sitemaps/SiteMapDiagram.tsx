@@ -19,7 +19,7 @@ import {
 } from "@xyflow/react";
 import { House, ListChecks, Search, X } from "lucide-react";
 import { memo, useEffect, useId, useMemo, useState } from "react";
-import { GraphPane } from "@/components/GraphPane";
+import { GraphPane } from "@/components/graph/GraphPane";
 import type { CheckCount } from "./checklists";
 import { SkeletonView } from "./Skeleton";
 import {

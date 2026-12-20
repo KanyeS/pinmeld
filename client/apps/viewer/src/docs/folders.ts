@@ -1,4 +1,4 @@
-import type { DocSummary, DocTagInfo, DocTree } from "../docsApi";
+import type { DocSummary, DocTagInfo, DocTree } from "@/lib/docsApi";
 
 /**
  * The docs sidebar's folder tree and the path rules behind it. Folder paths look like "Guides/Setup"; comparisons

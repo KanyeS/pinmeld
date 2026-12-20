@@ -1,7 +1,7 @@
 import type { SimulationLinkDatum, SimulationNodeDatum } from "d3-force";
 import { BUILT_IN_LOOK, type DocLook, type LookKind } from "@/lib/appearance";
-import type { DocGraph, DocTree } from "../docsApi";
-import { docPath } from "../paths";
+import { docPath } from "@/lib/docPaths";
+import type { DocGraph, DocTree } from "@/lib/docsApi";
 
 /**
  * The docs graph's data and geometry, without drawing: which nodes and links to show, how big each node is, which

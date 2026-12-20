@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EXTENSION_ID, mapperUrl } from "../src/sitemaps/OpenMapper";
+import { EXTENSION_ID } from "../src/lib/extension";
+import { mapperUrl } from "../src/sitemaps/OpenMapper";
 
 describe("opening the extension's mapper", () => {
   it("for a hosted site: kept to its folder, a new map in the site's space", () => {

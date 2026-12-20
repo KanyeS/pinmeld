@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { LIB_IMPORTS, LONG_FILES, WRONG_WAY } from "./known-violations";
-import { cyclesIn, noLongerNeeded } from "./layers";
+import { LONG_FILES } from "./known-violations";
+import { cyclesIn } from "./layers";
 import { importsOf, importTarget, lineCount, sourceFiles } from "./source";
 
 /**
- * Keeps the parts of each app apart, so one can be changed without the others. What broke these rules already is in
- * known-violations.ts, so only new code fails.
+ * Keeps the parts of each app apart, so one can be changed without the others. In the viewer: lib/ is under everything,
+ * docs/ is what boards and kanbans build on, and workspace/ puts them together on one page.
  */
+
+const APPS = ["apps/viewer", "apps/extension"];
 
 const files = sourceFiles();
 
@@ -26,7 +28,7 @@ function importsWithin(app: string) {
 /** The folder of src/ a path is in; null for the files that put the app together (App.tsx, main.tsx). */
 const folderOf = (path: string) => (path.includes("/") ? (path.split("/")[0] ?? null) : null);
 
-describe.each(Object.entries(WRONG_WAY))("the folders of %s", (app, known) => {
+describe.each(APPS)("the folders of %s", (app) => {
   /** "from -> to", with the imports that make it so. lib/ is left out: it has a rule of its own below. */
   const edges = new Map<string, string[]>();
   for (const { file, target } of importsWithin(app)) {
@@ -41,7 +43,7 @@ describe.each(Object.entries(WRONG_WAY))("the folders of %s", (app, known) => {
   });
 
   it("have no cycles", () => {
-    const cycles = cyclesIn([...edges.keys()].filter((edge) => !known.includes(edge)));
+    const cycles = cyclesIn(edges.keys());
     // One new import can close many: the shortest say it best.
     const shortest = cycles.sort((a, b) => a.split(" -> ").length - b.split(" -> ").length).slice(0, 3);
     const why = shortest.map((cycle) => {
@@ -54,27 +56,14 @@ describe.each(Object.entries(WRONG_WAY))("the folders of %s", (app, known) => {
     });
     expect(why, "Move what both need to lib/ or a package, or pass it in").toEqual([]);
   });
-
-  it("need every known wrong-way dependency on the list", () => {
-    const fixed = noLongerNeeded(edges.keys(), known);
-    expect(fixed, "Fixed: take these off WRONG_WAY in known-violations.ts").toEqual([]);
-  });
 });
 
 describe("lib/", () => {
-  it.each(Object.keys(WRONG_WAY))("of %s imports nothing from the rest of the app", (app) => {
+  it.each(APPS)("of %s imports nothing from the rest of the app", (app) => {
     const found = importsWithin(app)
       .filter(({ file, target }) => folderOf(file) === "lib" && folderOf(target) !== "lib")
       .map(({ file, target }) => `${file} imports ${target}`);
-    const known = app === "apps/viewer" ? LIB_IMPORTS : [];
-    expect(
-      found.filter((i) => !known.includes(i)),
-      "Everything uses lib/, so it can't use them: move this to the folder it's about",
-    ).toEqual([]);
-    expect(
-      known.filter((i) => !found.includes(i)),
-      "Fixed: take these off LIB_IMPORTS in known-violations.ts",
-    ).toEqual([]);
+    expect(found, "Everything uses lib/, so it can't use them: move this to the folder it's about").toEqual([]);
   });
 });
 
@@ -104,13 +93,5 @@ describe("the checks above", () => {
     expect(cyclesIn(["a -> b", "b -> c"])).toEqual([]);
     expect(cyclesIn(["a -> b", "b -> a"])).toEqual(["a -> b -> a"]);
     expect(cyclesIn(["a -> b", "b -> c", "c -> a", "d -> a"])).toEqual(["a -> b -> c -> a"]);
-  });
-
-  it("say when a known wrong-way dependency is fixed", () => {
-    expect(noLongerNeeded(["a -> b", "b -> a"], ["b -> a"])).toEqual([]);
-    expect(noLongerNeeded(["a -> b"], ["b -> a"])).toEqual(["b -> a"]);
-    expect(noLongerNeeded(["b -> a"], ["b -> a"])).toEqual(["b -> a"]);
-    // Either one can go, but not both.
-    expect(noLongerNeeded(["a -> b", "b -> a"], ["a -> b", "b -> a"])).toEqual(["a -> b"]);
   });
 });

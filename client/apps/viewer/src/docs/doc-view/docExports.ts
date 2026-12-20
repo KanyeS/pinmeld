@@ -1,8 +1,8 @@
 import type { ExportContext } from "@pinmeld/docs/docExport";
 import { extractLinks } from "@pinmeld/docs/docMarkdown";
 import { publicOrigin } from "@pinmeld/docs/host";
+import { type DocInfo, type DocTree, docPath } from "@/lib/docsApi";
 import type { DocSession } from "../collab";
-import { type DocInfo, type DocTree, docPath } from "../docsApi";
 import { linkTarget, spaceOf } from "../links";
 import { loadComment } from "./comments";
 import { commentChipLabel } from "./docViewText";

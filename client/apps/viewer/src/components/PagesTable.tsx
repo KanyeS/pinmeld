@@ -4,9 +4,9 @@ import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@pinmeld/ui/components/table";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useMe } from "@/App";
 import type { LivePageSummary } from "@/lib/api";
 import { dateTime, timeAgo } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { Link } from "@/lib/router";
 
 type SortKey = "page" | "project" | "open" | "resolved" | "comments" | "issues" | "activity";

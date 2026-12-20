@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type * as Y from "yjs";
 import type { DocSession } from "@/docs/collab";
-import type { DocTree } from "@/docs/docsApi";
-import type { KanbanPerson } from "./kanbanApi";
+import type { DocTree } from "@/lib/docsApi";
+import type { KanbanPerson } from "@/lib/kanbanApi";
 import {
   type FieldDef,
   type KanbanDocSettings,

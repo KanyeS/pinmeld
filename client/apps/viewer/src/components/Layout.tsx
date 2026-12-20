@@ -1,10 +1,10 @@
 import { Spinner } from "@pinmeld/ui/components/spinner";
 import { cn } from "@pinmeld/ui/lib/utils";
 import type { ReactNode } from "react";
-import { useOptionalMe } from "@/App";
 import { ClaudePanel } from "@/claude/ClaudePanel";
 import { chatOffered, useClaudeOpen } from "@/claude/desktop-chat";
 import { AppHeader } from "@/components/AppHeader";
+import { useOptionalMe } from "@/lib/me";
 
 /**
  * @param wide Full-width pages (docs) use the whole window; others sit in a centred column.

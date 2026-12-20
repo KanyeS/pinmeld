@@ -19,7 +19,7 @@ import { ErrorText, Loading } from "@/components/Layout";
 import { usePageTour } from "@/components/tour/usePageTour";
 import { TitleRow } from "@/docs/doc-view/DocHeader";
 import { save } from "@/docs/doc-view/docExports";
-import { docsApi } from "@/docs/docsApi";
+import { docsApi } from "@/lib/docsApi";
 import { dateTime } from "@/lib/format";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";

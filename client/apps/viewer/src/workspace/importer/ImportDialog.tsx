@@ -2,12 +2,12 @@ import { Button } from "@pinmeld/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@pinmeld/ui/components/dialog";
 import { FileText, LayoutDashboard, SquareKanban, Upload } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
-import { useMe } from "@/App";
 import { ErrorText } from "@/components/Layout";
+import { type DocTree, docPath } from "@/lib/docsApi";
+import { useMe } from "@/lib/me";
 import { refreshAll } from "@/lib/query";
 import { navigate } from "@/lib/router";
 import { GrafanaImportPicker } from "@/metrics/GrafanaImport";
-import { type DocTree, docPath } from "../docsApi";
 import { type ImportItem, type ImportPreview, type ImportResult, previewImport, runImport } from "./importFiles";
 
 const ACCEPT = ".md,.markdown,.txt,.zip,.csv,.json,.excalidraw";

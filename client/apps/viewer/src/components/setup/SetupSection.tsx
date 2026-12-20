@@ -1,9 +1,9 @@
 import { Badge } from "@pinmeld/ui/components/badge";
 import { Button } from "@pinmeld/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
-import { useMe } from "@/App";
 import { SectionTitle } from "@/components/Layout";
 import { timeAgo } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { openSetup } from "./setup-store";
 import { setupSteps } from "./steps";

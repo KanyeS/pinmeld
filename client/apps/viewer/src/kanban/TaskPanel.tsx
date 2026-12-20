@@ -11,13 +11,13 @@ import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "
 import type * as Y from "yjs";
 import { DocSession, editDoc } from "@/docs/collab";
 import { taskHooks } from "@/docs/doc-view/taskLinks";
-import { type DocSummary, docPath, docsApi } from "@/docs/docsApi";
 import { linkTarget, linkTitles, pathOf, spaceOf } from "@/docs/links";
 import { lookupPeople } from "@/lib/api";
+import { type DocSummary, docPath, docsApi } from "@/lib/docsApi";
+import { kanbanQueries } from "@/lib/kanbanApi";
 import { navigate } from "@/lib/router";
 import { FieldValueInput } from "./FieldInputs";
 import { CATEGORY_LABELS } from "./KanbanColumns";
-import { kanbanQueries } from "./kanbanApi";
 import { type KanbanState, useKanbanContext } from "./kanbanContext";
 import { setFieldValue, useAllFields } from "./kanbanFields";
 import {

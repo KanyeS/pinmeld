@@ -2,22 +2,22 @@ import type { DocEditor } from "@pinmeld/docs/editor";
 import { applyFormat } from "@pinmeld/docs/formatting";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { useMe } from "@/App";
 import { ErrorText, Loading } from "@/components/Layout";
 import { usePageTour } from "@/components/tour/usePageTour";
+import { DocSession } from "@/docs/collab";
+import { DocHeader, type Mode } from "@/docs/doc-view/DocHeader";
+import { DocInfoPanel, useInfoPanelOpen } from "@/docs/doc-view/DocInfoPanel";
+import { useDemoPeers } from "@/docs/doc-view/demoPeers";
+import { HistoryDialog } from "@/docs/doc-view/HistoryDialog";
+import { scrollToPointer } from "@/docs/doc-view/usePresence";
+import { useSessionState } from "@/docs/doc-view/useSessionState";
+import type { DocTree } from "@/lib/docsApi";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
-import { DocSession } from "./collab";
-import { DocBody } from "./doc-view/DocBody";
-import { DocHeader, type Mode } from "./doc-view/DocHeader";
-import { DocInfoPanel, useInfoPanelOpen } from "./doc-view/DocInfoPanel";
-import { useDemoPeers } from "./doc-view/demoPeers";
-import { HistoryDialog } from "./doc-view/HistoryDialog";
-import { scrollToPointer } from "./doc-view/usePresence";
-import { useSessionState } from "./doc-view/useSessionState";
-import type { DocTree } from "./docsApi";
+import { DocBody } from "./DocBody";
 import { MarkdownGuide } from "./MarkdownGuide";
 
-export { loadComment } from "./doc-view/comments";
+export { loadComment } from "@/docs/doc-view/comments";
 
 /** Links, backlinks and tags are worked out by the server from saved text: refresh them this often. */
 const INFO_REFRESH_MS = 15_000;

@@ -1,11 +1,11 @@
 import { headings } from "@pinmeld/docs/docMarkdown";
 import { Link2, MessageSquare } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type DocInfo, docPath } from "@/lib/docsApi";
 import { hostOf } from "@/lib/format";
 import { personTitle } from "@/lib/people";
 import { Link } from "@/lib/router";
 import type { DocSession } from "../collab";
-import { type DocInfo, docPath } from "../docsApi";
 import { pathOf } from "../links";
 import { headingText } from "./docViewText";
 

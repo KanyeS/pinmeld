@@ -2,8 +2,8 @@ import type { ExportContext } from "@pinmeld/docs/docExport";
 import { publicOrigin } from "@pinmeld/docs/host";
 import type * as Y from "yjs";
 import { exportContext, save } from "@/docs/doc-view/docExports";
-import { type DocTree, docPath } from "@/docs/docsApi";
 import { api } from "@/lib/api";
+import { type DocTree, docPath } from "@/lib/docsApi";
 import boardCss from "./kanbanExport.css?raw";
 import { FIELD_TYPES, type FieldDef, type FieldType, readFields, showFieldValue } from "./kanbanFields";
 import {

@@ -5,12 +5,12 @@ import { Input } from "@pinmeld/ui/components/input";
 import { ThemeSwitch } from "@pinmeld/ui/components/theme-switch";
 import { Bell, Bot, Link2, MousePointerClick, Palette, UserRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { useMe } from "@/App";
 import { BrowserReviews, ConnectedApps } from "@/components/ConnectedApps";
 import { ErrorText, Page, PageTitle, SectionTitle } from "@/components/Layout";
 import { type NavGroup, SectionNav } from "@/components/SectionNav";
 import { TrackerAccounts } from "@/components/TrackerAccounts";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
 import { useAction } from "@/lib/query";
 import { chooseTheme, useThemeChoice } from "@/lib/theme";
 

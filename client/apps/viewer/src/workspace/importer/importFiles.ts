@@ -19,6 +19,8 @@ import {
   isBoardJson,
 } from "@/boards/boardImport";
 import { isExcalidrawScene } from "@/boards/shapes/excalidraw";
+import { editDoc } from "@/docs/collab";
+import { uploadDocPicture } from "@/docs/pictures";
 import {
   createKanbanFromImport,
   type ImportedKanban,
@@ -28,9 +30,7 @@ import {
   kanbanFromJson,
 } from "@/kanban/kanbanImport";
 import { lookupPeople } from "@/lib/api";
-import { editDoc } from "../collab";
-import { type DocTree, docsApi } from "../docsApi";
-import { uploadDocPicture } from "../pictures";
+import { type DocTree, docsApi } from "@/lib/docsApi";
 
 /**
  * What the files someone picks become: Markdown files (and zips of them) become docs in the folder, CSVs become

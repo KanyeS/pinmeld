@@ -7,7 +7,7 @@ import * as Y from "yjs";
 import { ErrorText } from "@/components/Layout";
 import { fromBase64 } from "@/docs/collab";
 import { RevisionButton } from "@/docs/doc-view/HistoryDialog";
-import { type DocRevision, type DocTree, docPath, docsApi } from "@/docs/docsApi";
+import { type DocRevision, type DocTree, docPath, docsApi } from "@/lib/docsApi";
 import { queries } from "@/lib/queries";
 import { navigate } from "@/lib/router";
 import { toNode } from "./BoardCanvas";

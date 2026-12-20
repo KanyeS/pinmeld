@@ -3,7 +3,7 @@ import { useReactFlow } from "@xyflow/react";
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import type * as Y from "yjs";
-import { type GraphItem, type GraphLink, GraphPane } from "@/components/GraphPane";
+import { type GraphItem, type GraphLink, GraphPane } from "@/components/graph/GraphPane";
 import { type Arrow, absolutePosition, type Card } from "./boardModel";
 import { type BoardNames, cardLabel } from "./boardSearch";
 import type { Placed } from "./shapes/arrange";

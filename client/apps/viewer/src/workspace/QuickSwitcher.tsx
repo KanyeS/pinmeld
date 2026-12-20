@@ -2,13 +2,13 @@ import { Dialog, DialogContent, DialogTitle } from "@pinmeld/ui/components/dialo
 import { cn } from "@pinmeld/ui/lib/utils";
 import { FilePlus2, FileText, TextSearch } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import { createFromLink, pathOf } from "@/docs/links";
+import { TagPill, tagOf, toTag } from "@/docs/tags";
+import { type DocSearchResult, type DocTree, docPath, docsApi } from "@/lib/docsApi";
+import { fuzzyScore } from "@/lib/fuzzy";
 import { useProductFilter } from "@/lib/orgs";
 import { refreshAll } from "@/lib/query";
 import { navigate } from "@/lib/router";
-import { type DocSearchResult, type DocTree, docPath, docsApi } from "./docsApi";
-import { fuzzyScore } from "./fuzzy";
-import { createFromLink, pathOf } from "./links";
-import { TagPill, tagOf, toTag } from "./tags";
 
 type Item =
   | { kind: "doc"; id: string; title: string; folder: string }

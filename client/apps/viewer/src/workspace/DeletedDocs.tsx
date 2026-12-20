@@ -2,14 +2,14 @@ import { Button } from "@pinmeld/ui/components/button";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { ArchiveRestore } from "lucide-react";
+import { DocIcon } from "@/components/docIcons";
 import { ErrorText, Loading } from "@/components/Layout";
+import { type DeletedDoc, docPath, docsApi } from "@/lib/docsApi";
 import { dateTime, timeAgo } from "@/lib/format";
 import { personTitle } from "@/lib/people";
 import { queries } from "@/lib/queries";
 import { useAction } from "@/lib/query";
 import { navigate } from "@/lib/router";
-import { DocIcon } from "./docIcons";
-import { type DeletedDoc, docPath, docsApi } from "./docsApi";
 
 /** Deleted docs, newest first: who deleted each and when, and (for those who can edit) a button to bring it back. */
 export function DeletedDocs({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {

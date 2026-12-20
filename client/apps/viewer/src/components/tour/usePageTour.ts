@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { useMe } from "@/App";
 import { useSetupOpen } from "@/components/setup/setup-store";
+import { useMe } from "@/lib/me";
 import { activeTour, openTour, setPageTour } from "./tour-store";
 
 /** Long enough for the page to settle (lazy parts, fonts) before the tour measures it. */

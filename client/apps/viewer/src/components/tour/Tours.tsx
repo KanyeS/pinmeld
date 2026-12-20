@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useMe } from "@/App";
 import { useAssistantName } from "@/claude/ClaudePanel";
 import { useSetupOpen } from "@/components/setup/setup-store";
 import { tourSteps } from "@/components/welcome/steps";
 import { WELCOME } from "@/components/welcome/welcome-store";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
 import { queries } from "@/lib/queries";
 import { queryClient } from "@/lib/query";
 import { pageTourSteps } from "./page-tours";
