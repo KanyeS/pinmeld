@@ -1,7 +1,7 @@
+using ModelContextProtocol.Protocol;
 using Pinmeld.Api.Auth;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Hosting;
-using ModelContextProtocol.Protocol;
 
 namespace Pinmeld.Api.Features.Mcp;
 
@@ -28,7 +28,7 @@ internal static class McpSetup
                 o.Stateless = true;
                 o.ConfigureSessionOptions = DocResources.ConfigureSessionAsync;
             })
-            .WithTools([typeof(PinmeldTools), typeof(DocFileTools), typeof(KanbanTools), typeof(SiteTools), typeof(SiteMapTools), typeof(FigmaTools), typeof(DocWritingTools)])
+            .WithTools([typeof(PinmeldTools), typeof(CommentTools), typeof(IssueTools), typeof(DocTools), typeof(BoardTools), typeof(DocFileTools), typeof(KanbanTools), typeof(SiteTools), typeof(SiteMapTools), typeof(FigmaTools), typeof(DocWritingTools)])
             .WithListResourcesHandler(DocResources.ListAsync)
             .WithListResourceTemplatesHandler(DocResources.TemplatesAsync)
             .WithReadResourceHandler(DocResources.ReadAsync)
@@ -55,7 +55,7 @@ internal static class McpSetup
     {
         var states = await services.GetRequiredService<FeatureSwitches>().StatesAsync(ct);
         var off = new Dictionary<string, Feature>(StringComparer.Ordinal);
-        foreach (var (feature, tools) in new[] { (Feature.Docs, PinmeldTools.DocTools), (Feature.Docs, DocFileTools.Names), (Feature.Docs, DocWritingTools.Names), (Feature.Docs, KanbanTools.Names), (Feature.Boards, PinmeldTools.BoardTools), (Feature.Kanban, KanbanTools.Names), (Feature.Docs, SiteTools.Names), (Feature.Sites, SiteTools.Names), (Feature.Docs, SiteMapTools.Names), (Feature.SiteMaps, SiteMapTools.Names), (Feature.IssueTrackers, PinmeldTools.IssueTools), (Feature.Figma, FigmaTools.Names), (Feature.Sites, FigmaTools.SiteNames) })
+        foreach (var (feature, tools) in new[] { (Feature.Docs, DocTools.Names), (Feature.Docs, DocFileTools.Names), (Feature.Docs, DocWritingTools.Names), (Feature.Docs, KanbanTools.Names), (Feature.Boards, BoardTools.Names), (Feature.Kanban, KanbanTools.Names), (Feature.Docs, SiteTools.Names), (Feature.Sites, SiteTools.Names), (Feature.Docs, SiteMapTools.Names), (Feature.SiteMaps, SiteMapTools.Names), (Feature.IssueTrackers, IssueTools.Names), (Feature.Figma, FigmaTools.Names), (Feature.Sites, FigmaTools.SiteNames) })
         {
             if (!states[feature].Enabled)
             {

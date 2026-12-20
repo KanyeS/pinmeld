@@ -92,7 +92,7 @@ internal static class KanbanSettings
                 .Join(db.Projects, c => c.ProjectId, p => p.Id, (c, p) => new { c.Id, c.ProjectId, ProjectName = p.Name, c.Kind, c.Name })
                 .Select(c => new KanbanTrackerResponse(c.Id, c.ProjectId, c.ProjectName, c.Kind, c.Name, new Dictionary<string, string>(), row.SyncDirection, row.SyncedAt, row.SyncError))
                 .SingleOrDefaultAsync(ct);
-            tracker = tracker is null ? null : tracker with { StatusMap = KanbanSync.ParseStatusMap(row.StatusMap) };
+            tracker = tracker is null ? null : tracker with { StatusMap = KanbanMerge.ParseStatusMap(row.StatusMap) };
         }
 
         return new KanbanSettingsResponse(kanbanId, row.KeyPrefix, canManage, tracker);

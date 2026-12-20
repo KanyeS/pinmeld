@@ -1,8 +1,8 @@
 namespace Pinmeld.Tests.Architecture;
 
 /// <summary>
-/// Code that broke the rules in <see cref="FeatureBoundaryTests"/> when they were added (2026-12-20). These lists only get
-/// shorter: don't add to them to make a test pass, and take an entry off once it's fixed (the tests say when).
+/// Code that broke the rules in <see cref="FeatureBoundaryTests"/> when they were added (2026-12-20). What's listed only
+/// gets shorter: don't add to it to make a test pass, and take an entry off once it's fixed (the tests say when).
 /// </summary>
 internal static class KnownViolations
 {
@@ -45,13 +45,9 @@ internal static class KnownViolations
         "UpdateEndpoints",
     ];
 
-    /// <summary>Files past the size where one is worth a look, and how many lines each may have.</summary>
-    public static readonly Dictionary<string, int> LongFiles = new()
-    {
-        ["Pinmeld.Api/Demo/DemoSeeder.cs"] = 650,
-        ["Pinmeld.Api/Features/Docs/BoardEditor.cs"] = 950,
-        ["Pinmeld.Api/Features/Kanban/KanbanSync.cs"] = 750,
-        ["Pinmeld.Api/Features/Mcp/PinmeldTools.cs"] = 800,
-        ["Pinmeld.Api/Features/Storage/StorageCleanup.cs"] = 850,
-    };
+    /// <summary>
+    /// Files past the size where one is worth a look, and how many lines each may have. None today. One that really does a
+    /// single job can be listed here, with why: this is the only list that may grow.
+    /// </summary>
+    public static readonly Dictionary<string, int> LongFiles = [];
 }

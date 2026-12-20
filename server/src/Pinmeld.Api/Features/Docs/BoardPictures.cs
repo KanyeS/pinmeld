@@ -13,7 +13,7 @@ internal sealed class BoardPictures : IBoardPictures
         using var read = ydoc.ReadTransaction();
         foreach (var (_, value) in cardsMap.Iterate(read))
         {
-            if (value.Tag == OutputTag.Map && BoardEditor.Str(value.Map.Get(read, "mediaId")) is { } id)
+            if (value.Tag == OutputTag.Map && BoardContents.Str(value.Map.Get(read, "mediaId")) is { } id)
             {
                 ids.Add(id);
             }

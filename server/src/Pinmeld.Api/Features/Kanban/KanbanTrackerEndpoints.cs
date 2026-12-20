@@ -109,7 +109,7 @@ internal static class KanbanTrackerEndpoints
             var state = await editor.ReadAsync(kanbanId, ct);
             return TypedResults.Ok(new KanbanTrackerStatusesResponse(
                 [.. statuses.Select(s => new TrackerStatusResponse(s.Id, s.Name, s.Category))],
-                KanbanSync.DefaultStatusMap(statuses, state?.Columns ?? [])));
+                KanbanMerge.DefaultStatusMap(statuses, state?.Columns ?? [])));
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TrackerAccountNeededException)
         {
@@ -170,7 +170,7 @@ internal static class KanbanTrackerEndpoints
                 }
             }
 
-            foreach (var (status, column) in KanbanSync.DefaultStatusMap(statuses, state.Columns))
+            foreach (var (status, column) in KanbanMerge.DefaultStatusMap(statuses, state.Columns))
             {
                 map[status] = column;
             }
@@ -190,7 +190,7 @@ internal static class KanbanTrackerEndpoints
         var reconnect = board.TrackerConnectionId == connection.Id;
         board.TrackerConnectionId = connection.Id;
         board.SyncDirection = request.Direction;
-        board.StatusMap = KanbanSync.WriteStatusMap(map);
+        board.StatusMap = KanbanMerge.WriteStatusMap(map);
         board.PushExisting = request.PushExisting;
         board.ConnectedByUserId = userId;
         board.SyncError = null;
