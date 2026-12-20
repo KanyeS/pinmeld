@@ -22,6 +22,9 @@ import {
 
 const ADDON_ID = "pinmeld-extension@pinmeld";
 
+/** How long Firefox may take to start: slow on a CI runner that's starting two other browsers at the same time. */
+const START_TIMEOUT_MS = 90_000;
+
 /** How long Firefox may take to answer a command: longer than a navigation, which has its own limit. */
 const COMMAND_TIMEOUT_MS = NAVIGATION_TIMEOUT_MS + 10_000;
 
@@ -107,7 +110,7 @@ function startFirefox(profile: string): Promise<{ process: ChildProcess; url: st
   });
   return new Promise((resolve, reject) => {
     let output = "";
-    const timer = setTimeout(() => reject(new Error(`Firefox didn't start BiDi:\n${output}`)), 30_000);
+    const timer = setTimeout(() => reject(new Error(`Firefox didn't start BiDi:\n${output}`)), START_TIMEOUT_MS);
     const look = (chunk: Buffer) => {
       output += chunk.toString();
       const match = /WebDriver BiDi listening on (ws:\/\/\S+)/.exec(output);
