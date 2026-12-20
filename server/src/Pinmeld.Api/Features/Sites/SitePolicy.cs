@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
-
+using AngleSharp.Html.Parser;
+using AngleSharp.Html.Parser.Tokens;
+using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Docs;
 
 namespace Pinmeld.Api.Features.Sites;
@@ -49,13 +51,50 @@ internal static partial class SitePolicy
         var prefix = HostedSite.PathOf(slug);
         var changed = Path.GetExtension(path).ToLowerInvariant() switch
         {
-            ".html" or ".htm" => HtmlPath().Replace(text, m => m.Groups[1].Value + prefix),
+            ".html" or ".htm" => RewriteHtml(text, prefix),
             ".css" => CssPath().Replace(text, m => m.Groups[1].Value + prefix),
             ".js" or ".mjs" => VitePreload().Replace(ViteAsset().Replace(text, m => m.Groups[1].Value + prefix + "assets/"), $"return\"{prefix}\"+"),
             _ => null,
         };
         return changed == text ? null : changed;
     }
+
+    private static string RewriteHtml(string html, string prefix)
+    {
+        var result = new StringBuilder();
+        var copied = 0;
+        var inScript = false;
+        foreach (var piece in HtmlTokens.Read(html))
+        {
+            if (inScript && piece.IsText)
+            {
+                // Scripts that draw the page have its HTML in their strings. Those can't be told from the code around them.
+                result.Append(html, copied, piece.Start - copied).Append(ScriptPath().Replace(html[piece.Start..piece.End], m => m.Groups[1].Value + prefix));
+                copied = piece.End;
+            }
+
+            inScript = piece.IsStart("script");
+            if (piece.Token is not HtmlTagToken { Type: HtmlTokenType.StartTag } tag)
+            {
+                continue;
+            }
+
+            foreach (var attribute in tag.Attributes.Where(a => PathAttributes.Contains(a.Name) && a.Value is ['/', ..] and not ['/', '/' or '\\', ..]))
+            {
+                // Its value starts with the first slash after its name (written as an entity, there may be none: left alone).
+                var at = html.IndexOf('/', attribute.Position.Index + attribute.Name.Length);
+                if (at >= 0 && at < piece.End && html[(attribute.Position.Index + attribute.Name.Length)..at].All(c => c is '=' or '"' or '\'' || char.IsWhiteSpace(c)))
+                {
+                    result.Append(html, copied, at - copied).Append(prefix);
+                    copied = at + 1;
+                }
+            }
+        }
+
+        return result.Append(html, copied, html.Length - copied).ToString();
+    }
+
+    private static readonly string[] PathAttributes = ["src", "href", "action", "poster", "data"];
 
     /// <summary>
     /// Run first in every page: a sandboxed page has no localStorage, sessionStorage or cookies (using them throws), which
@@ -72,17 +111,32 @@ internal static partial class SitePolicy
         + "if(/max-age=0|expires=thu, 01 jan 1970/i.test(String(v)))c.delete(k);else c.set(k,i<0?'':p.slice(i+1).trim())}})}catch(_){}}"
         + "})();</script>";
 
-    /// <summary>The page with <see cref="StorageShim"/> first in its head (or first of all, without one).</summary>
+    /// <summary>The page with <see cref="StorageShim"/> first in its head (or without one, after its doctype and html tag).</summary>
     public static byte[] WithShim(byte[] html)
     {
         var text = Encoding.UTF8.GetString(html);
-        var head = HeadTag().Match(text);
-        var at = head.Success ? head.Index + head.Length : HtmlTag().Match(text) is { Success: true } h ? h.Index + h.Length : 0;
+        var at = text.StartsWith('\uFEFF') ? 1 : 0;
+        foreach (var piece in HtmlTokens.Read(text))
+        {
+            if (piece.Token.Type == HtmlTokenType.Doctype || piece.IsStart("html") || piece.IsStart("head"))
+            {
+                at = piece.End;
+            }
+
+            // The head is open now, whether or not the page says so.
+            var before = piece.Token.Type is HtmlTokenType.Doctype or HtmlTokenType.Comment || piece.IsStart("html")
+                || (piece.IsText && piece.Token.Data.All(c => c == '\uFEFF' || char.IsWhiteSpace(c)));
+            if (!before)
+            {
+                break;
+            }
+        }
+
         return Encoding.UTF8.GetBytes(text.Insert(at, StorageShim));
     }
 
     [GeneratedRegex(@"(\s(?:src|href|action|poster|data)\s*=\s*[""']?)/(?![/\\])", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 5000)]
-    private static partial Regex HtmlPath();
+    private static partial Regex ScriptPath();
 
     [GeneratedRegex(@"((?:url\(\s*[""']?|@import\s+[""']))/(?![/\\])", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 5000)]
     private static partial Regex CssPath();
@@ -93,10 +147,4 @@ internal static partial class SitePolicy
     /// <summary>Vite's preload helper with <c>base: '/'</c>: <c>return"/"+e</c>.</summary>
     [GeneratedRegex(@"return\s*""/""\s*\+", RegexOptions.None, matchTimeoutMilliseconds: 5000)]
     private static partial Regex VitePreload();
-
-    [GeneratedRegex(@"<head(?:\s[^>]*)?>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex HeadTag();
-
-    [GeneratedRegex(@"<html(?:\s[^>]*)?>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex HtmlTag();
 }

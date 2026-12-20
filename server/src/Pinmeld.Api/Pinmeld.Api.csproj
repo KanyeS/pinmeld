@@ -20,6 +20,8 @@
     <PackageReference Include="YDotNet" />
     <PackageReference Include="YDotNet.Native.Linux" />
     <PackageReference Include="MailKit" />
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="Markdig" />
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="MaxMind.Db" />
     <PackageReference Include="Microsoft.ClearScript.V8" />

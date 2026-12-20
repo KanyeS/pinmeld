@@ -70,7 +70,7 @@ public sealed partial class IssueTrackerTests
     {
         var html = Pinmeld.Api.Features.Issues.Trackers.HtmlFromText("See https://status.example/incident/12. And **[the page](https://shop.example/a?x=1&y=2)**, `#app`");
         Assert.Contains("<a href=\"https://status.example/incident/12\">https://status.example/incident/12</a>.", html, StringComparison.Ordinal);
-        Assert.Contains("<b><a href=\"https://shop.example/a?x=1&amp;y=2\">the page</a></b>", html, StringComparison.Ordinal);
+        Assert.Contains("<strong><a href=\"https://shop.example/a?x=1&amp;y=2\">the page</a></strong>", html, StringComparison.Ordinal);
         Assert.Contains("<code>#app</code>", html, StringComparison.Ordinal);
     }
 
@@ -100,6 +100,7 @@ public sealed partial class IssueTrackerTests
     public void Azure_DevOps_gets_lists_as_lists()
     {
         var html = Pinmeld.Api.Features.Issues.Trackers.HtmlFromText("**Environment**\n- **Browser:** Firefox\n- **Network:** Telstra\n\nAfter");
-        Assert.Equal("<b>Environment</b><br><ul><li><b>Browser:</b> Firefox</li><li><b>Network:</b> Telstra</li></ul><br>After", html);
+        Assert.Equal("<p><strong>Environment</strong></p><ul><li><strong>Browser:</strong> Firefox</li><li><strong>Network:</strong> Telstra</li></ul><p>After</p>",
+            html.Replace("\n", "", StringComparison.Ordinal));
     }
 }
