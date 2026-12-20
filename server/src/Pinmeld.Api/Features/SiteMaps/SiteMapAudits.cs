@@ -45,7 +45,7 @@ internal static class SiteMapAudits
         }
 
         // Only the map's own pages: Pinmeld doesn't audit addresses for anyone who asks.
-        if (SiteMapRuns.ParseUrl(request.Url) is not { } url || !await db.SiteMapPages.AnyAsync(p => p.DocId == docId && p.Url == SiteMapRuns.Clean(url), ct))
+        if (SiteMapRuns.ParseUrl(request.Url) is not { } url || !await db.SiteMapPages.AnyAsync(p => db.SiteMapRuns.Where(r => r.DocId == docId).Select(r => r.Id).Contains(p.RunId) && p.Url == SiteMapRuns.Clean(url), ct))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["url"] = ["Choose one of the map's pages."] });
         }

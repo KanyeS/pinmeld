@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Pinmeld.Api.Access;
 using Pinmeld.Api.Auditing;
 using Pinmeld.Api.Features.Media;
 using Pinmeld.Domain.Auditing;
@@ -95,8 +96,8 @@ internal sealed class StorageInventory(PinmeldDbContext db, StorageMeter meter, 
     {
         var files = await db.StoredObjects.AsNoTracking().Where(o => o.OrganizationId == orgId && o.ProjectId != null)
             .GroupBy(o => o.ProjectId!.Value).Select(g => new { g.Key, Bytes = g.Sum(o => o.Size) }).ToListAsync(ct);
-        var shots = await db.AnnotationScreenshots.AsNoTracking().Join(db.Annotations, s => s.AnnotationId, a => a.Id, (s, a) => new { a.OrganizationId, a.ProjectId, s.Bytes })
-            .Where(x => x.OrganizationId == orgId).GroupBy(x => x.ProjectId).Select(g => new { g.Key, Bytes = g.Sum(x => (long)x.Bytes.Length) }).ToListAsync(ct);
+        var shots = await db.AnnotationScreenshots.AsNoTracking().Join(db.Annotations.InOrganization(db, orgId), s => s.AnnotationId, a => a.Id, (s, a) => new { a.ProjectId, s.Bytes })
+            .GroupBy(x => x.ProjectId).Select(g => new { g.Key, Bytes = g.Sum(x => (long)x.Bytes.Length) }).ToListAsync(ct);
         var names = await db.Projects.AsNoTracking().Where(p => p.OrganizationId == orgId).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         return names.Select(n => new StorageProductResponse(n.Key, n.Value,
                 files.Where(f => f.Key == n.Key).Sum(f => f.Bytes) + shots.Where(s => s.Key == n.Key).Sum(s => s.Bytes)))
@@ -211,10 +212,9 @@ internal sealed class StorageInventory(PinmeldDbContext db, StorageMeter meter, 
 
     internal IQueryable<ShotRow> Screenshots(StorageScope scope)
     {
-        var org = scope.OrganizationId;
+        var comments = scope.OrganizationId is { } org ? db.Annotations.InOrganization(db, org) : db.Annotations;
         return db.AnnotationScreenshots.AsNoTracking()
-            .Join(db.Annotations, s => s.AnnotationId, a => a.Id, (s, a) => new { s, a })
-            .Where(x => org == null || x.a.OrganizationId == org)
+            .Join(comments, s => s.AnnotationId, a => a.Id, (s, a) => new { s, a })
             .Select(x => new ShotRow { AnnotationId = x.s.AnnotationId, OrganizationId = x.a.OrganizationId, ProjectId = x.a.ProjectId, Bytes = x.s.Bytes.Length, CreatedAt = x.s.CreatedAt });
     }
 
@@ -242,7 +242,12 @@ internal sealed class StorageInventory(PinmeldDbContext db, StorageMeter meter, 
     {
         var org = scope.OrganizationId;
         var docsQuery = db.Docs.AsNoTracking().Where(d => d.DeletedAt != null && (org == null || d.OrganizationId == org));
-        var commentsQuery = db.Annotations.AsNoTracking().Where(a => a.DeletedAt != null && (org == null || a.OrganizationId == org));
+        var commentsQuery = db.Annotations.AsNoTracking().Where(a => a.DeletedAt != null);
+        if (org is { } orgId)
+        {
+            commentsQuery = onlyComments is null ? commentsQuery.InOrganization(db, orgId) : commentsQuery.Where(a => a.OrganizationId == orgId);
+        }
+
         if (onlyDocs is not null)
         {
             docsQuery = docsQuery.Where(d => onlyDocs.Contains(d.Id));

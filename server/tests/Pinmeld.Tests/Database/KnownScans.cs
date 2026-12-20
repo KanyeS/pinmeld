@@ -8,8 +8,11 @@ namespace Pinmeld.Tests.Database;
 /// </summary>
 internal static class KnownScans
 {
-    /// <summary>They need every row (or nearly), or the table stays small. One may be added here, under its reason.</summary>
-    private static readonly string[] OnPurpose =
+    /// <summary>
+    /// They need every row (or nearly), or the table stays small. One may be added here, under its reason. Take a line off
+    /// when its query no longer does it: nothing notices for you.
+    /// </summary>
+    private static readonly HashSet<string> OnPurpose =
     [
         // Totals for the whole server: in the background, or when an administrator opens the page.
         "AnnotationScreenshots: StorageInventory.CategoriesAsync",
@@ -25,6 +28,23 @@ internal static class KnownScans
         "UserLogins: SignInProviderEndpoints.ListAsync",
         "Users: AdminEndpoints.MapAdminEndpoints",
         "Users: SetupEndpoints.MapAdminSetupEndpoints",
+
+        // Lists for administrators of the server, across every organisation, when they open the page.
+        "Annotations: StorageInventory.TrashAsync",
+        "Docs: StorageInventory.TrashAsync",
+        "ShareLinks: ShareEndpoints.AdminListAsync",
+
+        // Few rows however big the server gets: one for each site, map, announcement, person or connected app.
+        "Announcements: AnnouncementSchedule.PassedAsync",
+        "HostedSites: SiteQueries.ListAsync",
+        "SiteMaps: SiteMapQueries.ListAsync",
+        "Users: UpdateService.NotifyAdminsAsync",
+
+        // Clean-ups a few times a day, where nearly every row is old enough to be looked at.
+        "DocRevisions: DocHistoryThinning.ThinAsync",
+        "OpenIddictApplications: TokenPruningService.PruneUnusedAppsAsync",
+        "OpenIddictAuthorizations: TokenPruningService.ExecuteAsync",
+        "OpenIddictTokens: TokenPruningService.ExecuteAsync",
 
         // Once when the server starts.
         "AnnotationMedia: StorageBackfill.RunAsync",
@@ -46,46 +66,5 @@ internal static class KnownScans
         "Users: DemoSeeder.SeedAsync",
     ];
 
-    /// <summary>
-    /// Scans from before this check (2026-12-20) that an index or another query might avoid. This only gets shorter: take a
-    /// line off when you fix it (nothing notices for you), and don't add one to make a test pass.
-    /// </summary>
-    private static readonly string[] NotLookedAtYet =
-    [
-        "AccessGrants: TeamEndpoints.DeleteAsync",
-        "AnnotationIssues: IssueSyncService.RunOnceAsync",
-        "AnnotationMedia: StorageCleanup.DeleteAsync",
-        "Annotations: FigmaCommentSync.OutboundAsync",
-        "Annotations: StorageInventory.CategoriesAsync",
-        "Annotations: StorageInventory.ProductsAsync",
-        "Annotations: StorageInventory.TrashAsync",
-        "Announcements: AnnouncementSchedule.PassedAsync",
-        "DocRevisions: DocHistoryThinning.ThinAsync",
-        "Docs: SiteMapQueries.ListAsync",
-        "Docs: SiteQueries.ListAsync",
-        "Docs: StorageInventory.TrashAsync",
-        "FigmaSiteSources: FigmaSites.WebhookAsync",
-        "IssueTrackerConnections: KanbanTrackerEndpoints.ChoicesAsync",
-        "KanbanTasks: KanbanTaskQueries.DescribeAsync",
-        "KanbanTasks: TaskDueService.RunAsync",
-        "OpenIddictApplications: TokenPruningService.PruneUnusedAppsAsync",
-        "OpenIddictAuthorizations: AppsEndpoints.ListAsync",
-        "OpenIddictAuthorizations: MyAccount.RevokeUserAccessAsync",
-        "OpenIddictAuthorizations: TokenPruningService.ExecuteAsync",
-        "OpenIddictTokens: MyAccount.RevokeUserAccessAsync",
-        "OpenIddictTokens: TokenPruningService.ExecuteAsync",
-        "OutboundMessages: NotificationDispatcher.RunOnceAsync",
-        "ShareLinks: ShareEndpoints.AdminListAsync",
-        "SiteMapPages: SiteMapAudits.AuditAsync",
-        "SiteMapPages: SiteMapScreenshots.DropOlderAsync",
-        "SiteMapPages: StorageCleanup.DeleteAsync",
-        "SiteMapRuns: CrawlerJobs.ClaimAsync",
-        "SiteMapRuns: SiteMapScheduler.RunAsync",
-        "TrackerAccounts: FigmaCommentSync.PeopleAsync",
-        "Users: UpdateService.NotifyAdminsAsync",
-    ];
-
-    private static readonly HashSet<string> All = new(OnPurpose.Concat(NotLookedAtYet), StringComparer.Ordinal);
-
-    public static bool Has(TableScan scan) => All.Contains($"{scan.Table}: {scan.Method}");
+    public static bool Has(TableScan scan) => OnPurpose.Contains($"{scan.Table}: {scan.Method}");
 }

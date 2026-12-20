@@ -207,7 +207,8 @@ internal sealed class SiteMapRunConfiguration : IEntityTypeConfiguration<SiteMap
         builder.Property(r => r.Note).HasMaxLength(SiteMapRun.MaxNoteLength);
         builder.HasIndex(r => new { r.DocId, r.StartedAt });
         // The crawler's queue.
-        builder.HasIndex(r => new { r.OnServer, r.Status });
+        // Not OnServer first: EF asks for it as a bare "OnServer", which SQLite can't look up in an index.
+        builder.HasIndex(r => new { r.Status, r.StartedAt });
         builder.HasOne<Doc>().WithMany().HasForeignKey(r => r.DocId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -225,6 +226,7 @@ internal sealed class SiteMapPageConfiguration : IEntityTypeConfiguration<SiteMa
         builder.Property(p => p.AxeError).HasMaxLength(SiteMapPage.MaxErrorLength);
         builder.Property(p => p.ScreenshotKey).HasMaxLength(Pinmeld.Domain.Storage.StoredObject.MaxKeyLength);
         builder.HasIndex(p => new { p.RunId, p.Url }).IsUnique();
+        builder.HasIndex(p => p.ScreenshotKey).HasFilter("\"ScreenshotKey\" IS NOT NULL");
         builder.HasOne<SiteMapRun>().WithMany().HasForeignKey(p => p.RunId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -285,6 +287,7 @@ internal sealed class KanbanTaskConfiguration : IEntityTypeConfiguration<KanbanT
         builder.Property(t => t.ExternalUrl).HasMaxLength(2000);
         builder.HasIndex(t => new { t.OrganizationId, t.Key });
         builder.HasIndex(t => new { t.OrganizationId, t.Due });
+        builder.HasIndex(t => t.Due);
         builder.HasIndex(t => t.LinkedDocId);
         builder.HasOne<Doc>().WithMany().HasForeignKey(t => t.DocId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(t => t.Assignees).WithOne().HasForeignKey(a => new { a.DocId, a.TaskId }).OnDelete(DeleteBehavior.Cascade);
