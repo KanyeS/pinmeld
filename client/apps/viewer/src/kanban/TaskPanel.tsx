@@ -1,37 +1,26 @@
-import { createEditor, type DocEditor, type EditorHooks } from "@pinmeld/docs/editor";
 import { publicOrigin } from "@pinmeld/docs/host";
 import { Button } from "@pinmeld/ui/components/button";
 import { DatePicker } from "@pinmeld/ui/components/date-picker";
 import { NativeSelect, NativeSelectOption } from "@pinmeld/ui/components/native-select";
-import { Popover, PopoverContent, PopoverTrigger } from "@pinmeld/ui/components/popover";
 import { cn } from "@pinmeld/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, ExternalLink, FileText, Link2, ListTree, Pin, Plus, Tag, Trash2, Unlink, X } from "lucide-react";
-import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
-import type * as Y from "yjs";
-import { DocSession, editDoc } from "@/docs/collab";
-import { taskHooks } from "@/docs/doc-view/taskLinks";
-import { linkTarget, linkTitles, pathOf, spaceOf } from "@/docs/links";
-import { lookupPeople } from "@/lib/api";
-import { type DocSummary, docPath, docsApi } from "@/lib/docsApi";
+import { Copy, ExternalLink, FileText, ListTree, Pin, Tag, Trash2, X } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import { pathOf } from "@/docs/links";
+import { docPath } from "@/lib/docsApi";
 import { kanbanQueries } from "@/lib/kanbanApi";
 import { navigate } from "@/lib/router";
+import { CATEGORY_LABELS } from "./ColumnHeader";
 import { FieldValueInput } from "./FieldInputs";
-import { CATEGORY_LABELS } from "./KanbanColumns";
 import { type KanbanState, useKanbanContext } from "./kanbanContext";
 import { setFieldValue, useAllFields } from "./kanbanFields";
 import {
-  addRelation,
   columnOf,
-  descriptionOf,
   dueState,
   isAncestor,
   linksOf,
   moveTask,
   PRIORITIES,
-  RELATION_LABELS,
-  RELATION_TYPES,
-  type RelationType,
   removeRelation,
   removeTasks,
   subtasksOf,
@@ -40,8 +29,10 @@ import {
   tasksIn,
   updateTask,
 } from "./kanbanModel";
-import { PeoplePicker, PickerList, TagPicker, TaskPicker } from "./pickers";
+import { PeoplePicker, TagPicker, TaskPicker } from "./pickers";
 import { PRIORITY_LABELS, PriorityIcon, TYPE_LABELS, TypeIcon } from "./TaskCard";
+import { AddInline, AddLink, EstimateInput, TitleInput } from "./TaskInputs";
+import { LinkedDoc, TaskDescription } from "./TaskText";
 
 /** The task's details beside the board: everything about it, editable live. */
 export function TaskPanel({ task, state, onClose }: { task: Task; state: KanbanState; onClose: () => void }) {
@@ -412,318 +403,5 @@ function Mentions({ taskKey }: { taskKey: string }) {
         Link it from a doc with <code>[[task:{taskKey}]]</code>.
       </p>
     </section>
-  );
-}
-
-function TitleInput({ task, canEdit, onSave }: { task: Task; canEdit: boolean; onSave: (title: string) => void }) {
-  const [value, setValue] = useState(task.title);
-  const editing = useRef(false);
-  useEffect(() => {
-    if (!editing.current) setValue(task.title);
-  }, [task.title]);
-  const save = () => {
-    editing.current = false;
-    if (value.trim() && value.trim() !== task.title) onSave(value);
-    else setValue(task.title);
-  };
-  return (
-    <textarea
-      className="kanban-panel-title"
-      rows={1}
-      value={value}
-      maxLength={500}
-      readOnly={!canEdit}
-      aria-label="Title"
-      onFocus={() => (editing.current = true)}
-      onChange={(e) => setValue(e.target.value.replace(/\n/g, " "))}
-      onBlur={save}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          (e.target as HTMLTextAreaElement).blur();
-        }
-        if (e.key === "Escape") {
-          setValue(task.title);
-          editing.current = false;
-        }
-      }}
-    />
-  );
-}
-
-function EstimateInput({
-  value,
-  disabled,
-  onSave,
-}: {
-  value?: number | undefined;
-  disabled: boolean;
-  onSave: (v: number | undefined) => void;
-}) {
-  const [text, setText] = useState(value === undefined ? "" : String(value));
-  useEffect(() => setText(value === undefined ? "" : String(value)), [value]);
-  return (
-    <input
-      className="h-8 w-24 rounded-xl bg-transparent px-2 text-sm hover:bg-muted focus:bg-muted focus:outline-none"
-      inputMode="decimal"
-      placeholder="Points"
-      aria-label="Estimate"
-      disabled={disabled}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => {
-        const n = Number.parseFloat(text);
-        const next = Number.isFinite(n) && n > 0 ? Math.min(n, 10_000) : undefined;
-        if (next !== value) onSave(next);
-      }}
-    />
-  );
-}
-
-function AddInline({ placeholder, onAdd }: { placeholder: string; onAdd: (title: string) => Promise<void> }) {
-  const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!value.trim() || busy) return;
-    setBusy(true);
-    try {
-      await onAdd(value);
-      setValue("");
-      setError("");
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <form onSubmit={submit} className="mt-1 flex items-center gap-1">
-      <Plus className="size-3.5 shrink-0 text-muted-foreground" />
-      <input
-        className="h-8 min-w-0 flex-1 rounded-lg bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground focus:bg-muted"
-        placeholder={placeholder}
-        value={value}
-        disabled={busy}
-        maxLength={500}
-        onChange={(e) => setValue(e.target.value)}
-      />
-      {error && <span className="text-xs text-destructive">{error}</span>}
-    </form>
-  );
-}
-
-function AddLink({ task, others }: { task: Task; others: Task[] }) {
-  const { doc } = useKanbanContext();
-  const [type, setType] = useState<RelationType | "blocked-by">("blocks");
-  return (
-    <div className="mt-1 flex items-center gap-1">
-      <NativeSelect
-        size="sm"
-        aria-label="How they're linked"
-        value={type}
-        onChange={(e) => setType(e.target.value as RelationType)}
-      >
-        {RELATION_TYPES.map((t) => (
-          <NativeSelectOption key={t} value={t}>
-            {RELATION_LABELS[t].out}
-          </NativeSelectOption>
-        ))}
-        <NativeSelectOption value="blocked-by">is blocked by</NativeSelectOption>
-      </NativeSelect>
-      <TaskPicker
-        tasks={others}
-        onPick={(other) =>
-          type === "blocked-by"
-            ? addRelation(doc, other.id, task.id, "blocks")
-            : addRelation(doc, task.id, other.id, type)
-        }
-      >
-        <Link2 className="size-3.5" /> Pick a task
-      </TaskPicker>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ the description, and the doc it can become */
-
-function useEditorHooks(): EditorHooks {
-  const { tree, orgId, kanbanId } = useKanbanContext();
-  const treeRef = useRef(tree);
-  treeRef.current = tree;
-  return useMemo<EditorHooks>(
-    () => ({
-      titles: () => linkTitles(treeRef.current),
-      openLink: (link, newTab) => {
-        const target = linkTarget(treeRef.current, orgId, link, spaceOf(treeRef.current, kanbanId));
-        if (!target) return;
-        if (newTab) window.open(docPath(target.orgId, target.id), "_blank", "noopener");
-        else navigate(docPath(target.orgId, target.id));
-      },
-      openComment: (id) => navigate(`/comments/${id}`),
-      commentLabel: () => undefined,
-      people: (q) => lookupPeople(orgId, q).catch(() => []),
-      person: () => undefined,
-      onPointer: () => undefined,
-      ...taskHooks(orgId, () => undefined),
-    }),
-    [orgId, kanbanId],
-  );
-}
-
-/** The task's description: the docs editor on its shared text, so several people can write in it at once. */
-function TaskDescription({ taskId }: { taskId: string }) {
-  const { doc, session, canEdit } = useKanbanContext();
-  const host = useRef<HTMLDivElement>(null);
-  const hooks = useEditorHooks();
-  const editor = useRef<DocEditor | null>(null);
-  const [text] = useState<Y.Text | null>(() =>
-    canEdit
-      ? descriptionOf(doc, taskId)
-      : ((doc.getMap("tasks").get(taskId) as Y.Map<unknown> | undefined)?.get("description") as Y.Text | null),
-  );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: made once per task; edit rights change it below, not by making it again
-  useEffect(() => {
-    if (!host.current || !text || !session) return;
-    editor.current = createEditor(host.current, { text, awareness: session.awareness, canEdit }, hooks);
-    return () => {
-      editor.current?.destroy();
-      editor.current = null;
-    };
-  }, [text, session, hooks]);
-  useEffect(() => editor.current?.setEditable(canEdit), [canEdit]);
-  if (!text) return <p className="text-sm text-muted-foreground">No description.</p>;
-  return <div ref={host} className="doc-editor kanban-description" />;
-}
-
-/** The doc the task links to or became: its live editor, or buttons to make one or link one. */
-function LinkedDoc({
-  task,
-  tree,
-  canEdit,
-  onError,
-}: {
-  task: Task;
-  tree: DocSummary[];
-  canEdit: boolean;
-  onError: (m: string) => void;
-}) {
-  const { doc, orgId, kanbanId } = useKanbanContext();
-  const linked = task.docId ? tree.find((d) => d.id === task.docId) : undefined;
-  const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState("");
-
-  const becomeDoc = async () => {
-    setBusy(true);
-    onError("");
-    try {
-      const kanban = tree.find((d) => d.id === kanbanId);
-      const folder = kanban?.folder ?? "";
-      const title = `${task.key} ${task.title}`
-        .replace(/[[\]|#/\\^]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 200);
-      const created = await docsApi.create(orgId, title, folder, "doc", kanban?.projectId ?? null);
-      const description = descriptionOf(doc, task.id);
-      const body = description?.toString().trim() ?? "";
-      await editDoc(created.id, (text) => text.insert(0, `${body ? `${body}\n\n` : ""}Task: [[task:${task.key}]]\n`));
-      doc.transact(() => {
-        updateTask(doc, task.id, { docId: created.id });
-        if (description?.length) description.delete(0, description.length);
-      });
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (task.docId) {
-    return (
-      <section className="kanban-panel-section">
-        <h3 className="flex items-center gap-2">
-          <FileText className="size-4" />
-          {linked ? pathOf(linked) : "A doc you can't open (or that's deleted)"}
-          <span className="flex-1" />
-          {linked && (
-            <Button variant="ghost" size="xs" onClick={() => navigate(docPath(orgId, linked.id))}>
-              Open
-            </Button>
-          )}
-          {canEdit && (
-            <Button
-              variant="ghost"
-              size="xs"
-              title="Unlink the doc (it stays where it is)"
-              onClick={() => updateTask(doc, task.id, { docId: undefined })}
-            >
-              <Unlink data-icon="inline-start" /> Unlink
-            </Button>
-          )}
-        </h3>
-        {linked && <LinkedDocEditor key={linked.id} docId={linked.id} />}
-      </section>
-    );
-  }
-
-  if (!canEdit) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" size="sm" disabled={busy} onClick={() => void becomeDoc()}>
-        <FileText data-icon="inline-start" /> Open as doc
-      </Button>
-      <Popover onOpenChange={(open) => !open && setQuery("")}>
-        <PopoverTrigger className="inline-flex h-8 items-center gap-1 rounded-4xl px-3 text-sm hover:bg-muted">
-          <Link2 className="size-3.5" /> Link a doc
-        </PopoverTrigger>
-        <PopoverContent className="w-80">
-          <PickerList
-            items={tree.filter((d) => d.kind === "doc")}
-            query={query}
-            onQuery={setQuery}
-            label={(d) => pathOf(d)}
-            placeholder="Find a doc"
-            isSelected={() => false}
-            onPick={(d) => updateTask(doc, task.id, { docId: d.id })}
-            render={(d) => pathOf(d)}
-          />
-        </PopoverContent>
-      </Popover>
-    </div>
-  );
-}
-
-/** The linked doc's own live editor, in the panel: the same copy as on its page. */
-function LinkedDocEditor({ docId }: { docId: string }) {
-  const host = useRef<HTMLDivElement>(null);
-  const hooks = useEditorHooks();
-  const [status, setStatus] = useState("Connecting…");
-  useEffect(() => {
-    const session = new DocSession(docId);
-    let editor: DocEditor | null = null;
-    const mount = () => {
-      if (!session.loaded || editor || !host.current) return;
-      setStatus("");
-      editor = createEditor(host.current, session, hooks);
-    };
-    const off = session.subscribe(() => {
-      if (session.status === "offline") setStatus(session.error || "Can't reach the server. Retrying…");
-      mount();
-      editor?.setEditable(session.canEdit);
-    });
-    void session.open().then(mount);
-    return () => {
-      off();
-      editor?.destroy();
-      void session.close();
-    };
-  }, [docId, hooks]);
-  return (
-    <div className="kanban-linked-doc">
-      {status && <p className="p-2 text-sm text-muted-foreground">{status}</p>}
-      <div ref={host} className="doc-editor" />
-    </div>
   );
 }

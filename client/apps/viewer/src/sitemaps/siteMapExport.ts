@@ -1,5 +1,6 @@
 import type { SiteMapRunDetailResponse } from "@pinmeld/api";
-import { countIssues, layoutRoutes, type Route, routeEdges } from "./siteMapModel";
+import { layoutRoutes, routeEdges } from "./siteMapLayout";
+import { countIssues, type Route } from "./siteMapModel";
 
 export type SiteMapExportFormat = "sitemap-xml" | "pages-csv" | "findings-csv" | "json" | "mermaid";
 

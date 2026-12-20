@@ -41,7 +41,7 @@ import { useDocVisit } from "../docs/DocActivity";
 import { BoardCanvas } from "./BoardCanvas";
 import { BoardHistory } from "./BoardHistory";
 import { type BoardExportFormat, exportBoard } from "./boardExport";
-import { summaryMarkdown } from "./boardModel";
+import { summaryMarkdown } from "./boardSummary";
 
 /** Links and backlinks are worked out by the server from saved summaries: refresh the details this often. */
 const INFO_REFRESH_MS = 15_000;

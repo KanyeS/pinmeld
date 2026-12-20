@@ -14,9 +14,9 @@ import {
   removeCards,
   replaceBoard,
   setColumn,
-  summaryMarkdown,
   updateArrow,
 } from "../src/boards/boardModel";
+import { summaryMarkdown } from "../src/boards/boardSummary";
 import { setText, shiftPosition } from "../src/boards/noteText";
 
 /** Two copies of one board, kept in step like two browsers on the docs hub. */

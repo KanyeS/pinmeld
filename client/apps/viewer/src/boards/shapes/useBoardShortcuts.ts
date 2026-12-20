@@ -2,8 +2,9 @@ import { dataUrlPicture } from "@pinmeld/docs/pictures";
 import type { ReactFlowInstance } from "@xyflow/react";
 import { type RefObject, useEffect, useRef } from "react";
 import type * as Y from "yjs";
-import type { BoardExportData } from "../boardExport";
-import { addCard, type Card, cardsOf, moveCards, removeCards } from "../boardModel";
+import { addCard, cardsOf, moveCards, removeCards } from "../boardModel";
+import type { BoardExportData } from "../boardSvg";
+import type { Card } from "../boardTypes";
 import type { BoardNode } from "../cards";
 import type { BoardEdge } from "../edges";
 import { pasteOrDrop, uploadImage } from "../media";
@@ -19,7 +20,8 @@ import {
   ungroup,
   withGroups,
 } from "./arrange";
-import { fromClipboardText, type PendingImage, toClipboardText } from "./excalidraw";
+import { toClipboardText } from "./excalidraw";
+import { fromClipboardText, type PendingImage } from "./fromExcalidraw";
 import { GRID, TOOL_KEYS, type Tools } from "./tools";
 
 type Pt = { x: number; y: number };

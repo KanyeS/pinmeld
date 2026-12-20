@@ -10,7 +10,7 @@ import { useId, useState } from "react";
 import { ErrorText } from "@/components/Layout";
 import { api } from "@/lib/api";
 import { queries } from "@/lib/queries";
-import type { PanelContext } from "./PagePanel";
+import type { PanelContext } from "./panelContext";
 import type { PageIssue } from "./siteMapModel";
 
 export interface CommentTarget {

@@ -2,7 +2,8 @@ import { layoutGraph } from "@pinmeld/docs/diagramGraph";
 import { flowchartGraph } from "@pinmeld/docs/diagrams";
 import { DocSession } from "@/docs/collab";
 import { type DocTree, docsApi } from "@/lib/docsApi";
-import { addArrow, addCard, CARD_SIZES, LOCAL, summaryMarkdown, updateArrow } from "./boardModel";
+import { addArrow, addCard, CARD_SIZES, LOCAL, updateArrow } from "./boardModel";
+import { summaryMarkdown } from "./boardSummary";
 
 /** Note colours by the box's shape in the flowchart: decisions yellow, starts and ends green, stores purple. */
 function colorFor(shape: string | undefined): string {

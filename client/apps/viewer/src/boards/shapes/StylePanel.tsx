@@ -21,7 +21,8 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type * as Y from "yjs";
-import { type Arrow, arrowsOf, type Card, cardsOf, LOCAL, removeArrows, removeCards, updateArrow } from "../boardModel";
+import { arrowsOf, cardsOf, LOCAL, removeArrows, removeCards, updateArrow } from "../boardModel";
+import type { Arrow, Card } from "../boardTypes";
 import {
   type Alignment,
   align,

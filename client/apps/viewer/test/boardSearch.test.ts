@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import type { Card } from "@/boards/boardModel";
 import { searchBoard } from "@/boards/boardSearch";
+import type { Card } from "@/boards/boardTypes";
 
 const base = { x: 0, y: 0, w: 100, h: 100, z: 0 };
 

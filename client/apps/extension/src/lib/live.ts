@@ -4,6 +4,7 @@ import { refreshAccent } from "./accent-sync";
 import { api, apiBytes } from "./api";
 import { NotSignedInError } from "./auth";
 import { bytesToBase64 } from "./base64";
+import { Cached } from "./cached";
 import { attachThread, deleteChat, newChat, openChat, retry, sendMessage, settleAction } from "./claude-chat";
 import {
   HELPER_SETUP_PAGE,
@@ -15,10 +16,7 @@ import {
   nameFor,
   serverModel,
 } from "./claude-helper";
-
-/** A model's name as the server takes it for "via" (CreateReplyRequest.ViaPattern). */
-const VIA = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/;
-
+import { signedIn, syncLiveScript } from "./live-script";
 import type { LiveInit, LiveRequest, PageChecklist, PullRequestPage } from "./live-types";
 import { inbox, markRead } from "./notifications";
 import {
@@ -45,8 +43,6 @@ import { getSettings, isPaused } from "./settings";
 import { SITE_PRODUCTS_KEY, siteProductsFor } from "./site-products";
 import { resizeWindow, restoreWindow, windowResized, zoomTab } from "./window-sizing";
 
-export type * from "./live-types";
-
 /**
  * Live mode, background side. Anyone who can comment in a project can annotate any site; Viewers only see comments.
  * <ul>
@@ -58,10 +54,11 @@ export type * from "./live-types";
  * </ul>
  */
 
-const SCRIPT_ID = "pinmeld-live";
-const CAPTURE_SCRIPT_ID = "pinmeld-capture";
-const ALL_SITES = ["https://*/*", "http://*/*"];
-const CACHE_MS = 5 * 60 * 1000;
+export type * from "./live-types";
+
+/** A model's name as the server takes it for "via" (CreateReplyRequest.ViaPattern). */
+const VIA = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/;
+
 const ACTIVITY_PAGE_SIZE = 30;
 const INBOX_SIZE = 20;
 const MAX_PEOPLE_QUERY = 100;
@@ -69,36 +66,12 @@ const MAX_DOCS_QUERY = 200;
 
 /* -------------------------------------------------------------- cached lookups */
 
-/** A value fetched at most every CACHE_MS. */
-class Cached<T> {
-  #entry: { at: number; value: T } | null = null;
-  readonly #load: () => Promise<T>;
-
-  constructor(load: () => Promise<T>) {
-    this.#load = load;
-  }
-
-  async get(): Promise<T> {
-    if (!this.#entry || Date.now() - this.#entry.at > CACHE_MS)
-      this.#entry = { at: Date.now(), value: await this.#load() };
-    return this.#entry.value;
-  }
-
-  /** The value if it's loaded, to update in place. */
-  peek(): T | null {
-    return this.#entry?.value ?? null;
-  }
-
-  clear(): void {
-    this.#entry = null;
-  }
-}
-
 /** The sites (origins only) that have comments the user can see. */
 const origins = new Cached(async () => new Set(await api.get("/api/live/origins")));
 const projects = new Cached(() => api.get("/api/live/projects"));
 const features = new Cached(() => api.get("/api/features"));
 const accent = new Cached(refreshAccent);
+
 /** Addresses of pull requests with linked comments: matched here, so other pages' addresses are never sent. */
 const pullRequestUrls = new Cached(() => api.get("/api/live/pull-requests"));
 
@@ -124,64 +97,12 @@ async function pullRequestOf(url: string): Promise<PullRequestPage | null> {
   }
 }
 
-async function signedIn(): Promise<boolean> {
-  const { serverUrl, tokens } = await getSettings();
-  return Boolean(serverUrl && tokens);
-}
-
-/* -------------------------------------------------------------- the content scripts */
-
-/**
- * Registers the live script for every site (if the user granted site access), or unregisters it when signed out or
- * paused, so no Pinmeld code loads on pages at all.
- */
-export async function syncLiveScript(): Promise<void> {
-  const allowed =
-    (await signedIn()) && !(await isPaused()) && (await chrome.permissions.contains({ origins: ALL_SITES }));
-  const registered = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID, CAPTURE_SCRIPT_ID] });
-  const existing = registered.map((s) => s.id);
-  if (!allowed) {
-    if (existing.length > 0) await chrome.scripting.unregisterContentScripts({ ids: existing });
-    return;
-  }
-  const missing: chrome.scripting.RegisteredContentScript[] = [];
-  if (!existing.includes(SCRIPT_ID)) {
-    missing.push({
-      id: SCRIPT_ID,
-      matches: ALL_SITES,
-      js: ["live.js"],
-      runAt: "document_idle",
-      allFrames: false,
-      persistAcrossSessions: true,
-    });
-  }
-  // Keeps the page's last few console errors and failed requests, in the page, for bug reports (capture-main.ts).
-  if (!existing.includes(CAPTURE_SCRIPT_ID)) {
-    missing.push({
-      id: CAPTURE_SCRIPT_ID,
-      matches: ALL_SITES,
-      js: ["capture.js"],
-      runAt: "document_start",
-      allFrames: false,
-      persistAcrossSessions: true,
-      world: "MAIN",
-    });
-  }
-  if (missing.length > 0) await chrome.scripting.registerContentScripts(missing);
-}
-
 export async function stopLive(): Promise<void> {
   origins.clear();
   projects.clear();
   features.clear();
   pullRequestUrls.clear();
   await syncLiveScript();
-}
-
-/** Opens the live panel in a tab, injecting the script first if the page loaded before it was registered. */
-export async function openLiveInTab(tabId: number, view: "comments" | "activity" = "comments"): Promise<void> {
-  await chrome.scripting.executeScript({ target: { tabId }, files: ["live.js"] }); // a no-op if it's already there
-  await chrome.tabs.sendMessage(tabId, { type: "pinmeld.live.open", view });
 }
 
 /* -------------------------------------------------------------- requests from the content script */

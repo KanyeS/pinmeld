@@ -1,7 +1,7 @@
 import { spaceOf } from "@/docs/links";
 import { docsApi } from "@/lib/docsApi";
 import { type SchemaMap, type SchemaTable, schemaApi } from "@/metrics/schema/schemaApi";
-import type { TableCard } from "./boardModel";
+import type { TableCard } from "./boardTypes";
 
 /** A table card as an export shows it: the table, its source, and a line per column. */
 export interface TableItem {

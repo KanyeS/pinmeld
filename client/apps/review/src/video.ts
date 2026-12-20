@@ -1,6 +1,6 @@
 import { extname } from "node:path";
 import type { Page } from "playwright-core";
-import { launch } from "./browser";
+import { launch } from "./launch";
 import type { Picked, Region } from "./review";
 
 /**

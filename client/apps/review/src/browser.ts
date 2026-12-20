@@ -1,14 +1,13 @@
-import { execFile } from "node:child_process";
-import { constants } from "node:fs";
-import { chmod, copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { homedir, tmpdir } from "node:os";
-import { dirname, extname, isAbsolute, join } from "node:path";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { parseJson } from "@pinmeld/json";
-import { type Browser, type BrowserContext, chromium, type Disposable, type Page } from "playwright-core";
-import { type Caption, captionHtml, webVtt } from "./captions";
+import type { Browser, BrowserContext, Disposable, Page } from "playwright-core";
+import { type Caption, captionHtml } from "./captions";
+import { launch } from "./launch";
 import { isStorageState, knownOrigins, type OriginState, type StorageState, snapshot } from "./logins";
 import { CLICKS_FLAG } from "./page/clicks";
+import { cancelled, compressRecording, deleteRecording, fileSize, type Recording, recordingLimit } from "./recordings";
 import type { Step } from "./review";
 import { type SignInStatus, SignInWindow } from "./signin";
 
@@ -50,20 +49,6 @@ export interface NetworkEntry {
   at: string;
 }
 
-export interface Recording {
-  /** The WebM file. */
-  path: string;
-  seconds: number;
-  /** A still from the start, for places the video can't play. */
-  poster: Buffer | null;
-  width: number;
-  height: number;
-  /** Captions and chapters added while recording. */
-  captions: Caption[];
-  /** What was done while recording: clicks, pages opened… */
-  steps: Step[];
-}
-
 export interface BrowserOptions {
   /** page.js, put into every page. */
   pageScript: string;
@@ -84,20 +69,16 @@ export interface SignInRequest {
   progress?: (message: string) => void;
 }
 
-/** Recordings stop by themselves after this long unless asked for longer, like the extension's. */
-export const MAX_RECORDING_MS = 60_000;
-/** The longest recording that can be asked for. */
-export const LONGEST_RECORDING_MS = 10 * 60_000;
 /** How long the sign-in window waits for the person. */
 export const SIGN_IN_WINDOW_MS = 10 * 60_000;
 const PROGRESS_MS = 5000;
-/** How to install the Chromium that this playwright-core needs. */
-export const INSTALL_BROWSER = `npx -y playwright-core@${createRequire(import.meta.url)("playwright-core/package.json").version} install chromium`;
 
 const DEFAULT_VIEWPORT = { width: 1280, height: 800 };
+
 /** Most console and network entries kept (the server keeps 20). */
 const MAX_ENTRIES = 20;
 const MAX_MESSAGE = 500;
+
 /** A caption put up just before its page was left stays this long, so it can be read. */
 const CAPTION_MIN_MS = 1500;
 
@@ -578,97 +559,6 @@ export class ReviewBrowser {
   }
 }
 
-/** The time limit asked for, in ms: 60 seconds by default, between 5 seconds and 10 minutes. */
-export function recordingLimit(maxSeconds?: number): number {
-  if (!maxSeconds || !Number.isFinite(maxSeconds)) return MAX_RECORDING_MS;
-  return Math.round(Math.min(LONGEST_RECORDING_MS, Math.max(5_000, maxSeconds * 1000)));
-}
-
-/**
- * Where to save a recording on this computer: an absolute path (or ~/…), ending .webm (added if it has no extension).
- * Refuses to write over a file that's there.
- */
-export async function savePath(to: string): Promise<string> {
-  const given = to.trim();
-  const expanded = given === "~" || given.startsWith("~/") ? join(homedir(), given.slice(1)) : given;
-  if (!isAbsolute(expanded))
-    throw new Error(`Give save_to as a full path, such as ${join(homedir(), "Videos", "walkthrough.webm")}.`);
-  const ext = extname(expanded).toLowerCase();
-  if (ext && ext !== ".webm") throw new Error("The video is WebM: give save_to a name ending .webm.");
-  const path = ext ? expanded : `${expanded}.webm`;
-  if (
-    await fileSize(path).then(
-      () => true,
-      () => false,
-    )
-  )
-    throw new Error(`${path} is already there: pick another name.`);
-  return path;
-}
-
-/** Copies the recording to `to` (see savePath), with its captions beside it as WebVTT (.vtt), if it has any. */
-export async function saveRecording(
-  recording: Recording,
-  to: string,
-): Promise<{ video: string; captions: string | null }> {
-  const video = await savePath(to);
-  await mkdir(dirname(video), { recursive: true });
-  await copyFile(recording.path, video, constants.COPYFILE_EXCL);
-  if (recording.captions.length === 0) return { video, captions: null };
-  const captions = video.replace(/\.webm$/i, ".vtt");
-  await writeFile(captions, webVtt(recording.captions), { flag: "wx" }).catch(async () => {
-    throw new Error(`Saved the video to ${video}, but not its captions: ${captions} is already there.`);
-  });
-  return { video, captions };
-}
-
-export async function deleteRecording(recording: Recording): Promise<void> {
-  await rm(join(recording.path, ".."), { recursive: true, force: true }).catch(() => undefined);
-}
-
-/**
- * Playwright writes its video at a high bitrate and can't be told otherwise. If ffmpeg is installed (on PATH, or
- * PINMELD_FFMPEG), the video is re-encoded as the extension records: VP9 at 15 frames a second, at most 1080 pixels
- * tall, constant quality. A page that mostly sits still comes out about a tenth of the size, text still sharp. The
- * smaller file is kept; without ffmpeg, or if it fails, the original is. Returns the path of the video to use.
- */
-export async function compressRecording(
-  path: string,
-  ffmpeg = process.env.PINMELD_FFMPEG || "ffmpeg",
-): Promise<string> {
-  const out = join(dirname(path), "compressed.webm");
-  const args = ["-v", "error", "-y", "-i", path, "-an", "-r", "15", "-vf", "scale=-2:'min(1080,ih)'"];
-  args.push(
-    "-c:v",
-    "libvpx-vp9",
-    "-b:v",
-    "0",
-    "-crf",
-    "40",
-    "-row-mt",
-    "1",
-    "-deadline",
-    "good",
-    "-cpu-used",
-    "4",
-    out,
-  );
-  try {
-    await new Promise<void>((resolve, reject) =>
-      execFile(ffmpeg, args, { timeout: 300_000 }, (error) => (error ? reject(error) : resolve())),
-    );
-    if ((await fileSize(out)) >= (await fileSize(path))) throw new Error("not smaller");
-    await rename(out, path);
-  } catch {
-    await rm(out, { force: true }).catch(() => undefined);
-  }
-  return path;
-}
-
-export async function fileSize(path: string): Promise<number> {
-  return (await stat(path)).size;
-}
-
 /** Sets a flag the page script reads, in each frame of the page as it is now. */
 async function setFlag(page: Page, flag: string, value: boolean): Promise<void> {
   for (const frame of page.frames())
@@ -682,15 +572,6 @@ async function setFlag(page: Page, flag: string, value: boolean): Promise<void> 
       .catch(() => undefined);
 }
 
-/** Resolves "cancelled" when the signal fires; never otherwise. */
-function cancelled(signal?: AbortSignal): Promise<"cancelled"> {
-  return new Promise((resolve) => {
-    if (!signal) return;
-    if (signal.aborted) resolve("cancelled");
-    else signal.addEventListener("abort", () => resolve("cancelled"), { once: true });
-  });
-}
-
 /** A page's address without its ?query and #hash, which change while it's the same page (and can hold secrets). */
 const pageOf = (url: string): string => url.replace(/[?#].*$/, "");
 
@@ -698,19 +579,4 @@ const pageOf = (url: string): string => url.replace(/[?#].*$/, "");
 export function clock(ms: number): string {
   const total = Math.floor(ms / 1000);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
-
-/** Starts Playwright's Chromium, or says how to install it. */
-export async function launch(headless: boolean): Promise<Browser> {
-  try {
-    return await chromium.launch({ headless });
-  } catch (error) {
-    const first = error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error);
-    if (!headless && /display|XServer|headed/i.test(first)) {
-      throw new Error(
-        "There's no screen to show a window on here, so you can't sign in to the site from this session.",
-      );
-    }
-    throw new Error(`Couldn't start Chromium (${first}). Install it with: ${INSTALL_BROWSER}`);
-  }
 }

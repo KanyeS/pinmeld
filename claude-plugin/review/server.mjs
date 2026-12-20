@@ -6,8 +6,8 @@ import { execFile, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { chmod, copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { constants } from "node:fs";
 import { chromium } from "playwright-core";
+import { constants } from "node:fs";
 import { createInterface } from "node:readline";
 // ../../packages/json/src/index.ts
 var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -344,6 +344,20 @@ function webVtt(captions) {
 function chapterList(captions) {
 	return captions.filter((c) => c.chapter).map((c) => `${Math.floor(c.at / 60)}:${String(Math.floor(c.at % 60)).padStart(2, "0")} ${c.text}`);
 }
+// src/launch.ts
+/** Starting the browser, and what to do when there isn't one. */
+/** How to install the Chromium that this playwright-core needs. */
+var INSTALL_BROWSER = `npx -y playwright-core@${createRequire(import.meta.url)("playwright-core/package.json").version} install chromium`;
+/** Starts Playwright's Chromium, or says how to install it. */
+async function launch(headless) {
+	try {
+		return await chromium.launch({ headless });
+	} catch (error) {
+		const first = error instanceof Error ? error.message.split("\n")[0] ?? "" : String(error);
+		if (!headless && /display|XServer|headed/i.test(first)) throw new Error("There's no screen to show a window on here, so you can't sign in to the site from this session.");
+		throw new Error(`Couldn't start Chromium (${first}). Install it with: ${INSTALL_BROWSER}`);
+	}
+}
 // src/logins.ts
 /** Whether a saved file holds a storage state. Its cookies and origins are Playwright's own, so only the outline is checked. */
 function isStorageState(value) {
@@ -506,6 +520,95 @@ var BANNER_SCRIPT = `(() => {
 * recording can start without reloading the page. Unit-tested: test/clicks.test.ts.
 */
 var CLICKS_FLAG = "__pinmeldReviewClicks";
+// src/recordings.ts
+/** Recordings stop by themselves after this long unless asked for longer, like the extension's. */
+var MAX_RECORDING_MS = 6e4;
+/** The longest recording that can be asked for. */
+var LONGEST_RECORDING_MS = 6e5;
+/** The time limit asked for, in ms: 60 seconds by default, between 5 seconds and 10 minutes. */
+function recordingLimit(maxSeconds) {
+	if (!maxSeconds || !Number.isFinite(maxSeconds)) return MAX_RECORDING_MS;
+	return Math.round(Math.min(LONGEST_RECORDING_MS, Math.max(5e3, maxSeconds * 1e3)));
+}
+/**
+* Where to save a recording on this computer: an absolute path (or ~/…), ending .webm (added if it has no extension).
+* Refuses to write over a file that's there.
+*/
+async function savePath(to) {
+	const given = to.trim();
+	const expanded = given === "~" || given.startsWith("~/") ? join(homedir(), given.slice(1)) : given;
+	if (!isAbsolute(expanded)) throw new Error(`Give save_to as a full path, such as ${join(homedir(), "Videos", "walkthrough.webm")}.`);
+	const ext = extname(expanded).toLowerCase();
+	if (ext && ext !== ".webm") throw new Error("The video is WebM: give save_to a name ending .webm.");
+	const path = ext ? expanded : `${expanded}.webm`;
+	if (await fileSize(path).then(() => true, () => false)) throw new Error(`${path} is already there: pick another name.`);
+	return path;
+}
+/** Copies the recording to `to` (see savePath), with its captions beside it as WebVTT (.vtt), if it has any. */
+async function saveRecording(recording, to) {
+	const video = await savePath(to);
+	await mkdir(dirname(video), { recursive: true });
+	await copyFile(recording.path, video, constants.COPYFILE_EXCL);
+	if (recording.captions.length === 0) return {
+		video,
+		captions: null
+	};
+	const captions = video.replace(/\.webm$/i, ".vtt");
+	await writeFile(captions, webVtt(recording.captions), { flag: "wx" }).catch(async () => {
+		throw new Error(`Saved the video to ${video}, but not its captions: ${captions} is already there.`);
+	});
+	return {
+		video,
+		captions
+	};
+}
+async function deleteRecording(recording) {
+	await rm(join(recording.path, ".."), {
+		recursive: true,
+		force: true
+	}).catch(() => void 0);
+}
+/**
+* Playwright writes its video at a high bitrate and can't be told otherwise. If ffmpeg is installed (on PATH, or
+* PINMELD_FFMPEG), the video is re-encoded as the extension records: VP9 at 15 frames a second, at most 1080 pixels
+* tall, constant quality. A page that mostly sits still comes out about a tenth of the size, text still sharp. The
+* smaller file is kept; without ffmpeg, or if it fails, the original is. Returns the path of the video to use.
+*/
+async function compressRecording(path, ffmpeg = process.env.PINMELD_FFMPEG || "ffmpeg") {
+	const out = join(dirname(path), "compressed.webm");
+	const args = [
+		"-v",
+		"error",
+		"-y",
+		"-i",
+		path,
+		"-an",
+		"-r",
+		"15",
+		"-vf",
+		"scale=-2:'min(1080,ih)'"
+	];
+	args.push("-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "40", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4", out);
+	try {
+		await new Promise((resolve, reject) => execFile(ffmpeg, args, { timeout: 3e5 }, (error) => error ? reject(error) : resolve()));
+		if (await fileSize(out) >= await fileSize(path)) throw new Error("not smaller");
+		await rename(out, path);
+	} catch {
+		await rm(out, { force: true }).catch(() => void 0);
+	}
+	return path;
+}
+async function fileSize(path) {
+	return (await stat(path)).size;
+}
+/** Resolves "cancelled" when the signal fires; never otherwise. */
+function cancelled(signal) {
+	return new Promise((resolve) => {
+		if (!signal) return;
+		if (signal.aborted) resolve("cancelled");
+		else signal.addEventListener("abort", () => resolve("cancelled"), { once: true });
+	});
+}
 // src/signin.ts
 var TICK_MS = 1e3;
 var SignInWindow = class SignInWindow {
@@ -672,15 +775,9 @@ function webAddress(url) {
 	if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error(`Only web pages (http or https) can be opened, not ${parsed.protocol} addresses.`);
 	return parsed.href;
 }
-/** Recordings stop by themselves after this long unless asked for longer, like the extension's. */
-var MAX_RECORDING_MS = 6e4;
-/** The longest recording that can be asked for. */
-var LONGEST_RECORDING_MS = 6e5;
 /** How long the sign-in window waits for the person. */
 var SIGN_IN_WINDOW_MS = 6e5;
 var PROGRESS_MS = 5e3;
-/** How to install the Chromium that this playwright-core needs. */
-var INSTALL_BROWSER = `npx -y playwright-core@${createRequire(import.meta.url)("playwright-core/package.json").version} install chromium`;
 var DEFAULT_VIEWPORT = {
 	width: 1280,
 	height: 800
@@ -1138,82 +1235,6 @@ var ReviewBrowser = class {
 		}));
 	}
 };
-/** The time limit asked for, in ms: 60 seconds by default, between 5 seconds and 10 minutes. */
-function recordingLimit(maxSeconds) {
-	if (!maxSeconds || !Number.isFinite(maxSeconds)) return MAX_RECORDING_MS;
-	return Math.round(Math.min(LONGEST_RECORDING_MS, Math.max(5e3, maxSeconds * 1e3)));
-}
-/**
-* Where to save a recording on this computer: an absolute path (or ~/…), ending .webm (added if it has no extension).
-* Refuses to write over a file that's there.
-*/
-async function savePath(to) {
-	const given = to.trim();
-	const expanded = given === "~" || given.startsWith("~/") ? join(homedir(), given.slice(1)) : given;
-	if (!isAbsolute(expanded)) throw new Error(`Give save_to as a full path, such as ${join(homedir(), "Videos", "walkthrough.webm")}.`);
-	const ext = extname(expanded).toLowerCase();
-	if (ext && ext !== ".webm") throw new Error("The video is WebM: give save_to a name ending .webm.");
-	const path = ext ? expanded : `${expanded}.webm`;
-	if (await fileSize(path).then(() => true, () => false)) throw new Error(`${path} is already there: pick another name.`);
-	return path;
-}
-/** Copies the recording to `to` (see savePath), with its captions beside it as WebVTT (.vtt), if it has any. */
-async function saveRecording(recording, to) {
-	const video = await savePath(to);
-	await mkdir(dirname(video), { recursive: true });
-	await copyFile(recording.path, video, constants.COPYFILE_EXCL);
-	if (recording.captions.length === 0) return {
-		video,
-		captions: null
-	};
-	const captions = video.replace(/\.webm$/i, ".vtt");
-	await writeFile(captions, webVtt(recording.captions), { flag: "wx" }).catch(async () => {
-		throw new Error(`Saved the video to ${video}, but not its captions: ${captions} is already there.`);
-	});
-	return {
-		video,
-		captions
-	};
-}
-async function deleteRecording(recording) {
-	await rm(join(recording.path, ".."), {
-		recursive: true,
-		force: true
-	}).catch(() => void 0);
-}
-/**
-* Playwright writes its video at a high bitrate and can't be told otherwise. If ffmpeg is installed (on PATH, or
-* PINMELD_FFMPEG), the video is re-encoded as the extension records: VP9 at 15 frames a second, at most 1080 pixels
-* tall, constant quality. A page that mostly sits still comes out about a tenth of the size, text still sharp. The
-* smaller file is kept; without ffmpeg, or if it fails, the original is. Returns the path of the video to use.
-*/
-async function compressRecording(path, ffmpeg = process.env.PINMELD_FFMPEG || "ffmpeg") {
-	const out = join(dirname(path), "compressed.webm");
-	const args = [
-		"-v",
-		"error",
-		"-y",
-		"-i",
-		path,
-		"-an",
-		"-r",
-		"15",
-		"-vf",
-		"scale=-2:'min(1080,ih)'"
-	];
-	args.push("-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "40", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4", out);
-	try {
-		await new Promise((resolve, reject) => execFile(ffmpeg, args, { timeout: 3e5 }, (error) => error ? reject(error) : resolve()));
-		if (await fileSize(out) >= await fileSize(path)) throw new Error("not smaller");
-		await rename(out, path);
-	} catch {
-		await rm(out, { force: true }).catch(() => void 0);
-	}
-	return path;
-}
-async function fileSize(path) {
-	return (await stat(path)).size;
-}
 /** Sets a flag the page script reads, in each frame of the page as it is now. */
 async function setFlag(page, flag, value) {
 	for (const frame of page.frames()) await frame.evaluate(({ name, on }) => {
@@ -1223,30 +1244,12 @@ async function setFlag(page, flag, value) {
 		on: value
 	}).catch(() => void 0);
 }
-/** Resolves "cancelled" when the signal fires; never otherwise. */
-function cancelled(signal) {
-	return new Promise((resolve) => {
-		if (!signal) return;
-		if (signal.aborted) resolve("cancelled");
-		else signal.addEventListener("abort", () => resolve("cancelled"), { once: true });
-	});
-}
 /** A page's address without its ?query and #hash, which change while it's the same page (and can hold secrets). */
 var pageOf = (url) => url.replace(/[?#].*$/, "");
 /** 75000 → "1:15". */
 function clock(ms) {
 	const total = Math.floor(ms / 1e3);
 	return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
-/** Starts Playwright's Chromium, or says how to install it. */
-async function launch(headless) {
-	try {
-		return await chromium.launch({ headless });
-	} catch (error) {
-		const first = error instanceof Error ? error.message.split("\n")[0] ?? "" : String(error);
-		if (!headless && /display|XServer|headed/i.test(first)) throw new Error("There's no screen to show a window on here, so you can't sign in to the site from this session.");
-		throw new Error(`Couldn't start Chromium (${first}). Install it with: ${INSTALL_BROWSER}`);
-	}
 }
 // src/mcp.ts
 /** Anything else (null, a batch, parameters in a list) would break the server while it answers. */

@@ -1,4 +1,5 @@
-import type { AxeViolation, CollectedPage, Skeleton, Timing } from "./collect";
+import type { AxeViolation } from "./axe";
+import type { CollectedPage, Skeleton, Timing } from "./collect";
 import { parseRobots, parseSitemap, type Robots } from "./robots";
 import { atSignInPage, looksLikeSignIn } from "./session";
 import { openUrl, pageUrl, RouteLearner, type RouteRule, sameKey } from "./urls";

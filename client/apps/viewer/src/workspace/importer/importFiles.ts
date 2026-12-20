@@ -18,7 +18,7 @@ import {
   type ImportedBoard,
   isBoardJson,
 } from "@/boards/boardImport";
-import { isExcalidrawScene } from "@/boards/shapes/excalidraw";
+import { isExcalidrawScene } from "@/boards/shapes/fromExcalidraw";
 import { editDoc } from "@/docs/collab";
 import { uploadDocPicture } from "@/docs/pictures";
 import {

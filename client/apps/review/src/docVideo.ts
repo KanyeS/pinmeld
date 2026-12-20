@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { asObject, asString } from "@pinmeld/json";
 import type { Api } from "./api";
-import { fileSize } from "./browser";
+import { fileSize } from "./recordings";
 import { homePath } from "./review";
 
 /** Adding a video to a doc: uploaded to the doc, then embedded in its text. Unit-tested: test/docVideo.test.ts. */

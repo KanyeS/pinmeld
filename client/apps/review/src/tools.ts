@@ -1,17 +1,11 @@
 import { type Api, visibleProjects } from "./api";
-import {
-  clock,
-  LONGEST_RECORDING_MS,
-  MAX_RECORDING_MS,
-  type ReviewBrowser,
-  recordingLimit,
-  saveRecording,
-} from "./browser";
+import { clock, type ReviewBrowser } from "./browser";
 import { chapterList } from "./captions";
 import { postComment } from "./comment";
 import { addVideoToDoc } from "./docVideo";
 import { pageLoginReason } from "./logins";
 import { type Content, image, type Tool, text } from "./mcp";
+import { LONGEST_RECORDING_MS, MAX_RECORDING_MS, recordingLimit, saveRecording } from "./recordings";
 import {
   docVideoPath,
   homePath,

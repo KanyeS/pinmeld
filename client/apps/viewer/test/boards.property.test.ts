@@ -1,7 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import type { BoardExportData } from "../src/boards/boardExport";
 import { boardFromJson } from "../src/boards/boardImport";
 import {
   absolutePosition,
@@ -15,6 +14,7 @@ import {
   updateCard,
 } from "../src/boards/boardModel";
 import { boardJson } from "../src/boards/boardOutline";
+import type { BoardExportData } from "../src/boards/boardSvg";
 
 /**
  * Boards, whatever people do to them: edits made at the same time end up the same on every screen, and a board exported

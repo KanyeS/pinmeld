@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type BoardExportData, boardSvg } from "../src/boards/boardExport";
+import { type BoardExportData, boardSvg } from "../src/boards/boardSvg";
 import { crossesBox, type Pt, type RouteBox, type RoutePoint, Router, routePath } from "../src/boards/routing";
 
 const box = (id: string, x: number, y: number, w = 100, h = 60): RouteBox => ({ id, x, y, w, h });

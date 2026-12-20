@@ -1,7 +1,8 @@
 import { useReactFlow, ViewportPortal } from "@xyflow/react";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
-import { addArrow, addShape, type Card, removeCards } from "../boardModel";
+import { addArrow, addShape, removeCards } from "../boardModel";
+import type { Card } from "../boardTypes";
 import type { BoardNode } from "../cards";
 import type { BoardEdge } from "../edges";
 import { justAdded } from "./ShapeNode";

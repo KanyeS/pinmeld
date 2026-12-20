@@ -1,19 +1,11 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { type BoardItem, boardSvg, type Measure } from "../src/boards/boardExport";
 import { boardFromExcalidraw, boardFromJson } from "../src/boards/boardImport";
-import {
-  addArrow,
-  addCard,
-  addShape,
-  cardsOf,
-  readArrows,
-  readCards,
-  replaceBoard,
-  type ShapeCard,
-  summaryMarkdown,
-} from "../src/boards/boardModel";
+import { addArrow, addCard, addShape, cardsOf, readArrows, readCards, replaceBoard } from "../src/boards/boardModel";
 import { boardMarkdown } from "../src/boards/boardOutline";
+import { summaryMarkdown } from "../src/boards/boardSummary";
+import { type BoardItem, boardSvg, type Measure } from "../src/boards/boardSvg";
+import type { ShapeCard } from "../src/boards/boardTypes";
 import {
   align,
   copyCards,
@@ -27,7 +19,8 @@ import {
   ungroup,
   withGroups,
 } from "../src/boards/shapes/arrange";
-import { fromClipboardText, fromExcalidraw, toClipboardText, toExcalidraw } from "../src/boards/shapes/excalidraw";
+import { toClipboardText, toExcalidraw } from "../src/boards/shapes/excalidraw";
+import { fromClipboardText, fromExcalidraw } from "../src/boards/shapes/fromExcalidraw";
 import { drawShape, pathsSvg } from "../src/boards/shapes/shapeDraw";
 import {
   constrain,

@@ -7,7 +7,7 @@ import type * as Y from "yjs";
 import { ErrorText } from "@/components/Layout";
 import { timeAgo } from "@/lib/format";
 import { type KanbanSettings, kanbanApi, kanbanQueries } from "@/lib/kanbanApi";
-import { CATEGORY_LABELS } from "./KanbanColumns";
+import { CATEGORY_LABELS } from "./ColumnHeader";
 import { readColumns } from "./kanbanModel";
 
 type SyncResult = { pulled: number; pushed: number; created: number; error?: string | null } | null | undefined;

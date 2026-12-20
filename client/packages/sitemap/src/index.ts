@@ -3,6 +3,7 @@
  * server): which links to follow, how routes are named, robots.txt, and what's read from each page. Nothing here knows
  * how a page is opened; that comes in through {@link CrawlDeps}.
  */
+export * from "./axe";
 export * from "./collect";
 export * from "./crawl";
 export * from "./popups";

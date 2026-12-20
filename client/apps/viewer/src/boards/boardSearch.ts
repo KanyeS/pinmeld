@@ -1,4 +1,4 @@
-import type { Card } from "./boardModel";
+import type { Card } from "./boardTypes";
 
 /** What a search finds: the card and the words to show for it. */
 export interface BoardHit {

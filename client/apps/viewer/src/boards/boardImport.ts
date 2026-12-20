@@ -6,23 +6,22 @@ import { summaryDocs } from "@/docs/links";
 import { type DocTree, docsApi } from "@/lib/docsApi";
 import type { TaskSummary } from "@/lib/kanbanApi";
 import {
-  type ArrowAnimation,
-  type ArrowSketch,
   addArrow,
   addCard,
   addShape,
   arrowAnimation,
   CARD_SIZES,
-  type CardType,
   LOCAL,
   NOTE_COLORS,
-  summaryMarkdown,
   updateArrow,
   updateCard,
 } from "./boardModel";
+import { summaryMarkdown } from "./boardSummary";
+import type { ArrowAnimation, ArrowSketch, CardType } from "./boardTypes";
 import { uploadImage } from "./media";
 import { type Clip, pasteClip } from "./shapes/arrange";
-import { fromExcalidraw, type PendingImage, type XElement, type XFile } from "./shapes/excalidraw";
+import type { XElement, XFile } from "./shapes/excalidrawFormat";
+import { fromExcalidraw, type PendingImage } from "./shapes/fromExcalidraw";
 import { isShapeKind, readPoints, readStyle, type ShapeData } from "./shapes/shapeModel";
 
 /**
