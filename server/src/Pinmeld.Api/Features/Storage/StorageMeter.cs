@@ -153,6 +153,10 @@ internal sealed class StorageMeter(IOptions<StorageOptions> options, IServiceSco
         _usage = usage with { Orgs = orgs, FileBytes = usage.FileBytes + bytes };
     }
 
+    /// <summary>The answer to an upload past a cap.</summary>
+    public static IResult Full(string detail) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status507InsufficientStorage, title: "Storage is full", detail: detail);
+
     /// <summary>Why <paramref name="incomingBytes"/> more can't be stored for an organisation, or null if they can.</summary>
     public async Task<string?> RefusalAsync(Guid organizationId, long incomingBytes, CancellationToken ct)
     {

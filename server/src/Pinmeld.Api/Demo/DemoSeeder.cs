@@ -266,7 +266,7 @@ internal sealed partial class DemoSeeder(
             };
             db.Annotations.Add(annotation);
             created.Add(annotation);
-            db.AnnotationRevisions.Add(AnnotationEndpoints.Revision(annotation, AnnotationActions.Created, c.Author, at));
+            db.AnnotationRevisions.Add(AnnotationRevision.Of(annotation, AnnotationActions.Created, c.Author, at));
             foreach (var (author, body) in c.Replies)
             {
                 at = at.AddMinutes(1);
@@ -638,7 +638,7 @@ internal sealed partial class DemoSeeder(
 
         doc.Place(folder, title);
         db.Docs.Add(doc);
-        db.DocRevisions.Add(DocEndpoints.Revision(doc, DocActions.Created, Team, now));
+        db.DocRevisions.Add(DocRevision.Of(doc, DocActions.Created, Team, now));
         return doc;
     }
 }

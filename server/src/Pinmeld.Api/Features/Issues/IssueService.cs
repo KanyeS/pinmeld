@@ -430,7 +430,8 @@ internal sealed partial class IssueService(
 
         if (context is not null)
         {
-            var c = ContextEndpoints.ToResponse(context);
+            var c = context;
+            var (requests, messages) = (context.NetworkEntries(), context.ConsoleEntries());
             body.AppendLine();
             body.AppendLine("**Environment**");
             body.AppendLine(CultureInfo.InvariantCulture, $"- **Browser:** {c.Browser} on {c.Os}, {c.ViewportWidth}×{c.ViewportHeight} @{c.DevicePixelRatio}x{(c.Zoom is { } z && Math.Abs(z - 1) > 0.01 ? $", zoomed to {Math.Round(z * 100)}%" : "")}");
@@ -439,7 +440,7 @@ internal sealed partial class IssueService(
                 body.AppendLine(CultureInfo.InvariantCulture, $"- **Network:** {network}");
             }
 
-            if (BuildNames(c.Scripts) is { Count: > 0 } builds)
+            if (BuildNames(c.ScriptNames()) is { Count: > 0 } builds)
             {
                 body.AppendLine(CultureInfo.InvariantCulture, $"- **Page build:** {string.Join(", ", builds.Select(name => $"`{name.Replace("`", "", StringComparison.Ordinal)}`"))}");
             }
@@ -449,22 +450,22 @@ internal sealed partial class IssueService(
                 body.AppendLine(CultureInfo.InvariantCulture, $"- **Element:** `{ShortSelector(c.Selector).Replace("`", "", StringComparison.Ordinal)}`");
             }
 
-            var failed = c.Network.Take(20).GroupBy(n => (n.Method, n.Url, n.Status)).Take(10).ToList();
+            var failed = requests.Take(20).GroupBy(n => (n.Method, n.Url, n.Status)).Take(10).ToList();
             if (failed.Count > 0)
             {
                 body.AppendLine();
-                body.AppendLine(CultureInfo.InvariantCulture, $"**Failed requests ({c.Network.Count})**");
+                body.AppendLine(CultureInfo.InvariantCulture, $"**Failed requests ({requests.Count})**");
                 foreach (var n in failed)
                 {
                     body.AppendLine(CultureInfo.InvariantCulture, $"- `{n.Key.Method}` {n.Key.Url} → {(n.Key.Status == 0 ? "failed" : n.Key.Status)}{(n.Count() > 1 ? $" ×{n.Count()}" : "")}");
                 }
             }
 
-            var logged = c.Console.Take(20).GroupBy(e => (e.Level, e.Message)).Take(10).ToList();
+            var logged = messages.Take(20).GroupBy(e => (e.Level, e.Message)).Take(10).ToList();
             if (logged.Count > 0)
             {
                 body.AppendLine();
-                body.AppendLine(CultureInfo.InvariantCulture, $"**Console ({c.Console.Count})**");
+                body.AppendLine(CultureInfo.InvariantCulture, $"**Console ({messages.Count})**");
                 foreach (var e in logged)
                 {
                     body.AppendLine(CultureInfo.InvariantCulture, $"- `{e.Key.Level}` {e.Key.Message.Replace('\n', ' ')}{(e.Count() > 1 ? $" ×{e.Count()}" : "")}");
@@ -486,7 +487,7 @@ internal sealed partial class IssueService(
     }
 
     /// <summary>The network, without saying the country twice ("Superloop (Australia) Pty Ltd", not "… (Australia)" again), and if it's a VPN.</summary>
-    private static string? NetworkLine(Annotations.AnnotationContextResponse c)
+    private static string? NetworkLine(AnnotationContext c)
     {
         if (c.IpNetwork.Length == 0 && c.IpCountry.Length == 0)
         {

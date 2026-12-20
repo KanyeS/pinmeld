@@ -96,7 +96,7 @@ internal sealed partial class FigmaCommentSync(
                     open.Version++;
                     open.UpdatedAt = now;
                     link.ResolvedNoted = true; // it was Figma's doing: nothing to say back
-                    db.AnnotationRevisions.Add(AnnotationEndpoints.Revision(open, AnnotationActions.Resolved, actor, now));
+                    db.AnnotationRevisions.Add(AnnotationRevision.Of(open, AnnotationActions.Resolved, actor, now));
                     await db.SaveChangesAsync(ct);
                     await notifications.ResolvedAsync(open, actor, ct);
                     changed++;
@@ -133,7 +133,7 @@ internal sealed partial class FigmaCommentSync(
                 ResolvedByUserId = comment.ResolvedAt is null ? null : author ?? source.ImportedByUserId,
             };
             db.Annotations.Add(annotation);
-            db.AnnotationRevisions.Add(AnnotationEndpoints.Revision(annotation, AnnotationActions.Created, annotation.AuthorUserId, now));
+            db.AnnotationRevisions.Add(AnnotationRevision.Of(annotation, AnnotationActions.Created, annotation.AuthorUserId, now));
             link = NewLink(source, comment, annotation.Id, null, author is null);
             link.ResolvedNoted = comment.ResolvedAt is not null;
             db.FigmaComments.Add(link);

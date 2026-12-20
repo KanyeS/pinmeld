@@ -151,7 +151,7 @@ internal static partial class DocVideoEndpoints
 
         if (await meter.RefusalAsync(doc.OrganizationId, request.ContentLength ?? 0, ct) is { } full)
         {
-            return StorageEndpoints.Full(full);
+            return StorageMeter.Full(full);
         }
 
         // Into a temporary file first: checked whole before it's stored, and never held in memory.
@@ -172,14 +172,14 @@ internal static partial class DocVideoEndpoints
         file.Position = 0;
         var head = new byte[16];
         var got = await file.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct);
-        if (!MediaEndpoints.LooksLike(type, head[..got]))
+        if (!MediaFiles.LooksLike(type, head[..got]))
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType, title: "That isn't a valid WebM or MP4 video.");
         }
 
         if (request.ContentLength is null && await meter.RefusalAsync(doc.OrganizationId, size, ct) is { } nowFull)
         {
-            return StorageEndpoints.Full(nowFull);
+            return StorageMeter.Full(nowFull);
         }
 
         var id = $"{Guid.CreateVersion7()}.{extension}";
@@ -220,7 +220,7 @@ internal static partial class DocVideoEndpoints
         }
 
         http.Response.Headers.CacheControl = "private, max-age=86400";
-        return await MediaEndpoints.SendAsync(http, store, key, stored.ContentType, stored.Size, ct);
+        return await MediaFiles.SendAsync(http, store, key, stored.ContentType, stored.Size, ct);
     }
 
     /// <summary>A temporary file that's deleted when it's closed.</summary>

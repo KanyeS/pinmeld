@@ -25,7 +25,7 @@ internal sealed partial class IssueService
         {
             var bytes = screenshot.Bytes;
             files.Add(new CommentFile(
-                new IssueFile("Screenshot", $"screenshot.{PublicMediaEndpoints.Extension(screenshot.ContentType)}", screenshot.ContentType, bytes.Length,
+                new IssueFile("Screenshot", $"screenshot.{MediaFiles.Extension(screenshot.ContentType)}", screenshot.ContentType, bytes.Length,
                     _ => Task.FromResult<Stream>(new MemoryStream(bytes, writable: false))),
                 screenshot, null));
         }
@@ -34,14 +34,14 @@ internal sealed partial class IssueService
         CommentFile? poster = null;
         if (stored.Find(m => m.Kind == MediaKinds.Thumbnail) is { } still)
         {
-            poster = new CommentFile(new IssueFile("Recording", $"recording.{PublicMediaEndpoints.Extension(still.ContentType)}", still.ContentType, still.Size, Opener(still)), null, still);
+            poster = new CommentFile(new IssueFile("Recording", $"recording.{MediaFiles.Extension(still.ContentType)}", still.ContentType, still.Size, Opener(still)), null, still);
         }
 
         foreach (var media in stored.Where(m => m.Kind != MediaKinds.Thumbnail))
         {
             var (label, name) = media.Kind == MediaKinds.Video ? ("Recording", "recording") : ("Full page", "full-page");
             files.Add(new CommentFile(
-                new IssueFile(label, $"{name}.{PublicMediaEndpoints.Extension(media.ContentType)}", media.ContentType, media.Size, Opener(media)), null, media,
+                new IssueFile(label, $"{name}.{MediaFiles.Extension(media.ContentType)}", media.ContentType, media.Size, Opener(media)), null, media,
                 media.Kind == MediaKinds.Video ? poster : null));
         }
 
@@ -136,15 +136,15 @@ internal sealed partial class IssueService
         string token;
         if (file.Screenshot is { } screenshot)
         {
-            token = screenshot.PublicToken ??= PublicMediaEndpoints.NewToken();
+            token = screenshot.PublicToken ??= MediaFiles.NewToken();
         }
         else
         {
-            token = file.Media!.PublicToken ??= PublicMediaEndpoints.NewToken();
+            token = file.Media!.PublicToken ??= MediaFiles.NewToken();
         }
 
         await db.SaveChangesAsync(ct);
-        return $"{origin}{PublicMediaEndpoints.PathPrefix}/{token}.{PublicMediaEndpoints.Extension(file.File.ContentType)}";
+        return $"{origin}{PublicMediaEndpoints.PathPrefix}/{token}.{MediaFiles.Extension(file.File.ContentType)}";
     }
 
     /// <summary>

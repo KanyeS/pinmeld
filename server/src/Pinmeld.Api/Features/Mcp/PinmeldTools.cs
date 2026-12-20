@@ -145,7 +145,7 @@ internal static class PinmeldTools
 
     [McpServerTool(Name = "get_comment", ReadOnly = true), Description("One page comment: its text, page, project, replies, and the docs that link it.")]
     public static async Task<string> GetComment([Description("Comment id")] Guid commentId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<AnnotationDetailResponse>(await AnnotationEndpoints.GetAsync(commentId, access, currentUser, db, ct)));
+        ToolResults.ToJson(ToolResults.Value<AnnotationDetailResponse>(await CommentQueries.GetAsync(commentId, access, currentUser, db, ct)));
 
     [McpServerTool(Name = "list_open_comments", ReadOnly = true), Description(
         "Open (unresolved) comments in a project, newest first, optionally on one page, with replies, the page details captured with each " +
@@ -170,8 +170,8 @@ internal static class PinmeldTools
 
         var annotations = await query.OrderByDescending(a => a.CreatedAt).Take(100).ToListAsync(ct);
         var userId = currentUser.Id!.Value;
-        var authors = await AnnotationEndpoints.AuthorsAsync(db, annotations.Select(a => a.AuthorUserId), ct);
-        var responses = await AnnotationEndpoints.EnrichAsync(db, [.. annotations.Select(a => AnnotationEndpoints.ToResponse(a, authors, check.Role, userId))], _ => check.Role, userId, ct);
+        var authors = await CommentQueries.AuthorsAsync(db, annotations.Select(a => a.AuthorUserId), ct);
+        var responses = await CommentQueries.EnrichAsync(db, [.. annotations.Select(a => CommentQueries.ToResponse(a, authors, check.Role, userId))], _ => check.Role, userId, ct);
         return ToolResults.ToJson(responses.Select(Summary));
     }
 
@@ -202,7 +202,7 @@ internal static class PinmeldTools
         [Description("Comment id")] Guid commentId, [Description("The reply")] string body,
         AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, NotificationService notifications, IssueService issues, TimeProvider clock, CancellationToken ct) =>
         ToolResults.ToJson(ToolResults.Value<ReplyResponse>(
-            await AnnotationEndpoints.CreateReplyAsync(commentId, new CreateReplyRequest(body), access, currentUser, db, indexer, notifications, issues, clock, ct)));
+            await CommentActions.CreateReplyAsync(commentId, new CreateReplyRequest(body), access, currentUser, db, indexer, notifications, issues, clock, ct)));
 
     [McpServerTool(Name = "set_comment_status", Idempotent = true, OpenWorld = false), Description("Resolve a comment, or reopen it.")]
     public static async Task<string> SetCommentStatus(
@@ -211,7 +211,7 @@ internal static class PinmeldTools
     {
         var version = await VersionOfCommentAsync(db, commentId, ct);
         var request = new UpdateAnnotationRequest(version, null, null, resolved ? AnnotationStatus.Resolved : AnnotationStatus.Open, null, null, null);
-        return ToolResults.ToJson(Summary(ToolResults.Value<AnnotationResponse>(await AnnotationEndpoints.UpdateAsync(commentId, request, access, currentUser, db, indexer, notifications, issues, clock, ct))));
+        return ToolResults.ToJson(Summary(ToolResults.Value<AnnotationResponse>(await CommentActions.UpdateAsync(commentId, request, access, currentUser, db, indexer, notifications, issues, clock, ct))));
     }
 
     [McpServerTool(Name = "edit_comment", OpenWorld = false), Description("Change a comment's text. Only its author, or a project Admin, can.")]
@@ -221,14 +221,14 @@ internal static class PinmeldTools
     {
         var version = await VersionOfCommentAsync(db, commentId, ct);
         var request = new UpdateAnnotationRequest(version, body, null, null, null, null, null);
-        return ToolResults.ToJson(Summary(ToolResults.Value<AnnotationResponse>(await AnnotationEndpoints.UpdateAsync(commentId, request, access, currentUser, db, indexer, notifications, issues, clock, ct))));
+        return ToolResults.ToJson(Summary(ToolResults.Value<AnnotationResponse>(await CommentActions.UpdateAsync(commentId, request, access, currentUser, db, indexer, notifications, issues, clock, ct))));
     }
 
     [McpServerTool(Name = "delete_reply", Destructive = true, OpenWorld = false), Description("Delete a reply. Only its author, or a project Admin, can.")]
     public static async Task<string> DeleteReply(
         [Description("Reply id")] Guid replyId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, TimeProvider clock, CancellationToken ct)
     {
-        ToolResults.Ok(await AnnotationEndpoints.DeleteReplyAsync(replyId, null, access, currentUser, db, indexer, clock, ct));
+        ToolResults.Ok(await CommentActions.DeleteReplyAsync(replyId, null, access, currentUser, db, indexer, clock, ct));
         return "Deleted.";
     }
 

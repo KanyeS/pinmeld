@@ -125,7 +125,7 @@ internal static partial class SiteEndpoints
 
         if (await meter.RefusalAsync(site.OrganizationId, request.ContentLength ?? 0, ct) is { } full)
         {
-            return StorageEndpoints.Full(full);
+            return StorageMeter.Full(full);
         }
 
         var scratch = Directory.CreateTempSubdirectory("pinmeld-site-");
@@ -200,7 +200,7 @@ internal static partial class SiteEndpoints
         var total = extraction.Files.Sum(f => f.Size);
         if (await meter.RefusalAsync(site.OrganizationId, total, ct) is { } nowFull)
         {
-            return StorageEndpoints.Full(nowFull);
+            return StorageMeter.Full(nowFull);
         }
 
         // Stored under the next number, then made live in one save: a half-stored upload is never served.

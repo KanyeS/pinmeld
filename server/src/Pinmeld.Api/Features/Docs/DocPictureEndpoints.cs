@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Media;
+using Pinmeld.Api.Features.Storage;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
@@ -68,7 +69,7 @@ internal static partial class DocPictureEndpoints
 
         if (await meter.RefusalAsync(doc.OrganizationId, request.ContentLength ?? 0, ct) is { } full)
         {
-            return Storage.StorageEndpoints.Full(full);
+            return StorageMeter.Full(full);
         }
 
         var type = request.ContentType?.Split(';')[0].Trim().ToLowerInvariant() ?? "";
@@ -97,14 +98,14 @@ internal static partial class DocPictureEndpoints
         }
 
         var head = buffer.GetBuffer().AsSpan(0, (int)Math.Min(16, buffer.Length)).ToArray();
-        if (!BoardEndpoints.LooksLike(type, head))
+        if (!MediaFiles.LooksLike(type, head))
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType, title: "That isn't a valid picture.");
         }
 
         if (request.ContentLength is null && await meter.RefusalAsync(doc.OrganizationId, buffer.Length, ct) is { } nowFull)
         {
-            return Storage.StorageEndpoints.Full(nowFull);
+            return StorageMeter.Full(nowFull);
         }
 
         var id = $"{Guid.CreateVersion7()}.{extension}";
@@ -150,7 +151,7 @@ internal static partial class DocPictureEndpoints
         headers.CacheControl = $"{cacheability}, max-age=31536000, immutable";
         var etag = $"\"{Path.GetFileNameWithoutExtension(pictureId)}\"";
         headers.ETag = etag;
-        if (MediaEndpoints.Matches(http.Request, etag))
+        if (MediaFiles.Matches(http.Request, etag))
         {
             return TypedResults.StatusCode(StatusCodes.Status304NotModified);
         }

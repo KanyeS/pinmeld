@@ -112,7 +112,7 @@ internal static class DocMoveEndpoints
             .SetProperty(o => o.ProjectId, request.ProjectId), ct);
 
         var moved = await db.Docs.SingleAsync(d => d.Id == doc.Id, ct);
-        db.DocRevisions.Add(DocEndpoints.Revision(moved, DocActions.Moved, userId, now));
+        db.DocRevisions.Add(DocRevision.Of(moved, DocActions.Moved, userId, now));
         audit.Record(AuditActions.DocMovedFromVault, target, "doc", doc.Id, new { moved.Title, projectId = request.ProjectId });
         audit.Record(AuditActions.DocMovedFromVault, vaultId, "doc", doc.Id, new { moved.Title, organizationId = target });
         await db.SaveChangesAsync(ct);

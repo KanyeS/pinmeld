@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Live;
 using Pinmeld.Api.Hosting;
+using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
@@ -378,7 +379,7 @@ internal static class DocEndpoints
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.Docs.Add(doc);
-        db.DocRevisions.Add(Revision(doc, DocActions.Created, userId, now));
+        db.DocRevisions.Add(DocRevision.Of(doc, DocActions.Created, userId, now));
         if (kind == DocKinds.Kanban)
         {
             db.KanbanBoards.Add(new KanbanBoard
@@ -488,7 +489,7 @@ internal static class DocEndpoints
         doc.Version++;
         doc.UpdatedAt = now;
         doc.UpdatedByUserId = userId;
-        db.DocRevisions.Add(Revision(doc, renamed ? DocActions.Renamed : DocActions.Moved, userId, now));
+        db.DocRevisions.Add(DocRevision.Of(doc, renamed ? DocActions.Renamed : DocActions.Moved, userId, now));
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
@@ -575,7 +576,7 @@ internal static class DocEndpoints
         doc.Version++;
         doc.UpdatedAt = now;
         doc.UpdatedByUserId = userId;
-        db.DocRevisions.Add(Revision(doc, DocActions.Moved, userId, now));
+        db.DocRevisions.Add(DocRevision.Of(doc, DocActions.Moved, userId, now));
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
@@ -707,7 +708,7 @@ internal static class DocEndpoints
         doc.Version++;
         doc.UpdatedAt = now;
         doc.UpdatedByUserId = userId;
-        db.DocRevisions.Add(Revision(doc, DocActions.Deleted, userId, now));
+        db.DocRevisions.Add(DocRevision.Of(doc, DocActions.Deleted, userId, now));
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.SaveChangesAsync(ct);
@@ -768,7 +769,7 @@ internal static class DocEndpoints
         doc.Version++;
         doc.UpdatedAt = now;
         doc.UpdatedByUserId = userId;
-        db.DocRevisions.Add(Revision(doc, DocActions.Restored, userId, now));
+        db.DocRevisions.Add(DocRevision.Of(doc, DocActions.Restored, userId, now));
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.SaveChangesAsync(ct);
@@ -925,7 +926,7 @@ internal static class DocEndpoints
                 doc.UpdatedByUserId = userId;
                 keys.Add(doc.PathKey);
                 keys.Add(doc.TitleKey);
-                db.DocRevisions.Add(Revision(doc, DocActions.Moved, userId, now));
+                db.DocRevisions.Add(DocRevision.Of(doc, DocActions.Moved, userId, now));
                 if (across)
                 {
                     // Its own links now resolve from the new space first.
@@ -1169,7 +1170,7 @@ internal static class DocEndpoints
             .Where(l => l.SourceDocId is not { } source || docIds.Contains(source)).ToList();
 
         // Comments only appear if the caller can see them.
-        var visibleProjects = (await LiveEndpoints.VisibleProjectsAsync(currentUser, db, ct) ?? []).Select(v => v.Project.Id).ToHashSet();
+        var visibleProjects = (await AccessService.VisibleProjectsAsync(currentUser, db, ct) ?? []).Select(v => v.Project.Id).ToHashSet();
         var hiddenFeatures = await access.GetHiddenFeaturesAsync(orgId.AsOrganization(), ct);
         var commentIds = links.Select(l => l.SourceAnnotationId ?? l.TargetAnnotationId).OfType<Guid>().Distinct().ToList();
 
@@ -1247,7 +1248,7 @@ internal static class DocEndpoints
             annotation.Body = body;
             annotation.Version++;
             annotation.UpdatedAt = now;
-            db.AnnotationRevisions.Add(Annotations.AnnotationEndpoints.Revision(annotation, Domain.Annotations.AnnotationActions.Updated, userId, now));
+            db.AnnotationRevisions.Add(AnnotationRevision.Of(annotation, Domain.Annotations.AnnotationActions.Updated, userId, now));
             changed.Add(annotation);
         }
 
@@ -1375,9 +1376,9 @@ internal static class DocEndpoints
             return [];
         }
 
-        var visibleProjects = await LiveEndpoints.VisibleProjectsAsync(currentUser, db, ct) ?? [];
+        var visibleProjects = await AccessService.VisibleProjectsAsync(currentUser, db, ct) ?? [];
         var visible = visibleProjects.ToDictionary(v => v.Project.Id, v => v.Project.Name);
-        var comments = await db.Annotations.AsNoTracking().WithoutHidden(await LiveEndpoints.HiddenFeaturesAsync(currentUser, db, visibleProjects, ct))
+        var comments = await db.Annotations.AsNoTracking().WithoutHidden(await AccessService.HiddenFeaturesAsync(currentUser, db, visibleProjects, ct))
             .Where(a => ids.Contains(a.Id) && a.DeletedAt == null).ToListAsync(ct);
         comments = [.. comments.Where(a => visible.ContainsKey(a.ProjectId)).OrderByDescending(a => a.CreatedAt)];
         var authors = await ActorsAsync(db, comments.Select(a => a.AuthorUserId), ct);
@@ -1385,14 +1386,6 @@ internal static class DocEndpoints
             a.Id, a.ProjectId, visible[a.ProjectId], a.PageUrl, Preview(a.Body, 280), a.Status.ToString(), authors[a.AuthorUserId]))];
     }
 
-    /// <param name="copiedFrom">For a doc created as a copy: the doc it was copied from (duplicated, or a template).</param>
-    internal static DocRevision Revision(Doc doc, string action, Guid actorUserId, DateTime now, Doc? copiedFrom = null) => new()
-    {
-        DocId = doc.Id, OrganizationId = doc.OrganizationId, Version = doc.Version, Action = action, ActorUserId = actorUserId,
-        OccurredAt = now, Folder = doc.Folder, Title = doc.Title, Content = doc.Content,
-        State = DocKinds.HasCards(doc.Kind) ? doc.State : null,
-        CopiedFromDocId = copiedFrom?.Id, CopiedFromTitle = copiedFrom?.Title, FromTemplate = copiedFrom?.IsTemplate ?? false,
-    };
 
     internal static async Task<Dictionary<Guid, DocActor>> ActorsAsync(PinmeldDbContext db, IEnumerable<Guid> ids, CancellationToken ct)
     {

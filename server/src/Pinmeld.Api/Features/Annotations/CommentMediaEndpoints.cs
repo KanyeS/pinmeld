@@ -1,6 +1,6 @@
-using System.Net.Http.Headers;
 using Pinmeld.Api.Access;
-using Pinmeld.Api.Features.Annotations;
+using Pinmeld.Api.Features.Media;
+using Pinmeld.Api.Features.Storage;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Authorization;
@@ -8,17 +8,14 @@ using Pinmeld.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Pinmeld.Api.Features.Media;
-
-/// <param name="Kind">fullpage or video.</param>
-public sealed record MediaResponse(string Kind, string ContentType, long Size, int Width, int Height);
+namespace Pinmeld.Api.Features.Annotations;
 
 /// <summary>
 /// Large files captured with a comment, kept in the media store: a full-page screenshot (WebP, JPEG or PNG, at most 15 MB)
 /// and a recording of the tab (WebM or MP4, at most 40 MB, about a minute).
 /// The comment's author adds them; anyone who can see the comment can read them, through the server (never from S3 directly).
 /// </summary>
-internal static class MediaEndpoints
+internal static class CommentMediaEndpoints
 {
     private static readonly string[] ImageTypes = ["image/webp", "image/jpeg", "image/png"];
     private static readonly string[] VideoTypes = ["video/webm", "video/mp4"];
@@ -52,19 +49,11 @@ internal static class MediaEndpoints
         _ => AnnotationMedia.MaxImageBytes,
     };
 
-    /// <summary>Whether the file starts the way its type says: an image's signature, WebM's EBML header, or MP4's ftyp box.</summary>
-    internal static bool LooksLike(string type, byte[] head) => type switch
-    {
-        "video/webm" => head.Length >= 4 && head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3,
-        "video/mp4" => head.Length >= 8 && head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p',
-        _ => ContextEndpoints.LooksLike(type, head),
-    };
-
     private static async Task<IResult> PutAsync(
         Guid annotationId, string kind, HttpRequest request, int? width, int? height, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
         IMediaStore store, Storage.StorageMeter meter, TimeProvider clock, CancellationToken ct)
     {
-        if (await ContextEndpoints.AuthorsCommentAsync(annotationId, access, currentUser, db, ct) is { } denied)
+        if (await CommentContext.AuthorsCommentAsync(annotationId, access, currentUser, db, ct) is { } denied)
         {
             return denied;
         }
@@ -72,7 +61,7 @@ internal static class MediaEndpoints
         var owner = await db.Annotations.AsNoTracking().Where(a => a.Id == annotationId).Select(a => new { a.OrganizationId, a.ProjectId }).SingleAsync(ct);
         if (await meter.RefusalAsync(owner.OrganizationId, request.ContentLength ?? 0, ct) is { } full)
         {
-            return Storage.StorageEndpoints.Full(full);
+            return StorageMeter.Full(full);
         }
 
         var type = request.ContentType?.Split(';')[0].Trim().ToLowerInvariant() ?? "";
@@ -110,18 +99,18 @@ internal static class MediaEndpoints
                 file.Position = 0;
                 var head = new byte[16];
                 var got = await file.ReadAsync(head, ct);
-                if (!LooksLike(type, head[..got]))
+                if (!MediaFiles.LooksLike(type, head[..got]))
                 {
                     return TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType, title: kind == MediaKinds.Video ? "That isn't a valid video." : "That isn't a valid image.");
                 }
 
                 if (request.ContentLength is null && await meter.RefusalAsync(owner.OrganizationId, size, ct) is { } nowFull)
                 {
-                    return Storage.StorageEndpoints.Full(nowFull);
+                    return StorageMeter.Full(nowFull);
                 }
 
                 file.Position = 0;
-                var key = $"{annotationId}/{kind}-{Guid.CreateVersion7()}.{Annotations.PublicMediaEndpoints.Extension(type)}";
+                var key = $"{annotationId}/{kind}-{Guid.CreateVersion7()}.{MediaFiles.Extension(type)}";
                 await store.PutAsync(key, file, type, ct);
                 var now = clock.GetUtcNow().UtcDateTime;
                 db.StoredObjects.Add(new Domain.Storage.StoredObject
@@ -189,91 +178,8 @@ internal static class MediaEndpoints
         }
 
         http.Response.Headers.CacheControl = "private, max-age=86400";
-        return await SendAsync(http, store, media, ct);
+        return await MediaFiles.SendAsync(http, store, media, ct);
     }
-
-    /// <summary>
-    /// The file's ETag. A stored file never changes (a new one gets a new key), so its key names its bytes: a browser
-    /// whose cached copy has expired asks with it, and gets a 304 and no bytes instead of the file again.
-    /// </summary>
-    internal static string ETag(string storageKey) => $"\"{Path.GetFileNameWithoutExtension(storageKey)}\"";
-
-    /// <summary>Whether the request's <c>If-None-Match</c> names <paramref name="etag"/> (or is <c>*</c>).</summary>
-    internal static bool Matches(HttpRequest request, string etag) =>
-        request.Headers.IfNoneMatch.Any(value => value is not null && value.Split(',').Select(t => t.Trim()).Any(t => t == "*" || t == etag || t == "W/" + etag));
-
-    /// <summary>
-    /// Passes a stored file on: the whole of it, or the part a <c>Range</c> header asks for (so videos can be skipped through).
-    /// A browser that already has it gets a 304, before anything is read from the store.
-    /// Never run as a page: nosniff, and a sandbox.
-    /// </summary>
-    internal static Task<IResult> SendAsync(HttpContext http, IMediaStore store, AnnotationMedia media, CancellationToken ct) =>
-        SendAsync(http, store, media.StorageKey, media.ContentType, media.Size, ct);
-
-    /// <summary>As above, for any stored file: its key, type and size.</summary>
-    internal static async Task<IResult> SendAsync(HttpContext http, IMediaStore store, string storageKey, string contentType, long size, CancellationToken ct)
-    {
-        var headers = http.Response.Headers;
-        headers.XContentTypeOptions = "nosniff";
-        headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-        headers.AcceptRanges = "bytes";
-        var etag = ETag(storageKey);
-        headers.ETag = etag;
-        if (Matches(http.Request, etag))
-        {
-            return TypedResults.StatusCode(StatusCodes.Status304NotModified);
-        }
-
-        // A range against a copy the browser kept (If-Range) only applies if that copy is still this file.
-        var ifRange = http.Request.Headers.IfRange.ToString();
-        var rangeApplies = ifRange.Length == 0 || ifRange == etag;
-
-        long? from = null, to = null;
-        if (rangeApplies && RangeHeaderValue.TryParse(http.Request.Headers.Range.ToString(), out var range) && range.Unit == "bytes" && range.Ranges.Count == 1)
-        {
-            var part = range.Ranges.First();
-            if (part.From is { } start && start < size)
-            {
-                from = start;
-                to = part.To is { } end ? Math.Min(end, size - 1) : size - 1;
-            }
-            else if (part.From is null && part.To is { } suffix && suffix > 0)
-            {
-                from = Math.Max(0, size - suffix);
-                to = size - 1;
-            }
-            else
-            {
-                headers.ContentRange = $"bytes */{size}";
-                return TypedResults.StatusCode(StatusCodes.Status416RangeNotSatisfiable);
-            }
-        }
-
-        var file = await store.GetAsync(storageKey, from, to, ct);
-        if (file is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        http.Response.RegisterForDisposeAsync(file);
-        if (from is { } a && to is { } b)
-        {
-            http.Response.StatusCode = StatusCodes.Status206PartialContent;
-            headers.ContentRange = $"bytes {a}-{b}/{size}";
-            http.Response.ContentLength = b - a + 1;
-            http.Response.ContentType = contentType;
-            await file.Content.CopyToAsync(http.Response.Body, ct);
-            return TypedResults.Empty;
-        }
-
-        return TypedResults.Stream(file.Content, contentType);
-    }
-
-    /// <summary>Each comment's media.</summary>
-    internal static async Task<Dictionary<Guid, List<MediaResponse>>> ForAsync(PinmeldDbContext db, List<Guid> annotationIds, CancellationToken ct) =>
-        (await db.AnnotationMedia.AsNoTracking().Where(m => annotationIds.Contains(m.AnnotationId)).OrderBy(m => m.Kind).ToListAsync(ct))
-            .GroupBy(m => m.AnnotationId)
-            .ToDictionary(g => g.Key, g => g.Select(m => new MediaResponse(m.Kind, m.ContentType, m.Size, m.Width, m.Height)).ToList());
 
     private static IResult TooLarge(long max) =>
         TypedResults.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: $"That can be at most {max / (1024 * 1024)} MB.");

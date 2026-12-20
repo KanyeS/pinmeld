@@ -199,6 +199,16 @@ public sealed class DocRevision
 
     /// <summary>Whether that doc was a template (<see cref="Doc.IsTemplate"/>) when it was copied, rather than duplicated.</summary>
     public bool FromTemplate { get; init; }
+
+    /// <summary>The revision that records <paramref name="doc"/> as it is now, after <paramref name="action"/>.</summary>
+    /// <param name="copiedFrom">For a doc created as a copy: the doc it was copied from (duplicated, or a template).</param>
+    public static DocRevision Of(Doc doc, string action, Guid actorUserId, DateTime now, Doc? copiedFrom = null) => new()
+    {
+        DocId = doc.Id, OrganizationId = doc.OrganizationId, Version = doc.Version, Action = action, ActorUserId = actorUserId,
+        OccurredAt = now, Folder = doc.Folder, Title = doc.Title, Content = doc.Content,
+        State = DocKinds.HasCards(doc.Kind) ? doc.State : null,
+        CopiedFromDocId = copiedFrom?.Id, CopiedFromTitle = copiedFrom?.Title, FromTemplate = copiedFrom?.IsTemplate ?? false,
+    };
 }
 
 /// <summary>

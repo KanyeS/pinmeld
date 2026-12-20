@@ -1,5 +1,6 @@
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Media;
+using Pinmeld.Api.Features.Storage;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
@@ -130,7 +131,7 @@ internal static class SiteMapScreenshots
 
         if (await meter.RefusalAsync(orgId, request.ContentLength ?? 0, ct) is { } full)
         {
-            return Storage.StorageEndpoints.Full(full);
+            return StorageMeter.Full(full);
         }
 
         using var buffer = new MemoryStream();
@@ -146,14 +147,14 @@ internal static class SiteMapScreenshots
             buffer.Write(chunk, 0, read);
         }
 
-        if (!Annotations.ContextEndpoints.LooksLike(type, buffer.GetBuffer().AsSpan(0, (int)Math.Min(16, buffer.Length)).ToArray()))
+        if (!MediaFiles.LooksLike(type, buffer.GetBuffer().AsSpan(0, (int)Math.Min(16, buffer.Length)).ToArray()))
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType, title: "That isn't a valid image.");
         }
 
         if (request.ContentLength is null && await meter.RefusalAsync(orgId, buffer.Length, ct) is { } nowFull)
         {
-            return Storage.StorageEndpoints.Full(nowFull);
+            return StorageMeter.Full(nowFull);
         }
 
         var storageKey = $"sitemaps/{run.DocId:N}/{run.Id:N}/{Guid.CreateVersion7()}.{extension}";
@@ -203,7 +204,7 @@ internal static class SiteMapScreenshots
 
         // The address stays the same if a page's screenshot is replaced while its run goes on: kept a day, then asked again.
         http.Response.Headers.CacheControl = "private, max-age=86400";
-        return await MediaEndpoints.SendAsync(http, store, stored.StorageKey, stored.ContentType, stored.Size, ct);
+        return await MediaFiles.SendAsync(http, store, stored.StorageKey, stored.ContentType, stored.Size, ct);
     }
 
     /// <summary>

@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Pinmeld.Api.Access;
+using Pinmeld.Api.Features.Media;
+using Pinmeld.Api.Features.Storage;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Infrastructure.Persistence;
@@ -8,11 +10,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 
 namespace Pinmeld.Api.Features.Annotations;
-
-public sealed record ConsoleEntry(string Level, string Message, DateTime? At);
-
-/// <param name="Url">Without its query string.</param>
-public sealed record NetworkEntry(string Method, string Url, int Status, int? Ms, DateTime? At);
 
 /// <param name="TimeZone">The commenter's time zone (IANA), and <paramref name="UtcOffsetMinutes"/> their offset from UTC.</param>
 /// <param name="Scripts">The page's script file names (the site's build).</param>
@@ -55,7 +52,7 @@ internal static class ContextEndpoints
         Guid annotationId, AnnotationContextRequest request, HttpContext http, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
         INetworkLookup networks, TimeProvider clock, CancellationToken ct)
     {
-        if (await AuthorsCommentAsync(annotationId, access, currentUser, db, ct) is { } denied)
+        if (await CommentContext.AuthorsCommentAsync(annotationId, access, currentUser, db, ct) is { } denied)
         {
             return denied;
         }
@@ -97,7 +94,7 @@ internal static class ContextEndpoints
         Guid annotationId, HttpRequest request, int? width, int? height, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
         Storage.StorageMeter meter, TimeProvider clock, CancellationToken ct)
     {
-        if (await AuthorsCommentAsync(annotationId, access, currentUser, db, ct) is { } denied)
+        if (await CommentContext.AuthorsCommentAsync(annotationId, access, currentUser, db, ct) is { } denied)
         {
             return denied;
         }
@@ -105,7 +102,7 @@ internal static class ContextEndpoints
         var orgId = await db.Annotations.AsNoTracking().Where(a => a.Id == annotationId).Select(a => a.OrganizationId).SingleAsync(ct);
         if (await meter.RefusalAsync(orgId, request.ContentLength ?? AnnotationScreenshot.MaxBytes, ct) is { } full)
         {
-            return Storage.StorageEndpoints.Full(full);
+            return StorageMeter.Full(full);
         }
 
         var type = request.ContentType?.Split(';')[0].Trim().ToLowerInvariant() ?? "";
@@ -133,7 +130,7 @@ internal static class ContextEndpoints
         }
 
         var bytes = buffer.ToArray();
-        if (!LooksLike(type, bytes))
+        if (!MediaFiles.LooksLike(type, bytes))
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType, title: "That isn't a valid image.");
         }
@@ -177,58 +174,8 @@ internal static class ContextEndpoints
 
         context.Response.Headers.CacheControl = "private, max-age=86400";
         context.Response.Headers.XContentTypeOptions = "nosniff";
-        return TypedResults.File(screenshot.Bytes, screenshot.ContentType, entityTag: ScreenshotTag(screenshot));
+        return TypedResults.File(screenshot.Bytes, screenshot.ContentType, entityTag: CommentContext.ScreenshotTag(screenshot));
     }
-
-    /// <summary>
-    /// The screenshot's ETag, from when it was taken: a browser whose cached copy has expired gets a 304 (handled by
-    /// <c>TypedResults.File</c>) instead of the image again. A new screenshot has a new time.
-    /// </summary>
-    internal static EntityTagHeaderValue ScreenshotTag(AnnotationScreenshot screenshot) =>
-        new($"\"s{screenshot.CreatedAt.Ticks:x}-{screenshot.Bytes.Length:x}\"");
-
-    /// <summary>The page details of each comment, and which have a screenshot.</summary>
-    internal static async Task<(Dictionary<Guid, AnnotationContextResponse> Contexts, HashSet<Guid> Screenshots)> ForAsync(
-        PinmeldDbContext db, List<Guid> ids, CancellationToken ct)
-    {
-        var contexts = await db.AnnotationContexts.AsNoTracking().Where(c => ids.Contains(c.AnnotationId)).ToListAsync(ct);
-        var screenshots = await db.AnnotationScreenshots.Where(s => ids.Contains(s.AnnotationId)).Select(s => s.AnnotationId).ToListAsync(ct);
-        return (contexts.ToDictionary(c => c.AnnotationId, ToResponse), [.. screenshots]);
-    }
-
-    internal static AnnotationContextResponse ToResponse(AnnotationContext c) => new(
-        c.Browser, c.Os, c.UserAgent, c.ViewportWidth, c.ViewportHeight, c.DevicePixelRatio, c.Selector, c.ElementHtml,
-        JsonSerializer.Deserialize<List<ConsoleEntry>>(c.Console, Json) ?? [], JsonSerializer.Deserialize<List<NetworkEntry>>(c.Network, Json) ?? [], c.CapturedAt, c.Zoom,
-        c.TimeZone, c.UtcOffsetMinutes, c.Scripts.Length == 0 ? [] : c.Scripts.Split('\n'), c.IpNetwork, c.IpCountry, c.IpNetworkKind);
-
-    /// <summary>Null if the caller wrote this comment (and may still comment in its project); otherwise the error to return.</summary>
-    internal static async Task<IResult?> AuthorsCommentAsync(Guid annotationId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
-    {
-        var annotation = await db.Annotations.AsNoTracking().Where(a => a.Id == annotationId && a.DeletedAt == null)
-            .Select(a => new { a.ProjectId, a.FeatureId, a.AuthorUserId }).SingleOrDefaultAsync(ct);
-        if (annotation is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        var check = await access.CheckCommentAsync(annotation.ProjectId.AsProduct(), annotation.FeatureId.AsFeature(), Permission.Comment, ct);
-        if (!check.IsAllowed)
-        {
-            return check.Denied;
-        }
-
-        return annotation.AuthorUserId == currentUser.Id
-            ? null
-            : TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Only the comment's author can add its screenshot and page details.");
-    }
-
-    internal static bool LooksLike(string type, byte[] b) => type switch
-    {
-        "image/png" => b.Length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47,
-        "image/jpeg" => b.Length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF,
-        "image/webp" => b.Length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P',
-        _ => false,
-    };
 
     private static IResult TooLarge() =>
         TypedResults.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: $"Screenshots can be at most {AnnotationScreenshot.MaxBytes / 1024} KB.");

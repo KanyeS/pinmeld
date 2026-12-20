@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Pinmeld.Api.Access;
 using Pinmeld.Api.Auth;
 using Pinmeld.Api.Features.Live;
 using Pinmeld.Domain.Users;
@@ -60,7 +61,7 @@ internal sealed class PresenceHub(PresenceRegistry registry, PinmeldDbContext db
 
     /// <summary>Organisations in which the user can view at least one project.</summary>
     internal static async Task<IReadOnlySet<Guid>> OrganizationsAsync(User user, PinmeldDbContext db, CancellationToken ct) =>
-        (await LiveEndpoints.VisibleProjectsAsync(user, db, ct)).Select(p => p.Project.OrganizationId).ToHashSet();
+        (await AccessService.VisibleProjectsAsync(user, db, ct)).Select(p => p.Project.OrganizationId).ToHashSet();
 
     private PresenceConnection Me() =>
         registry.Get(Context.ConnectionId) ?? throw new HubException("This connection is closing.");

@@ -291,7 +291,7 @@ internal static class SchemaEndpoints
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.Docs.Add(doc);
-        db.DocRevisions.Add(DocEndpoints.Revision(doc, DocActions.Created, userId, now));
+        db.DocRevisions.Add(DocRevision.Of(doc, DocActions.Created, userId, now));
         await db.SaveChangesAsync(ct);
         await indexer.IndexDocAsync(doc, ct);
         await indexer.RelinkAsync(orgId, [doc.PathKey, doc.TitleKey], ct);

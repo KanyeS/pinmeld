@@ -298,7 +298,7 @@ internal sealed partial class IssueSyncService(IServiceScopeFactory scopes, Feat
                     comment.ResolvedByUserId = issue.CreatedByUserId;
                     comment.Version++;
                     comment.UpdatedAt = now;
-                    db.AnnotationRevisions.Add(AnnotationEndpoints.Revision(comment, AnnotationActions.Resolved, issue.CreatedByUserId, now));
+                    db.AnnotationRevisions.Add(AnnotationRevision.Of(comment, AnnotationActions.Resolved, issue.CreatedByUserId, now));
                     db.AnnotationReplies.Add(new AnnotationReply
                     {
                         AnnotationId = comment.Id, AuthorUserId = issue.CreatedByUserId, Body = pullRequest ? $"Merged in {key}." : $"Closed in {key}.", CreatedAt = now, UpdatedAt = now,
@@ -313,7 +313,7 @@ internal sealed partial class IssueSyncService(IServiceScopeFactory scopes, Feat
                     comment.ResolvedByUserId = null;
                     comment.Version++;
                     comment.UpdatedAt = now;
-                    db.AnnotationRevisions.Add(AnnotationEndpoints.Revision(comment, AnnotationActions.Reopened, issue.CreatedByUserId, now));
+                    db.AnnotationRevisions.Add(AnnotationRevision.Of(comment, AnnotationActions.Reopened, issue.CreatedByUserId, now));
                 }
 
                 await indexer.IndexCommentAsync(comment, ct);

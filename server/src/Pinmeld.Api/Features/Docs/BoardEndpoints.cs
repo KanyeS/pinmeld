@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Media;
+using Pinmeld.Api.Features.Storage;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
@@ -81,7 +82,7 @@ internal static partial class BoardEndpoints
         var orgId = await db.Docs.AsNoTracking().Where(d => d.Id == boardId).Select(d => d.OrganizationId).SingleAsync(ct);
         if (await meter.RefusalAsync(orgId, request.ContentLength ?? 0, ct) is { } full)
         {
-            return Storage.StorageEndpoints.Full(full);
+            return StorageMeter.Full(full);
         }
 
         var type = request.ContentType?.Split(';')[0].Trim().ToLowerInvariant() ?? "";
@@ -110,14 +111,14 @@ internal static partial class BoardEndpoints
         }
 
         var head = buffer.GetBuffer().AsSpan(0, (int)Math.Min(16, buffer.Length)).ToArray();
-        if (!LooksLike(type, head))
+        if (!MediaFiles.LooksLike(type, head))
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType, title: "That isn't a valid picture.");
         }
 
         if (request.ContentLength is null && await meter.RefusalAsync(orgId, buffer.Length, ct) is { } nowFull)
         {
-            return Storage.StorageEndpoints.Full(nowFull);
+            return StorageMeter.Full(nowFull);
         }
 
         var id = $"{Guid.CreateVersion7()}.{extension}";
@@ -181,10 +182,6 @@ internal static partial class BoardEndpoints
         return TypedResults.Ok(await previewer.PreviewAsync(uri, ct));
     }
 
-    internal static bool LooksLike(string type, byte[] head) =>
-        type == "image/gif"
-            ? head.Length >= 6 && head[0] == 'G' && head[1] == 'I' && head[2] == 'F' && head[3] == '8'
-            : Annotations.ContextEndpoints.LooksLike(type, head);
 
     private static IResult TooLarge() =>
         TypedResults.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: "Pictures can be at most 10 MB.");

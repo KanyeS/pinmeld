@@ -57,9 +57,9 @@ internal static partial class SiteEndpoints
         var orgNames = await db.Organizations.AsNoTracking().Where(o => orgIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Name, ct);
 
         // Comments are kept by page address, which has the site's slug; only those in products the caller can see count.
-        var visibleProjects = await LiveEndpoints.VisibleProjectsAsync(currentUser, db, ct) ?? [];
+        var visibleProjects = await AccessService.VisibleProjectsAsync(currentUser, db, ct) ?? [];
         var projects = visibleProjects.Select(v => v.Project.Id).ToList();
-        var comments = (await db.Annotations.AsNoTracking().WithoutHidden(await LiveEndpoints.HiddenFeaturesAsync(currentUser, db, visibleProjects, ct))
+        var comments = (await db.Annotations.AsNoTracking().WithoutHidden(await AccessService.HiddenFeaturesAsync(currentUser, db, visibleProjects, ct))
                 .Where(a => a.DeletedAt == null && orgIds.Contains(a.OrganizationId) && projects.Contains(a.ProjectId) && a.PageUrl.Contains("/sites/"))
                 .Select(a => new { a.PageUrl, a.Status, a.UpdatedAt }).ToListAsync(ct))
             .Select(a => (Slug: SlugInUrl().Match(a.PageUrl) is { Success: true } m ? m.Groups[1].Value : null, a.Status, a.UpdatedAt))

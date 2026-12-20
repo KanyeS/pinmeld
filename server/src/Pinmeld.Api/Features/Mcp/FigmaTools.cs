@@ -6,6 +6,7 @@ using Pinmeld.Api.Features.Figma;
 using Pinmeld.Api.Features.Media;
 using Pinmeld.Api.Features.Sites;
 using Pinmeld.Api.Features.Storage;
+using Pinmeld.Domain.Figma;
 using Pinmeld.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -80,7 +81,7 @@ internal static class FigmaTools
         var about = ToolResults.ToJson(new
         {
             frame!.Name, frame.NodeId, File = link.Name, frame.Width, frame.Height, Scale = "the picture is twice the frame's size",
-            FigmaUrl = $"{FigmaEndpoints.FileUrl(link.FileKey)}?node-id={Uri.EscapeDataString(frame.NodeId.Replace(':', '-'))}",
+            FigmaUrl = FigmaLinks.Frame(link.FileKey, frame.NodeId),
         });
         return [new TextContentBlock { Text = about }, ImageContentBlock.FromBytes(bytes.ToArray(), "image/png")];
     }

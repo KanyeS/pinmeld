@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace Pinmeld.Domain.Annotations;
 
 public enum AnnotationKind
@@ -115,6 +118,29 @@ public sealed class AnnotationRevision
 
     /// <summary>JSON of the annotation's state after the change.</summary>
     public required string State { get; init; }
+
+    private static readonly JsonSerializerOptions StateJson = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    /// <summary>The revision that records <paramref name="annotation"/> as it is now, after <paramref name="action"/>.</summary>
+    public static AnnotationRevision Of(Annotation annotation, string action, Guid actorUserId, DateTime now) => new()
+    {
+        AnnotationId = annotation.Id,
+        Version = annotation.Version,
+        Action = action,
+        ActorUserId = actorUserId,
+        OccurredAt = now,
+        State = JsonSerializer.Serialize(new
+        {
+            annotation.Kind, annotation.Status, annotation.Body, annotation.Color, Anchor = Parse(annotation.Anchor), Geometry = Parse(annotation.Geometry),
+            annotation.ViewportWidth, annotation.ResolvedAt, annotation.ResolvedByUserId, annotation.DeletedAt,
+        }, StateJson),
+    };
+
+    private static JsonElement Parse(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
 }
 
 /// <summary>A reply in a comment's thread. Soft-deleted like annotations; the thread keeps its order by <see cref="CreatedAt"/>.</summary>
@@ -145,6 +171,13 @@ public sealed class AnnotationReply
     /// </summary>
     public string Via { get; init; } = "";
 }
+
+/// <summary>A message in the page's console before the comment.</summary>
+public sealed record ConsoleEntry(string Level, string Message, DateTime? At);
+
+/// <summary>A request the page made that failed.</summary>
+/// <param name="Url">Without its query string.</param>
+public sealed record NetworkEntry(string Method, string Url, int Status, int? Ms, DateTime? At);
 
 /// <summary>
 /// What the page looked like when a comment was made, captured by the extension (if the commenter left it on): browser,
@@ -197,6 +230,15 @@ public sealed class AnnotationContext
     /// build of the site it was, the same for everyone until it's deployed again.
     /// </summary>
     public string Scripts { get; init; } = "";
+
+    /// <summary><see cref="Console"/>, read.</summary>
+    public IReadOnlyList<ConsoleEntry> ConsoleEntries() => JsonSerializer.Deserialize<List<ConsoleEntry>>(Console, JsonSerializerOptions.Web) ?? [];
+
+    /// <summary><see cref="Network"/>, read.</summary>
+    public IReadOnlyList<NetworkEntry> NetworkEntries() => JsonSerializer.Deserialize<List<NetworkEntry>>(Network, JsonSerializerOptions.Web) ?? [];
+
+    /// <summary><see cref="Scripts"/>, one name each.</summary>
+    public IReadOnlyList<string> ScriptNames() => Scripts.Length == 0 ? [] : Scripts.Split('\n');
 
     /// <summary>The network the commenter was on (its owner, from their IP address, which isn't kept), e.g. Telstra.</summary>
     public string IpNetwork { get; set; } = "";

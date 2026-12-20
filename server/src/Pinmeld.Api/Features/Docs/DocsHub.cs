@@ -343,7 +343,7 @@ internal sealed partial class DocsHub(
                 .MaxAsync(r => (DateTime?)r.OccurredAt, ct);
             if (last is null || now - last.Value >= EditRevisionEvery)
             {
-                db.DocRevisions.Add(DocEndpoints.Revision(doc, DocActions.Edited, editor, now));
+                db.DocRevisions.Add(DocRevision.Of(doc, DocActions.Edited, editor, now));
             }
         }
     }

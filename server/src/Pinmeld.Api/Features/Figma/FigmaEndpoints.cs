@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auditing;
+using Pinmeld.Api.Features.Annotations;
 using Pinmeld.Api.Features.Issues;
 using Pinmeld.Api.Features.Media;
 using Pinmeld.Api.Features.Notifications;
@@ -60,12 +61,6 @@ public sealed record FigmaDesignResponse(Guid FileId, string FileName, FigmaFram
 /// <param name="X">From the frame's left edge, in its own pixels.</param>
 /// <param name="Y">From the frame's top edge, in its own pixels.</param>
 public sealed record SetCommentDesignRequest([property: Required] Guid? FrameId, [property: Range(-100_000, 100_000)] double X, [property: Range(-100_000, 100_000)] double Y);
-
-/// <param name="FrameId">The linked frame, while it stays linked; its picture is at /api/figma/frames/{frameId}/image.</param>
-/// <param name="FigmaUrl">The frame in Figma.</param>
-/// <param name="FigmaCommentId">The comment in Figma it was posted as, if it was.</param>
-public sealed record CommentDesignResponse(
-    Guid? FrameId, string FileKey, string NodeId, string FrameName, string? Version, double X, double Y, string FigmaUrl, string? FigmaCommentId);
 
 /// <summary>
 /// Figma, organisation by organisation and project by project. Organisation Admins choose the account Pinmeld renders frames
@@ -535,7 +530,7 @@ internal static class FigmaEndpoints
         Guid annotationId, SetCommentDesignRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
         TimeProvider clock, CancellationToken ct)
     {
-        if (await Annotations.ContextEndpoints.AuthorsCommentAsync(annotationId, access, currentUser, db, ct) is { } refused)
+        if (await CommentContext.AuthorsCommentAsync(annotationId, access, currentUser, db, ct) is { } refused)
         {
             return refused;
         }
@@ -569,43 +564,8 @@ internal static class FigmaEndpoints
         };
         db.FigmaDesignRefs.Add(design);
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(ToResponse(design));
+        return TypedResults.Ok(CommentDesigns.ToResponse(design));
     }
-
-    /// <summary>The designs comments were made against, by comment.</summary>
-    internal static async Task<Dictionary<Guid, CommentDesignResponse>> DesignsForAsync(PinmeldDbContext db, IReadOnlyCollection<Guid> annotationIds, CancellationToken ct) =>
-        annotationIds.Count == 0
-            ? []
-            : (await db.FigmaDesignRefs.AsNoTracking().Where(d => annotationIds.Contains(d.AnnotationId)).ToListAsync(ct))
-                .ToDictionary(d => d.AnnotationId, ToResponse);
-
-    /// <summary>
-    /// Who wrote comments and replies brought from Figma by people with no Pinmeld account linked to theirs: their Figma name
-    /// and picture, by comment or reply id. (In Pinmeld they belong to whoever built the site, who isn't who wrote them.)
-    /// </summary>
-    internal static async Task<Dictionary<Guid, Annotations.AuthorSummary>> FigmaAuthorsAsync(PinmeldDbContext db, IReadOnlyCollection<Guid> annotationIds, CancellationToken ct)
-    {
-        if (annotationIds.Count == 0)
-        {
-            return [];
-        }
-
-        var rows = await db.FigmaComments.AsNoTracking()
-            .Where(c => annotationIds.Contains(c.AnnotationId) && c.Origin == FigmaComment.FromFigma && c.AuthorName != null)
-            .Select(c => new { c.AnnotationId, c.ReplyId, c.AuthorName, c.AuthorAvatarUrl }).ToListAsync(ct);
-        var authors = new Dictionary<Guid, Annotations.AuthorSummary>();
-        foreach (var row in rows)
-        {
-            // An id that's no Pinmeld person's, so it's never taken for the reader's own.
-            authors[row.ReplyId ?? row.AnnotationId] = new Annotations.AuthorSummary(Guid.Empty, row.AuthorName!, row.AuthorAvatarUrl, $"{row.AuthorName} in Figma");
-        }
-
-        return authors;
-    }
-
-    private static CommentDesignResponse ToResponse(FigmaDesignRef d) => new(
-        d.FrameId, d.FileKey, d.NodeId, d.FrameName, d.Version, d.X, d.Y,
-        $"{FileUrl(d.FileKey)}?node-id={Uri.EscapeDataString(d.NodeId.Replace(':', '-'))}", d.FigmaCommentId);
 
     /// <summary>Whether the caller can see a linked file: they can see its project, and its feature if it's in a restricted one.</summary>
     internal static async Task<bool> CanSeeAsync(AccessService access, FigmaFileLink link, CancellationToken ct) =>
@@ -659,14 +619,12 @@ internal static class FigmaEndpoints
         [.. file.Frames.Select(f => new FigmaAvailableFrameResponse(f.NodeId, f.Name, f.Page, f.Width, f.Height, link.Frames.Any(x => x.NodeId == f.NodeId)))];
 
     private static FigmaFileResponse ToResponse(FigmaFileLink link) => new(
-        link.Id, link.FileKey, link.Name, FileUrl(link.FileKey), link.FeatureId, link.Version, link.LastModified, link.CheckedAt, link.LastError,
+        link.Id, link.FileKey, link.Name, FigmaLinks.File(link.FileKey), link.FeatureId, link.Version, link.LastModified, link.CheckedAt, link.LastError,
         [.. link.Frames.OrderBy(f => f.Position).Select(f => ToResponse(link, f))]);
 
     internal static FigmaFrameResponse ToResponse(FigmaFileLink link, FigmaFrame frame) => new(
         frame.Id, frame.NodeId, frame.Name, frame.Width, frame.Height, [.. frame.PagePatterns], $"/api/figma/frames/{frame.Id}/image",
-        $"{FileUrl(link.FileKey)}?node-id={Uri.EscapeDataString(frame.NodeId.Replace(':', '-'))}", frame.RenderedAt);
-
-    internal static string FileUrl(string fileKey) => $"https://www.figma.com/design/{fileKey}";
+        FigmaLinks.Frame(link.FileKey, frame.NodeId), frame.RenderedAt);
 
     private static IResult Invalid(string field, string message) =>
         Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });

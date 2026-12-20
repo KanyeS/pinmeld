@@ -73,7 +73,7 @@ internal static class FigmaSiteEndpoints
     internal static List<FigmaScreen> Screens(FigmaSiteSource source) => JsonSerializer.Deserialize<List<FigmaScreen>>(source.Screens, Json) ?? [];
 
     private static FigmaSiteSourceResponse ToResponse(FigmaSiteSource s, bool inProduct) => new(
-        s.FileKey, s.FileName, FigmaEndpoints.FileUrl(s.FileKey), s.StartNodeId, s.Version, s.ImportedAt, Screens(s),
+        s.FileKey, s.FileName, FigmaLinks.File(s.FileKey), s.StartNodeId, s.Version, s.ImportedAt, Screens(s),
         s.SyncComments, s.WebhookId is not null, s.CommentsSyncedAt, s.SyncError, inProduct);
 
     private static async Task<IResult> SetSyncAsync(

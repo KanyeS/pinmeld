@@ -65,7 +65,7 @@ internal static class ActivityEndpoints
         string? kind, string? site, DateTime? before, int? limit, CurrentUser currentUser, PinmeldDbContext db, FeatureSwitches features, CancellationToken ct)
     {
         var user = await currentUser.GetAsync(ct);
-        if (user is null || user.IsDisabled || await LiveEndpoints.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
+        if (user is null || user.IsDisabled || await AccessService.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
         {
             return TypedResults.Unauthorized();
         }
@@ -108,7 +108,7 @@ internal static class ActivityEndpoints
         if (kinds.Contains(ActivityKinds.Comments))
         {
             items.AddRange(await CommentsAsync(
-                db, visible.ToDictionary(v => v.Project.Id, v => v.Project.Name), await LiveEndpoints.HiddenFeaturesAsync(currentUser, db, visible, ct),
+                db, visible.ToDictionary(v => v.Project.Id, v => v.Project.Name), await AccessService.HiddenFeaturesAsync(currentUser, db, visible, ct),
                 siteOrigin, cursor, take, showEmails, ct));
         }
 

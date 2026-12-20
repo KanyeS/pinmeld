@@ -1,5 +1,6 @@
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Media;
+using Pinmeld.Api.Features.Storage;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
@@ -91,7 +92,7 @@ internal static class DocCopyEndpoints
             : await db.StoredObjects.AsNoTracking().Where(o => o.DocId == source.Id && fileKinds.Contains(o.Kind)).ToListAsync(ct);
         if (pictures.Count > 0 && await meter.RefusalAsync(source.OrganizationId, pictures.Sum(p => p.Size), ct) is { } full)
         {
-            return Storage.StorageEndpoints.Full(full);
+            return StorageMeter.Full(full);
         }
 
         var updates = await db.DocUpdates.AsNoTracking().Where(u => u.DocId == source.Id && u.Seq > source.SnapshotSeq).OrderBy(u => u.Seq)
@@ -154,7 +155,7 @@ internal static class DocCopyEndpoints
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.Docs.Add(copy);
         // History says where it came from: "created from template X", or "created as a copy of X".
-        db.DocRevisions.Add(DocEndpoints.Revision(copy, DocActions.Created, userId, now, source));
+        db.DocRevisions.Add(DocRevision.Of(copy, DocActions.Created, userId, now, source));
         await db.SaveChangesAsync(ct);
         await indexer.IndexDocAsync(copy, ct);
         await indexer.RelinkAsync(copy.OrganizationId, [copy.PathKey, copy.TitleKey], ct);

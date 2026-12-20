@@ -21,9 +21,7 @@ public sealed record UpdateOrganizationStorageLimitRequest(long? LimitBytes);
 /// </summary>
 internal static class StorageEndpoints
 {
-    /// <summary>The answer to an upload past a cap.</summary>
-    public static IResult Full(string detail) =>
-        TypedResults.Problem(statusCode: StatusCodes.Status507InsufficientStorage, title: "Storage is full", detail: detail);
+
 
     public static IServiceCollection AddPinmeldStorage(this IServiceCollection services)
     {

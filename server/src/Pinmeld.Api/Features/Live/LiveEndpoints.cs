@@ -56,31 +56,18 @@ internal static class LiveEndpoints
         return app;
     }
 
-    /// <summary>Every non-archived project the caller can view, with their effective role. Null if the caller is signed out or disabled.</summary>
-    internal static async Task<List<(Project Project, Role Role, string OrganizationName)>?> VisibleProjectsAsync(CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
-    {
-        var user = await currentUser.GetAsync(ct);
-        return user is null || user.IsDisabled ? null : await VisibleProjectsAsync(user, db, ct);
-    }
 
-    /// <summary>Every non-archived project <paramref name="user"/> can view, with their effective role.</summary>
-    internal static Task<List<(Project Project, Role Role, string OrganizationName)>> VisibleProjectsAsync(User user, PinmeldDbContext db, CancellationToken ct) =>
-        AccessService.VisibleProjectsAsync(user, db, ct);
 
-    /// <summary>The features, in the organisations of <paramref name="visible"/>, whose comments the caller can't see.</summary>
-    internal static Task<HashSet<Guid>> HiddenFeaturesAsync(
-        CurrentUser currentUser, PinmeldDbContext db, IEnumerable<(Project Project, Role Role, string OrganizationName)> visible, CancellationToken ct) =>
-        FeatureAccess.HiddenAsync(db, currentUser.Id!.Value, [.. visible.Select(v => v.Project.OrganizationId).Distinct()], ct);
 
     private static async Task<IResult> OriginsAsync(CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
-        if (await VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
+        if (await AccessService.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
         {
             return TypedResults.Unauthorized();
         }
 
         var ids = visible.Select(v => v.Project.Id).ToList();
-        var pages = await db.Annotations.AsNoTracking().WithoutHidden(await HiddenFeaturesAsync(currentUser, db, visible, ct))
+        var pages = await db.Annotations.AsNoTracking().WithoutHidden(await AccessService.HiddenFeaturesAsync(currentUser, db, visible, ct))
             .Where(a => ids.Contains(a.ProjectId) && a.DeletedAt == null)
             .Select(a => a.PageUrl)
             .Distinct()
@@ -90,7 +77,7 @@ internal static class LiveEndpoints
 
     private static async Task<IResult> ProjectsAsync(CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
-        if (await VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
+        if (await AccessService.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
         {
             return TypedResults.Unauthorized();
         }
@@ -134,7 +121,7 @@ internal static class LiveEndpoints
 
     internal static async Task<IResult> ListAsync(string? url, CurrentUser currentUser, PinmeldDbContext db, Issues.IssueSyncService sync, CancellationToken ct)
     {
-        if (await VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
+        if (await AccessService.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
         {
             return TypedResults.Unauthorized();
         }
@@ -147,7 +134,7 @@ internal static class LiveEndpoints
         }
 
         var ids = visible.Select(v => v.Project.Id).ToList();
-        var annotations = await db.Annotations.AsNoTracking().WithoutHidden(await HiddenFeaturesAsync(currentUser, db, visible, ct))
+        var annotations = await db.Annotations.AsNoTracking().WithoutHidden(await AccessService.HiddenFeaturesAsync(currentUser, db, visible, ct))
             .Where(a => ids.Contains(a.ProjectId) && keys.Contains(a.PageUrl) && a.DeletedAt == null)
             .OrderBy(a => a.CreatedAt)
             .ToListAsync(ct);
@@ -158,11 +145,11 @@ internal static class LiveEndpoints
 
         // The page is open: its comments' issues are checked soon, so what's shown keeps up.
         await sync.WantForCommentsAsync(db, [.. annotations.Select(a => a.Id)], ct);
-        var authors = await AnnotationEndpoints.AuthorsAsync(db, annotations.Select(a => a.AuthorUserId), ct);
+        var authors = await CommentQueries.AuthorsAsync(db, annotations.Select(a => a.AuthorUserId), ct);
         var userId = currentUser.Id!.Value;
         var roles = visible.ToDictionary(v => v.Project.Id, v => v.Role);
-        var responses = (await AnnotationEndpoints.EnrichAsync(
-                db, [.. annotations.Select(a => AnnotationEndpoints.ToResponse(a, authors, roles[a.ProjectId], userId))], p => roles[p], userId, ct))
+        var responses = (await CommentQueries.EnrichAsync(
+                db, [.. annotations.Select(a => CommentQueries.ToResponse(a, authors, roles[a.ProjectId], userId))], p => roles[p], userId, ct))
             .ToDictionary(r => r.Id);
         return TypedResults.Ok(annotations
             .GroupBy(a => (a.ProjectId, a.PageUrl))
@@ -197,8 +184,8 @@ internal static class LiveEndpoints
             return TypedResults.NotFound();
         }
 
-        var target = new AnnotationEndpoints.AnnotationTarget(projectId, project.OrganizationId, key, request.FeatureId, hidden);
-        return await AnnotationEndpoints.CreateCoreAsync(
+        var target = new CommentActions.AnnotationTarget(projectId, project.OrganizationId, key, request.FeatureId, hidden);
+        return await CommentActions.CreateCoreAsync(
             target, request.Kind!.Value, request.Body, request.Color, request.Anchor, request.Geometry, request.ViewportWidth, check.Role, currentUser, db, indexer, notifications, clock, ct);
     }
 
@@ -217,14 +204,14 @@ internal static class LiveEndpoints
 
     internal static async Task<IResult> AllPagesAsync(CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
-        if (await VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
+        if (await AccessService.VisibleProjectsAsync(currentUser, db, ct) is not { } visible)
         {
             return TypedResults.Unauthorized();
         }
 
         return TypedResults.Ok(await SummariesAsync(
             db, visible.ToDictionary(v => v.Project.Id, v => (v.Project.Name, v.OrganizationName, v.Project.OrganizationId)),
-            await HiddenFeaturesAsync(currentUser, db, visible, ct), ct));
+            await AccessService.HiddenFeaturesAsync(currentUser, db, visible, ct), ct));
     }
 
     /// <summary>Pages with comments in <paramref name="projects"/> (id → project and organisation names, organisation id), most recently active first.</summary>
