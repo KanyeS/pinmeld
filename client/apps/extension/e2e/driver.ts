@@ -47,10 +47,24 @@ export function asJson(expression: string): string {
  * Where the browsers' profiles and the extension copy go. Under the extension folder rather than the system temp
  * folder: Firefox installed as a snap can't see the system's /tmp.
  */
+export const WORK_ROOT = path.resolve(import.meta.dirname, "../e2e-work");
+
+/** A new folder in WORK_ROOT, named after this process: test files run at the same time, each in its own process. */
 export async function workDir(prefix: string): Promise<string> {
-  const root = path.resolve(import.meta.dirname, "../e2e-work");
-  await mkdir(root, { recursive: true });
-  return mkdtemp(path.join(root, prefix));
+  await mkdir(WORK_ROOT, { recursive: true });
+  return mkdtemp(path.join(WORK_ROOT, `${prefix}${process.pid}-`));
+}
+
+/** Whether the test process that made a workDir folder is still running, and so may be using it. */
+export function inUse(dir: string): boolean {
+  const pid = /-(\d+)-[^-]*$/.exec(dir)?.[1];
+  if (!pid) return false;
+  try {
+    process.kill(Number(pid), 0); // sends nothing: only asks whether the process is there
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM"; // there, but someone else's
+  }
 }
 
 /**

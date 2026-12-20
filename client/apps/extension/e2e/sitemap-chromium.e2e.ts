@@ -169,6 +169,7 @@ let started: { startUrl: string; maxPages: number } | null = null;
 let created = 0;
 let context: BrowserContext;
 let profile: string;
+let extension = "";
 let extensionId: string;
 
 before(async () => {
@@ -214,7 +215,7 @@ before(async () => {
     return undefined;
   };
 
-  const extension = await withSiteAccess(path.resolve(import.meta.dirname, "../dist"));
+  extension = await withSiteAccess(path.resolve(import.meta.dirname, "../dist"));
   profile = await workDir("sitemap-");
   context = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
@@ -230,6 +231,7 @@ before(async () => {
 after(async () => {
   await context?.close();
   await rm(profile, { recursive: true, force: true }).catch(() => undefined);
+  if (extension) await rm(extension, { recursive: true, force: true }).catch(() => undefined);
   site.stop();
   pinmeld.stop();
 });

@@ -1,8 +1,18 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { asJson, type Driver, inTime, NAVIGATION_TIMEOUT_MS, type Tab, withSiteAccess, workDir } from "./driver.ts";
+import {
+  asJson,
+  type Driver,
+  inTime,
+  inUse,
+  NAVIGATION_TIMEOUT_MS,
+  type Tab,
+  WORK_ROOT,
+  withSiteAccess,
+  workDir,
+} from "./driver.ts";
 
 /**
  * Firefox through WebDriver BiDi, the protocol Firefox has built in, with the Firefox build (dist-firefox/) installed
@@ -12,7 +22,16 @@ import { asJson, type Driver, inTime, NAVIGATION_TIMEOUT_MS, type Tab, withSiteA
 
 const ADDON_ID = "pinmeld-extension@pinmeld";
 
-/** A minimal BiDi client: commands with replies, over Node's WebSocket. */
+/** How long Firefox may take to start: slow on a CI runner that's starting two other browsers at the same time. */
+const START_TIMEOUT_MS = 90_000;
+
+/** How long Firefox may take to answer a command: longer than a navigation, which has its own limit. */
+const COMMAND_TIMEOUT_MS = NAVIGATION_TIMEOUT_MS + 10_000;
+
+/**
+ * A minimal BiDi client: commands with replies, over Node's WebSocket. Every command ends: with its reply, or with an
+ * error when Firefox goes away or doesn't answer, so a test fails there rather than waiting forever.
+ */
 class Bidi {
   readonly #socket: WebSocket;
   readonly #pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
@@ -34,6 +53,10 @@ class Bidi {
       if (message.type === "error") waiting?.reject(new Error(`${message.error}: ${message.message}`));
       else waiting?.resolve(message.result);
     });
+    socket.addEventListener("close", () => {
+      for (const { reject } of this.#pending.values()) reject(new Error("Firefox closed the connection."));
+      this.#pending.clear();
+    });
   }
 
   static async connect(url: string): Promise<Bidi> {
@@ -48,11 +71,18 @@ class Bidi {
   }
 
   send<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    if (this.#socket.readyState !== WebSocket.OPEN)
+      return Promise.reject(new Error(`${method}: the connection to Firefox is closed.`));
     const id = this.#nextId++;
     this.#socket.send(JSON.stringify({ id, method, params }));
-    return new Promise((resolve, reject) =>
-      this.#pending.set(id, { resolve: resolve as (v: unknown) => void, reject }),
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return new Promise<T>((resolve, reject) => {
+      this.#pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      timer = setTimeout(() => {
+        this.#pending.delete(id);
+        reject(new Error(`${method}: Firefox didn't answer within ${COMMAND_TIMEOUT_MS} ms.`));
+      }, COMMAND_TIMEOUT_MS);
+    }).finally(() => clearTimeout(timer));
   }
 
   close(): void {
@@ -80,7 +110,7 @@ function startFirefox(profile: string): Promise<{ process: ChildProcess; url: st
   });
   return new Promise((resolve, reject) => {
     let output = "";
-    const timer = setTimeout(() => reject(new Error(`Firefox didn't start BiDi:\n${output}`)), 30_000);
+    const timer = setTimeout(() => reject(new Error(`Firefox didn't start BiDi:\n${output}`)), START_TIMEOUT_MS);
     const look = (chunk: Buffer) => {
       output += chunk.toString();
       const match = /WebDriver BiDi listening on (ws:\/\/\S+)/.exec(output);
@@ -99,13 +129,13 @@ const SESSION_FILE = "e2e-session.json";
 
 /**
  * Closes the Firefoxes earlier runs left behind and removes their profiles. Firefox keeps a session open when the
- * connection drops, and a snap's Firefox may refuse signals, so the only way to close one is its own session.
+ * connection drops, and a snap's Firefox may refuse signals, so the only way to close one is its own session. One that
+ * another test file is using right now is left alone: deleting its profile breaks its add-on's storage.
  */
 async function closeLeftovers(): Promise<void> {
-  const root = path.dirname(await workDir("probe-"));
-  await rm(path.join(root, (await readdir(root)).find((d) => d.startsWith("probe-"))!), { recursive: true });
-  for (const dir of (await readdir(root)).filter((d) => d.startsWith("firefox-"))) {
-    const profile = path.join(root, dir);
+  await mkdir(WORK_ROOT, { recursive: true });
+  for (const dir of (await readdir(WORK_ROOT)).filter((d) => d.startsWith("firefox-") && !inUse(d))) {
+    const profile = path.join(WORK_ROOT, dir);
     try {
       const { port, sessionId } = JSON.parse(await readFile(path.join(profile, SESSION_FILE), "utf8"));
       const bidi = await Bidi.connect(`ws://127.0.0.1:${port}/session/${sessionId}`);
@@ -150,8 +180,12 @@ export async function launchFirefox(): Promise<Driver> {
     await new Promise((resolve) => {
       if (firefox.process.exitCode !== null) resolve(null);
       else firefox.process.once("exit", resolve);
-      setTimeout(resolve, 10_000);
+      setTimeout(resolve, 10_000).unref();
     });
+    if (firefox.process.exitCode === null) {
+      firefox.process.once("error", () => undefined); // a snap's Firefox refuses the signal
+      firefox.process.kill("SIGKILL");
+    }
     await rm(profile, { recursive: true, force: true });
     await rm(extension, { recursive: true, force: true });
   };
