@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <UserSecretsId>pinmeld-api</UserSecretsId>
+    <!-- The .razor files are only for drawing a few pages on the server: leave Blazor's browser scripts out. -->
+    <RequiresAspNetWebAssets>false</RequiresAspNetWebAssets>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Pinmeld.Domain\Pinmeld.Domain.csproj" />

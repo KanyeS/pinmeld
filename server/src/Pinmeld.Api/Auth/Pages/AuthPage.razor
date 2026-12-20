@@ -1,0 +1,23 @@
+@* The look the sign-in pages share. *@
+@using Pinmeld.Api.Html
+<PageShell Title="@Title">
+    <Head>
+        <style>
+            body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.5; }
+        </style>
+        @Styles
+    </Head>
+    <ChildContent>@ChildContent</ChildContent>
+</PageShell>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>A page's own styles, after the shared ones.</summary>
+    [Parameter]
+    public RenderFragment? Styles { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+}
