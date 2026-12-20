@@ -70,6 +70,18 @@ You don't have to use the profile. To scrape the server from your own Prometheus
 | `Pinmeld__Metrics__Host` | `localhost` | Address to listen on; compose sets `*` so Prometheus can reach it |
 | `Pinmeld__Metrics__Port` | `9464` | |
 
+## Slow queries
+
+The server logs a warning for each database query that takes 100 ms or more, whether or not metrics are on. To see them:
+
+```bash
+docker compose logs server | grep "Slow query"
+```
+
+Each line has the time (including reading the rows), the number of rows and the SQL, without the values people's data would be in. The same query is logged at most once a minute. A few during a backup or an update are normal; the same one again and again is worth [reporting](../CONTRIBUTING.md#queries).
+
+To change the limit, set `Pinmeld__Logging__SlowQueryMs` in the server's environment (`0` turns it off).
+
 ## Charting the server inside Pinmeld
 
 With `PINMELD_SELF_PROMETHEUS_URL` set, an instance administrator sees **Use this server's Prometheus** when adding a Prometheus source under **Organisation → Data sources**. It fills in a source called "This server". Share it with a project, and its charts can go on boards and in docs like any other metric, for example `rate(http_server_request_duration_seconds_count[5m])` for requests a second.

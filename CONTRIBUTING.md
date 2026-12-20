@@ -63,8 +63,7 @@ For each change:
 What the server's tests hold new code to:
 - **Every endpoint says who can call it**: `RequireAuthorization()`, or `AllowAnonymous()` and a line with the reason in `EndpointAuthorizationTests`. One that says nothing needs sign-in.
 - **Every endpoint that takes an id is called as someone from another organisation** (`CrossOrganizationTests`), with a request made up from the OpenAPI document. If a new one can't be called that way, teach the test how.
-- **Reading more things takes bigger queries, not more of them** (`QueryCountTests`): every `GET` in the API is called for a small organisation and again for a bigger one, and no query may run more often. Get what a loop needs in one query before it. For something that isn't a `GET`, add a test like the folder one.
-- **No query reads a whole table** (`TableScanTests`): SQLite is asked how it would run every query the tests run. Add an index, or list the query in `KnownScans.cs` with why it needs every row. It looks at the other tests' queries, so run the whole suite. A new index can also draw SQLite away from a better one for another query: one by organisation on a big table usually does, so go through what already has an index first (a comment's product, a page's run).
+- **Queries follow the rules in [Queries](#queries)**: `QueryCountTests` and `TableScanTests` check what they can.
 - **Every MCP tool** has a description and says whether it only reads, deletes, or reaches outside Pinmeld.
 
 Coverage (`pnpm test:coverage`, and the Coverage job's summary in CI) shows code that no test runs. It isn't a target. Whether the tests would *notice* a mistake is what mutation testing shows: it breaks the code in small ways and lists the changes no test caught. Run it after changing who can do what, from `server/tests/Pinmeld.Tests`:
@@ -74,6 +73,18 @@ dotnet tool restore
 dotnet stryker                                      # the permission rules, under a minute
 dotnet stryker --config-file stryker-access.json    # the server's access checks (about 15 minutes)
 ```
+
+## Queries
+EF Core writes the SQL, so it's easy not to notice what a line of C# asks of the database. In a small test everything is fast.
+- **Don't query inside a loop.** Collect the ids and get them all in one query before it: `Where(x => ids.Contains(x.Id))`. `QueryCountTests` calls every `GET` in the API for a small organisation and again for a bigger one, and fails if a query runs more often. For anything else (a `POST`, a hub, background work), add a test like the folder one.
+- **Select only the columns you need**, with `.Select(…)`. A doc's text and editing state can be a few MB, and a screenshot more. Use `AsNoTracking()` when you load whole rows that you won't change.
+- **Limit every list that can grow**: `OrderBy(…).Take(…)`, and say in the answer when there's more. Always order before `Take` or `First`, or which rows you get is down to chance.
+- **Filter in the database**, before `ToListAsync()`, and for what the caller can see too when you can.
+- **Give it an index to look in.** `TableScanTests` asks SQLite how it would run every query the tests run, and fails if one reads a whole table. Add an index, or list the query in `KnownScans.cs` with why it needs every row. It looks at the other tests' queries, so run the whole suite.
+- **A new index can make other queries slower**, by drawing SQLite away from a better one. One by organisation on a big table usually does, so first try going through what already has an index (a comment's product, a page's run).
+- **Don't `Include` two lists in one query**: you get every row of one for every row of the other. Add `AsSplitQuery()`. EF Core's warnings about this, and about `First()` with no order or filter, are errors in tests and development.
+
+On a real server, queries that take over 100 ms are in the log: see [Slow queries](docs/monitoring.md#slow-queries).
 
 ## Letting the compiler check
 - **Data from outside is `unknown` until it's checked** (responses, files, localStorage, messages from pages): read it with `@pinmeld/json`, never `JSON.parse(...) as X`. An architecture test refuses the cast.
