@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using Pinmeld.Api.Features.Presence;
 using Pinmeld.Api.Hosting;
+using Pinmeld.Api.Network;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
@@ -98,7 +99,8 @@ internal sealed class DocsRegistry(IOptions<PresenceOptions> options)
 [Authorize(AuthenticationSchemes = PresenceTicketHandler.SchemeName)]
 internal sealed partial class DocsHub(
     DocsRegistry registry, PinmeldDbContext db, DocIndexer indexer, DocEditBuffer edits, IOptions<PresenceOptions> options, TimeProvider clock,
-    FeatureSwitches features, Notifications.NotificationService notifications, Demo.DemoDocGuard demo, DocActivity activity) : Hub
+    FeatureSwitches features, Notifications.NotificationService notifications, Demo.DemoDocGuard demo, DocActivity activity,
+    NetworkAccess network) : Hub
 {
     /// <summary>Ask an editor for a snapshot once this many updates are waiting, and again every <see cref="CompactEvery"/> after.</summary>
     public const int CompactAfter = 100;
@@ -122,7 +124,7 @@ internal sealed partial class DocsHub(
         {
             DemoLimited = !user.IsSystemAdmin,
         };
-        if (!registry.TryAdd(connection))
+        if (!registry.TryAdd(connection) || !await LiveIdentity.StillAllowedAsync(Context, Feature.Docs, features, network))
         {
             Context.Abort();
         }

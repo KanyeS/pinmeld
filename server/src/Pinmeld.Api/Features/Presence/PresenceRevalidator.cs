@@ -1,4 +1,3 @@
-using System.Net;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Api.Network;
@@ -157,14 +156,9 @@ internal sealed partial class PresenceRevalidator(
 
     private void CloseOutsideNetwork(IpAllowList list)
     {
-        if (network.RestrictionDisabled)
-        {
-            return;
-        }
-
         foreach (var (address, context) in registry.All().Select(c => (c.Address, c.Context)).Concat(docs.All().Select(c => (c.Address, c.Context))))
         {
-            if (!(address is { } ip && IPAddress.IsLoopback(ip)) && !list.Allows(address))
+            if (!network.KeepsOpen(list, address))
             {
                 context.Abort();
             }

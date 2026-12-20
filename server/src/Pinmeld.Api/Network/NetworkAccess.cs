@@ -74,6 +74,10 @@ public sealed class NetworkAccess(IOptions<NetworkOptions> options, IServiceScop
         }
     }
 
+    /// <summary>Whether <paramref name="list"/> lets a live connection from <paramref name="address"/> stay open (one from this machine always can).</summary>
+    public bool KeepsOpen(IpAllowList list, IPAddress? address) =>
+        RestrictionDisabled || (address is not null && IPAddress.IsLoopback(address)) || list.Allows(address);
+
     public void Dispose() => _loadLock.Dispose();
 
     /// <summary>Raised after an administrator saves a new list, so long-lived connections can be checked against it.</summary>
