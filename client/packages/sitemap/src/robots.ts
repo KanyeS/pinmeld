@@ -69,14 +69,25 @@ export function parseRobots(text: string): Robots {
   };
 }
 
+/**
+ * Whether a rule matches a path. Not a regex: the rules come from the site, and a few `*` in one can keep a regex busy
+ * for minutes. Taking the first place each part fits is enough, as a later one never leaves more room for the next.
+ */
 function matches(pattern: string, path: string): boolean {
   const anchored = pattern.endsWith("$");
-  const body = anchored ? pattern.slice(0, -1) : pattern;
-  const regex = body
-    .split("*")
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-    .join(".*");
-  return new RegExp(`^${regex}${anchored ? "$" : ""}`).test(path);
+  const parts = (anchored ? pattern.slice(0, -1) : pattern).split("*");
+  const first = parts.shift() ?? "";
+  if (!path.startsWith(first)) return false;
+  let at = first.length;
+  const last = anchored ? parts.pop() : undefined;
+  for (const part of parts) {
+    const found = path.indexOf(part, at);
+    if (found < 0) return false;
+    at = found + part.length;
+  }
+  if (!anchored) return true;
+  // The part before `$` has to be the path's end; without a `*`, the first part is all of it.
+  return last === undefined ? at === path.length : path.length - last.length >= at && path.endsWith(last);
 }
 
 /** The page addresses in a sitemap.xml, and the other sitemaps it lists when it's a sitemap index. */

@@ -121,7 +121,7 @@ public sealed partial class IssueTrackerTests
     public void Azure_DevOps_gets_images_as_img_tags_and_links_as_links()
     {
         var html = Trackers.HtmlFromText("**Screenshot:**\n![Screenshot](https://ink.test/media/abc.png)\n[View](https://ink.test/c/1)");
-        Assert.Contains("<img src=\"https://ink.test/media/abc.png\" alt=\"Screenshot\">", html, StringComparison.Ordinal);
+        Assert.Contains("<img src=\"https://ink.test/media/abc.png\" alt=\"Screenshot\" />", html, StringComparison.Ordinal);
         Assert.Contains("<a href=\"https://ink.test/c/1\">View</a>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("!<a", html, StringComparison.Ordinal);
     }

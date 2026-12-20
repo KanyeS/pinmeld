@@ -5,6 +5,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Markdig;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
+using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Issues;
 
 namespace Pinmeld.Api.Features.Issues;
@@ -284,57 +288,53 @@ internal sealed class Trackers(IHttpClientFactory httpClients)
     /// <summary>HTML (Azure DevOps comments and descriptions) as plain text: line breaks kept, tags dropped, entities decoded.</summary>
     internal static string TextFromHtml(string html)
     {
-        var text = Regex.Replace(html, @"<\s*(br|/p|/div|/li|/h\d)\s*/?>", "\n", RegexOptions.IgnoreCase);
-        text = Regex.Replace(text, "<[^>]+>", "");
-        return Regex.Replace(WebUtility.HtmlDecode(text), "\n{3,}", "\n\n").Trim();
+        var text = HtmlTokens.Text(html, tag => tag.IsStart("br") || LineEnds.Any(tag.IsEnd) ? "\n" : "");
+        return Regex.Replace(text, "\n{3,}", "\n\n").Trim();
     }
 
-    /// <summary>Markdown-ish text as simple HTML, for trackers that take HTML: escaped, one line per <c>&lt;br&gt;</c>, with bold and links kept.</summary>
+    /// <summary>Elements whose end ends a line.</summary>
+    private static readonly string[] LineEnds = ["p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6"];
+
+    /// <summary>Line breaks are kept and bare addresses become links, as in a comment; HTML is shown as written.</summary>
+    private static readonly MarkdownPipeline ToHtml = new MarkdownPipelineBuilder().DisableHtml().UseSoftlineBreakAsHardlineBreak().UseAutoLinks().Build();
+
+    /// <summary>Markdown as HTML, for trackers that take HTML. Only web and email addresses become links, and only web ones pictures.</summary>
     internal static string HtmlFromText(string text)
     {
-        // Lines, with runs of "- " lines as lists.
-        var lines = new StringBuilder();
-        var inList = false;
-        foreach (var line in text.Split('\n'))
+        MarkdownDocument document;
+        try
         {
-            var item = line.StartsWith("- ", StringComparison.Ordinal);
-            if (item != inList)
+            document = Markdown.Parse(text, ToHtml);
+        }
+        catch (ArgumentException)
+        {
+            // Nested deeper than the parser goes (hundreds of quotes in quotes): nothing anyone wrote to be formatted.
+            return WebUtility.HtmlEncode(text).ReplaceLineEndings("<br>");
+        }
+
+        foreach (var link in document.Descendants<LinkInline>().ToList())
+        {
+            if (!IsWebAddress(link.Url) && (link.IsImage || !IsEmailAddress(link.Url)))
             {
-                lines.Append(item ? "<ul>" : "</ul>");
-                inList = item;
+                link.ReplaceBy(new ContainerInline()); // its text stays
             }
-
-            lines.Append(item ? $"<li>{WebUtility.HtmlEncode(line[2..])}</li>" : $"{WebUtility.HtmlEncode(line)}<br>");
         }
 
-        if (inList)
+        foreach (var link in document.Descendants<AutolinkInline>().ToList())
         {
-            lines.Append("</ul>");
+            if (!link.IsEmail && !IsWebAddress(link.Url) && !IsEmailAddress(link.Url))
+            {
+                link.ReplaceBy(new LiteralInline(link.Url));
+            }
         }
 
-        var html = lines.ToString();
-        html = html.EndsWith("<br>", StringComparison.Ordinal) ? html[..^4] : html;
-        html = Regex.Replace(html, @"\*\*(.+?)\*\*", "<b>$1</b>");
-        html = Regex.Replace(html, "`([^`]+)`", "<code>$1</code>");
-
-        // Images, links, then bare addresses; each set aside once made, so the next can't change it.
-        var made = new List<string>();
-        string Keep(string piece)
-        {
-            made.Add(piece);
-            return $"\u0001{made.Count - 1}\u0002";
-        }
-
-        html = Regex.Replace(html, @"!\[([^\]]*)\]\((https?://[^)\s]+)\)", m => Keep($"<img src=\"{m.Groups[2].Value}\" alt=\"{m.Groups[1].Value}\">"));
-        html = Regex.Replace(html, @"\[([^\]]+)\]\((https?://[^)\s]+)\)", m => Keep($"<a href=\"{m.Groups[2].Value}\">{m.Groups[1].Value}</a>"));
-        html = Regex.Replace(html, @"https?://[^\s<\u0001]*[^\s<\u0001.,;:!?)]", m => Keep($"<a href=\"{m.Value}\">{m.Value}</a>"));
-        while (Regex.IsMatch(html, @"\u0001\d+\u0002"))
-        {
-            html = Regex.Replace(html, @"\u0001(\d+)\u0002", m => made[int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)]);
-        }
-
-        return html;
+        return document.ToHtml(ToHtml).Trim();
     }
+
+    private static bool IsWebAddress(string? url) =>
+        url is not null && (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsEmailAddress(string? url) => url?.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>Comments edited after <paramref name="since"/>, oldest first, for trackers that can't filter themselves.</summary>
     internal static IReadOnlyList<TrackerComment> After(IEnumerable<TrackerComment> comments, DateTime? since) =>

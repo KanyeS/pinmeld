@@ -165,14 +165,13 @@ internal sealed partial class FeedReader(IHttpClientFactory clients, IMemoryCach
     /// <summary>The feed a web page names in its head, made absolute against the page; null if it names none.</summary>
     internal static Uri? DiscoverFeed(string html, Uri page)
     {
-        foreach (Match tag in LinkTag().Matches(html.Length > 512 * 1024 ? html[..(512 * 1024)] : html))
+        foreach (var link in HtmlTokens.Read(html.Length > 512 * 1024 ? html[..(512 * 1024)] : html).Where(p => p.IsStart("link")))
         {
-            var attrs = Attributes(tag.Value);
-            var rel = attrs.GetValueOrDefault("rel") ?? "";
-            var type = attrs.GetValueOrDefault("type") ?? "";
+            var rel = link.Attribute("rel") ?? "";
+            var type = link.Attribute("type") ?? "";
             if (rel.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("alternate", StringComparer.OrdinalIgnoreCase)
                 && type.Trim().ToLowerInvariant() is "application/rss+xml" or "application/atom+xml" or "application/rdf+xml"
-                && WebAddress(page, attrs.GetValueOrDefault("href")) is { } href)
+                && WebAddress(page, link.Attribute("href")) is { } href)
             {
                 return new Uri(href);
             }
@@ -273,9 +272,7 @@ internal sealed partial class FeedReader(IHttpClientFactory clients, IMemoryCach
             return null;
         }
 
-        var text = ScriptOrStyle().Replace(value, " ");
-        text = Tag().Replace(text, " ");
-        text = Whitespace().Replace(WebUtility.HtmlDecode(text), " ").Trim();
+        var text = Whitespace().Replace(HtmlTokens.Text(value, _ => " "), " ").Trim();
         return text.Length == 0 ? null : text.Length > max ? text[..max].TrimEnd() + "…" : text;
     }
 
@@ -306,29 +303,6 @@ internal sealed partial class FeedReader(IHttpClientFactory clients, IMemoryCach
         ["EST"] = "-05:00", ["EDT"] = "-04:00", ["CST"] = "-06:00", ["CDT"] = "-05:00",
         ["MST"] = "-07:00", ["MDT"] = "-06:00", ["PST"] = "-08:00", ["PDT"] = "-07:00",
     };
-
-    private static Dictionary<string, string> Attributes(string tag)
-    {
-        var attrs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (Match a in Attribute().Matches(tag))
-        {
-            attrs.TryAdd(a.Groups["name"].Value, a.Groups["dq"].Success ? a.Groups["dq"].Value : a.Groups["sq"].Success ? a.Groups["sq"].Value : a.Groups["bare"].Value);
-        }
-
-        return attrs;
-    }
-
-    [GeneratedRegex("<link\\b[^>]*>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex LinkTag();
-
-    [GeneratedRegex("""(?<name>[a-zA-Z:_-]+)\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<bare>[^\s>]+))""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Attribute();
-
-    [GeneratedRegex("<(script|style)\\b[^>]*>.*?</\\1\\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex ScriptOrStyle();
-
-    [GeneratedRegex("<[^>]*>", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Tag();
 
     [GeneratedRegex("\\s+")]
     private static partial Regex Whitespace();
