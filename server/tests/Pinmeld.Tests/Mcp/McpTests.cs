@@ -93,6 +93,23 @@ public sealed partial class McpTests(PinmeldApiFactory factory)
         member.Dispose();
     }
 
+    /// <summary>Anyone can register an app and choose its name, so a name with markup in it must not become part of the page.</summary>
+    [Fact]
+    public async Task An_apps_name_is_shown_as_text()
+    {
+        const string name = "<script>alert(1)</script>\"><b>Claude</b>";
+        var (admin, _, member) = await MemberAsync("Commenter");
+        var clientId = await RegisterAsync(name);
+
+        var (consent, _) = await AuthorizeAsync(member, clientId);
+
+        Assert.DoesNotContain("<script", consent, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("<b>", consent, StringComparison.Ordinal);
+        Assert.Contains($"Allow {name} to use Pinmeld?", WebUtility.HtmlDecode(consent), StringComparison.Ordinal);
+        admin.Dispose();
+        member.Dispose();
+    }
+
     [Fact]
     public async Task Saying_no_sends_the_app_away_without_a_code()
     {
@@ -580,6 +597,6 @@ public sealed partial class McpTests(PinmeldApiFactory factory)
 
     private static string Text(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(c => c.Text));
 
-    [GeneratedRegex("""<input type="hidden" name="(?<name>[^"]*)" value="(?<value>[^"]*)">""")]
+    [GeneratedRegex("""<input type="hidden" name="(?<name>[^"]*)" value="(?<value>[^"]*)" ?/?>""")]
     private static partial Regex HiddenField();
 }

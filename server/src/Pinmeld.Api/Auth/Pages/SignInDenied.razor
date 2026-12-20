@@ -1,0 +1,21 @@
+<AuthPage Title="Pinmeld: access denied">
+    <h1>Can't sign you in</h1>
+    <p>@Message</p>
+    <p><a href="/auth/login">Try a different account</a></p>
+</AuthPage>
+
+@code {
+    /// <summary>Why: a <see cref="SignInDenialReason"/>'s name or "ProviderError". It comes from the address, so it can be anything.</summary>
+    [Parameter]
+    public string? Reason { get; set; }
+
+    private string Message => Reason switch
+    {
+        nameof(SignInDenialReason.NotInvited) => "Your account hasn't been invited to this Pinmeld server. Ask an administrator to invite your email address.",
+        nameof(SignInDenialReason.EmailNotVerified) => "Your sign-in provider didn't confirm that your email address is verified.",
+        nameof(SignInDenialReason.Disabled) => "Your account has been disabled by an administrator.",
+        nameof(SignInDenialReason.AccountConflict) => "This email address already belongs to a Pinmeld account that signs in a different way. Sign in the way you did before, or ask an administrator for help.",
+        "ProviderError" => "Sign-in didn't complete. Please try again.",
+        _ => "You don't have access to this page.",
+    };
+}

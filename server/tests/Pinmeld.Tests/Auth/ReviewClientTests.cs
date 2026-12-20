@@ -205,6 +205,6 @@ public sealed partial class ReviewClientTests(PinmeldApiFactory factory)
         return new FormUrlEncodedContent(fields);
     }
 
-    [GeneratedRegex("""<input type="hidden" name="(?<name>[^"]*)" value="(?<value>[^"]*)">""")]
+    [GeneratedRegex("""<input type="hidden" name="(?<name>[^"]*)" value="(?<value>[^"]*)" ?/?>""")]
     private static partial Regex HiddenField();
 }

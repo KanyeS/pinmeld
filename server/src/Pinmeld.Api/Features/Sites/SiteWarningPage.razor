@@ -1,0 +1,93 @@
+@* What SiteWarning shows in place of a hosted site's first page. No scripts at all. *@
+@using Pinmeld.Api.Html
+<PageShell Title="@($"Before you open {SiteTitle}")">
+    <Head>
+        <meta name="robots" content="noindex">
+        <style>
+            :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+            body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
+            main { max-width: 34rem; margin: 2rem; padding: 2rem; border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 12px; }
+            h1 { font-size: 1.35rem; margin: 0 0 .25rem; }
+            .site { color: color-mix(in srgb, CanvasText 60%, transparent); margin: 0 0 1.25rem; font-size: .95rem; }
+            .warn { display: flex; gap: .75rem; padding: 1rem; border-radius: 8px; background: color-mix(in srgb, #f59e0b 14%, transparent); }
+            .warn p { margin: 0 0 .5rem; }
+            .warn p:last-child { margin: 0; }
+            blockquote { margin: 1rem 0; padding-left: .75rem; border-left: 3px solid color-mix(in srgb, CanvasText 20%, transparent); white-space: pre-line; }
+            .note { font-size: .9rem; }
+            .actions { display: flex; gap: .75rem; margin-top: 1.5rem; flex-wrap: wrap; }
+            button, a.back { font: inherit; padding: .55rem 1rem; border-radius: 8px; cursor: pointer; text-decoration: none; }
+            button { border: 0; background: #7c3aed; color: white; }
+            a.back { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); color: inherit; }
+            small { display: block; margin-top: 1rem; color: color-mix(in srgb, CanvasText 55%, transparent); }
+        </style>
+    </Head>
+    <ChildContent>
+        <main>
+            <h1>You're leaving Pinmeld</h1>
+            <p class="site">@SiteTitle · version @Version, uploaded @UploadedAt.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</p>
+            <div class="warn" role="note">
+                <div>
+                    @if (string.IsNullOrEmpty(Uploader))
+                    {
+                        <p><strong>This site isn't part of Pinmeld.</strong> It was made by someone in @Organization and uploaded here as a prototype for comments.</p>
+                    }
+                    else
+                    {
+                        <p><strong>This site isn't part of Pinmeld.</strong> It was made by <strong>@Uploader</strong>, someone in @Organization, and uploaded here as a prototype for comments.</p>
+                    }
+                    <p>Pinmeld checked it and runs it in a sandbox, away from your account and your data here. We've done our best, but we can't guarantee it's safe.</p>
+                    <p>Don't enter passwords, payment details or anything personal, and don't download anything from it you weren't expecting.</p>
+                </div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Description))
+            {
+                <blockquote>@Description</blockquote>
+            }
+            @if (HasScanWarnings)
+            {
+                <p class="note">The checks at upload found things to be careful about. Their details are on the site's page in Pinmeld.</p>
+            }
+            <form method="post" action="@AcceptUrl" class="actions">
+                <input type="hidden" name="return" value="@ReturnTo">
+                <button type="submit">I understand, continue to the site</button>
+                <a class="back" href="@BackUrl">Go back to Pinmeld</a>
+            </form>
+            <small>You won't be asked again for this site in this browser for 30 days, unless a new version is uploaded.</small>
+        </main>
+    </ChildContent>
+</PageShell>
+
+@code {
+    [Parameter, EditorRequired]
+    public string SiteTitle { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public int Version { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateTime UploadedAt { get; set; }
+
+    [Parameter, EditorRequired]
+    public string? Uploader { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Organization { get; set; } = "";
+
+    [Parameter]
+    public string? Description { get; set; }
+
+    /// <summary>The checks at upload found something.</summary>
+    [Parameter, EditorRequired]
+    public bool HasScanWarnings { get; set; }
+
+    [Parameter, EditorRequired]
+    public string AcceptUrl { get; set; } = "";
+
+    /// <summary>The page of the site that was asked for.</summary>
+    [Parameter, EditorRequired]
+    public string ReturnTo { get; set; } = "";
+
+    /// <summary>The site's page in Pinmeld.</summary>
+    [Parameter, EditorRequired]
+    public string BackUrl { get; set; } = "";
+}

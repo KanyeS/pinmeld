@@ -1,7 +1,8 @@
-using System.Net;
 using Microsoft.AspNetCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auditing;
+using Pinmeld.Api.Auth.Pages;
+using Pinmeld.Api.Html;
 using Microsoft.AspNetCore.Antiforgery;
 using Pinmeld.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
@@ -22,7 +23,7 @@ internal static class AuthEndpoints
 
         // Browser navigation: starts sign-in with the chosen provider, then returns to returnUrl (local paths only).
         // Without a provider, the only configured one is used, or a page lets the user choose.
-        auth.MapGet("/login", (string? provider, string? returnUrl, SignInProviders signIn) =>
+        auth.MapGet("/login", async (string? provider, string? returnUrl, SignInProviders signIn, HttpContext context) =>
         {
             var providers = signIn.All;
             var safeReturnUrl = SafeReturnUrl(returnUrl);
@@ -41,8 +42,12 @@ internal static class AuthEndpoints
             }
 
             return providers.Count == 0
-                ? Results.Content(NoProvidersPage(), "text/html; charset=utf-8", statusCode: StatusCodes.Status503ServiceUnavailable)
-                : Results.Content(ChooserPage(providers, safeReturnUrl), "text/html; charset=utf-8");
+                ? await HtmlPages.RenderAsync<NoSignInProviders>(context, statusCode: StatusCodes.Status503ServiceUnavailable)
+                : await HtmlPages.RenderAsync<SignInChooser>(context, new()
+                {
+                    [nameof(SignInChooser.Providers)] = providers,
+                    [nameof(SignInChooser.ReturnUrl)] = safeReturnUrl,
+                });
         }).ExcludeFromDescription();
 
         auth.MapGet("/providers", (SignInProviders signIn) => signIn.All)
@@ -54,7 +59,8 @@ internal static class AuthEndpoints
             return Results.NoContent();
         }).Produces(StatusCodes.Status204NoContent).WithSummary("End the browser session");
 
-        auth.MapGet("/denied", (string? reason) => Results.Content(DeniedPage(reason), "text/html; charset=utf-8"))
+        auth.MapGet("/denied", (string? reason, HttpContext context) =>
+                HtmlPages.RenderAsync<SignInDenied>(context, new() { [nameof(SignInDenied.Reason)] = reason }))
             .ExcludeFromDescription();
 
         var connect = app.MapGroup("/connect").AllowAnonymous().ExcludeFromDescription().RequireRateLimiting(AuthenticationSetup.AuthRateLimitPolicy);
@@ -138,7 +144,7 @@ internal static class AuthEndpoints
         {
             if (!await antiforgery.IsRequestValidAsync(context))
             {
-                return Results.Content(ConsentPage.Render(context, antiforgery, request, name, user.DisplayName, expired: true), "text/html; charset=utf-8");
+                return await ConsentPage.RenderAsync(context, antiforgery, request, name, user.DisplayName, expired: true);
             }
 
             if (decision == "deny")
@@ -153,7 +159,7 @@ internal static class AuthEndpoints
             return signIn;
         }
 
-        return Results.Content(ConsentPage.Render(context, antiforgery, request, name, user.DisplayName, expired: false), "text/html; charset=utf-8");
+        return await ConsentPage.RenderAsync(context, antiforgery, request, name, user.DisplayName, expired: false);
     }
 
     /// <summary>Exchanges an authorization code or refresh token. The user is re-checked every time, so disabling them or "sign out everywhere" stops refreshes.</summary>
@@ -197,57 +203,4 @@ internal static class AuthEndpoints
         returnUrl is { Length: > 0 } url && url[0] == '/' && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'))
             ? url
             : "/";
-
-    private static string DeniedPage(string? reason)
-    {
-        var message = reason switch
-        {
-            nameof(SignInDenialReason.NotInvited) => "Your account hasn't been invited to this Pinmeld server. Ask an administrator to invite your email address.",
-            nameof(SignInDenialReason.EmailNotVerified) => "Your sign-in provider didn't confirm that your email address is verified.",
-            nameof(SignInDenialReason.Disabled) => "Your account has been disabled by an administrator.",
-            nameof(SignInDenialReason.AccountConflict) => "This email address already belongs to a Pinmeld account that signs in a different way. Sign in the way you did before, or ask an administrator for help.",
-            "ProviderError" => "Sign-in didn't complete. Please try again.",
-            _ => "You don't have access to this page.",
-        };
-
-        return $"""
-            <!DOCTYPE html>
-            <html lang="en"><head><meta charset="utf-8"><title>Pinmeld: access denied</title>
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>body{"{"}font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5{"}"}</style>
-            </head><body><h1>Can't sign you in</h1><p>{WebUtility.HtmlEncode(message)}</p><p><a href="/auth/login">Try a different account</a></p></body></html>
-            """;
-    }
-
-    /// <summary>Shown while the server has no sign-in provider: what the person running it needs to set.</summary>
-    private static string NoProvidersPage() => """
-        <!DOCTYPE html>
-        <html lang="en"><head><meta charset="utf-8"><title>Pinmeld: no sign-in provider</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.5}code{background:#f2f2f2;padding:0 .2rem;border-radius:3px}</style>
-        </head><body>
-        <h1>No sign-in provider is set up yet</h1>
-        <p>Pinmeld stores no passwords: it signs people in through Google or an OpenID Connect identity server. Whoever runs this server sets one up, then restarts it:</p>
-        <ul>
-        <li><strong>Google:</strong> create a Google OAuth client and set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code>.</li>
-        <li><strong>Just you, or a few people:</strong> start the small Dex identity server that comes with Pinmeld: <code>docker compose -f docker-compose.yml -f docker-compose.dex.yml up -d</code> (see "Running Pinmeld by yourself" in <code>docs/sso-oidc.md</code>).</li>
-        <li><strong>Your company's provider</strong> (Okta, Microsoft Entra ID, JumpCloud, Keycloak, …): set the <code>OIDC_*</code> settings.</li>
-        </ul>
-        <p>Also set <code>PINMELD_BOOTSTRAP_ADMINS</code> to your email, so you become the administrator. Steps for each provider are in <code>docs/sso-oidc.md</code>.</p>
-        </body></html>
-        """;
-
-    private static string ChooserPage(IEnumerable<SignInProvider> providers, string returnUrl)
-    {
-        var buttons = string.Concat(providers.Select(p =>
-            $"""<p><a class="button" href="/auth/login?provider={Uri.EscapeDataString(p.Id)}&amp;returnUrl={Uri.EscapeDataString(returnUrl)}">Sign in with {WebUtility.HtmlEncode(p.DisplayName)}</a></p>"""));
-
-        return $"""
-            <!DOCTYPE html>
-            <html lang="en"><head><meta charset="utf-8"><title>Pinmeld: sign in</title>
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>body{"{"}font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5{"}"}.button{"{"}display:inline-block;min-width:16rem;padding:.6rem 1rem;border:1px solid #ccc;border-radius:6px;text-decoration:none;color:inherit{"}"}</style>
-            </head><body><h1>Sign in to Pinmeld</h1>{buttons}</body></html>
-            """;
-    }
 }

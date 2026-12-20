@@ -56,31 +56,7 @@ internal sealed partial class DemoSeeder
         };
         db.MetricSnapshots.Add(snapshot);
 
-        AddDoc(DemoPolicy.ProductId, "", ReportTitle, now, $"""
-            # Weekly shop report
-
-            Charts in a doc are live: they're drawn from the data source each time someone reads it. Type `![[metric:` to add
-            one, and pick a chart by name. The ❄ **Freeze** button keeps a chart's numbers in the doc for good (people with
-            a share link only ever see frozen ones).
-
-            ## Traffic
-
-            Visits dip every weekend; the dashed lines are releases.
-
-            ![[metric:Shop traffic@7d]]
-
-            ## Checkout
-
-            ![[metric:Checkout errors@24h]]
-
-            Last week's orders, frozen when this report was written:
-
-            ![[snapshot:{snapshot.Id}]]
-
-            See every chart together on the [[{DashboardTitle}]] board.
-
-            #reports
-            """, icon: "chart-line", color: "#0891b2");
+        AddDoc(DemoPolicy.ProductId, "", ReportTitle, now, SampleText("weekly-report.md", ("snapshot", $"{snapshot.Id}"), ("dashboard", DashboardTitle)), icon: "chart-line", color: "#0891b2");
 
         AddDashboard(now, [(traffic, 40, 40, 560, 300), (errors, 620, 40, 420, 300), (orders, 40, 360, 560, 280), (latency, 620, 360, 420, 280)]);
     }
