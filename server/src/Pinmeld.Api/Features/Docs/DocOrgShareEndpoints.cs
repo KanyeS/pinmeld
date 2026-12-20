@@ -120,7 +120,7 @@ internal static class DocOrgShareEndpoints
                 join o in db.Organizations on s.OrganizationId equals o.Id
                 select new { s.OrganizationId, o.Name, s.CanEdit, s.SharedAt, s.SharedByUserId })
             .ToListAsync(ct);
-        var actors = await DocEndpoints.ActorsAsync(db, rows.Select(r => r.SharedByUserId), ct);
+        var actors = await DocQueries.ActorsAsync(db, rows.Select(r => r.SharedByUserId), ct);
         return [.. rows.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
             .Select(r => new DocOrgShareResponse(r.OrganizationId, r.Name, r.CanEdit, r.SharedAt, actors[r.SharedByUserId]))];
     }

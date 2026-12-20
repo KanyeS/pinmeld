@@ -243,7 +243,7 @@ internal static class GrafanaEndpoints
         var clean = string.Join(' ', swapped.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         clean = clean.Length == 0 ? "Grafana dashboard" : clean[..Math.Min(clean.Length, Doc.MaxTitleLength - 6)].Trim();
         var title = clean;
-        for (var n = 2; await DocEndpoints.PathTakenAsync(db, orgId, projectId, DocPaths.Key(folder, title), null, ct); n++)
+        for (var n = 2; await DocNames.PathTakenAsync(db, orgId, projectId, DocPaths.Key(folder, title), null, ct); n++)
         {
             title = $"{clean} ({n})";
         }

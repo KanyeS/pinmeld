@@ -155,7 +155,7 @@ internal sealed class NotificationService(PinmeldDbContext db, IEmailSender emai
     }
 
     /// <summary>People were assigned tasks on a kanban: tell each (not whoever assigned them).</summary>
-    public async Task TasksAssignedAsync(Doc kanban, IReadOnlyList<Kanban.KanbanIndexer.Assignment> assigned, Guid actorUserId, CancellationToken ct)
+    public async Task TasksAssignedAsync(Doc kanban, IReadOnlyList<TaskAssignment> assigned, Guid actorUserId, CancellationToken ct)
     {
         foreach (var a in assigned)
         {

@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Pinmeld.Domain.Docs;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace Pinmeld.Domain.Docs;
 /// which upload is live. A hosted site is a built prototype (static files) uploaded as a zip and served at
 /// <c>/sites/{Slug}/</c> in a CSP sandbox, so people can comment on it with the extension like any page.
 /// </summary>
-public sealed class HostedSite
+public sealed partial class HostedSite
 {
     public const int SlugLength = 32;
     public const int MaxDescriptionLength = 2000;
@@ -28,6 +30,15 @@ public sealed class HostedSite
 
     /// <summary>What the site is, in a few sentences, for the list of sites (plain text).</summary>
     public string Description { get; set; } = "";
+
+    /// <summary>Where the site is served, from the server's root.</summary>
+    public static string PathOf(string slug) => $"/sites/{slug}/";
+
+    /// <summary>The slug of the hosted site a page address is in; null if it isn't in one. (Comments keep a site's front page as <c>/sites/{slug}</c>, without the slash.)</summary>
+    public static string? SlugIn(string pageUrl) => SlugInUrl().Match(pageUrl) is { Success: true } m ? m.Groups[1].Value : null;
+
+    [GeneratedRegex("/sites/([0-9a-f]{32})(?:[/?#]|$)")]
+    private static partial Regex SlugInUrl();
 
     public static string NewSlug() => Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
 }

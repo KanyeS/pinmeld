@@ -25,6 +25,7 @@ internal static class PresenceEndpoints
         services.Configure<PresenceOptions>(configuration.GetSection(PresenceOptions.SectionName));
         services.AddSingleton<PresenceTickets>();
         services.AddSingleton<PresenceRegistry>();
+        services.AddSingleton<ILiveConnections, PresenceConnections>();
         services.AddSingleton<PresenceRevalidator>();
         services.AddHostedService(sp => sp.GetRequiredService<PresenceRevalidator>());
 
@@ -37,20 +38,7 @@ internal static class PresenceEndpoints
                 o.KeepAliveInterval = TimeSpan.FromSeconds(15);
                 o.ClientTimeoutInterval = TimeSpan.FromSeconds(60);
             })
-            .AddHubOptions<PresenceHub>(o => o.AddFilter<PresenceRateFilter>())
-            .AddHubOptions<Docs.DocsHub>(o =>
-            {
-                // Snapshots carry a whole doc (bytes are sent as base64 in JSON).
-                o.MaximumReceiveMessageSize = 3 * 1024 * 1024;
-                o.AddFilter<PresenceRateFilter>();
-            });
-        services.AddSingleton<Docs.DocsRegistry>();
-        services.Configure<Docs.DocsOptions>(configuration.GetSection(Docs.DocsOptions.SectionName));
-        services.AddSingleton<Docs.DocEditBuffer>();
-        services.AddHostedService(sp => sp.GetRequiredService<Docs.DocEditBuffer>());
-        services.AddScoped<Docs.DocIndexer>();
-        services.AddSingleton<Docs.DocActivity>();
-        services.AddHostedService<Docs.DocHistoryThinning>();
+            .AddHubOptions<PresenceHub>(o => o.AddFilter<PresenceRateFilter>());
         return services;
     }
 
@@ -66,7 +54,7 @@ internal static class PresenceEndpoints
     }
 
     private static async Task<IResult> TicketAsync(
-        CurrentUser currentUser, PresenceTickets tickets, PresenceRegistry presence, Docs.DocsRegistry docs, IOptions<PresenceOptions> options,
+        CurrentUser currentUser, PresenceTickets tickets, IEnumerable<ILiveConnections> hubs, IOptions<PresenceOptions> options,
         HttpContext context, CancellationToken ct)
     {
         if (await currentUser.GetAsync(ct) is not { IsDisabled: false } user)
@@ -74,8 +62,8 @@ internal static class PresenceEndpoints
             return Results.Unauthorized();
         }
 
-        // Refused here, before a connection exists: both hubs take these tickets, and the clients retry with a back-off.
-        if (options.Value.MaxConnections > 0 && presence.ConnectionCount + docs.ConnectionCount >= options.Value.MaxConnections)
+        // Refused here, before a connection exists: every hub takes these tickets, and the clients retry with a back-off.
+        if (options.Value.MaxConnections > 0 && hubs.Sum(h => h.ConnectionCount) >= options.Value.MaxConnections)
         {
             context.Response.Headers.RetryAfter = "30";
             return Results.Problem(

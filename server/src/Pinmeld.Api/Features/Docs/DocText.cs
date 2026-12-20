@@ -8,7 +8,40 @@ using YDotNet.Document.Options;
 namespace Pinmeld.Api.Features.Docs;
 
 /// <summary>A change to a doc's text: at <see cref="Index"/> (UTF-16 units, like JavaScript), remove <see cref="Delete"/> characters and insert <see cref="Insert"/>.</summary>
-public sealed record TextEdit(int Index, int Delete, string Insert);
+public sealed record TextEdit(int Index, int Delete, string Insert)
+{
+    /// <summary>
+    /// The smallest single edit that turns <paramref name="before"/> into <paramref name="after"/>: only the changed middle is
+    /// replaced, so people editing elsewhere in the doc keep their place.
+    /// </summary>
+    public static TextEdit Between(string before, string after)
+    {
+        var prefix = 0;
+        while (prefix < before.Length && prefix < after.Length && before[prefix] == after[prefix])
+        {
+            prefix++;
+        }
+
+        var suffix = 0;
+        while (suffix < before.Length - prefix && suffix < after.Length - prefix && before[^(suffix + 1)] == after[^(suffix + 1)])
+        {
+            suffix++;
+        }
+
+        // Don't split a surrogate pair (an emoji) in two.
+        if (prefix > 0 && char.IsHighSurrogate(before[prefix - 1]))
+        {
+            prefix--;
+        }
+
+        if (suffix > 0 && char.IsLowSurrogate(before[^suffix]))
+        {
+            suffix--;
+        }
+
+        return new TextEdit(prefix, before.Length - prefix - suffix, after[prefix..^suffix]);
+    }
+}
 
 /// <summary>
 /// Reads and edits a doc's text on the server, for the MCP tools. Docs are Yjs documents, so this uses YDotNet (Yjs's Rust
@@ -16,7 +49,7 @@ public sealed record TextEdit(int Index, int Delete, string Insert);
 /// editing in the browser, who merge it like any other edit.
 /// </summary>
 internal sealed class DocText(
-    PinmeldDbContext db, DocIndexer indexer, DocEditBuffer edits, IHubContext<DocsHub> hub, TimeProvider clock, Notifications.NotificationService notifications,
+    PinmeldDbContext db, DocSnapshots snapshots, DocEditBuffer edits, IHubContext<DocsHub> hub, Notifications.NotificationService notifications,
     Demo.DemoPolicy demoPolicy, Demo.DemoDocGuard demoGuard, IHttpContextAccessor http)
 {
     /// <summary>The doc's current text, including live edits not yet in a snapshot. Null if the doc doesn't exist. For a board:
@@ -182,7 +215,6 @@ internal sealed class DocText(
         await hub.Clients.Group(DocsHub.Group(docId)).SendAsync("update", docId, seq, update, ct);
         demoGuard.Forget(docId); // the demo's copy of it didn't see this edit
 
-
         // And saved as a snapshot straight away, so search, links and history see it. The state is what this read (up to
         // includedSeq) plus this edit. If no one else's edit was numbered in between, the snapshot covers this edit's number
         // too; otherwise it stops at includedSeq, and this edit's update is kept as well (applying it twice does nothing).
@@ -193,14 +225,14 @@ internal sealed class DocText(
             upToSeq = seq;
         }
 
-        var saved = await DocsHub.SaveSnapshotAsync(db, indexer, docId, state, after, upToSeq, userId, clock.GetUtcNow().UtcDateTime, ct, editedBy: userId);
+        var saved = await snapshots.SaveAsync(docId, state, after, upToSeq, userId, ct, editedBy: userId);
         if (saved is { } s)
         {
             edits.SnapshotSaved(docId, upToSeq);
             await notifications.DocEditedAsync(s.Doc, before, userId, ct);
-            if (s.Assigned.Count > 0)
+            if (s.Afterwards is { } afterwards)
             {
-                await notifications.TasksAssignedAsync(s.Doc, s.Assigned, userId, ct);
+                await afterwards(userId, ct);
             }
         }
 

@@ -1,6 +1,6 @@
 namespace Pinmeld.Tests.Architecture;
 
-/// <summary>Finds cycles among dependencies written "from -> to", and tells when a known one is gone.</summary>
+/// <summary>Finds cycles among dependencies written "from -> to".</summary>
 internal static class Layers
 {
     private static (string From, string To) Parse(string edge)
@@ -40,26 +40,4 @@ internal static class Layers
             .DistinctBy(x => string.Join(',', x.Back!.Order(StringComparer.Ordinal)))
             .Select(x => string.Join(" -> ", x.Back!.Prepend(x.From))),
     ];
-
-    /// <summary>The known wrong-way dependencies that are gone, or that no longer close a cycle.</summary>
-    public static List<string> NoLongerNeeded(IReadOnlyCollection<string> edges, IReadOnlyCollection<string> known)
-    {
-        var kept = edges.Except(known).ToHashSet();
-        var unneeded = new List<string>();
-        foreach (var edge in known)
-        {
-            var (from, to) = Parse(edge);
-            if (!edges.Contains(edge))
-            {
-                unneeded.Add(edge);
-            }
-            else if (Path(kept, to, from) is null)
-            {
-                unneeded.Add(edge);
-                kept.Add(edge);
-            }
-        }
-
-        return unneeded;
-    }
 }

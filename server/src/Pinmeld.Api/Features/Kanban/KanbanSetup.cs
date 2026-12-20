@@ -4,6 +4,7 @@ internal static class KanbanSetup
 {
     public static IServiceCollection AddPinmeldKanban(this IServiceCollection services)
     {
+        services.AddScoped<Docs.IDocKind, KanbanKind>();
         services.AddScoped<KanbanEditor>();
         services.AddScoped<KanbanSync>();
         services.AddSingleton<KanbanSyncService>();

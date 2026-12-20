@@ -510,7 +510,7 @@ internal static partial class SiteMapServerEndpoints
     }
 
     /// <param name="devSite">A site on this machine the development crawler may visit: it isn't asked for pinmeld.txt.</param>
-    private static CrawlerJobResponse Job(SiteMapRun run, SiteMap map, HostedSite? hosted, SiteMapSecrets secrets, SiteCrawlPass passes, bool devSite)
+    private static CrawlerJobResponse Job(SiteMapRun run, SiteMap map, SiteToCrawl? hosted, SiteMapSecrets secrets, SiteCrawlPass passes, bool devSite)
     {
         CrawlerLogin? login = map.LoginKind switch
         {
@@ -583,9 +583,9 @@ internal static partial class SiteMapServerEndpoints
     /* ------------------------------------------------------------------ helpers */
 
     /// <summary>A hosted site of the same organisation that the address is in: its folder (<c>{origin}/sites/{slug}/</c>) and live version.</summary>
-    internal sealed record HostedSite(Guid DocId, string Folder, int Version);
+    internal sealed record SiteToCrawl(Guid DocId, string Folder, int Version);
 
-    internal static async Task<HostedSite?> HostedSiteAsync(Uri start, IReadOnlyCollection<string> ownOrigins, Guid organizationId, PinmeldDbContext db, CancellationToken ct)
+    internal static async Task<SiteToCrawl?> HostedSiteAsync(Uri start, IReadOnlyCollection<string> ownOrigins, Guid organizationId, PinmeldDbContext db, CancellationToken ct)
     {
         var origin = $"{start.Scheme}://{start.Authority}";
         var match = SitePath().Match(start.AbsolutePath);
@@ -599,7 +599,7 @@ internal static partial class SiteMapServerEndpoints
             .Where(s => s.Slug == slug && s.LiveVersion != null
                 && db.Docs.Any(d => d.Id == s.DocId && d.DeletedAt == null && d.Kind == DocKinds.Site && d.OrganizationId == organizationId))
             .Select(s => new { s.DocId, s.LiveVersion }).SingleOrDefaultAsync(ct);
-        return site is null ? null : new HostedSite(site.DocId, $"{origin}{SitePolicy.Prefix(slug)}", site.LiveVersion!.Value);
+        return site is null ? null : new SiteToCrawl(site.DocId, $"{origin}{HostedSite.PathOf(slug)}", site.LiveVersion!.Value);
     }
 
     /// <summary>Pinmeld's own addresses: this request's, the map's last, and the configured public address.</summary>

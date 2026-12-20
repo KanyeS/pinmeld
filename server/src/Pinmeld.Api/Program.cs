@@ -54,6 +54,7 @@ try
     builder.Services.AddPinmeldNetworkLookup(builder.Configuration);
     builder.Services.AddPinmeldAuth(builder.Configuration, builder.Environment);
     builder.Services.AddPinmeldPresence(builder.Configuration);
+    builder.Services.AddPinmeldDocs(builder.Configuration);
     builder.Services.AddPinmeldMcp();
     builder.Services.AddPinmeldNotifications(builder.Configuration);
     builder.Services.AddPinmeldIssues();

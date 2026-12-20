@@ -28,13 +28,12 @@ internal static class KanbanTools
         "assignees, due dates, tags, sub-tasks and links between tasks. Then add tasks with create_task.")]
     public static async Task<string> CreateKanban(
         [Description("Organisation id")] Guid orgId, [Description("Title")] string title,
-        AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, TimeProvider clock, FeatureSwitches features,
-        CancellationToken ct, [Description("Folder path; empty for the top level")] string? folder = null,
+        DocCreator docs, PinmeldDbContext db, CancellationToken ct, [Description("Folder path; empty for the top level")] string? folder = null,
         [Description("The prefix of its task keys, 2 to 10 capital letters (WEB for WEB-12); made from the title if left out")] string? keyPrefix = null,
         [Description("Product id (from list_projects) whose space it goes in, so only people with access to that product see it; omit for the organisation's General space")] Guid? productId = null)
     {
         var created = ToolResults.Value<DocSummaryResponse>(
-            await DocEndpoints.CreateAsync(orgId, new CreateDocRequest(folder, title, DocKinds.Kanban, keyPrefix, productId), access, currentUser, db, indexer, clock, features, ct));
+            await docs.CreateAsync(orgId, new CreateDocRequest(folder, title, DocKinds.Kanban, keyPrefix, productId), ct));
         var prefix = await db.KanbanBoards.Where(k => k.DocId == created.Id).Select(k => k.KeyPrefix).SingleAsync(ct);
         return ToolResults.ToJson(new { created.Id, created.Folder, created.Title, created.Kind, KeyPrefix = prefix });
     }

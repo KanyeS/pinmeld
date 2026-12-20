@@ -40,13 +40,13 @@ internal static class SiteTools
         "the same, so comments stay on it.")]
     public static async Task<string> CreateSite(
         [Description("Organisation id (from whoami)")] Guid orgId, [Description("Title, e.g. \"Checkout prototype\"")] string title, IHttpContextAccessor http,
-        AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, TimeProvider clock, FeatureSwitches features, CancellationToken ct,
+        DocCreator docs, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, TimeProvider clock, CancellationToken ct,
         [Description("Folder path; empty for the top level")] string? folder = null,
         [Description("What the prototype is and what people should look at (plain text, at most 2000 characters)")] string? description = null,
         [Description("Product id (from list_projects) whose space it goes in, so only people with access to that product see it; omit for the organisation's General space")] Guid? productId = null)
     {
         var created = ToolResults.Value<DocSummaryResponse>(
-            await DocEndpoints.CreateAsync(orgId, new CreateDocRequest(folder, title, DocKinds.Site, ProjectId: productId), access, currentUser, db, indexer, clock, features, ct));
+            await docs.CreateAsync(orgId, new CreateDocRequest(folder, title, DocKinds.Site, ProjectId: productId), ct));
         var site = string.IsNullOrWhiteSpace(description)
             ? ToolResults.Value<SiteResponse>(await SiteEndpoints.GetAsync(created.Id, access, db, ct))
             : ToolResults.Value<SiteResponse>(await SiteEndpoints.SetDescriptionAsync(created.Id, new SiteDescriptionRequest(description), access, currentUser, db, indexer, clock, ct));

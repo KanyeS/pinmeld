@@ -292,13 +292,13 @@ internal static class PinmeldTools
         "An organisation's docs and folders that the person can see, with each doc's tags. Docs are in spaces: the organisation's General " +
         "space (projectId null) and one per product (spaces lists them, with their folders).")]
     public static async Task<string> ListDocs([Description("Organisation id")] Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<DocTreeResponse>(await DocEndpoints.TreeAsync(orgId, access, db, ct)));
+        ToolResults.ToJson(ToolResults.Value<DocTreeResponse>(await DocQueries.TreeAsync(orgId, access, db, ct)));
 
     [McpServerTool(Name = "search_docs", ReadOnly = true), Description("Full-text search of an organisation's docs. Every word must match (as a prefix). Matches are marked **like this** in the snippets.")]
     public static async Task<string> SearchDocs(
         [Description("Organisation id")] Guid orgId, [Description("Words to find")] string query, AccessService access, PinmeldDbContext db, DocIndexer indexer, CancellationToken ct)
     {
-        var results = ToolResults.Value<List<DocSearchResultResponse>>(await DocEndpoints.SearchAsync(orgId, query, access, db, indexer, ct));
+        var results = ToolResults.Value<List<DocSearchResultResponse>>(await DocQueries.SearchAsync(orgId, query, access, db, indexer, ct));
         return ToolResults.ToJson(results.Select(r => r with { Snippet = r.Snippet.Replace("\u0002", "**", StringComparison.Ordinal).Replace("\u0003", "**", StringComparison.Ordinal) }));
     }
 
@@ -315,7 +315,7 @@ internal static class PinmeldTools
         [Description("How many lines to read (at most 2000)")] int? limit = null)
     {
         var id = await DocIdAsync(docId, path, space, orgId, files, ct);
-        var info = ToolResults.Value<DocResponse>(await DocEndpoints.GetAsync(id, access, currentUser, db, ct));
+        var info = ToolResults.Value<DocResponse>(await DocQueries.GetAsync(id, access, currentUser, db, ct));
         var markdown = await text.ReadAsync(id, ct) ?? throw new McpException("Not found, or you don't have access to it.");
         var report = await diagrams.CheckAsync(markdown, ct);
 
@@ -348,11 +348,11 @@ internal static class PinmeldTools
 
     [McpServerTool(Name = "doc_history", ReadOnly = true), Description("Who created, edited, renamed, moved or deleted a doc, and when.")]
     public static async Task<string> DocHistory([Description("Doc id")] Guid docId, AccessService access, PinmeldDbContext db, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<object>(await DocEndpoints.HistoryAsync(docId, access, db, ct)));
+        ToolResults.ToJson(ToolResults.Value<object>(await DocQueries.HistoryAsync(docId, access, db, ct)));
 
     [McpServerTool(Name = "list_tags", ReadOnly = true), Description("The #tags used in an organisation's docs, with how many docs have each.")]
     public static async Task<string> ListTags([Description("Organisation id")] Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<object>(await DocEndpoints.TagsAsync(orgId, access, db, ct)));
+        ToolResults.ToJson(ToolResults.Value<object>(await DocTags.ListAsync(orgId, access, db, ct)));
 
     [McpServerTool(Name = "recent_activity", ReadOnly = true), Description("Recent activity the person can see, newest first: comments and replies, docs, and (for admins) sign-ins and errors.")]
     public static async Task<string> RecentActivity(
@@ -365,13 +365,12 @@ internal static class PinmeldTools
     [McpServerTool(Name = "create_doc", OpenWorld = false), Description("Create a doc in an organisation, optionally with markdown. Titles are unique per folder and can't contain [ ] | # / \\ or ^. Says which of its mermaid diagrams can't be drawn, if any (diagramProblems).")]
     public static async Task<string> CreateDoc(
         [Description("Organisation id")] Guid orgId, [Description("Title")] string title,
-        AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, DocText text, TimeProvider clock, FeatureSwitches features,
-        DiagramChecker diagrams, IHttpContextAccessor http, CancellationToken ct,
+        DocCreator docs, CurrentUser currentUser, DocText text, DiagramChecker diagrams, IHttpContextAccessor http, CancellationToken ct,
         [Description("Folder path, e.g. Research/Interviews; empty for the top level")] string? folder = null, [Description("Markdown to start with")] string? content = null,
         [Description("Product id (from list_projects) whose space it goes in, so only people with access to that product see it; omit for the organisation's General space")] Guid? productId = null,
         [Description("With productId: the feature of that product it's about (from list_features)")] Guid? featureId = null)
     {
-        var created = ToolResults.Value<DocSummaryResponse>(await DocEndpoints.CreateAsync(orgId, new CreateDocRequest(folder, title, ProjectId: productId, FeatureId: featureId), access, currentUser, db, indexer, clock, features, ct));
+        var created = ToolResults.Value<DocSummaryResponse>(await docs.CreateAsync(orgId, new CreateDocRequest(folder, title, ProjectId: productId, FeatureId: featureId), ct));
         var url = DocUrl(http, orgId, created.Id);
         if (string.IsNullOrEmpty(content))
         {
@@ -402,11 +401,11 @@ internal static class PinmeldTools
         [Description("Instead of mode: replacements to make in order, all or none")] IReadOnlyList<DocReplacement>? edits = null)
     {
         Func<string, IReadOnlyList<TextEdit>> plan = edits is { Count: > 0 }
-            ? mode is null or "replace_text" ? before => [Minimal(before, ReplaceEach(before, edits))] : throw new McpException("Give either mode or edits, not both.")
+            ? mode is null or "replace_text" ? before => [TextEdit.Between(before, ReplaceEach(before, edits))] : throw new McpException("Give either mode or edits, not both.")
             : text is null ? throw new McpException("Give text (with mode), or edits.")
             : mode switch
             {
-                "replace_all" => before => [Minimal(before, text)],
+                "replace_all" => before => [TextEdit.Between(before, text)],
                 "append" => before => [new TextEdit(before.Length, 0, (before.Length == 0 || before.EndsWith('\n') ? "" : "\n") + text)],
                 "replace_text" => before => [ReplaceOnce(before, find, text)],
                 _ => throw new McpException("mode must be replace_text, append or replace_all (or give edits)."),
@@ -445,12 +444,11 @@ internal static class PinmeldTools
         "Then add to it with edit_board. Titles are unique per folder, like docs'.")]
     public static async Task<string> CreateBoard(
         [Description("Organisation id")] Guid orgId, [Description("Title")] string title,
-        AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, TimeProvider clock, FeatureSwitches features,
-        CancellationToken ct, [Description("Folder path, e.g. Research/Interviews; empty for the top level")] string? folder = null,
+        DocCreator docs, CancellationToken ct, [Description("Folder path, e.g. Research/Interviews; empty for the top level")] string? folder = null,
         [Description("Product id (from list_projects) whose space it goes in, so only people with access to that product see it; omit for the organisation's General space")] Guid? productId = null)
     {
         var created = ToolResults.Value<DocSummaryResponse>(
-            await DocEndpoints.CreateAsync(orgId, new CreateDocRequest(folder, title, DocKinds.Board, ProjectId: productId), access, currentUser, db, indexer, clock, features, ct));
+            await docs.CreateAsync(orgId, new CreateDocRequest(folder, title, DocKinds.Board, ProjectId: productId), ct));
         return ToolResults.ToJson(new { created.Id, created.Folder, created.Title, created.Kind });
     }
 
@@ -514,7 +512,7 @@ internal static class PinmeldTools
             Guid? target = space.Equals("general", StringComparison.OrdinalIgnoreCase) ? null
                 : Guid.TryParse(space, out var productId) ? productId : throw new McpException("space is a product id, or \"general\".");
             var version = await db.Docs.AsNoTracking().Where(d => d.Id == docId).Select(d => d.Version).SingleAsync(ct);
-            ToolResults.Value<DocChangedResponse>(await DocEndpoints.MoveSpaceAsync(docId, new MoveDocSpaceRequest(version, target), access, currentUser, db, indexer, clock, ct));
+            ToolResults.Value<DocChangedResponse>(await DocChanges.MoveSpaceAsync(docId, new MoveDocSpaceRequest(version, target), access, currentUser, db, indexer, clock, ct));
             if (title is null && folder is null)
             {
                 var moved = await db.Docs.AsNoTracking().Where(d => d.Id == docId).Select(d => new { d.Id, d.Folder, d.Title, d.ProjectId }).SingleAsync(ct);
@@ -525,7 +523,7 @@ internal static class PinmeldTools
         var before = await db.Docs.AsNoTracking().Where(d => d.Id == docId && d.DeletedAt == null).Select(d => new { d.Version, d.Folder, d.Title, d.PathKey, d.TitleKey }).SingleOrDefaultAsync(ct)
             ?? throw new McpException("Not found, or you don't have access to it.");
         var changed = ToolResults.Value<DocChangedResponse>(
-            await DocEndpoints.UpdateAsync(docId, new UpdateDocRequest(before.Version, title, folder), access, currentUser, db, indexer, docText, clock, ct));
+            await DocChanges.UpdateAsync(docId, new UpdateDocRequest(before.Version, title, folder), access, currentUser, db, indexer, docText, clock, ct));
 
         // Other docs that linked the old name: rewrite their links (comments were rewritten by the update itself).
         var after = changed.Doc;
@@ -536,7 +534,7 @@ internal static class PinmeldTools
                 var rewritten = DocMarkdown.RewriteLinks(current, link => link.Key!.Contains('/', StringComparison.Ordinal)
                     ? link.Key == before.PathKey ? (after.Folder.Length > 0 ? $"{after.Folder}/{after.Title}" : after.Title) : null
                     : link.Key == before.TitleKey && !string.Equals(before.Title, after.Title, StringComparison.Ordinal) ? after.Title : null);
-                return rewritten == current ? [] : [Minimal(current, rewritten)];
+                return rewritten == current ? [] : [TextEdit.Between(current, rewritten)];
             }, ct);
         }
 
@@ -590,7 +588,7 @@ internal static class PinmeldTools
     {
         var version = await db.Docs.Where(d => d.Id == docId && d.DeletedAt == null).Select(d => (int?)d.Version).SingleOrDefaultAsync(ct)
             ?? throw new McpException("Not found, or you don't have access to it.");
-        ToolResults.Ok(await DocEndpoints.DeleteAsync(docId, version, access, currentUser, db, indexer, edits, clock, ct));
+        ToolResults.Ok(await DocChanges.DeleteAsync(docId, version, access, currentUser, db, indexer, edits, clock, ct));
         return "Deleted.";
     }
 
@@ -715,37 +713,5 @@ internal static class PinmeldTools
         }
 
         return new TextEdit(first, find.Length, replacement);
-    }
-
-    /// <summary>
-    /// The smallest single edit that turns <paramref name="before"/> into <paramref name="after"/>: only the changed middle is
-    /// replaced, so people editing elsewhere in the doc keep their place.
-    /// </summary>
-    internal static TextEdit Minimal(string before, string after)
-    {
-        var prefix = 0;
-        while (prefix < before.Length && prefix < after.Length && before[prefix] == after[prefix])
-        {
-            prefix++;
-        }
-
-        var suffix = 0;
-        while (suffix < before.Length - prefix && suffix < after.Length - prefix && before[^(suffix + 1)] == after[^(suffix + 1)])
-        {
-            suffix++;
-        }
-
-        // Don't split a surrogate pair (an emoji) in two.
-        if (prefix > 0 && char.IsHighSurrogate(before[prefix - 1]))
-        {
-            prefix--;
-        }
-
-        if (suffix > 0 && char.IsLowSurrogate(before[^suffix]))
-        {
-            suffix--;
-        }
-
-        return new TextEdit(prefix, before.Length - prefix - suffix, after[prefix..^suffix]);
     }
 }

@@ -19,15 +19,6 @@ namespace Pinmeld.Api.Features.Figma;
 /// <param name="Url">A Figma file's address, or a frame's (Copy link to selection) to start the site at that frame. Leave it out to build the site again from the file it came from.</param>
 public sealed record ImportFigmaSiteRequest([property: System.ComponentModel.DataAnnotations.MaxLength(2000)] string? Url);
 
-/// <param name="Screens">The site's pages and the Figma frames they show; the first is index.html.</param>
-/// <param name="SyncComments">The site's comments are kept in step with the Figma file's, both ways.</param>
-/// <param name="Webhook">Figma tells Pinmeld about new comments straight away; without it, they're checked every minute.</param>
-/// <param name="SyncError">Why the last sync didn't work; null when it did.</param>
-/// <param name="CanSync">The site is in a product's space, which comments brought from Figma need.</param>
-public sealed record FigmaSiteSourceResponse(
-    string FileKey, string FileName, string FigmaUrl, string? StartNodeId, string? Version, DateTime ImportedAt, IReadOnlyList<FigmaScreen> Screens,
-    bool SyncComments, bool Webhook, DateTime? CommentsSyncedAt, string? SyncError, bool CanSync);
-
 public sealed record SetFigmaSiteSyncRequest(bool SyncComments);
 
 /// <summary>
@@ -55,26 +46,9 @@ internal static class FigmaSiteEndpoints
 
     public const string WebhookPath = "/api/figma/webhook";
 
-    internal static async Task<FigmaSiteSourceResponse?> SourceAsync(PinmeldDbContext db, Guid docId, CancellationToken ct)
-    {
-        if (await db.FigmaSiteSources.AsNoTracking().SingleOrDefaultAsync(s => s.DocId == docId, ct) is not { } source)
-        {
-            return null;
-        }
-
-        var inProduct = await db.Docs.AnyAsync(d => d.Id == docId && d.ProjectId != null, ct);
-        return ToResponse(source, inProduct);
-    }
-
     /// <summary>The frame a page of a site built from Figma shows, by the page's path in the site; null if it isn't one.</summary>
     internal static FigmaScreen? ScreenAt(FigmaSiteSource source, string path) =>
-        Screens(source).FirstOrDefault(s => string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
-
-    internal static List<FigmaScreen> Screens(FigmaSiteSource source) => JsonSerializer.Deserialize<List<FigmaScreen>>(source.Screens, Json) ?? [];
-
-    private static FigmaSiteSourceResponse ToResponse(FigmaSiteSource s, bool inProduct) => new(
-        s.FileKey, s.FileName, FigmaLinks.File(s.FileKey), s.StartNodeId, s.Version, s.ImportedAt, Screens(s),
-        s.SyncComments, s.WebhookId is not null, s.CommentsSyncedAt, s.SyncError, inProduct);
+        FigmaSource.Screens(source).FirstOrDefault(s => string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
 
     private static async Task<IResult> SetSyncAsync(
         Guid docId, SetFigmaSiteSyncRequest request, HttpRequest http, AccessService access, PinmeldDbContext db, FigmaService figma, FigmaClient client,
@@ -156,7 +130,7 @@ internal static class FigmaSiteEndpoints
             syncs.Kick(docId);
         }
 
-        return TypedResults.Ok(ToResponse(source, inProduct));
+        return TypedResults.Ok(FigmaSource.ToResponse(source, inProduct));
     }
 
     /// <summary>

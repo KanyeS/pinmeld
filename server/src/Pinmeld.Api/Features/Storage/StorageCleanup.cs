@@ -114,7 +114,7 @@ internal static class StorageCategories
 /// <summary>Finds what takes up space, shows what deleting it would do, and deletes it.</summary>
 internal sealed partial class StorageCleanup(
     PinmeldDbContext db, IMediaStore store, StorageMeter meter, AuditLog audit, IDataProtectionProvider protection, IOptions<MediaOptions> media,
-    TimeProvider clock, ILogger<StorageCleanup> logger)
+    TimeProvider clock, ILogger<StorageCleanup> logger, IBoardPictures boardPictures)
 {
     public const int MaxSelection = 500;
     public const int PageSize = 50;
@@ -623,7 +623,7 @@ internal sealed partial class StorageCleanup(
         var unused = new List<StoredObject>();
         foreach (var board in boards)
         {
-            var onBoard = Docs.BoardEditor.MediaIds(board.State, updates[board.Id].Where(u => u.Seq > board.SnapshotSeq).Select(u => u.Bytes));
+            var onBoard = boardPictures.MediaIds(board.State, updates[board.Id].Where(u => u.Seq > board.SnapshotSeq).Select(u => u.Bytes));
             unused.AddRange(pictures.Where(p => p.DocId == board.Id && !onBoard.Contains(p.StorageKey[(p.StorageKey.LastIndexOf('/') + 1)..])));
         }
 

@@ -34,7 +34,7 @@ public sealed record SiteVersionResponse(
 public sealed record SiteResponse(string Url, int? LiveVersion, IReadOnlyList<SiteVersionResponse> Versions, bool CanUpload, string Description = "")
 {
     /// <summary>The Figma file the site is built from, when it was imported from Figma; null otherwise.</summary>
-    public Figma.FigmaSiteSourceResponse? Figma { get; init; }
+    public FigmaSiteSourceResponse? Figma { get; init; }
 }
 
 /// <param name="Description">Plain text, at most 2000 characters; empty to clear it.</param>
@@ -241,7 +241,7 @@ internal static partial class SiteEndpoints
         }
 
         var doc = await db.Docs.SingleAsync(d => d.Id == docId, ct);
-        doc.Content = Summary(tracked, version);
+        doc.Content = SiteKind.Summary(tracked, version);
         doc.UpdatedAt = now;
         doc.UpdatedByUserId = userId;
         await db.SaveChangesAsync(ct);
@@ -275,7 +275,7 @@ internal static partial class SiteEndpoints
         var site = await db.HostedSites.SingleAsync(s => s.DocId == docId, ct);
         site.LiveVersion = number;
         var doc = await db.Docs.SingleAsync(d => d.Id == docId, ct);
-        doc.Content = Summary(site, version);
+        doc.Content = SiteKind.Summary(site, version);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(await ResponseAsync(docId, true, db, ct));
     }
@@ -340,7 +340,7 @@ internal static partial class SiteEndpoints
         // /sites/{slug} without its slash: sent to the folder, so the page's relative paths resolve inside it.
         if (string.IsNullOrEmpty(path) && !(http.Request.Path.Value ?? "").EndsWith('/'))
         {
-            return TypedResults.Redirect($"{http.Request.PathBase}{SitePolicy.Prefix(slug)}");
+            return TypedResults.Redirect($"{http.Request.PathBase}{HostedSite.PathOf(slug)}");
         }
 
         var site = await db.HostedSites.AsNoTracking()
@@ -464,12 +464,12 @@ internal static partial class SiteEndpoints
         var versions = await db.SiteVersions.AsNoTracking().Where(v => v.DocId == docId).OrderByDescending(v => v.Number).ToListAsync(ct);
         var userIds = versions.Select(v => v.UploadedByUserId).Distinct().ToList();
         var people = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => new DocActor(u.Id, u.PreferredName ?? u.DisplayName, u.DisplayName), ct);
-        return new SiteResponse(SitePolicy.Prefix(site.Slug), site.LiveVersion, [.. versions.Select(v => new SiteVersionResponse(
+        return new SiteResponse(HostedSite.PathOf(site.Slug), site.LiveVersion, [.. versions.Select(v => new SiteVersionResponse(
             v.Number, v.FileCount, v.Bytes, v.ScanStatus, Order(JsonSerializer.Deserialize<List<SiteFinding>>(v.Findings, JsonSerializerOptions.Web) ?? []),
             JsonSerializer.Deserialize<List<string>>(v.ExternalHosts, JsonSerializerOptions.Web) ?? [],
             people.GetValueOrDefault(v.UploadedByUserId) ?? new DocActor(v.UploadedByUserId, "Someone"), v.CreatedAt, v.Number == site.LiveVersion))], canUpload, site.Description)
         {
-            Figma = await Figma.FigmaSiteEndpoints.SourceAsync(db, docId, ct),
+            Figma = await FigmaSource.OfAsync(db, docId, ct),
         };
     }
 
@@ -480,12 +480,6 @@ internal static partial class SiteEndpoints
             SiteFindingSeverity.Refused => 0, SiteFindingSeverity.Blocked => 1, SiteFindingSeverity.Warning => 2, _ => 3,
         }).Select(f => new SiteFindingResponse(f.Severity, f.Title, f.Detail, f.Link)),
     ];
-
-    /// <summary>What search, links and assistants see of a site: where it is, what it is and which version is live.</summary>
-    internal static string Summary(HostedSite site, SiteVersion? version) =>
-        $"Hosted site: [{SitePolicy.Prefix(site.Slug)}]({SitePolicy.Prefix(site.Slug)})\n\n"
-        + (site.Description.Length > 0 ? site.Description + "\n\n" : "")
-        + (version is null ? "Nothing uploaded yet.\n" : $"Version {version.Number} · {version.FileCount} files · uploaded {version.CreatedAt:yyyy-MM-dd}\n");
 
     internal static async Task<IResult> SetDescriptionAsync(
         Guid docId, SiteDescriptionRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db, DocIndexer indexer, TimeProvider clock,
@@ -509,7 +503,7 @@ internal static partial class SiteEndpoints
         site.Description = description;
         var live = site.LiveVersion is { } n ? await db.SiteVersions.AsNoTracking().SingleOrDefaultAsync(v => v.DocId == docId && v.Number == n, ct) : null;
         var doc = await db.Docs.SingleAsync(d => d.Id == docId, ct);
-        doc.Content = Summary(site, live);
+        doc.Content = SiteKind.Summary(site, live);
         doc.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         doc.UpdatedByUserId = currentUser.Id!.Value;
         await db.SaveChangesAsync(ct);

@@ -6,30 +6,12 @@ namespace Pinmeld.Tests.Architecture;
 /// </summary>
 internal static class KnownViolations
 {
-    /// <summary>Features that depend on one that depends on them. Without these there would be no cycles.</summary>
-    public static readonly string[] WrongWay =
-    [
-        "Docs -> Mcp",
-        "Docs -> Presence",
-        "Docs -> SiteMaps",
-        "Docs -> Sites",
-        "Issues -> Docs",
-        "Kanban -> Docs",
-        "Notifications -> Kanban",
-        "SiteMaps -> Sites",
-        "Sites -> Figma",
-        "Storage -> Docs",
-    ];
-
     /// <summary>Code that uses another feature's endpoints class as if it were a service.</summary>
     public static readonly string[] EndpointsUsedElsewhere =
     [
         "AdminEndpoints -> MeEndpoints",
         "DemoSeeder -> MetricEndpoints",
         "DemoSeeder -> SiteMapEndpoints",
-        "DocEndpoints -> KanbanEndpoints",
-        "DocEndpoints -> SiteEndpoints",
-        "DocEndpoints -> SiteMapEndpoints",
         "DocWritingTools -> DataSourceEndpoints",
         "DocWritingTools -> DocVideoEndpoints",
         "DocWritingTools -> MetricEndpoints",
@@ -37,12 +19,9 @@ internal static class KnownViolations
         "FigmaSiteEndpoints -> SiteEndpoints",
         "FigmaTools -> FigmaEndpoints",
         "FigmaTools -> FigmaSiteEndpoints",
-        "GrafanaEndpoints -> DocEndpoints",
-        "KanbanTools -> DocEndpoints",
         "KanbanTools -> KanbanEndpoints",
         "LiveEndpoints -> MeEndpoints",
         "PinmeldTools -> ActivityEndpoints",
-        "PinmeldTools -> DocEndpoints",
         "PinmeldTools -> DocMoveEndpoints",
         "PinmeldTools -> IssueEndpoints",
         "PinmeldTools -> LiveEndpoints",
@@ -52,10 +31,8 @@ internal static class KnownViolations
         "PublicShareEndpoints -> DocPictureEndpoints",
         "PublicShareEndpoints -> DocVideoEndpoints",
         "PublicShareEndpoints -> MetricEndpoints",
-        "SiteEndpoints -> FigmaSiteEndpoints",
         "SiteMapTools -> SiteMapEndpoints",
         "SiteMapTools -> SiteMapServerEndpoints",
-        "SiteTools -> DocEndpoints",
         "SiteTools -> SiteEndpoints",
     ];
 
@@ -123,7 +100,6 @@ internal static class KnownViolations
     {
         ["Pinmeld.Api/Demo/DemoSeeder.cs"] = 650,
         ["Pinmeld.Api/Features/Docs/BoardEditor.cs"] = 950,
-        ["Pinmeld.Api/Features/Docs/DocEndpoints.cs"] = 1500,
         ["Pinmeld.Api/Features/Figma/FigmaEndpoints.cs"] = 700,
         ["Pinmeld.Api/Features/Issues/IssueEndpoints.cs"] = 750,
         ["Pinmeld.Api/Features/Kanban/KanbanSync.cs"] = 750,

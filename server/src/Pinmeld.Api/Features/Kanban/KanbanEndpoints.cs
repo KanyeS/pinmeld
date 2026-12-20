@@ -92,29 +92,10 @@ internal static class KanbanEndpoints
         }
 
         var doc = await db.Docs.AsNoTracking().Where(d => d.Id == kanbanId).Select(d => new { d.OrganizationId, d.Title }).SingleAsync(ct);
-        row = new KanbanBoard { DocId = kanbanId, OrganizationId = doc.OrganizationId, KeyPrefix = await FreePrefixAsync(db, doc.OrganizationId, KanbanBoard.PrefixFrom(doc.Title), ct) };
+        row = new KanbanBoard { DocId = kanbanId, OrganizationId = doc.OrganizationId, KeyPrefix = await KanbanKind.FreePrefixAsync(db, doc.OrganizationId, KanbanBoard.PrefixFrom(doc.Title), ct) };
         db.KanbanBoards.Add(row);
         await db.SaveChangesAsync(ct);
         return row;
-    }
-
-    /// <summary><paramref name="wanted"/>, or with a number after it (<c>WEB2</c>) if another kanban in the organisation has it.</summary>
-    internal static async Task<string> FreePrefixAsync(PinmeldDbContext db, Guid orgId, string wanted, CancellationToken ct)
-    {
-        var taken = await db.KanbanBoards.AsNoTracking().Where(k => k.OrganizationId == orgId).Select(k => k.KeyPrefix).ToListAsync(ct);
-        if (!taken.Contains(wanted))
-        {
-            return wanted;
-        }
-
-        for (var n = 2; ; n++)
-        {
-            var candidate = wanted[..Math.Min(wanted.Length, KanbanBoard.MaxKeyPrefixLength - n.ToString(System.Globalization.CultureInfo.InvariantCulture).Length)] + n;
-            if (!taken.Contains(candidate))
-            {
-                return candidate;
-            }
-        }
     }
 
     /// <summary>Hands out <paramref name="count"/> numbers in one statement, so no two callers get the same.</summary>

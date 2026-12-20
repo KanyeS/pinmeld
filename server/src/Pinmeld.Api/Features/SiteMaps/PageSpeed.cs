@@ -150,6 +150,7 @@ internal static class SiteMapSetup
         // Lighthouse runs take a while: up to a minute is normal.
         services.AddHttpClient(PageSpeedClient.ClientName, c => c.Timeout = TimeSpan.FromSeconds(120));
         services.AddSingleton<IPageSpeedClient, PageSpeedClient>();
+        services.AddScoped<Docs.IDocKind, SiteMapKind>();
         services.AddSingleton<SiteMapSecrets>();
         services.AddSingleton<SiteCrawlPass>();
         services.AddSingleton<SiteMapScheduler>();

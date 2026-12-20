@@ -452,7 +452,7 @@ public sealed partial class McpTests(PinmeldApiFactory factory)
     [InlineData("", "new", 0, 0, "new")]
     public void Edits_change_only_what_differs(string before, string after, int index, int delete, string insert)
     {
-        Assert.Equal(new Pinmeld.Api.Features.Docs.TextEdit(index, delete, insert), Pinmeld.Api.Features.Mcp.PinmeldTools.Minimal(before, after));
+        Assert.Equal(new Pinmeld.Api.Features.Docs.TextEdit(index, delete, insert), Pinmeld.Api.Features.Docs.TextEdit.Between(before, after));
     }
 
     /* ------------------------------------------------------------------ helpers */

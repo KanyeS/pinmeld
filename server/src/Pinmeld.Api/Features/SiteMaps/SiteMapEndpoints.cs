@@ -426,7 +426,7 @@ internal static class SiteMapEndpoints
         var routes = (await db.SiteMapPages.AsNoTracking().Where(p => p.RunId == runId).Select(p => new { p.Url, p.Route }).ToListAsync(ct))
             .Select(p => routing.Apply(p.Url, p.Route)).Distinct(StringComparer.Ordinal).Count();
         var doc = await db.Docs.SingleAsync(d => d.Id == docId, ct);
-        doc.Content = Summary(tracked, routes);
+        doc.Content = SiteMapKind.Summary(tracked, routes);
         doc.UpdatedAt = now;
         doc.UpdatedByUserId = actorUserId;
         await db.SaveChangesAsync(ct);
@@ -554,12 +554,6 @@ internal static class SiteMapEndpoints
             ReadOne<PageSpeedScores>(a.Scores) ?? new PageSpeedScores(null, null, null, null), ReadOne<PageSpeedLab>(a.Lab) ?? new PageSpeedLab(null, null, null, null, null),
             ReadOne<PageSpeedField>(a.Field), people.GetValueOrDefault(a.RequestedByUserId) ?? new DocActor(a.RequestedByUserId, "Someone"), a.CreatedAt))];
     }
-
-    /// <summary>The doc's text: what it maps and what the latest run found.</summary>
-    internal static string Summary(SiteMapRun? run, int routes = 0) =>
-        run is null
-            ? "Site map: nothing mapped yet. Open the site, then choose Map this site in the Pinmeld extension.\n"
-            : $"Site map of [{run.StartUrl}]({run.StartUrl})\n\n{run.PageCount} pages, {routes} routes · mapped {run.StartedAt:yyyy-MM-dd}\n";
 
     /* ------------------------------------------------------------------ helpers */
 

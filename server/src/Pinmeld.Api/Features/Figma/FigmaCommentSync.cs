@@ -5,7 +5,9 @@ using System.Text.RegularExpressions;
 using Pinmeld.Api.Features.Annotations;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Notifications;
+using Pinmeld.Api.Features.Sites;
 using Pinmeld.Domain.Annotations;
+using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Figma;
 using Pinmeld.Domain.Issues;
 using Pinmeld.Infrastructure.Persistence;
@@ -52,7 +54,7 @@ internal sealed partial class FigmaCommentSync(
             return 0;
         }
 
-        var screens = FigmaSiteEndpoints.Screens(source);
+        var screens = FigmaSource.Screens(source);
         if (screens.Count == 0)
         {
             return 0;
@@ -111,7 +113,7 @@ internal sealed partial class FigmaCommentSync(
             }
 
             var (screen, x, y) = Place(comment, screens);
-            var url = $"{(source.SiteOrigin ?? "").TrimEnd('/')}{Sites.SitePolicy.Prefix(slug).TrimEnd('/')}" + (screen.Path == "index.html" ? "" : "/" + screen.Path);
+            var url = $"{(source.SiteOrigin ?? "").TrimEnd('/')}{HostedSite.PathOf(slug).TrimEnd('/')}" + (screen.Path == "index.html" ? "" : "/" + screen.Path);
             var author = people.GetValueOrDefault(comment.UserId);
             var annotation = new Annotation
             {
@@ -247,7 +249,7 @@ internal sealed partial class FigmaCommentSync(
     {
         var changed = 0;
         var since = source.SyncSince ?? DateTime.MaxValue;
-        var root = Sites.SitePolicy.Prefix(slug).TrimEnd('/');
+        var root = HostedSite.PathOf(slug).TrimEnd('/');
 
         // New comments on the site's pages.
         var fresh = await db.Annotations.AsNoTracking()

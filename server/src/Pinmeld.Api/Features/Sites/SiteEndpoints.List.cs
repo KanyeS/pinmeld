@@ -27,10 +27,6 @@ internal static partial class SiteEndpoints
         app.MapGet("/api/sites", ListAsync).WithTags("Sites").RequireAuthorization().Produces<List<HostedSiteSummaryResponse>>()
             .WithSummary("Every hosted site the caller can see, in every organisation, with its description and comments");
 
-    /// <summary>A hosted site's slug in a page address (comments keep its front page as <c>/sites/{slug}</c>, without the slash).</summary>
-    [GeneratedRegex("/sites/([0-9a-f]{32})(?:[/?#]|$)")]
-    internal static partial Regex SlugInUrl();
-
     internal static async Task<IResult> ListAsync(CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
         var userId = currentUser.Id!.Value;
@@ -62,7 +58,7 @@ internal static partial class SiteEndpoints
         var comments = (await db.Annotations.AsNoTracking().WithoutHidden(await AccessService.HiddenFeaturesAsync(currentUser, db, visibleProjects, ct))
                 .Where(a => a.DeletedAt == null && orgIds.Contains(a.OrganizationId) && projects.Contains(a.ProjectId) && a.PageUrl.Contains("/sites/"))
                 .Select(a => new { a.PageUrl, a.Status, a.UpdatedAt }).ToListAsync(ct))
-            .Select(a => (Slug: SlugInUrl().Match(a.PageUrl) is { Success: true } m ? m.Groups[1].Value : null, a.Status, a.UpdatedAt))
+            .Select(a => (Slug: HostedSite.SlugIn(a.PageUrl), a.Status, a.UpdatedAt))
             .Where(a => a.Slug is not null)
             .GroupBy(a => a.Slug!)
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -75,7 +71,7 @@ internal static partial class SiteEndpoints
             var onSite = comments.GetValueOrDefault(s.Slug) ?? [];
             var lastActivity = new[] { s.CreatedAt, latest?.CreatedAt ?? DateTime.MinValue, onSite.Count > 0 ? onSite.Max(c => c.UpdatedAt) : DateTime.MinValue }.Max();
             return new HostedSiteSummaryResponse(
-                s.DocId, s.OrganizationId, orgNames.GetValueOrDefault(s.OrganizationId) ?? "", s.Title, s.Folder, s.Description, SitePolicy.Prefix(s.Slug),
+                s.DocId, s.OrganizationId, orgNames.GetValueOrDefault(s.OrganizationId) ?? "", s.Title, s.Folder, s.Description, HostedSite.PathOf(s.Slug),
                 live?.Number, live?.ScanStatus, live?.FileCount ?? 0, live?.Bytes ?? 0,
                 latest is null ? null : people.GetValueOrDefault(latest.UploadedByUserId), latest?.CreatedAt,
                 onSite.Count(c => c.Status == AnnotationStatus.Open), onSite.Count(c => c.Status == AnnotationStatus.Resolved), lastActivity, s.Icon, s.Color, s.ProjectId);

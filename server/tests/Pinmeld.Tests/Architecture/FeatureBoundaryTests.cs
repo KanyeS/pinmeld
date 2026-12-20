@@ -57,7 +57,7 @@ public sealed class FeatureBoundaryTests
         Assert.True(dependencies.Count > 50, $"Only {dependencies.Count} dependencies found: is this still looking in the right place?");
 
         // One new dependency can close many: the shortest say it best.
-        var cycles = Layers.Cycles([.. dependencies.Except(KnownViolations.WrongWay)]).OrderBy(cycle => cycle.Split(" -> ").Length).Take(3).Select(cycle =>
+        var cycles = Layers.Cycles(dependencies).OrderBy(cycle => cycle.Split(" -> ").Length).Take(3).Select(cycle =>
         {
             var parts = cycle.Split(" -> ");
             return cycle + string.Concat(parts.Zip(parts.Skip(1), (from, to) => $"\n  {from} -> {to}: " + string.Join("; ", Uses.Value
@@ -65,8 +65,6 @@ public sealed class FeatureBoundaryTests
         }).ToList();
         Assert.True(cycles.Count == 0,
             "These features need each other, so neither can change alone. Move what both need out of them, or have one tell the other through an interface:\n" + string.Join('\n', cycles));
-
-        OnlyKnown(nameof(KnownViolations.WrongWay), Layers.NoLongerNeeded(dependencies, KnownViolations.WrongWay));
     }
 
     /// <summary>Calling another's Map… method, to put its routes inside one's own, is what they're for.</summary>
@@ -125,16 +123,10 @@ public sealed class FeatureBoundaryTests
     }
 
     [Fact]
-    public void A_cycle_is_found_and_a_fixed_one_comes_off_the_list()
+    public void A_cycle_is_found()
     {
         Assert.Empty(Layers.Cycles(["a -> b", "b -> c"]));
         Assert.Equal(["a -> b -> c -> a"], Layers.Cycles(["a -> b", "b -> c", "c -> a", "d -> a"]));
-
-        Assert.Empty(Layers.NoLongerNeeded(["a -> b", "b -> a"], ["b -> a"]));
-        Assert.Equal(["b -> a"], Layers.NoLongerNeeded(["a -> b"], ["b -> a"]));
-        Assert.Equal(["b -> a"], Layers.NoLongerNeeded(["b -> a"], ["b -> a"]));
-        // Either one can go, but not both.
-        Assert.Equal(["a -> b"], Layers.NoLongerNeeded(["a -> b", "b -> a"], ["a -> b", "b -> a"]));
     }
 
     private static void Check(HashSet<string> found, string[] known, string list, string advice)

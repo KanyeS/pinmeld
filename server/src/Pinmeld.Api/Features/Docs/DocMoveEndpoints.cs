@@ -125,7 +125,7 @@ internal static class DocMoveEndpoints
         await tx.CommitAsync(ct);
 
         var now2 = await access.CheckDocAsync(doc.Id.AsDoc(), Permission.View, ct);
-        return TypedResults.Ok(new DocChangedResponse(await DocEndpoints.ResponseAsync(moved, now2.Access!, currentUser, db, ct), []));
+        return TypedResults.Ok(new DocChangedResponse(await DocQueries.ResponseAsync(moved, now2.Access!, currentUser, db, ct), []));
     }
 
     /// <summary>
@@ -181,7 +181,7 @@ internal static class DocMoveEndpoints
             blockers.Add("Only docs, boards and kanbans can be moved to an organisation. Sites and site maps stay where they're made.");
         }
 
-        if (await DocEndpoints.PathTakenAsync(db, targetId, projectId, doc.PathKey, doc.Id, ct))
+        if (await DocNames.PathTakenAsync(db, targetId, projectId, doc.PathKey, doc.Id, ct))
         {
             blockers.Add($"There's already a doc called \"{doc.Title}\"{(doc.Folder.Length > 0 ? $" in {doc.Folder}" : "")} there. Rename one of them first.");
         }

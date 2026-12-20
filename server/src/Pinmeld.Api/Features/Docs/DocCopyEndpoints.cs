@@ -194,7 +194,7 @@ internal static class DocCopyEndpoints
         // Only this column: the doc's text and version are left alone.
         await db.Docs.Where(d => d.Id == doc.Id).ExecuteUpdateAsync(u => u.SetProperty(d => d.IsTemplate, request.IsTemplate), ct);
         doc.IsTemplate = request.IsTemplate;
-        return TypedResults.Ok(await DocEndpoints.ResponseAsync(doc, check.Access!, currentUser, db, ct));
+        return TypedResults.Ok(await DocQueries.ResponseAsync(doc, check.Access!, currentUser, db, ct));
     }
 
     /// <summary>"Title (copy)", shortened to fit the longest title.</summary>
@@ -208,7 +208,7 @@ internal static class DocCopyEndpoints
     private static async Task<string> FreeTitleAsync(PinmeldDbContext db, Guid orgId, Guid? projectId, string folder, string title, CancellationToken ct)
     {
         var candidate = title;
-        for (var n = 2; await DocEndpoints.PathTakenAsync(db, orgId, projectId, DocPaths.Key(folder, candidate), null, ct); n++)
+        for (var n = 2; await DocNames.PathTakenAsync(db, orgId, projectId, DocPaths.Key(folder, candidate), null, ct); n++)
         {
             var number = $" {n}";
             candidate = (title.Length + number.Length > Doc.MaxTitleLength ? title[..(Doc.MaxTitleLength - number.Length)].TrimEnd() : title) + number;
