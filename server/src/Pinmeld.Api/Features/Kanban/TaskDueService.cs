@@ -58,7 +58,7 @@ internal sealed partial class TaskDueService(IServiceScopeFactory scopes, Featur
         while (true)
         {
             var tasks = await db.KanbanTasks.Include(t => t.Assignees)
-                .Where(t => t.Due != null && t.Category != KanbanCategories.Done && t.Assignees.Any()
+                .Where(t => t.Due <= today && t.Category != KanbanCategories.Done && t.Assignees.Any()
                     && db.Docs.Any(d => d.Id == t.DocId && d.DeletedAt == null)
                     && ((t.Due == today && t.DueRemindedFor != t.Due) || (t.Due < today && t.OverdueRemindedFor != t.Due)))
                 .Take(Batch).ToListAsync(ct);

@@ -17,6 +17,7 @@ internal sealed class IssueTrackerConnectionConfiguration : IEntityTypeConfigura
         builder.Property(c => c.Settings).HasMaxLength(2000);
         builder.Property(c => c.LastError).HasMaxLength(500);
         builder.HasIndex(c => c.ProjectId);
+        builder.HasIndex(c => c.OrganizationId);
         builder.HasIndex(c => new { c.ProjectId, c.PersonalForUserId });
         builder.HasOne<Project>().WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
     }
@@ -82,6 +83,7 @@ internal sealed class TrackerAccountConfiguration : IEntityTypeConfiguration<Tra
         builder.Property(a => a.ProfileUrl).HasMaxLength(500);
         builder.Property(a => a.Data).HasMaxLength(8000);
         builder.HasIndex(a => new { a.UserId, a.Kind }).IsUnique();
+        builder.HasIndex(a => new { a.Kind, a.ExternalUserId });
         builder.HasOne<User>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

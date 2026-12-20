@@ -19,6 +19,7 @@ internal static partial class PerformanceTracking
     {
         services.AddSingleton<PerformanceRecorder>();
         services.AddSingleton<IInterceptor, PerformanceDbInterceptor>();
+        services.AddSingleton<IInterceptor, SlowQueryLog>();
         services.AddSingleton<PerformanceHubFilter>();
         services.Configure<HubOptions>(o => o.AddFilter<PerformanceHubFilter>());
         return services;

@@ -110,6 +110,7 @@ internal sealed class FigmaSiteSourceConfiguration : IEntityTypeConfiguration<Fi
         builder.Property(s => s.ProtectedWebhookPasscode).HasMaxLength(1000);
         builder.HasIndex(s => s.OrganizationId);
         builder.HasIndex(s => s.FileKey);
+        builder.HasIndex(s => s.WebhookId);
         builder.HasOne<Doc>().WithOne().HasForeignKey<FigmaSiteSource>(s => s.DocId).OnDelete(DeleteBehavior.Cascade);
     }
 }

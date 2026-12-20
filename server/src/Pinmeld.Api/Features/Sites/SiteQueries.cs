@@ -28,14 +28,15 @@ internal static class SiteQueries
     internal static async Task<IResult> ListAsync(CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
         var userId = currentUser.Id!.Value;
-        var all = await db.HostedSites.AsNoTracking()
-            .Join(db.Docs.Where(d => d.DeletedAt == null && d.Kind == DocKinds.Site), s => s.DocId, d => d.Id, (s, d) => new
-            {
-                s.DocId, s.OrganizationId, s.Slug, s.Description, s.LiveVersion, d.Title, d.Folder, d.Icon, d.Color, d.CreatedAt, d.ProjectId,
-            })
-            .ToListAsync(ct);
+        // The sites first, then their docs: joined, SQLite may read every doc there is to find the few that are sites.
+        var all = await db.HostedSites.AsNoTracking().Select(s => new { s.DocId, s.OrganizationId, s.Slug, s.Description, s.LiveVersion }).ToListAsync(ct);
         var visible = await DocAccess.VisibleAsync(db, userId, [.. all.Select(s => s.DocId)], ct);
-        var sites = all.Where(s => visible.Contains(s.DocId)).ToList();
+        var docs = await db.Docs.AsNoTracking().Where(d => visible.Contains(d.Id) && d.DeletedAt == null && d.Kind == DocKinds.Site)
+            .Select(d => new { d.Id, d.Title, d.Folder, d.Icon, d.Color, d.CreatedAt, d.ProjectId }).ToListAsync(ct);
+        var sites = all.Join(docs, s => s.DocId, d => d.Id, (s, d) => new
+        {
+            s.DocId, s.OrganizationId, s.Slug, s.Description, s.LiveVersion, d.Title, d.Folder, d.Icon, d.Color, d.CreatedAt, d.ProjectId,
+        }).ToList();
         if (sites.Count == 0)
         {
             return TypedResults.Ok(new List<HostedSiteSummaryResponse>());

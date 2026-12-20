@@ -213,9 +213,8 @@ internal static class SiteMapScreenshots
     /// </summary>
     internal static async Task DropOlderAsync(Guid docId, Guid keepRunId, PinmeldDbContext db, IMediaStore store, Storage.StorageMeter meter, CancellationToken ct)
     {
-        var keep = await db.SiteMapPages.AsNoTracking()
-            .Where(p => p.DocId == docId && p.ScreenshotKey != null
-                && (p.RunId == keepRunId || db.SiteMapRuns.Any(r => r.Id == p.RunId && r.Status == SiteMapRunStatuses.Running)))
+        var runs = db.SiteMapRuns.Where(r => r.DocId == docId && (r.Id == keepRunId || r.Status == SiteMapRunStatuses.Running)).Select(r => r.Id);
+        var keep = await db.SiteMapPages.AsNoTracking().Where(p => runs.Contains(p.RunId) && p.ScreenshotKey != null)
             .Select(p => p.ScreenshotKey!).ToListAsync(ct);
         var keepSet = keep.ToHashSet(StringComparer.Ordinal);
         var drop = (await db.StoredObjects.AsNoTracking().Where(o => o.DocId == docId && o.Kind == StoredObjectKinds.SiteMapScreenshot)

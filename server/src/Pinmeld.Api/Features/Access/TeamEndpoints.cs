@@ -112,7 +112,7 @@ internal static class TeamEndpoints
         }
 
         // Grants aren't tied to their principal by a foreign key (a principal is a person or a team), so remove them here.
-        await db.AccessGrants.Where(g => g.PrincipalType == AccessPrincipalType.Team && g.PrincipalId == teamId).ExecuteDeleteAsync(ct);
+        await db.AccessGrants.Where(g => g.OrganizationId == team!.OrganizationId && g.PrincipalType == AccessPrincipalType.Team && g.PrincipalId == teamId).ExecuteDeleteAsync(ct);
         db.Teams.Remove(team!);
         audit.Record(AuditActions.TeamDeleted, team!.OrganizationId, "team", team.Id, new { team.Name });
         await db.SaveChangesAsync(ct);

@@ -120,6 +120,7 @@ internal sealed partial class IssueSyncService(IServiceScopeFactory scopes, Feat
                 var daily = now - OldClosedEvery + TimeSpan.FromSeconds(30);
                 var recent = now - RecentlyClosed;
                 return await db.AnnotationIssues
+                    .Where(i => i.LastSyncedAt < fresh) // true of everything below: it's what the index can find
                     .Where(i => i.State == IssueStates.Open || i.ClosedAt > recent ? i.LastSyncedAt < fresh : i.LastSyncedAt < daily)
                     .OrderBy(i => i.LastSyncedAt).Take(Batch).ToListAsync(ct);
             }, ct);

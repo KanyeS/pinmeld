@@ -1,6 +1,7 @@
 using Pinmeld.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,7 +12,12 @@ public static class DependencyInjection
     public const string DatabaseConnectionName = "Database";
 
     /// <param name="contentRootPath">A relative SQLite <c>Data Source</c> is resolved against this path, not the process working directory.</param>
-    public static IServiceCollection AddPinmeldInfrastructure(this IServiceCollection services, IConfiguration configuration, string contentRootPath)
+    /// <param name="refuseRiskyQueries">
+    /// Throw on queries EF Core warns about, so tests and development notice. Off in production, where they're only logged:
+    /// a slow answer is better than none.
+    /// </param>
+    public static IServiceCollection AddPinmeldInfrastructure(
+        this IServiceCollection services, IConfiguration configuration, string contentRootPath, bool refuseRiskyQueries)
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
@@ -35,6 +41,15 @@ public static class DependencyInjection
         services.AddSingleton<ChangeClockInterceptor>();
         services.AddDbContextPool<PinmeldDbContext>((sp, options) => options
             .UseSqlite(connectionString)
+            .ConfigureWarnings(w =>
+            {
+                if (refuseRiskyQueries)
+                {
+                    w.Throw(
+                        RelationalEventId.MultipleCollectionIncludeWarning, // two lists in one join: every row of one for every row of the other
+                        CoreEventId.FirstWithoutOrderByAndFilterWarning); // First() of anything: which one it gets is down to chance
+                }
+            })
             .AddInterceptors(SqlitePragmaInterceptor.Instance, sp.GetRequiredService<ChangeClockInterceptor>())
             // Interceptors the API adds (the demo's rules), registered as IInterceptor.
             .AddInterceptors(sp.GetServices<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>())

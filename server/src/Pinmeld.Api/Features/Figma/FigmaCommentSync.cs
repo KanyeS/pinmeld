@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Annotations;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Notifications;
@@ -252,8 +253,8 @@ internal sealed partial class FigmaCommentSync(
         var root = HostedSite.PathOf(slug).TrimEnd('/');
 
         // New comments on the site's pages.
-        var fresh = await db.Annotations.AsNoTracking()
-            .Where(a => a.OrganizationId == source.OrganizationId && a.DeletedAt == null && a.CreatedAt >= since && a.Via != Via
+        var fresh = await db.Annotations.AsNoTracking().InOrganization(db, source.OrganizationId)
+            .Where(a => a.DeletedAt == null && a.CreatedAt >= since && a.Via != Via
                 && (a.PageUrl.EndsWith(root) || a.PageUrl.Contains(root + "/"))
                 && !db.FigmaComments.Any(c => c.DocId == source.DocId && c.AnnotationId == a.Id && c.ReplyId == null))
             .OrderBy(a => a.CreatedAt).Take(MaxPerRun).ToListAsync(ct);

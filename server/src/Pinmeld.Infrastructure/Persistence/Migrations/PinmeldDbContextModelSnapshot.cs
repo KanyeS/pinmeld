@@ -119,6 +119,8 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Subject");
+
                     b.HasIndex("ApplicationId", "Status", "Subject", "Type");
 
                     b.ToTable("OpenIddictAuthorizations", (string)null);
@@ -219,6 +221,8 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ReferenceId")
                         .IsUnique();
+
+                    b.HasIndex("Subject");
 
                     b.HasIndex("ApplicationId", "Status", "Subject", "Type");
 
@@ -444,6 +448,8 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PublicToken")
                         .IsUnique();
+
+                    b.HasIndex("StorageKey");
 
                     b.HasIndex("AnnotationId", "Kind")
                         .IsUnique();
@@ -1571,6 +1577,8 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
                     b.HasKey("DocId", "TaskId");
 
+                    b.HasIndex("Due");
+
                     b.HasIndex("LinkedDocId");
 
                     b.HasIndex("OrganizationId", "Due");
@@ -1911,6 +1919,9 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ScreenshotKey")
+                        .HasFilter("\"ScreenshotKey\" IS NOT NULL");
+
                     b.HasIndex("RunId", "Url")
                         .IsUnique();
 
@@ -1982,7 +1993,7 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DocId", "StartedAt");
 
-                    b.HasIndex("OnServer", "Status");
+                    b.HasIndex("Status", "StartedAt");
 
                     b.ToTable("SiteMapRuns");
                 });
@@ -2376,6 +2387,8 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrganizationId");
 
+                    b.HasIndex("WebhookId");
+
                     b.ToTable("FigmaSiteSources");
                 });
 
@@ -2557,6 +2570,8 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OrganizationId");
+
                     b.HasIndex("ProjectId");
 
                     b.HasIndex("ProjectId", "PersonalForUserId");
@@ -2658,6 +2673,8 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Kind", "ExternalUserId");
 
                     b.HasIndex("UserId", "Kind")
                         .IsUnique();
@@ -2902,6 +2919,8 @@ namespace Pinmeld.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
 
                     b.HasIndex("IntegrationId");
 

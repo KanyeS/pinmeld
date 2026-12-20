@@ -107,11 +107,13 @@ internal static class DocFolders
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         foreach (var batch in moving.Select(d => d.Id).Chunk(MoveBatchSize))
         {
+            // The docs outside the folder that link to these, read before any of them changes.
+            var linking = await db.DocLinks.Where(l => l.TargetDocId != null && batch.Contains(l.TargetDocId.Value) && l.SourceDocId != null)
+                .Select(l => l.SourceDocId!.Value).Distinct().ToListAsync(ct);
+            relink.UnionWith(linking.Where(id => !movingIds.Contains(id)));
             foreach (var doc in await db.Docs.Where(d => batch.Contains(d.Id)).ToListAsync(ct))
             {
                 keys.Add(doc.PathKey);
-                relink.UnionWith(await db.DocLinks.Where(l => l.TargetDocId == doc.Id && l.SourceDocId != null && !movingIds.Contains(l.SourceDocId.Value))
-                    .Select(l => l.SourceDocId!.Value).ToListAsync(ct));
                 var oldPathKey = doc.PathKey;
                 doc.Place(renamedFolder(doc.Folder), doc.Title);
                 if (across)
@@ -207,6 +209,22 @@ internal static class DocFolders
         var paths = await db.DocFolders.AsNoTracking().Where(f => f.OrganizationId == orgId && f.ProjectId == projectId).Select(f => f.Path).ToListAsync(ct);
         paths.AddRange(await db.Docs.AsNoTracking().Where(d => d.OrganizationId == orgId && d.ProjectId == projectId && d.DeletedAt == null && d.Folder != "")
             .Select(d => d.Folder).Distinct().ToListAsync(ct));
+        return WithParents(paths);
+    }
+
+    /// <summary>Like <see cref="ListAsync"/>, for General and these products at once: look them up by product, or null for General.</summary>
+    internal static async Task<Func<Guid?, List<string>>> ListBySpaceAsync(PinmeldDbContext db, Guid orgId, IReadOnlyCollection<Guid> productIds, CancellationToken ct)
+    {
+        var rows = await db.DocFolders.AsNoTracking().Where(f => f.OrganizationId == orgId && (f.ProjectId == null || productIds.Contains(f.ProjectId.Value)))
+            .Select(f => new { f.ProjectId, f.Path }).ToListAsync(ct);
+        rows.AddRange(await db.Docs.AsNoTracking().Where(d => d.OrganizationId == orgId && (d.ProjectId == null || productIds.Contains(d.ProjectId.Value)) && d.DeletedAt == null && d.Folder != "")
+            .Select(d => new { d.ProjectId, Path = d.Folder }).Distinct().ToListAsync(ct));
+        var paths = rows.ToLookup(r => r.ProjectId, r => r.Path);
+        return space => WithParents(paths[space]);
+    }
+
+    private static List<string> WithParents(IEnumerable<string> paths)
+    {
         var all = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in paths)
         {

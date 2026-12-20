@@ -28,34 +28,44 @@ internal sealed class DocsConnections(DocsRegistry registry, IHubContext<DocsHub
 
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PinmeldDbContext>();
-        foreach (var connection in connections)
+        var userIds = connections.Select(c => c.Peer.UserId).Distinct().ToList();
+        var stamps = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id) && !u.IsDisabled).ToDictionaryAsync(u => u.Id, u => u.SecurityStamp, ct);
+        foreach (var byUser in connections.GroupBy(c => c.Peer.UserId))
         {
-            var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == connection.Peer.UserId, ct);
-            if (user is not { IsDisabled: false } || !string.Equals(user.SecurityStamp, connection.SecurityStamp, StringComparison.Ordinal))
+            var allowed = byUser.Where(c => stamps.TryGetValue(byUser.Key, out var stamp) && string.Equals(stamp, c.SecurityStamp, StringComparison.Ordinal)).ToList();
+            foreach (var connection in byUser.Except(allowed))
             {
                 connection.Context.Abort();
+            }
+
+            // One look at what they may open now, for all their tabs.
+            // A doc deleted while it's open isn't closed here (its page says so); losing the organisation or the share is.
+            var open = allowed.SelectMany(c => c.Docs.Select(d => (Connection: c, DocId: d.Key, Doc: d.Value))).ToList();
+            var roles = await DocAccess.RolesAsync(db, byUser.Key, [.. open.Select(o => o.DocId).Distinct()], includeDeleted: true, ct);
+            await ApplyAsync(open, roles, ct);
+        }
+    }
+
+    /// <summary>Closes the open docs that aren't among <paramref name="roles"/>, and tells tabs whose right to edit has changed.</summary>
+    private async Task ApplyAsync(
+        IEnumerable<(DocsConnection Connection, Guid DocId, OpenDoc Doc)> open, Dictionary<Guid, DocRole> roles, CancellationToken ct)
+    {
+        foreach (var (connection, docId, doc) in open)
+        {
+            if (!roles.TryGetValue(docId, out var access))
+            {
+                connection.Docs.TryRemove(docId, out _);
+                await hub.Groups.RemoveFromGroupAsync(connection.ConnectionId, DocsHub.Group(docId), ct);
+                await hub.Clients.Client(connection.ConnectionId).SendAsync("closed", docId, "You no longer have access to this doc.", ct);
+                await hub.Clients.Group(DocsHub.Group(docId)).SendAsync("peerLeave", docId, connection.Peer.Id, doc.ClientId, ct);
                 continue;
             }
 
-            foreach (var (docId, open) in connection.Docs)
+            var canEdit = access.Role.Grants(Permission.Comment);
+            if (canEdit != doc.CanEdit)
             {
-                // A doc deleted while it's open isn't closed here (its page says so); losing the organisation or the share is.
-                var access = await DocAccess.RoleAsync(db, user.Id, docId, includeDeleted: true, ct);
-                if (access is null)
-                {
-                    connection.Docs.TryRemove(docId, out _);
-                    await hub.Groups.RemoveFromGroupAsync(connection.ConnectionId, DocsHub.Group(docId), ct);
-                    await hub.Clients.Client(connection.ConnectionId).SendAsync("closed", docId, "You no longer have access to this doc.", ct);
-                    await hub.Clients.Group(DocsHub.Group(docId)).SendAsync("peerLeave", docId, connection.Peer.Id, open.ClientId, ct);
-                    continue;
-                }
-
-                var canEdit = access.Role.Grants(Permission.Comment);
-                if (canEdit != open.CanEdit)
-                {
-                    open.CanEdit = canEdit;
-                    await hub.Clients.Client(connection.ConnectionId).SendAsync("access", docId, canEdit, ct);
-                }
+                doc.CanEdit = canEdit;
+                await hub.Clients.Client(connection.ConnectionId).SendAsync("access", docId, canEdit, ct);
             }
         }
     }

@@ -68,13 +68,14 @@ internal static class DocQueries
         var features = (await db.ProductFeatures.AsNoTracking().Where(f => ids.Contains(f.ProjectId)).Select(f => new { f.Id, f.ProjectId, f.Name }).ToListAsync(ct))
             .Where(f => !scope.HiddenFeatures.Contains(f.Id))
             .ToLookup(f => f.ProjectId, f => new DocSpaceFeatureResponse(f.Id, f.Name));
+        var foldersIn = await DocFolders.ListBySpaceAsync(db, scope.OrganizationId, [.. products.Select(p => p.Id)], ct);
         var spaces = new List<DocSpaceResponse>
         {
-            new(null, "General", scope.GeneralRole?.Grants(Permission.Comment) == true, await DocFolders.ListAsync(db, scope.OrganizationId, null, ct)),
+            new(null, "General", scope.GeneralRole?.Grants(Permission.Comment) == true, foldersIn(null)),
         };
         foreach (var p in products.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
         {
-            spaces.Add(new(p.Id, p.Name, scope.ProjectRoles[p.Id].Grants(Permission.Comment), await DocFolders.ListAsync(db, scope.OrganizationId, p.Id, ct),
+            spaces.Add(new(p.Id, p.Name, scope.ProjectRoles[p.Id].Grants(Permission.Comment), foldersIn(p.Id),
                 [.. features[p.Id].OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)]));
         }
 

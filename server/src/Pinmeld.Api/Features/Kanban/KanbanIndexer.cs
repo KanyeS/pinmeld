@@ -26,7 +26,8 @@ internal static class KanbanIndexer
 
     public static async Task<List<TaskAssignment>> IndexAsync(PinmeldDbContext db, Doc doc, KanbanDoc.State board, DateTime now, CancellationToken ct)
     {
-        var rows = await db.KanbanTasks.Include(t => t.Assignees).Include(t => t.Tags).Where(t => t.DocId == doc.Id).ToDictionaryAsync(t => t.TaskId, StringComparer.Ordinal, ct);
+        var rows = await db.KanbanTasks.Include(t => t.Assignees).Include(t => t.Tags).Where(t => t.DocId == doc.Id)
+            .AsSplitQuery().ToDictionaryAsync(t => t.TaskId, StringComparer.Ordinal, ct);
         var assigned = new List<TaskAssignment>();
         foreach (var task in board.Tasks.Values)
         {

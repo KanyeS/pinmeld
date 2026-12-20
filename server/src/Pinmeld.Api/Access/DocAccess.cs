@@ -131,37 +131,56 @@ internal static class DocAccess
 
     /// <summary>The user's access to a doc, or null if they can't open it (or it doesn't exist).</summary>
     /// <param name="includeDeleted">Also for a deleted doc (history, and docs open when they were deleted).</param>
-    public static async Task<DocRole?> RoleAsync(PinmeldDbContext db, Guid userId, Guid docId, bool includeDeleted, CancellationToken ct)
+    public static async Task<DocRole?> RoleAsync(PinmeldDbContext db, Guid userId, Guid docId, bool includeDeleted, CancellationToken ct) =>
+        (await RolesAsync(db, userId, [docId], includeDeleted, ct)).GetValueOrDefault(docId);
+
+    /// <summary>The user's access to each of <paramref name="docIds"/>. Those they can't open, or that don't exist, are left out.</summary>
+    /// <param name="includeDeleted">Also for deleted docs (history, and docs open when they were deleted).</param>
+    public static async Task<Dictionary<Guid, DocRole>> RolesAsync(
+        PinmeldDbContext db, Guid userId, IReadOnlyCollection<Guid> docIds, bool includeDeleted, CancellationToken ct)
     {
-        var doc = await db.Docs.AsNoTracking().Where(d => d.Id == docId && (includeDeleted || d.DeletedAt == null))
-            .Select(d => new { d.OrganizationId, d.ProjectId, d.FeatureId, d.IsLocked }).SingleOrDefaultAsync(ct);
-        if (doc is null)
+        var roles = new Dictionary<Guid, DocRole>();
+        var docs = docIds.Count == 0 ? [] : await db.Docs.AsNoTracking().Where(d => docIds.Contains(d.Id) && (includeDeleted || d.DeletedAt == null))
+            .Select(d => new { d.Id, d.OrganizationId, d.ProjectId, d.FeatureId, d.IsLocked }).ToListAsync(ct);
+        if (docs.Count == 0)
         {
-            return null;
+            return roles;
         }
 
-        var scope = await ScopeAsync(db, userId, doc.OrganizationId, ct);
-        var home = scope.CanSee(doc.ProjectId, doc.FeatureId) ? scope.RoleIn(doc.ProjectId) : null;
-        var sharedRole = await SharedRoleAsync(db, userId, docId, ct);
-        return home is null && sharedRole is null ? null : DocRole.Of(home, sharedRole, doc.OrganizationId, doc.IsLocked);
+        var shared = await SharedRolesAsync(db, userId, [.. docs.Select(d => d.Id)], ct);
+        foreach (var org in docs.GroupBy(d => d.OrganizationId))
+        {
+            var scope = await ScopeAsync(db, userId, org.Key, ct);
+            foreach (var doc in org)
+            {
+                var home = scope.CanSee(doc.ProjectId, doc.FeatureId) ? scope.RoleIn(doc.ProjectId) : null;
+                Role? sharedRole = shared.TryGetValue(doc.Id, out var role) ? role : null;
+                if (home is not null || sharedRole is not null)
+                {
+                    roles[doc.Id] = DocRole.Of(home, sharedRole, doc.OrganizationId, doc.IsLocked);
+                }
+            }
+        }
+
+        return roles;
     }
 
-    /// <summary>The user's role on a doc through the organisations it's shared with, or null.</summary>
-    private static async Task<Role?> SharedRoleAsync(PinmeldDbContext db, Guid userId, Guid docId, CancellationToken ct)
+    /// <summary>The user's role on each doc that's shared with organisations they're in.</summary>
+    private static async Task<Dictionary<Guid, Role>> SharedRolesAsync(PinmeldDbContext db, Guid userId, IReadOnlyCollection<Guid> docIds, CancellationToken ct)
     {
         if (await db.Users.AnyAsync(u => u.Id == userId && u.IsDisabled, ct))
         {
-            return null;
+            return [];
         }
 
         var shared = await (
                 from s in db.DocOrgShares
-                where s.DocId == docId
+                where docIds.Contains(s.DocId)
                 join m in db.OrganizationMembers on s.OrganizationId equals m.OrganizationId
                 where m.UserId == userId
-                select new { s.CanEdit, m.Role })
+                select new { s.DocId, s.CanEdit, m.Role })
             .ToListAsync(ct);
-        return shared.Count == 0 ? null : shared.Max(s => SharedRole(s.CanEdit, s.Role));
+        return shared.GroupBy(s => s.DocId).ToDictionary(g => g.Key, g => g.Max(s => SharedRole(s.CanEdit, s.Role)));
     }
 
     /// <summary>A member's role on a doc shared with their organisation.</summary>

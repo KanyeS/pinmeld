@@ -41,7 +41,7 @@ try
     var builder = WebApplication.CreateBuilder(args);
 
     builder.AddPinmeldObservability();
-    builder.Services.AddPinmeldInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
+    builder.Services.AddPinmeldInfrastructure(builder.Configuration, builder.Environment.ContentRootPath, refuseRiskyQueries: !builder.Environment.IsProduction());
     builder.Services.AddPinmeldHosting(builder.Configuration);
     builder.Services.AddPinmeldLoadShedding(builder.Configuration);
     Pinmeld.Api.Hosting.Performance.PerformanceTracking.AddPinmeldPerformance(builder.Services);

@@ -29,11 +29,11 @@ internal static class SiteMapQueries
         var prefix = $"{site.Scheme}://{site.Authority}";
         var all = await db.SiteMaps.AsNoTracking()
             .Where(m => m.StartUrl == prefix || m.StartUrl.StartsWith(prefix + "/"))
-            .Join(db.Docs.Where(d => d.DeletedAt == null && d.Kind == DocKinds.SiteMap), m => m.DocId, d => d.Id,
-                (m, d) => new { m.DocId, m.OrganizationId, m.StartUrl, m.TakeScreenshots, d.Title, d.ProjectId })
-            .ToListAsync(ct);
+            .Select(m => new { m.DocId, m.OrganizationId, m.StartUrl, m.TakeScreenshots }).ToListAsync(ct);
         var visible = await DocAccess.VisibleAsync(db, currentUser.Id!.Value, [.. all.Select(m => m.DocId)], ct);
-        var maps = all.Where(m => visible.Contains(m.DocId)).ToList();
+        var docs = await db.Docs.AsNoTracking().Where(d => visible.Contains(d.Id) && d.DeletedAt == null && d.Kind == DocKinds.SiteMap)
+            .Select(d => new { d.Id, d.Title, d.ProjectId }).ToListAsync(ct);
+        var maps = all.Join(docs, m => m.DocId, d => d.Id, (m, d) => new { m.DocId, m.OrganizationId, m.StartUrl, m.TakeScreenshots, d.Title, d.ProjectId }).ToList();
         var docIds = maps.Select(m => m.DocId).ToList();
         var lastRuns = await db.SiteMapRuns.AsNoTracking().Where(r => docIds.Contains(r.DocId))
             .GroupBy(r => r.DocId).Select(g => new { DocId = g.Key, At = g.Max(r => r.StartedAt) }).ToDictionaryAsync(x => x.DocId, x => x.At, ct);

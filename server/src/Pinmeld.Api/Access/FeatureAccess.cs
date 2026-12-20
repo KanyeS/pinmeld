@@ -65,6 +65,16 @@ internal static class FeatureAccess
 
 internal static class FeatureAccessQueries
 {
+    /// <summary>
+    /// An organisation's comments, found through its products: comments have an index by product. One by organisation made
+    /// SQLite choose worse for other queries (it read a whole organisation to get a few comments by id).
+    /// </summary>
+    public static IQueryable<Domain.Annotations.Annotation> InOrganization(this IQueryable<Domain.Annotations.Annotation> comments, PinmeldDbContext db, Guid organizationId)
+    {
+        var products = db.Projects.Where(p => p.OrganizationId == organizationId).Select(p => p.Id);
+        return comments.Where(a => products.Contains(a.ProjectId) && a.OrganizationId == organizationId);
+    }
+
     /// <summary>The comments not in any of <paramref name="hidden"/> (features the caller can't see; see <see cref="FeatureAccess"/>).</summary>
     public static IQueryable<Domain.Annotations.Annotation> WithoutHidden(this IQueryable<Domain.Annotations.Annotation> comments, IReadOnlySet<Guid> hidden)
     {

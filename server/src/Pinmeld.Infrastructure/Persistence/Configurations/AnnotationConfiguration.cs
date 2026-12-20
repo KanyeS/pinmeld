@@ -82,6 +82,7 @@ internal sealed class AnnotationMediaConfiguration : IEntityTypeConfiguration<An
         builder.Property(m => m.PublicToken).HasMaxLength(64);
         builder.HasIndex(m => new { m.AnnotationId, m.Kind }).IsUnique();
         builder.HasIndex(m => m.PublicToken).IsUnique();
+        builder.HasIndex(m => m.StorageKey);
         builder.HasOne<Annotation>().WithMany().HasForeignKey(m => m.AnnotationId).OnDelete(DeleteBehavior.Cascade);
     }
 }

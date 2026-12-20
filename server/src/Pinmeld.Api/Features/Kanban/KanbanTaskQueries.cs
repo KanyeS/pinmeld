@@ -155,9 +155,12 @@ internal static class KanbanTaskQueries
     private static IQueryable<KanbanTask> VisibleTasks(PinmeldDbContext db, DocScope scope)
     {
         var orgId = scope.OrganizationId;
-        var kanbans = scope.Filter(db.Docs).Where(d => d.DeletedAt == null && d.Kind == DocKinds.Kanban).Select(d => d.Id);
-        return db.KanbanTasks.Where(t => kanbans.Contains(t.DocId)
-            || db.Docs.Any(d => d.Id == t.DocId && d.DeletedAt == null && d.Kind == DocKinds.Kanban && db.DocOrgShares.Any(s => s.DocId == d.Id && s.OrganizationId == orgId)));
+        var shared = db.DocOrgShares.Where(s => s.OrganizationId == orgId).Select(s => s.DocId);
+
+        // One list of kanbans, so their tasks are looked up by kanban. "In its spaces, or shared" on each task reads every task there is.
+        var kanbans = scope.Filter(db.Docs).Where(d => d.DeletedAt == null && d.Kind == DocKinds.Kanban).Select(d => d.Id)
+            .Union(db.Docs.Where(d => shared.Contains(d.Id) && d.DeletedAt == null && d.Kind == DocKinds.Kanban).Select(d => d.Id));
+        return db.KanbanTasks.Where(t => kanbans.Contains(t.DocId));
     }
 
     internal static async Task<List<TaskSummaryResponse>> DescribeAsync(PinmeldDbContext db, IQueryable<KanbanTask> query, int limit, CancellationToken ct)

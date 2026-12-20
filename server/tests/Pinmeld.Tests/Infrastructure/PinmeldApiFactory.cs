@@ -68,6 +68,9 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeSiteThreatLookup SiteThreats { get; } = new();
     public FakePageSpeedClient PageSpeed { get; } = new();
 
+    /// <summary>The queries the server under test runs.</summary>
+    public QueryRecorder Queries { get; } = new();
+
     public Task InitializeAsync() => Task.CompletedTask;
 
     /// <summary>More settings, for a factory that runs the server differently (such as a demo server).</summary>
@@ -128,6 +131,8 @@ public class PinmeldApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
             services.AddSingleton<IStartupFilter, TestLoginStartupFilter>();
+            services.AddSingleton<IStartupFilter>(Queries);
+            services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(Queries);
         });
 
         // Configure runs before the handler's post-configuration, which builds the backchannel client from this handler.
