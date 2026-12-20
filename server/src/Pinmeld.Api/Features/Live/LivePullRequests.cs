@@ -1,8 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Issues;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Live;
 

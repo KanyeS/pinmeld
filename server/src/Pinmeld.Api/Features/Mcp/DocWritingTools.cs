@@ -1,12 +1,12 @@
 using System.ComponentModel;
 using System.Reflection;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.DataSources;
 using Pinmeld.Api.Features.DataSources.Schema;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using ModelContextProtocol;
-using ModelContextProtocol.Server;
 
 namespace Pinmeld.Api.Features.Mcp;
 
@@ -52,7 +52,7 @@ internal static class DocWritingTools
     public static async Task<string> GetDocVideoUploadUrl(
         [Description("Doc id")] Guid docId, IHttpContextAccessor http, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
         DocVideoUploadTokens tokens, Demo.DemoPolicy demo, CancellationToken ct, [Description("The file's type: webm (the default) or mp4")] string format = "webm") =>
-        ToolResults.ToJson(await DocVideoEndpoints.TicketAsync(
+        ToolResults.ToJson(await DocVideos.TicketAsync(
             docId, format.Trim().TrimStart('.').ToLowerInvariant(), http.HttpContext!.Request, access, currentUser, db, tokens, demo, ct));
 
     [McpServerTool(Name = "list_charts", ReadOnly = true), Description(
@@ -64,8 +64,8 @@ internal static class DocWritingTools
         [Description("Product id (from list_projects) for that product's space; omit for the organisation's General space")] Guid? productId = null,
         [Description("Only tables whose name contains this")] string? search = null)
     {
-        var metrics = ToolResults.Value<List<MetricResponse>>(await MetricEndpoints.ListAsync(orgId, productId, access, db, ct));
-        var sources = ToolResults.Value<List<UsableDataSourceResponse>>(await DataSourceEndpoints.UsableAsync(orgId, productId, access, db, queries, ct));
+        var metrics = ToolResults.Value<List<MetricResponse>>(await MetricQueries.ListAsync(orgId, productId, access, db, ct));
+        var sources = ToolResults.Value<List<UsableDataSourceResponse>>(await UsableDataSources.ListAsync(orgId, productId, access, db, queries, ct));
 
         var sourceList = new List<object>();
         foreach (var source in sources)
@@ -79,7 +79,7 @@ internal static class DocWritingTools
             SchemaMapResponse map;
             try
             {
-                map = ToolResults.Value<SchemaMapResponse>(await SchemaEndpoints.GetAsync(orgId, source.Id, productId, access, db, maps, ct));
+                map = ToolResults.Value<SchemaMapResponse>(await DatabaseSchemas.GetAsync(orgId, source.Id, productId, access, db, maps, ct));
             }
             catch (McpException e)
             {

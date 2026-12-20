@@ -1,11 +1,11 @@
 using System.Net;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Presence;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.AspNetCore.SignalR;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Docs;
 

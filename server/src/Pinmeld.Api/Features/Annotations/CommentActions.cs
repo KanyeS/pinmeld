@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Notifications;
@@ -7,7 +8,6 @@ using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Annotations;
 

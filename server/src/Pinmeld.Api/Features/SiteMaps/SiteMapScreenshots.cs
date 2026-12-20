@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Media;
 using Pinmeld.Api.Features.Storage;
@@ -6,8 +8,6 @@ using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Storage;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.SiteMaps;
 
@@ -48,7 +48,7 @@ internal static class SiteMapScreenshots
     private static async Task<IResult> SetAsync(
         Guid docId, SetSiteMapScreenshotsRequest request, AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo, HttpContext http, CancellationToken ct)
     {
-        var (_, denied) = await SiteMapEndpoints.MapAsync(docId, Permission.Comment, access, db, ct);
+        var (_, denied) = await SiteMapQueries.MapAsync(docId, Permission.Comment, access, db, ct);
         if (denied is not null)
         {
             return denied;
@@ -74,14 +74,14 @@ internal static class SiteMapScreenshots
         }
 
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(new SetSiteMapScreenshotsRequest(map.TakeScreenshots, SiteMapEndpoints.Read<string>(map.ScreenshotHide)));
+        return TypedResults.Ok(new SetSiteMapScreenshotsRequest(map.TakeScreenshots, SiteMapQueries.Read<string>(map.ScreenshotHide)));
     }
 
     private static async Task<IResult> PutAsync(
         Guid docId, Guid runId, string url, int? width, int? height, HttpRequest request, AccessService access, CurrentUser currentUser, PinmeldDbContext db,
         IMediaStore store, Storage.StorageMeter meter, TimeProvider clock, CancellationToken ct)
     {
-        var (run, denied) = await SiteMapEndpoints.RunOfOwnAsync(docId, runId, access, currentUser, db, ct);
+        var (run, denied) = await SiteMapRuns.RunOfOwnAsync(docId, runId, access, currentUser, db, ct);
         return denied ?? await StoreAsync(run!, url, width, height, request, currentUser.Id, db, store, meter, clock, ct);
     }
 
@@ -110,7 +110,7 @@ internal static class SiteMapScreenshots
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "This run doesn't take screenshots.");
         }
 
-        var key = SiteMapEndpoints.ParseUrl(url) is { } parsed ? SiteMapEndpoints.Clean(parsed) : null;
+        var key = SiteMapRuns.ParseUrl(url) is { } parsed ? SiteMapRuns.Clean(parsed) : null;
         var page = key is null ? null : await db.SiteMapPages.SingleOrDefaultAsync(p => p.RunId == run.Id && p.Url == key, ct);
         if (page is null)
         {
@@ -188,7 +188,7 @@ internal static class SiteMapScreenshots
     private static async Task<IResult> GetAsync(
         Guid docId, Guid runId, string url, HttpContext http, AccessService access, PinmeldDbContext db, IMediaStore store, CancellationToken ct)
     {
-        var (_, denied) = await SiteMapEndpoints.MapAsync(docId, Permission.View, access, db, ct);
+        var (_, denied) = await SiteMapQueries.MapAsync(docId, Permission.View, access, db, ct);
         if (denied is not null)
         {
             return denied;

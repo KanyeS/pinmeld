@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.DataSources;
 using Pinmeld.Api.Features.Docs;
@@ -9,7 +10,6 @@ using Pinmeld.Domain.Notifications;
 using Pinmeld.Domain.Projects;
 using Pinmeld.Domain.Sharing;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Sharing;
 
@@ -114,7 +114,7 @@ internal static class PublicShareEndpoints
                                where s.RevokedAt == null && (s.ExpiresAt == null || s.ExpiresAt > now)
                                select new { l.TargetKey, s.ProtectedToken }).ToListAsync(ct);
             var secrets = http.RequestServices.GetRequiredService<IntegrationSecrets>();
-            var snapshots = await features.IsEnabledAsync(Feature.DataSources, ct) ? await MetricEndpoints.SnapshotsInAsync(db, doc, markdown, ct) : [];
+            var snapshots = await features.IsEnabledAsync(Feature.DataSources, ct) ? await MetricSnapshots.InDocAsync(db, doc, markdown, ct) : [];
             return TypedResults.Ok(new PublicShareResponse(share.Kind, doc.Title, share.ExpiresAt, null,
                 new PublicDocResponse(Mentions.ToNames(markdown, names), doc.UpdatedAt,
                     [.. links.DistinctBy(l => l.TargetKey).Select(l => new PublicDocLinkResponse(l.TargetKey, secrets.Unprotect(l.ProtectedToken)))], snapshots)));
@@ -168,14 +168,14 @@ internal static class PublicShareEndpoints
         string token, string pictureId, PinmeldDbContext db, FeatureSwitches features, Media.IMediaStore store, TimeProvider clock, HttpContext http, CancellationToken ct)
     {
         var share = await FindAsync(db, token, clock.GetUtcNow().UtcDateTime, ct);
-        if (share is not { Kind: ShareKinds.Doc, DocId: { } docId } || !DocPictureEndpoints.PictureId().IsMatch(pictureId)
+        if (share is not { Kind: ShareKinds.Doc, DocId: { } docId } || !DocPictures.PictureId().IsMatch(pictureId)
             || !await features.IsEnabledAsync(Feature.Docs, ct) || !await db.Docs.AnyAsync(d => d.Id == docId && d.DeletedAt == null, ct))
         {
             return TypedResults.NotFound();
         }
 
         http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
-        return await DocPictureEndpoints.SendAsync(http, store, docId, pictureId, "private", ct);
+        return await DocPictures.SendAsync(http, store, docId, pictureId, "private", ct);
     }
 
     /// <summary>A video in the shared doc's text (<c>/api/docs/{docId}/videos/{id}</c>), for guests.</summary>
@@ -190,7 +190,7 @@ internal static class PublicShareEndpoints
         }
 
         http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
-        return await DocVideoEndpoints.SendAsync(http, db, store, docId, videoId, ct);
+        return await DocVideos.SendAsync(http, db, store, docId, videoId, ct);
     }
 
     private static IResult Gone() =>

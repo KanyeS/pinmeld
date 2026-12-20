@@ -1,8 +1,8 @@
-using Pinmeld.Api.Access;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
+using Pinmeld.Api.Access;
 
 namespace Pinmeld.Api.Features.Presence;
 

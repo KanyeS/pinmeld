@@ -74,14 +74,15 @@ public sealed class FeatureBoundaryTests
         var found = Uses.Value
             .Where(u => IsEndpoints(u.To) && u.FromArea != u.ToArea && u.Method?.StartsWith("Map", StringComparison.Ordinal) != true)
             .Select(u => $"{u.From} -> {u.To}").ToHashSet();
-        Check(found, KnownViolations.EndpointsUsedElsewhere, nameof(KnownViolations.EndpointsUsedElsewhere),
-            "Endpoints classes are for HTTP. Move what both need to a service in that feature, and call it from both");
+        Assert.True(Uses.Value.Count(u => IsEndpoints(u.To)) > 50, "Hardly any endpoints classes found: is this still looking in the right place?");
+        Assert.True(found.Count == 0, "Endpoints classes are for HTTP. Move what both need to a service in that feature, and call it from both:\n" + string.Join('\n', found.Order(StringComparer.Ordinal)));
     }
 
+    /// <summary>Reading or changing anything through the context counts. Mapping a route to a service's method that takes one doesn't.</summary>
     [Fact]
     public void New_endpoints_leave_the_database_to_services()
     {
-        var found = Uses.Value.Where(u => IsEndpoints(u.From) && u.To == nameof(PinmeldDbContext)).Select(u => u.From).ToHashSet();
+        var found = Uses.Value.Where(u => IsEndpoints(u.From) && u.To is nameof(PinmeldDbContext) or "DbContext" && u.Method is not null).Select(u => u.From).ToHashSet();
         Check(found, KnownViolations.EndpointsUsingTheDatabase, nameof(KnownViolations.EndpointsUsingTheDatabase),
             "Have the endpoints call a service that uses PinmeldDbContext, so that other features and the AI tools can call it too");
     }

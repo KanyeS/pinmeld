@@ -1,7 +1,7 @@
+using Microsoft.Extensions.Options;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Api.Network;
 using Pinmeld.Domain.Network;
-using Microsoft.Extensions.Options;
 
 namespace Pinmeld.Api.Features.Presence;
 

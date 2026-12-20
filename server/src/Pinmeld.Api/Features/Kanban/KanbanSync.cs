@@ -1,11 +1,11 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Features.Issues;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Issues;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Kanban;
 
@@ -302,9 +302,9 @@ internal sealed partial class KanbanSync(
             var task = context.TaskOfIssue(issue);
             if (task is null)
             {
-                if (context.State.Tasks.Count + plan.NewTasks.Count >= KanbanEndpoints.MaxTasks)
+                if (context.State.Tasks.Count + plan.NewTasks.Count >= KanbanTaskQueries.MaxTasks)
                 {
-                    plan.Error ??= $"The kanban is full ({KanbanEndpoints.MaxTasks} tasks): some issues weren't brought in.";
+                    plan.Error ??= $"The kanban is full ({KanbanTaskQueries.MaxTasks} tasks): some issues weren't brought in.";
                     continue;
                 }
 
@@ -486,7 +486,7 @@ internal sealed partial class KanbanSync(
             return;
         }
 
-        var keys = plan.NewTasks.Count == 0 ? null : await KanbanEndpoints.ReserveAsync(db, kanbanId, plan.NewTasks.Count, ct);
+        var keys = plan.NewTasks.Count == 0 ? null : await KanbanSettings.ReserveAsync(db, kanbanId, plan.NewTasks.Count, ct);
         var now = clock.GetUtcNow().UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
         if (plan.Local.Count > 0 || plan.NewTasks.Count > 0)
         {

@@ -1,4 +1,8 @@
 using System.ComponentModel;
+using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Activity;
 using Pinmeld.Api.Auth;
@@ -7,8 +11,8 @@ using Pinmeld.Api.Features.Diagrams;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Issues;
 using Pinmeld.Api.Features.Live;
-using Pinmeld.Api.Features.Notifications;
 using Pinmeld.Api.Features.Me;
+using Pinmeld.Api.Features.Notifications;
 using Pinmeld.Api.Features.Projects;
 using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Annotations;
@@ -16,10 +20,6 @@ using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Notifications;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using ModelContextProtocol;
-using ModelContextProtocol.Protocol;
-using ModelContextProtocol.Server;
 
 namespace Pinmeld.Api.Features.Mcp;
 
@@ -106,31 +106,31 @@ internal static class PinmeldTools
 
     [McpServerTool(Name = "whoami", ReadOnly = true), Description("The signed-in person and the organisations they belong to, with their role in each.")]
     public static async Task<string> WhoAmI(CurrentUser currentUser, PinmeldDbContext db, FeatureSwitches features, Demo.DemoPolicy demo, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<MeResponse>(await MeEndpoints.MeAsync(currentUser, db, features, demo, ct)));
+        ToolResults.ToJson(ToolResults.Value<MeResponse>(await MyAccount.MeAsync(currentUser, db, features, demo, ct)));
 
     [McpServerTool(Name = "list_projects", ReadOnly = true), Description("Products (projects) in an organisation. Page comments belong to them. myRole is null for products the person can't open yet; they can ask for access in Pinmeld.")]
     public static async Task<string> ListProjects(
         [Description("Organisation id (from whoami)")] Guid orgId, AccessService access, PinmeldDbContext db, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<object>(await ProjectEndpoints.ListAsync(orgId, false, access, db, ct)));
+        ToolResults.ToJson(ToolResults.Value<object>(await ProjectStore.ListAsync(orgId, false, access, db, ct)));
 
     [McpServerTool(Name = "list_features", ReadOnly = true), Description(
         "A product's features: named parts of it (Checkout in Shop), each with the page addresses that belong to it (urlPatterns, * for any " +
         "characters) and its open comments and docs. New comments go in the feature whose patterns match their page.")]
     public static async Task<string> ListFeatures([Description("Product (project) id")] Guid projectId, AccessService access, PinmeldDbContext db, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<object>(await ProductFeatureEndpoints.ListAsync(projectId, access, db, ct)));
+        ToolResults.ToJson(ToolResults.Value<object>(await ProductFeatures.ListAsync(projectId, access, db, ct)));
 
     [McpServerTool(Name = "set_comment_feature", Idempotent = true, OpenWorld = false), Description("Put a comment in one of its product's features (list_features), or in none.")]
     public static async Task<string> SetCommentFeature(
         [Description("Comment id")] Guid commentId, AccessService access, PinmeldDbContext db, CancellationToken ct,
         [Description("Feature id; omit for none")] Guid? featureId = null)
     {
-        ToolResults.Value<object>(await ProductFeatureEndpoints.SetCommentFeatureAsync(commentId, new SetCommentFeatureRequest(featureId), access, db, ct));
+        ToolResults.Value<object>(await ProductFeatures.SetCommentFeatureAsync(commentId, new SetCommentFeatureRequest(featureId), access, db, ct));
         return ToolResults.ToJson(new { CommentId = commentId, FeatureId = featureId });
     }
 
     [McpServerTool(Name = "list_pages", ReadOnly = true), Description("Web pages in a project that have comments, with open and resolved counts, most recently active first.")]
     public static async Task<string> ListPages([Description("Project id")] Guid projectId, AccessService access, PinmeldDbContext db, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<object>(await LiveEndpoints.PagesAsync(projectId, access, db, ct)));
+        ToolResults.ToJson(ToolResults.Value<object>(await LivePages.InProjectAsync(projectId, access, db, ct)));
 
     /* ------------------------------------------------------------------ comments */
 
@@ -139,7 +139,7 @@ internal static class PinmeldTools
         [Description("The page's address, e.g. https://example.com/pricing")] string url, CurrentUser currentUser, PinmeldDbContext db, Issues.IssueSyncService sync,
         CancellationToken ct)
     {
-        var pages = ToolResults.Value<List<LivePageAnnotationsResponse>>(await LiveEndpoints.ListAsync(url, currentUser, db, sync, ct));
+        var pages = ToolResults.Value<List<LivePageAnnotationsResponse>>(await LiveComments.ListAsync(url, currentUser, db, sync, ct));
         return ToolResults.ToJson(pages.Select(p => new { p.ProjectId, p.PageUrl, Comments = p.Annotations.Select(Summary) }));
     }
 
@@ -237,7 +237,7 @@ internal static class PinmeldTools
     [McpServerTool(Name = "list_issue_trackers", ReadOnly = true), Description("The issue trackers (GitHub, GitLab, Forgejo/Gitea, Jira, Linear, Azure DevOps) connected to a project, to create issues in.")]
     public static async Task<string> ListIssueTrackers(
         [Description("Project id")] Guid projectId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, TrackerAccounts accounts, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<List<TrackerChoiceResponse>>(await IssueEndpoints.ChoicesAsync(projectId, access, currentUser, db, accounts, ct)));
+        ToolResults.ToJson(ToolResults.Value<List<TrackerChoiceResponse>>(await IssueActions.ChoicesAsync(projectId, access, currentUser, db, accounts, ct)));
 
     [McpServerTool(Name = "create_issue_from_comment", OpenWorld = true),
      Description("Create an issue in a connected tracker from a comment, with its replies, page and page details. Closing the issue later resolves the comment.")]
@@ -248,14 +248,14 @@ internal static class PinmeldTools
         [Description("Jira and Azure DevOps: create it under this issue (its key, number or address), as a sub-task or child work item")] string? parent = null,
         [Description("Jira and Azure DevOps: the issue type, from list_issue_types; the tracker's own when empty")] string? type = null) =>
         ToolResults.ToJson(ToolResults.Value<IssueResponse>(
-            await IssueEndpoints.CreateIssueAsync(commentId, new CreateIssueRequest(trackerId, title, parent, type), access, currentUser, db, issues, ct)));
+            await IssueActions.CreateIssueAsync(commentId, new CreateIssueRequest(trackerId, title, parent, type), access, currentUser, db, issues, ct)));
 
     [McpServerTool(Name = "list_issue_types", ReadOnly = true, OpenWorld = true),
      Description("The issue types you can create issues as in a connected Jira or Azure DevOps tracker (empty for the others), and the one to suggest.")]
     public static async Task<string> ListIssueTypes(
         [Description("Project id")] Guid projectId, [Description("Tracker id, from list_issue_trackers")] Guid trackerId,
         AccessService access, CurrentUser currentUser, PinmeldDbContext db, IssueService issues, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<IssueTypesResponse>(await IssueEndpoints.TrackerIssueTypesAsync(projectId, trackerId, access, currentUser, db, issues, ct)));
+        ToolResults.ToJson(ToolResults.Value<IssueTypesResponse>(await IssueActions.TrackerIssueTypesAsync(projectId, trackerId, access, currentUser, db, issues, ct)));
 
     [McpServerTool(Name = "search_issues", ReadOnly = true, OpenWorld = true),
      Description("Search a connected tracker's open issues by title, to link one to a comment instead of creating a duplicate. An issue's address, number or key finds that issue.")]
@@ -264,7 +264,7 @@ internal static class PinmeldTools
         [Description("Words in the title, or the issue's address, number (#12) or key (ABC-12)")] string query,
         AccessService access, CurrentUser currentUser, PinmeldDbContext db, IssueService issues, CancellationToken ct,
         [Description("Search pull requests (GitLab: merge requests) instead of issues: GitHub, GitLab, Forgejo, Azure DevOps")] bool pullRequests = false) =>
-        ToolResults.ToJson(ToolResults.Value<List<FoundIssue>>(await IssueEndpoints.SearchIssuesAsync(projectId, trackerId, query, access, currentUser, db, issues, ct, pullRequests)));
+        ToolResults.ToJson(ToolResults.Value<List<FoundIssue>>(await IssueActions.SearchIssuesAsync(projectId, trackerId, query, access, currentUser, db, issues, ct, pullRequests)));
 
     [McpServerTool(Name = "link_issue_to_comment", OpenWorld = true),
      Description("Link an issue that already exists to a comment. By default also posts the comment (with its replies, page and details) on the issue. The issue's comments then show in the comment's thread, and closing it resolves the comment.")]
@@ -274,7 +274,7 @@ internal static class PinmeldTools
         AccessService access, CurrentUser currentUser, PinmeldDbContext db, IssueService issues, CancellationToken ct,
         [Description("Post the comment on the issue (default true)")] bool addComment = true) =>
         ToolResults.ToJson(ToolResults.Value<IssueResponse>(
-            await IssueEndpoints.LinkIssueAsync(commentId, new LinkIssueRequest(trackerId, issue, addComment), access, currentUser, db, issues, ct)));
+            await IssueActions.LinkIssueAsync(commentId, new LinkIssueRequest(trackerId, issue, addComment), access, currentUser, db, issues, ct)));
 
     [McpServerTool(Name = "link_pull_request_to_comment", OpenWorld = true),
      Description("Link a pull request (GitLab: merge request) to a comment: GitHub, GitLab, Forgejo, Azure DevOps. Merging it resolves the comment. By default the comment is listed in the summary Pinmeld keeps on the pull request.")]
@@ -284,7 +284,7 @@ internal static class PinmeldTools
         AccessService access, CurrentUser currentUser, PinmeldDbContext db, IssueService issues, CancellationToken ct,
         [Description("List the comment in the pull request's Pinmeld summary (default true)")] bool inSummary = true) =>
         ToolResults.ToJson(ToolResults.Value<IssueResponse>(
-            await IssueEndpoints.LinkIssueAsync(commentId, new LinkIssueRequest(trackerId, pullRequest, inSummary, PullRequest: true), access, currentUser, db, issues, ct)));
+            await IssueActions.LinkIssueAsync(commentId, new LinkIssueRequest(trackerId, pullRequest, inSummary, PullRequest: true), access, currentUser, db, issues, ct)));
 
     /* ------------------------------------------------------------------ docs: reading */
 
@@ -358,7 +358,7 @@ internal static class PinmeldTools
     public static async Task<string> RecentActivity(
         CurrentUser currentUser, PinmeldDbContext db, FeatureSwitches features, CancellationToken ct,
         [Description("Only one kind: comments, docs, signins or errors")] string? kind = null, [Description("How many, at most 100 (default 30)")] int? limit = null) =>
-        ToolResults.ToJson(ToolResults.Value<ActivityResponse>(await ActivityEndpoints.ListAsync(kind, null, null, Math.Clamp(limit ?? 30, 1, 100), currentUser, db, features, ct)).Items);
+        ToolResults.ToJson(ToolResults.Value<ActivityResponse>(await ActivityFeed.ListAsync(kind, null, null, Math.Clamp(limit ?? 30, 1, 100), currentUser, db, features, ct)).Items);
 
     /* ------------------------------------------------------------------ docs: changing */
 
@@ -545,7 +545,7 @@ internal static class PinmeldTools
         "The person's vault: an organisation only they are ever in, for private notes and drafts that can link to and show what they can see in " +
         "their organisations. Made the first time; after that, the same one. Its id works as orgId in every doc tool.")]
     public static async Task<string> OpenVault(CurrentUser currentUser, PinmeldDbContext db, Auditing.AuditLog audit, TimeProvider clock, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<MyOrganization>(await MeEndpoints.OpenVaultAsync(currentUser, db, audit, clock, ct)));
+        ToolResults.ToJson(ToolResults.Value<MyOrganization>(await MyAccount.OpenVaultAsync(currentUser, db, audit, clock, ct)));
 
     [McpServerTool(Name = "move_doc_to_organization", Destructive = true, OpenWorld = false), Description(
         "Move a doc, board or kanban from the person's vault into one of their organisations (into General, or a product's space), with its " +
@@ -559,7 +559,7 @@ internal static class PinmeldTools
         [Description("A product id (from list_projects) for its space; omit for General")] Guid? productId = null,
         [Description("True once the person has read the warnings and wants it moved")] bool acknowledged = false)
     {
-        var preview = ToolResults.Value<MovePreviewResponse>(await DocMoveEndpoints.PreviewAsync(docId, organizationId, productId, access, db, ct));
+        var preview = ToolResults.Value<MovePreviewResponse>(await DocMover.PreviewAsync(docId, organizationId, productId, access, db, ct));
         if (!acknowledged || preview.Blockers.Count > 0)
         {
             return ToolResults.ToJson(new
@@ -572,7 +572,7 @@ internal static class PinmeldTools
         }
 
         var version = await db.Docs.AsNoTracking().Where(d => d.Id == docId).Select(d => d.Version).SingleAsync(ct);
-        var moved = ToolResults.Value<DocChangedResponse>(await DocMoveEndpoints.MoveAsync(
+        var moved = ToolResults.Value<DocChangedResponse>(await DocMover.MoveAsync(
             docId, new MoveToOrganizationRequest(organizationId, productId, version, true), access, currentUser, db, indexer, edits, audit, clock, ct));
         return ToolResults.ToJson(new
         {

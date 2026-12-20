@@ -1,6 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Pinmeld.Api.Auditing;
 using Pinmeld.Api.Features.Media;
 using Pinmeld.Domain.Auditing;
@@ -8,9 +11,6 @@ using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Storage;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Pinmeld.Api.Features.Storage;
 

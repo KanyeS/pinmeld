@@ -1,12 +1,12 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Auth;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Notifications;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Notifications;
 

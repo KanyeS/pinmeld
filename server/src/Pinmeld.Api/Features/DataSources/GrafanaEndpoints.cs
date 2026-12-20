@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auth;
 using Pinmeld.Api.Features.DataSources.Adapters;
@@ -8,7 +9,6 @@ using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.DataSources;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.DataSources;
 
@@ -62,11 +62,11 @@ internal static class GrafanaEndpoints
         }
         catch (DataSourceException ex)
         {
-            return DataSourceEndpoints.SourceFailed(ex);
+            return UsableDataSources.SourceFailed(ex);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return DataSourceEndpoints.SourceFailed(new DataSourceException("Grafana took too long to answer."));
+            return UsableDataSources.SourceFailed(new DataSourceException("Grafana took too long to answer."));
         }
     }
 
@@ -107,12 +107,12 @@ internal static class GrafanaEndpoints
             using var json = await GrafanaAdapter.DashboardAsync(context, uid, timeout.Token);
             if (!json.RootElement.TryGetProperty("dashboard", out var dashboard) || dashboard.ValueKind != JsonValueKind.Object)
             {
-                return DataSourceEndpoints.SourceFailed(new DataSourceException("Grafana didn't send that dashboard."));
+                return UsableDataSources.SourceFailed(new DataSourceException("Grafana didn't send that dashboard."));
             }
 
             if (!dashboard.TryGetProperty("panels", out _) && (dashboard.TryGetProperty("elements", out _) || dashboard.TryGetProperty("layout", out _)))
             {
-                return DataSourceEndpoints.SourceFailed(new DataSourceException(
+                return UsableDataSources.SourceFailed(new DataSourceException(
                     "This dashboard uses Grafana's new dashboard layout, which Pinmeld can't import yet. Save it in the classic layout to import it."));
             }
 
@@ -123,11 +123,11 @@ internal static class GrafanaEndpoints
         }
         catch (DataSourceException ex)
         {
-            return DataSourceEndpoints.SourceFailed(ex);
+            return UsableDataSources.SourceFailed(ex);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return DataSourceEndpoints.SourceFailed(new DataSourceException("Grafana took too long to answer."));
+            return UsableDataSources.SourceFailed(new DataSourceException("Grafana took too long to answer."));
         }
 
         // Panels whose queries go to SQL (or another source that isn't read-only) need an organisation Admin, as their metrics would.
@@ -267,7 +267,7 @@ internal static class GrafanaEndpoints
     }
 
     private static async Task<DataSource?> GrafanaSourceAsync(PinmeldDbContext db, Guid orgId, Guid? projectId, Guid id, CancellationToken ct) =>
-        await DataSourceEndpoints.UsableSourceAsync(db, orgId, projectId, id, ct) is { Kind: DataSourceKinds.Grafana } source ? source : null;
+        await UsableDataSources.FindAsync(db, orgId, projectId, id, ct) is { Kind: DataSourceKinds.Grafana } source ? source : null;
 
     private static CancellationTokenSource Within(CancellationToken ct)
     {

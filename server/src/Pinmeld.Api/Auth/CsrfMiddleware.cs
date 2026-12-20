@@ -1,3 +1,5 @@
+using Pinmeld.Api.Features.Figma;
+
 namespace Pinmeld.Api.Auth;
 
 /// <summary>
@@ -16,7 +18,7 @@ internal sealed class CsrfMiddleware(RequestDelegate next)
         var isSafeMethod = HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method);
         var usesBearer = request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
             || request.Headers.ContainsKey(Features.Media.UploadTokens.Header)
-            || request.Path.Equals(Features.Figma.FigmaSiteEndpoints.WebhookPath, StringComparison.OrdinalIgnoreCase);
+            || request.Path.Equals(FigmaSites.WebhookPath, StringComparison.OrdinalIgnoreCase);
 
         if (isProtectedPath && !isSafeMethod && !usesBearer && !request.Headers.ContainsKey(CsrfHeader.Name))
         {

@@ -1,7 +1,8 @@
-using System.Globalization;
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Auth;
 using Pinmeld.Api.Features.Annotations;
 using Pinmeld.Api.Features.Notifications;
@@ -10,7 +11,6 @@ using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Issues;
 using Pinmeld.Domain.Notifications;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Issues;
 

@@ -1,8 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Projects;
 using Pinmeld.Domain.Users;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Access;
 

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Media;
 using Pinmeld.Api.Features.Storage;
@@ -6,7 +7,6 @@ using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Storage;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Docs;
 
@@ -102,8 +102,8 @@ internal static class DocCopyEndpoints
         var repoint = pictures.Count > 0 && source.Kind == DocKinds.Doc
             ? new (string From, string To)[]
             {
-                (DocPictureEndpoints.UrlPrefix(source.Id), DocPictureEndpoints.UrlPrefix(copyId)),
-                (DocVideoEndpoints.UrlPrefix(source.Id), DocVideoEndpoints.UrlPrefix(copyId)),
+                (DocPictures.UrlPrefix(source.Id), DocPictures.UrlPrefix(copyId)),
+                (DocVideos.UrlPrefix(source.Id), DocVideos.UrlPrefix(copyId)),
             }
             : [];
         var (state, text) = Merged(source.State, updates, source.Kind == DocKinds.Doc, repoint);
@@ -133,14 +133,14 @@ internal static class DocCopyEndpoints
             }
 
             // Through a temporary file: a video can be too big to hold in memory.
-            await using var buffer = DocVideoEndpoints.TempFile();
+            await using var buffer = DocVideos.TempFile();
             await file.Content.CopyToAsync(buffer, ct);
             buffer.Position = 0;
             var size = buffer.Length;
             var key = picture.Kind switch
             {
-                StoredObjectKinds.DocImage => DocPictureEndpoints.Key(copy.Id, mediaId),
-                StoredObjectKinds.DocVideo => DocVideoEndpoints.Key(copy.Id, mediaId),
+                StoredObjectKinds.DocImage => DocPictures.Key(copy.Id, mediaId),
+                StoredObjectKinds.DocVideo => DocVideos.Key(copy.Id, mediaId),
                 _ => BoardEndpoints.MediaKey(copy.Id, mediaId),
             };
             await store.PutAsync(key, buffer, picture.ContentType, ct);

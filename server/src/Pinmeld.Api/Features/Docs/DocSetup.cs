@@ -1,6 +1,6 @@
+using Microsoft.AspNetCore.SignalR;
 using Pinmeld.Api.Features.Presence;
 using Pinmeld.Api.Features.Storage;
-using Microsoft.AspNetCore.SignalR;
 
 namespace Pinmeld.Api.Features.Docs;
 

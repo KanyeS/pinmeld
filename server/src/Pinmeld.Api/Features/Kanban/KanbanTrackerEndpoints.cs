@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auth;
 using Pinmeld.Api.Features.Issues;
@@ -6,7 +7,6 @@ using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Domain.Issues;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Kanban;
 
@@ -47,7 +47,7 @@ internal static class KanbanTrackerEndpoints
     /// <summary>Null when the caller may change the kanban's settings (Commenter and above in its own organisation).</summary>
     private static async Task<IResult?> ManageAsync(Guid kanbanId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
     {
-        if (await KanbanEndpoints.KanbanAsync(kanbanId, Permission.View, access, db, ct) is { } denied)
+        if (await KanbanSettings.CheckAsync(kanbanId, Permission.View, access, db, ct) is { } denied)
         {
             return denied;
         }
@@ -186,7 +186,7 @@ internal static class KanbanTrackerEndpoints
             }
         }
 
-        var board = await KanbanEndpoints.BoardRowAsync(db, kanbanId, ct);
+        var board = await KanbanSettings.BoardRowAsync(db, kanbanId, ct);
         var reconnect = board.TrackerConnectionId == connection.Id;
         board.TrackerConnectionId = connection.Id;
         board.SyncDirection = request.Direction;
@@ -202,7 +202,7 @@ internal static class KanbanTrackerEndpoints
 
         await db.SaveChangesAsync(ct);
         var result = await sync.SyncAsync(kanbanId, ct);
-        return TypedResults.Ok(new KanbanSyncResponse(await KanbanEndpoints.DescribeSettingsAsync(db, kanbanId, userId, ct), result));
+        return TypedResults.Ok(new KanbanSyncResponse(await KanbanSettings.DescribeSettingsAsync(db, kanbanId, userId, ct), result));
     }
 
     private static async Task<IResult> DisconnectAsync(Guid kanbanId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, CancellationToken ct)
@@ -212,20 +212,20 @@ internal static class KanbanTrackerEndpoints
             return denied;
         }
 
-        var board = await KanbanEndpoints.BoardRowAsync(db, kanbanId, ct);
+        var board = await KanbanSettings.BoardRowAsync(db, kanbanId, ct);
         (board.TrackerConnectionId, board.StatusMap, board.SyncedAt, board.SyncError, board.ConnectedAt) = (null, null, null, null, null);
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(await KanbanEndpoints.DescribeSettingsAsync(db, kanbanId, currentUser.Id!.Value, ct));
+        return TypedResults.Ok(await KanbanSettings.DescribeSettingsAsync(db, kanbanId, currentUser.Id!.Value, ct));
     }
 
     private static async Task<IResult> SyncNowAsync(Guid kanbanId, AccessService access, CurrentUser currentUser, PinmeldDbContext db, KanbanSync sync, CancellationToken ct)
     {
-        if (await KanbanEndpoints.KanbanAsync(kanbanId, Permission.Comment, access, db, ct) is { } denied)
+        if (await KanbanSettings.CheckAsync(kanbanId, Permission.Comment, access, db, ct) is { } denied)
         {
             return denied;
         }
 
         var result = await sync.SyncAsync(kanbanId, ct);
-        return TypedResults.Ok(new KanbanSyncResponse(await KanbanEndpoints.DescribeSettingsAsync(db, kanbanId, currentUser.Id!.Value, ct), result));
+        return TypedResults.Ok(new KanbanSyncResponse(await KanbanSettings.DescribeSettingsAsync(db, kanbanId, currentUser.Id!.Value, ct), result));
     }
 }

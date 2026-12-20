@@ -1,8 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Features.Annotations;
 using Pinmeld.Api.Features.Media;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Issues;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Issues;
 

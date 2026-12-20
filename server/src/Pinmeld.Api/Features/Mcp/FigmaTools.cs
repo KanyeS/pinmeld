@@ -1,4 +1,9 @@
 using System.ComponentModel;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auditing;
 using Pinmeld.Api.Features.Docs;
@@ -8,11 +13,6 @@ using Pinmeld.Api.Features.Sites;
 using Pinmeld.Api.Features.Storage;
 using Pinmeld.Domain.Figma;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using ModelContextProtocol;
-using ModelContextProtocol.Protocol;
-using ModelContextProtocol.Server;
 
 namespace Pinmeld.Api.Features.Mcp;
 
@@ -37,7 +37,7 @@ internal static class FigmaTools
         "design for, and its address in Figma. Read a frame's picture with read_figma_frame.")]
     public static async Task<string> ListFigmaDesigns(
         [Description("Product id (from list_projects)")] Guid productId, AccessService access, PinmeldDbContext db, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<List<FigmaFileResponse>>(await FigmaEndpoints.ListFilesAsync(productId, access, db, ct)));
+        ToolResults.ToJson(ToolResults.Value<List<FigmaFileResponse>>(await FigmaFiles.ListAsync(productId, access, db, ct)));
 
     [McpServerTool(Name = "page_designs", ReadOnly = true), Description(
         "The Figma frames that are designs for a page address in a product, best match first, to compare the built page with: " +
@@ -45,7 +45,7 @@ internal static class FigmaTools
     public static async Task<string> PageDesigns(
         [Description("Product id (from list_projects)")] Guid productId, [Description("The page's address")] string url,
         AccessService access, PinmeldDbContext db, CancellationToken ct) =>
-        ToolResults.ToJson(ToolResults.Value<List<FigmaDesignResponse>>(await FigmaEndpoints.DesignsAsync(productId, url, access, db, ct)));
+        ToolResults.ToJson(ToolResults.Value<List<FigmaDesignResponse>>(await FigmaDesigns.ForPageAsync(productId, url, access, db, ct)));
 
     [McpServerTool(Name = "read_figma_frame", ReadOnly = true), Description(
         "A linked Figma frame's picture (rendered by Pinmeld at twice its size, and kept until the file changes), with its name and size.")]
@@ -55,7 +55,7 @@ internal static class FigmaTools
     {
         var frame = await db.FigmaFrames.SingleOrDefaultAsync(f => f.Id == frameId, ct);
         var link = frame is null ? null : await db.FigmaFileLinks.SingleOrDefaultAsync(l => l.Id == frame.FileLinkId, ct);
-        if (link is null || !await FigmaEndpoints.CanSeeAsync(access, link, ct))
+        if (link is null || !await FigmaFiles.CanSeeAsync(access, link, ct))
         {
             throw new McpException("There's no such frame, or it's in a product you can't see.");
         }
@@ -97,7 +97,7 @@ internal static class FigmaTools
         IOptions<SiteOptions> options, IConfiguration configuration, AuditLog audit, TimeProvider clock, ILogger<FigmaSiteBuilder> logger, CancellationToken ct,
         [Description("The Figma file's or frame's address; omit to build again from the same file")] string? url = null)
     {
-        var result = await FigmaSiteEndpoints.ImportAsync(
+        var result = await FigmaSites.ImportAsync(
             siteId, new ImportFigmaSiteRequest(url), http.HttpContext!.Request, access, currentUser, db, figma, builder, store, meter, scanner, indexer,
             options, configuration, audit, clock, logger, ct);
         if (result is Microsoft.AspNetCore.Http.HttpResults.UnprocessableEntity<SiteUploadResponse> { Value: { } refused })

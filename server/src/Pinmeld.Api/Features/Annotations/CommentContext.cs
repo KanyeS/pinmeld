@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Media;
 using Pinmeld.Api.Features.Storage;
@@ -8,8 +10,6 @@ using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Net.Http.Headers;
 
 namespace Pinmeld.Api.Features.Annotations;
 

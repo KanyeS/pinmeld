@@ -67,7 +67,7 @@ public sealed class SiteMapServerTests(PinmeldApiFactory factory)
     private HttpClient Crawler(string key = PinmeldApiFactory.CrawlerKey)
     {
         var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add(SiteMapServerEndpoints.CrawlerKeyHeader, key);
+        client.DefaultRequestHeaders.Add(CrawlerJobs.KeyHeader, key);
         client.DefaultRequestHeaders.Add("X-Pinmeld-Csrf", "1");
         return client;
     }
@@ -300,16 +300,16 @@ public sealed class SiteMapServerTests(PinmeldApiFactory factory)
     {
         var map = new SiteMap { DocId = Guid.NewGuid(), OrganizationId = Guid.NewGuid(), Schedule = SiteMapSchedules.Daily, ScheduleMinute = 9 * 60, ScheduleTimeZone = "Australia/Sydney" };
         // 9:00 in Sydney is 22:00 UTC the day before in summer (UTC+11), 23:00 in winter (UTC+10).
-        Assert.Equal(new DateTime(2026, 12, 8, 22, 0, 0, DateTimeKind.Utc), SiteMapServerEndpoints.NextRun(map, new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc)));
-        Assert.Equal(new DateTime(2026, 6, 8, 23, 0, 0, DateTimeKind.Utc), SiteMapServerEndpoints.NextRun(map, new DateTime(2026, 6, 8, 12, 0, 0, DateTimeKind.Utc)));
+        Assert.Equal(new DateTime(2026, 12, 8, 22, 0, 0, DateTimeKind.Utc), SiteMapServerRuns.NextRun(map, new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc)));
+        Assert.Equal(new DateTime(2026, 6, 8, 23, 0, 0, DateTimeKind.Utc), SiteMapServerRuns.NextRun(map, new DateTime(2026, 6, 8, 12, 0, 0, DateTimeKind.Utc)));
 
         map.Schedule = SiteMapSchedules.Weekly;
         map.ScheduleDay = (int)DayOfWeek.Monday;
         // From Tuesday 8 December 2026: next Monday is the 14th, 9:00 in Sydney.
-        Assert.Equal(new DateTime(2026, 12, 13, 22, 0, 0, DateTimeKind.Utc), SiteMapServerEndpoints.NextRun(map, new DateTime(2026, 12, 8, 0, 0, 0, DateTimeKind.Utc)));
+        Assert.Equal(new DateTime(2026, 12, 13, 22, 0, 0, DateTimeKind.Utc), SiteMapServerRuns.NextRun(map, new DateTime(2026, 12, 8, 0, 0, 0, DateTimeKind.Utc)));
 
         map.Schedule = SiteMapSchedules.None;
-        Assert.Null(SiteMapServerEndpoints.NextRun(map, DateTime.UtcNow));
+        Assert.Null(SiteMapServerRuns.NextRun(map, DateTime.UtcNow));
     }
 
     [Fact]

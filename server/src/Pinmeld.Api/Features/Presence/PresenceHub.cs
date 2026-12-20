@@ -1,4 +1,8 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auth;
 using Pinmeld.Api.Features.Live;
@@ -6,10 +10,6 @@ using Pinmeld.Api.Hosting;
 using Pinmeld.Api.Network;
 using Pinmeld.Domain.Users;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.SignalR;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Pinmeld.Api.Features.Presence;
 

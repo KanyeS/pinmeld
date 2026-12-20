@@ -1,8 +1,8 @@
 using System.Net;
-using Pinmeld.Api.Hosting;
-using Pinmeld.Infrastructure.Persistence;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Pinmeld.Api.Hosting;
+using Pinmeld.Infrastructure.Persistence;
 
 namespace Pinmeld.Api.Features.Presence;
 

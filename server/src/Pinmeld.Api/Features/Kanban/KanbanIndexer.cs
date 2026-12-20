@@ -1,7 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Kanban;
 

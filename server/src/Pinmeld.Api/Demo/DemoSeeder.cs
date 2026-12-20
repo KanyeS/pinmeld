@@ -1,7 +1,10 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Features.Annotations;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Kanban;
+using Pinmeld.Api.Features.SiteMaps;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
@@ -10,10 +13,7 @@ using Pinmeld.Domain.Projects;
 using Pinmeld.Domain.Settings;
 using Pinmeld.Domain.Users;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.AspNetCore.SignalR;
 using YDotNet.Document.Cells;
-using Microsoft.EntityFrameworkCore;
-using Pinmeld.Api.Features.SiteMaps;
 
 namespace Pinmeld.Api.Demo;
 

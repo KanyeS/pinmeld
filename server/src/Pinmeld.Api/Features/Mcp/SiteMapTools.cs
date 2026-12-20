@@ -1,13 +1,13 @@
 using System.ComponentModel;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.SiteMaps;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using ModelContextProtocol;
-using ModelContextProtocol.Server;
 
 namespace Pinmeld.Api.Features.Mcp;
 
@@ -54,7 +54,7 @@ internal static class SiteMapTools
         IHttpContextAccessor http, TimeProvider clock, CancellationToken ct,
         [Description("A run id from the map's runs; omit for the latest finished run")] Guid? runId = null)
     {
-        var map = ToolResults.Value<SiteMapResponse>(await SiteMapEndpoints.GetAsync(mapId, access, db, demo, http.HttpContext!, clock, ct));
+        var map = ToolResults.Value<SiteMapResponse>(await SiteMapQueries.GetAsync(mapId, access, db, demo, http.HttpContext!, clock, ct));
         var chosen = runId is { } id
             ? map.Runs.FirstOrDefault(r => r.Id == id) ?? throw new McpException("That run isn't one of this map's runs.")
             : map.Runs.FirstOrDefault(r => Finished.Contains(r.Status)) ?? (map.Runs.Count > 0 ? map.Runs[0] : null);
@@ -107,12 +107,12 @@ internal static class SiteMapTools
         [Description("List every element of the page (its kind, label and CSS selector), not only those with problems: to choose one to keep a checklist on")]
         bool allElements = false)
     {
-        var result = await SiteMapEndpoints.GetPageAsync(mapId, runId, url, access, db, ct);
+        var result = await SiteMapQueries.GetPageAsync(mapId, runId, url, access, db, ct);
         if (result is Microsoft.AspNetCore.Http.HttpResults.NotFound
             && Uri.TryCreate(url, UriKind.Absolute, out var parsed) && (parsed.Query.Length > 0 || parsed.Fragment.Length > 0))
         {
             url = parsed.GetLeftPart(UriPartial.Path);
-            result = await SiteMapEndpoints.GetPageAsync(mapId, runId, url, access, db, ct);
+            result = await SiteMapQueries.GetPageAsync(mapId, runId, url, access, db, ct);
         }
 
         if (result is Microsoft.AspNetCore.Http.HttpResults.NotFound)
@@ -126,7 +126,7 @@ internal static class SiteMapTools
         // Where links reached it with a query: pages are kept without one.
         var linking = await db.SiteMapPages.AsNoTracking().Where(p => p.RunId == runId && p.DocId == mapId && p.Links.Contains(url))
             .Select(p => p.Links).ToListAsync(ct);
-        var addresses = linking.SelectMany(SiteMapEndpoints.Read<SiteMapLink>).Where(l => l.Url == url && l.Opens is not null)
+        var addresses = linking.SelectMany(SiteMapQueries.Read<SiteMapLink>).Where(l => l.Url == url && l.Opens is not null)
             .SelectMany(l => l.Opens!).Distinct(StringComparer.Ordinal).Take(MaxAddresses).ToList();
         return ToolResults.ToJson(new
         {
@@ -179,7 +179,7 @@ internal static class SiteMapTools
             throw new McpException("Only the organisation's Admins and Owners can run site maps from an assistant. Others can run it in Pinmeld.");
         }
 
-        var run = ToolResults.Value<SiteMapRunResponse>(await SiteMapServerEndpoints.QueueAsync(
+        var run = ToolResults.Value<SiteMapRunResponse>(await SiteMapServerRuns.QueueAsync(
             mapId, new StartServerSiteMapRunRequest(maxPages), http.HttpContext!, access, currentUser, db, options, clock, ct));
         return ToolResults.ToJson(new
         {
@@ -338,7 +338,7 @@ internal static class SiteMapTools
     }
 
     private static async Task<SiteMapRunDetailResponse> RunAsync(Guid mapId, Guid runId, AccessService access, PinmeldDbContext db, TimeProvider clock, CancellationToken ct) =>
-        ToolResults.Value<SiteMapRunDetailResponse>(await SiteMapEndpoints.GetRunAsync(mapId, runId, access, db, clock, ct));
+        ToolResults.Value<SiteMapRunDetailResponse>(await SiteMapQueries.GetRunAsync(mapId, runId, access, db, clock, ct));
 
     /// <summary>Pages grouped by route, shallowest first, with the routes each links to.</summary>
     private static List<object> Routes(IReadOnlyList<SiteMapPageResponse> pages)

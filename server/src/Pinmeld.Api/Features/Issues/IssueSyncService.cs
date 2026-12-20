@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Features.Annotations;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Api.Features.Notifications;
@@ -6,7 +7,6 @@ using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Annotations;
 using Pinmeld.Domain.Issues;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.Issues;
 

@@ -1,9 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Features.Docs;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Pinmeld.Api.Features.SiteMaps;
 
@@ -73,7 +73,7 @@ internal static class SiteMapChecks
     internal static async Task<IResult> ListAsync(
         Guid docId, Guid? runId, AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo, HttpContext http, CancellationToken ct)
     {
-        var (map, denied) = await SiteMapEndpoints.MapAsync(docId, Permission.View, access, db, ct);
+        var (map, denied) = await SiteMapQueries.MapAsync(docId, Permission.View, access, db, ct);
         if (denied is not null)
         {
             return denied;
@@ -287,7 +287,7 @@ internal static class SiteMapChecks
     private static async Task<IResult?> EditableAsync(
         Guid docId, AccessService access, PinmeldDbContext db, Demo.DemoPolicy demo, HttpContext http, CancellationToken ct)
     {
-        var (_, denied) = await SiteMapEndpoints.MapAsync(docId, Permission.Comment, access, db, ct);
+        var (_, denied) = await SiteMapQueries.MapAsync(docId, Permission.Comment, access, db, ct);
         if (denied is not null)
         {
             return denied;

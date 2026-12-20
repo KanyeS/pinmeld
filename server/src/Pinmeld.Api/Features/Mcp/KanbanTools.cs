@@ -1,4 +1,7 @@
 using System.ComponentModel;
+using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
 using Pinmeld.Api.Access;
 using Pinmeld.Api.Auth;
 using Pinmeld.Api.Features.Docs;
@@ -7,9 +10,6 @@ using Pinmeld.Api.Hosting;
 using Pinmeld.Domain.Authorization;
 using Pinmeld.Domain.Docs;
 using Pinmeld.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using ModelContextProtocol;
-using ModelContextProtocol.Server;
 
 namespace Pinmeld.Api.Features.Mcp;
 
@@ -72,7 +72,7 @@ internal static class KanbanTools
         [Description("overdue, or week (due within 7 days)")] string? due = null, [Description("Words in the title or key")] string? query = null,
         [Description("In a vault: also tasks in the person's organisations")] bool reach = false)
     {
-        var result = await KanbanEndpoints.TasksAsync(orgId, assignee == "anyone" ? null : assignee, status, tag, due, query, 100, reach, access, currentUser, db, clock, ct);
+        var result = await KanbanTaskQueries.TasksAsync(orgId, assignee == "anyone" ? null : assignee, status, tag, due, query, 100, reach, access, currentUser, db, clock, ct);
         return ToolResults.ToJson(ToolResults.Value<object>(result));
     }
 
@@ -159,7 +159,7 @@ internal static class KanbanTools
 
     private static async Task RequireAsync(Guid kanbanId, Permission permission, AccessService access, PinmeldDbContext db, CancellationToken ct)
     {
-        if (await KanbanEndpoints.KanbanAsync(kanbanId, permission, access, db, ct) is { } denied)
+        if (await KanbanSettings.CheckAsync(kanbanId, permission, access, db, ct) is { } denied)
         {
             ToolResults.Ok(denied);
         }
