@@ -14,7 +14,7 @@
     "format": "biome check --write ."
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@types/chrome": "0.3.7",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.6",
