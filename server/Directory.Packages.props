@@ -13,7 +13,7 @@
   </ItemGroup>
   <ItemGroup Label="Reading HTML and markdown">
     <!-- MIT -->
-    <PackageVersion Include="AngleSharp" Version="1.11.2" />
+    <PackageVersion Include="AngleSharp" Version="1.11.4" />
     <!-- BSD-2-Clause -->
     <PackageVersion Include="Markdig" Version="1.8.0" />
   </ItemGroup>
